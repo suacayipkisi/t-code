@@ -407,9 +407,14 @@ static void got_own_status(App *t, GitRepo *r, gboolean ok, GBytes *out)
     scm_update(t, ok ? bytes : NULL, size);
     status_show_branch(t, branch, changes > 0);
   }
-  /* The Files panel reads its colors again (its status also lists ignored files). */
-  if (hash != r->own_hash && g_strcmp0(r->top, t->project.repo_top) == 0 && r->kind == t->project.repo_kind)
-    files_git_changed(t);
+  /* The Files panel shares this porcelain v2 output for git (it already includes --ignored=matching);
+   * hg and svn still run their own status there. */
+  if (hash != r->own_hash && g_strcmp0(r->top, t->project.repo_top) == 0 && r->kind == t->project.repo_kind) {
+    if (r->kind == VCS_GIT)
+      files_git_v2(t, ok ? bytes : NULL, size);
+    else
+      files_git_changed(t);
+  }
   r->own_hash = hash;
   /* A new commit (also on a branch, where .git/HEAD itself stays the same) or a checkout: the diff
    * gutters compare with the new HEAD. Staging does not move it, and asks nothing. */
@@ -652,7 +657,8 @@ static void repos_known(App *t)
   choose_own(t);
   choose_shown(t);
   scm_repos_changed(t);
-  files_git_changed(t); /* its colors need repo_top */
+  if ((t->settings.panels_off & PANEL_SCM_OFF) || t->project.repo_kind != VCS_GIT)
+    files_git_changed(t); /* git with SCM on gets its marks directly from poll_branch() below */
   poll_branch(t);
 }
 

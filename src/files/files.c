@@ -540,6 +540,19 @@ void files_git_changed(App *t G_GNUC_UNUSED)
     files_schedule_git();
 }
 
+void files_git_v2(App *t, const char *out, gsize len)
+{
+  if (!files.panel)
+    return;
+  g_clear_handle_id(&files.git_timer, g_source_remove);
+  g_cancellable_cancel(files.git_cancel);
+  g_clear_object(&files.git_cancel);
+  g_clear_pointer(&files.marks, g_hash_table_unref);
+  if (out && t->project.repo_top)
+    files.marks = git_marks_parse_v2(t->project.repo_top, out, len);
+  files_paint_all();
+}
+
 void files_focus(App *t G_GNUC_UNUSED)
 {
   gtk_widget_grab_focus(GTK_WIDGET(files.list));

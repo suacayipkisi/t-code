@@ -7,9 +7,13 @@
 
 #include <glib.h>
 
-/* path -> state for the output of git status run in the work tree top; folders hold the strongest
- * state inside them (a deleted file makes its folder modified). Free with g_hash_table_unref. */
+/* path -> state for the output of git status (--porcelain=v1 -z) run in the work tree top; folders
+ * hold the strongest state inside them (a deleted file makes its folder modified). Free with
+ * g_hash_table_unref. */
 GHashTable *git_marks_parse(const char *top, const char *out, gsize len);
+
+/* The same for `git status --porcelain=v2 -z --untracked-files=all --ignored=matching`. */
+GHashTable *git_marks_parse_v2(const char *top, const char *out, gsize len);
 
 /* The state shown for a file or folder: its own, a folder's from what is inside, or ignored when it
  * is inside an ignored folder. marks may be NULL (outside a repository). */

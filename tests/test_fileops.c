@@ -408,6 +408,34 @@ static void test_git_deleted_folder(void)
   g_hash_table_unref(marks);
 }
 
+/* Porcelain v2 -z output produces the same states and folder propagation as v1. */
+static void test_git_marks_v2(void)
+{
+  static const char out[] = "# branch.oid 0123456\0"
+                            "# branch.head main\0"
+                            "1 .M N... 100644 100644 100644 aaa bbb src/main.c\0"
+                            "1 D. N... 100644 000000 000000 aaa 000 src/old.c\0"
+                            "2 R. N... 100644 100644 100644 aaa bbb R100 src/new.c\0src/was.c\0"
+                            "u UU N... 100644 100644 100644 100644 a b c src/both.c\0"
+                            "1 .A N... 000000 100644 100644 000 bbb docs/added.md\0"
+                            "? notes/todo.md\0"
+                            "! build/\0";
+  GHashTable *marks = git_marks_parse_v2("/p", out, sizeof out - 1);
+
+  g_assert_cmpint(git_marks_state(marks, "/p/src/main.c"), ==, 'M');
+  g_assert_cmpint(git_marks_state(marks, "/p/src/old.c"), ==, 'D');
+  g_assert_cmpint(git_marks_state(marks, "/p/src/new.c"), ==, 'M');
+  g_assert_cmpint(git_marks_state(marks, "/p/src/was.c"), ==, 0);
+  g_assert_cmpint(git_marks_state(marks, "/p/src/both.c"), ==, 'C');
+  g_assert_cmpint(git_marks_state(marks, "/p/src"), ==, 'C');
+  g_assert_cmpint(git_marks_state(marks, "/p/docs/added.md"), ==, 'A');
+  g_assert_cmpint(git_marks_state(marks, "/p/notes/todo.md"), ==, 'U');
+  g_assert_cmpint(git_marks_state(marks, "/p/notes"), ==, 'U');
+  g_assert_cmpint(git_marks_state(marks, "/p/build"), ==, 'I');
+  g_assert_cmpint(git_marks_state(marks, "/p/build/a.o"), ==, 'I');
+  g_hash_table_unref(marks);
+}
+
 /* Icons ------------------------------------------------------------------------------------- */
 
 /* By whole name first, then by extension (any case); folders by whether they are open. */
@@ -466,6 +494,7 @@ int main(int argc, char **argv)
   g_test_add_func("/folder/freed-early", test_folder_freed_early);
   g_test_add_func("/gitmarks/states", test_git_marks);
   g_test_add_func("/gitmarks/deleted-folder", test_git_deleted_folder);
+  g_test_add_func("/gitmarks/v2", test_git_marks_v2);
   g_test_add_func("/icons/lookup", test_icons);
   g_test_add_func("/icons/files", test_icon_files);
   return g_test_run();

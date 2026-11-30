@@ -23,6 +23,9 @@ void files_problems_changed(App *t);
 /* git status changed (git/gitstatus.c): the git colors are read again. */
 void files_git_changed(App *t);
 
+/* Updates the git colors directly from gitstatus.c's porcelain v2 status (avoids a second git run). */
+void files_git_v2(App *t, const char *out, gsize len);
+
 /* Gives the keyboard focus to the tree. */
 void files_focus(App *t);
 
