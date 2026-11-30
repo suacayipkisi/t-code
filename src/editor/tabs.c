@@ -231,7 +231,9 @@ void close_all_tabs(App *t)
       gtk_notebook_remove_page(nth_group(t, g), 0);
     }
   t->closing = closing;
-  open_tabs_changed(t);              /* it was quiet meanwhile */
+  open_tabs_changed(t); /* it was quiet meanwhile */
+  if (!closing)
+    problems_update(t);
   if (!closing && t->editors.second) /* empty now */
     gtk_window_close(t->editors.second);
 }

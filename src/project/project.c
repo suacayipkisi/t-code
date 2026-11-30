@@ -18,6 +18,9 @@
 #include "git/scm/scm.h"
 #include "ipc/socket.h"
 #include "lsp/client/client.h"
+#include "lsp/symbols/hierarchy.h"
+#include "lsp/symbols/navigate.h"
+#include "lsp/symbols/outline.h"
 #include "plugins/plugins.h"
 #include "project/session.h"
 #include "project/trust.h"
@@ -145,13 +148,18 @@ static void switch_project(App *t, const char *root)
   rebuild_recent_menu(t);
   scm_reset();
   search_reset();
+  outline_reset(t);
+  hierarchy_reset();
+  navigate_reset();
   trust_reset(t); /* before the tabs start the new project's servers */
   testing_reset(t);
   watch_git(t); /* t->project.repo_top for the Files panel's git colors */
   files_set_root(t);
 
   session_restore_tabs(t);
+  outline_show_tab(t);
   update_editor_area(t);
+  g_clear_handle_id(&t->status.say_id, g_source_remove);
   update_status(t);
   if (!current_tab(t))
     files_focus(t);

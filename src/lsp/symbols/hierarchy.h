@@ -25,3 +25,6 @@ char *hierarchy_text(void);
 
 /* Up: callers (or supertypes); else callees (or subtypes). The tree starts again. */
 void hierarchy_set_up(gboolean up);
+
+/* Clears the hierarchy tree and cancels in-flight requests (project switch). */
+void hierarchy_reset(void);

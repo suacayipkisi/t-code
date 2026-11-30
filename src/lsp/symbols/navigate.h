@@ -58,3 +58,6 @@ gboolean navigate_show_document(App *t, JsonNode *params);
 
 /* Applies a WorkspaceEdit to the files it names (the open ones saved when save). */
 void navigate_apply_edit(App *t, JsonNode *edit, gboolean save, gboolean utf16);
+
+/* Clears Go Back history and cached picker results (project switch). */
+void navigate_reset(void);

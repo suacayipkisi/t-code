@@ -31,6 +31,7 @@
 #include "lsp/client/client.h"
 #include "lsp/inline/diagnostics.h"
 #include "lsp/servers.h"
+#include "lsp/symbols/hierarchy.h"
 #include "lsp/symbols/navigate.h"
 #include "lsp/symbols/outline.h"
 #include "lsp/symbols/symbols.h"
@@ -39,6 +40,7 @@
 #include "plugins/registry.h"
 #include "popups/contextmenu.h"
 #include "popups/menus.h"
+#include "project/project.h"
 #include "project/run/run.h"
 #include "project/session.h"
 #include "project/toolchain.h"
@@ -5369,6 +5371,64 @@ static void test_outline(void)
   g_free(path);
 }
 
+/* Switching projects clears stale state from the previous project (Outline, SCM message, status
+ * say, Hierarchy, Problems). */
+static void test_project_switch_clears_state(void)
+{
+  char *orig = g_strdup(app.project.root);
+  char *other = g_dir_make_tmp("t-code-switch-XXXXXX", NULL);
+  char *path = file("switch_stale.c"), *text;
+  GPtrArray *roots = g_ptr_array_new_with_free_func((GDestroyNotify)outline_sym_free);
+
+  g_assert_nonnull(other);
+  g_assert_true(g_file_set_contents(path, "int old_fn(void) { return 0; }\n", -1, NULL));
+  open_file(&app, path);
+  Tab *tab = current_tab(&app);
+  g_assert_nonnull(tab);
+  run_until(loaded, tab);
+  g_ptr_array_add(roots, outline_sym("old_fn", 12, 0, 0));
+  outline_fill(&app, tab, roots);
+  g_ptr_array_unref(roots);
+  text = outline_text(&app);
+  g_assert_cmpstr(text, ==, "ƒ old_fn\n");
+  g_free(text);
+
+  status_say(&app, "Old project notice");
+  g_assert_cmpstr(gtk_label_get_text(app.status.build), ==, "Old project notice");
+
+  GtkWidget *scm_msg = find_widget(app.scm, GTK_TYPE_TEXT_VIEW, NULL, NULL);
+  g_assert_nonnull(scm_msg);
+  GtkTextBuffer *msg_buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(scm_msg));
+  gtk_text_buffer_set_text(msg_buf, "Draft commit from old project", -1);
+
+  open_project(&app, other);
+  run_for(50);
+
+  text = outline_text(&app);
+  g_assert_cmpstr(text, ==, "(Open a file to see its symbols.)\n");
+  g_free(text);
+
+  g_assert_cmpstr(gtk_label_get_text(app.status.build), !=, "Old project notice");
+
+  GtkTextIter start, end;
+  gtk_text_buffer_get_bounds(msg_buf, &start, &end);
+  text = gtk_text_buffer_get_text(msg_buf, &start, &end, FALSE);
+  g_assert_cmpstr(text, ==, "");
+  g_free(text);
+
+  text = hierarchy_text();
+  g_assert_true(g_str_has_prefix(text, "[]\n"));
+  g_free(text);
+
+  open_project(&app, orig);
+  run_for(50);
+  close_all_tabs(&app);
+  g_rmdir(other);
+  g_free(other);
+  g_free(orig);
+  g_free(path);
+}
+
 /* A plugin's "say" stays in the status bar for a few seconds: status updates (diagnostics, tab
  * changes, many a second while typing) used to replace it at once. Then the Build target is back. */
 static void test_status_say(void)
@@ -6941,6 +7001,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/no-lsp", test_no_lsp);
   g_test_add_func("/window/lsp-installed-while-open", test_lsp_installed_while_open);
   g_test_add_func("/window/outline", test_outline);
+  g_test_add_func("/window/project-switch-clears-state", test_project_switch_clears_state);
   g_test_add_func("/window/second-window", test_second_window);
   g_test_add_func("/window/tab-strip", test_tab_strip);
   g_test_add_func("/window/group-tree", test_group_tree);

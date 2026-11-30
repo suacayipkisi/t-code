@@ -1256,3 +1256,16 @@ void rename_symbol(Tab *tab)
   picker_open(tab->app, title, rename_query, rename_choose);
   g_free(title);
 }
+
+void navigate_reset(void)
+{
+  g_queue_clear_full(&back, (GDestroyNotify)place_free);
+  g_clear_pointer(&references, g_ptr_array_unref);
+  g_clear_pointer(&symbols, g_ptr_array_unref);
+  g_clear_pointer(&symbols_path, g_free);
+  g_clear_pointer(&workspace_path, g_free);
+  g_clear_pointer(&actions, g_ptr_array_unref);
+  g_clear_pointer(&actions_path, g_free);
+  g_clear_pointer(&rename_path, g_free);
+  g_clear_pointer(&old_name, g_free);
+}

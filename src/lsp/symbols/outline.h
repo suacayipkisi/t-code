@@ -12,6 +12,9 @@ GtkWidget *outline_panel(App *t);
 /* Another editor is the current one (or none): its symbols. */
 void outline_show_tab(App *t);
 
+/* Clears the outline immediately (project switch). */
+void outline_reset(App *t);
+
 /* tab's symbols came (shown when it is the current editor). */
 void outline_symbols_changed(Tab *tab);
 

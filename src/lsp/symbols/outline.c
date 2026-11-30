@@ -130,6 +130,11 @@ void outline_show_tab(App *t)
   outline_flush(t);
 }
 
+void outline_reset(App *t)
+{
+  outline_fill(t, NULL, NULL);
+}
+
 void outline_symbols_changed(Tab *tab)
 {
   if (!outline.list || tab != current_tab(tab->app))

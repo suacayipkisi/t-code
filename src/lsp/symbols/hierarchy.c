@@ -406,6 +406,28 @@ static const char *const hierarchy_css = ".tcode-hierarchy { background: var(--t
                                          ".tcode-hierarchy .directions { margin: 2px 10px 4px; }"
                                          ".tcode-hierarchy .directions button { min-height: 0; padding: 1px 8px; }";
 
+static const char *const hier_default_note =
+    "Shift+Alt+H on a function shows its callers and callees, \"Show Type Hierarchy\" a type's "
+    "supertypes and subtypes; with Follow on, the panel shows the function at the cursor by itself.";
+
+void hierarchy_reset(void)
+{
+  hier.generation++;
+  hier.asking++;
+  hier.following++;
+  g_clear_pointer(&hier.origin, g_free);
+  g_clear_pointer(&hier.items, json_node_unref);
+  g_clear_pointer(&hier.skip_path, g_free);
+  hier.skip_line = 0;
+  hier.skip_until = 0;
+  if (hier.roots)
+    g_list_store_remove_all(hier.roots);
+  if (hier.title)
+    gtk_label_set_text(hier.title, "");
+  if (hier.note)
+    hier_note(hier_default_note);
+}
+
 /* The panel went (its window closed): answers still on their way find no tree to change. */
 static void hier_on_destroy(GtkWidget *panel G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
 {
@@ -459,8 +481,7 @@ GtkWidget *hierarchy_panel(App *t)
   gtk_label_set_wrap(hier.note, TRUE);
   gtk_label_set_xalign(hier.note, 0);
   gtk_box_append(GTK_BOX(panel), GTK_WIDGET(hier.note));
-  hier_note("Shift+Alt+H on a function shows its callers and callees, \"Show Type Hierarchy\" a type's "
-            "supertypes and subtypes; with Follow on, the panel shows the function at the cursor by itself.");
+  hier_note(hier_default_note);
 
   hier.roots = g_list_store_new(TCODE_TYPE_CALL);
   hier.tree =
