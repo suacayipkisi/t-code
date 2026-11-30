@@ -111,18 +111,23 @@ void outline_fill(App *t, Tab *tab, GPtrArray *roots)
     outline_cursor_moved(tab);
 }
 
-void outline_show_tab(App *t)
+static void outline_flush(App *t)
 {
   Tab *tab = current_tab(t);
 
+  if (tab && tab->kind != TAB_EDITOR)
+    tab = NULL;
+  outline_fill(t, tab, tab ? symbols_roots(tab) : NULL);
+}
+
+void outline_show_tab(App *t)
+{
   outline_app = t;
   if (outline.list && !gtk_widget_get_mapped(GTK_WIDGET(outline.list))) {
     outline.dirty = TRUE;
     return;
   }
-  if (tab && tab->kind != TAB_EDITOR)
-    tab = NULL;
-  outline_fill(t, tab, tab ? symbols_roots(tab) : NULL);
+  outline_flush(t);
 }
 
 void outline_symbols_changed(Tab *tab)
@@ -139,7 +144,7 @@ void outline_symbols_changed(Tab *tab)
 static void on_outline_mapped(GtkWidget *list G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
 {
   if (outline.dirty && outline_app)
-    outline_show_tab(outline_app);
+    outline_flush(outline_app);
 }
 
 void outline_cursor_moved(Tab *tab)
@@ -215,8 +220,10 @@ static void on_outline_row(GtkListView *list G_GNUC_UNUSED, guint position, gpoi
   gtk_widget_grab_focus(GTK_WIDGET(tab->source));
 }
 
-char *outline_text(App *t G_GNUC_UNUSED)
+char *outline_text(App *t)
 {
+  if (outline.dirty && t)
+    outline_flush(t);
   GString *out = g_string_new(NULL);
   guint n = outline.list ? g_list_model_get_n_items(G_LIST_MODEL(outline.rows)) : 0;
 
