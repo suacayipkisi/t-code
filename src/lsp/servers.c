@@ -444,7 +444,7 @@ char **server_clangd_flags(const App *t)
         g_ptr_array_add(flags, extra[i]);
       g_free(extra);
     } else {
-      g_warning("t-code: clangd's extra flags are left out: %s", error->message);
+      g_warning("clangd's extra flags are left out: %s", error->message);
       g_error_free(error);
     }
   }

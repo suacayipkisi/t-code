@@ -359,9 +359,10 @@ static void on_exit(GObject *source, GAsyncResult *result, gpointer data)
     flush_results();
     /* 0: found, 1: nothing found, 2: an error (a regular expression ripgrep cannot read). */
     if (ok && search.hits == 0 && g_subprocess_get_if_exited(G_SUBPROCESS(source)) &&
-        g_subprocess_get_exit_status(G_SUBPROCESS(source)) > 1)
+        g_subprocess_get_exit_status(G_SUBPROCESS(source)) > 1) {
+      g_warning("search failed (exit %d)", g_subprocess_get_exit_status(G_SUBPROCESS(source)));
       set_summary("The search failed (is the regular expression valid?)", TRUE);
-    else
+    } else
       update_summary();
   }
   run_free(run);
@@ -382,6 +383,8 @@ static void on_line(GObject *source, GAsyncResult *result, gpointer data)
     return;
   }
   if (!line) { /* the end, or the pipe failed: the exit status tells */
+    if (error && !g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+      g_debug("search read ended: %s", error->message);
     g_clear_error(&error);
     g_subprocess_wait_async(run->proc, run->cancel, on_exit, run);
     return;
@@ -450,6 +453,7 @@ static void start_search(void)
   g_strfreev(argv);
   g_free(rg);
   if (!run->proc) {
+    g_warning("cannot run search: %s", error->message);
     set_summary(error->message, TRUE);
     g_error_free(error);
     run_free(run);
@@ -559,8 +563,10 @@ static void on_files_listed(GObject *source, GAsyncResult *result, gpointer data
   GError *error = NULL;
 
   if (!g_subprocess_communicate_finish(G_SUBPROCESS(source), result, &out, NULL, &error)) {
-    if (!g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+    if (!g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
+      g_warning("search failed: %s", error->message);
       set_summary(error->message, TRUE);
+    }
     g_clear_error(&error);
     return;
   }
@@ -624,6 +630,7 @@ void search_replace_run(void)
   g_strfreev(argv);
   g_free(rg);
   if (!proc) {
+    g_warning("cannot run search: %s", error->message);
     set_summary(error->message, TRUE);
     g_error_free(error);
     return;

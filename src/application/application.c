@@ -280,7 +280,7 @@ static void on_new_window_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *
   GError *error = NULL;
 
   if (!exe || !g_spawn_async(g_get_home_dir(), argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &error))
-    g_warning("t-code: cannot open a new window: %s", error ? error->message : "no /proc/self/exe");
+    g_warning("cannot open a new window: %s", error ? error->message : "no /proc/self/exe");
   g_clear_error(&error);
   g_free(exe);
 }

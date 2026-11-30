@@ -337,6 +337,7 @@ static void run_saved(App *t, gpointer data)
   char *command = data;
 
   if (!t->closing) {
+    g_message("run: %s", command);
     char *line = for_user_shell(command);
     char *with_clear = g_strdup_printf("clear; %s", line);
     run_in_shell(t, with_clear);

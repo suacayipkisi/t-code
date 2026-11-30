@@ -53,6 +53,7 @@ typedef struct {
 typedef struct {
   Lsp *lsp;
   gint64 id;
+  char *method;
   Tab *tab; /* NULL for initialize */
   LspReply reply;
   gpointer data;

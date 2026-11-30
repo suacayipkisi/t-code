@@ -58,9 +58,11 @@ static void on_git_done(GObject *source, GAsyncResult *result, gpointer user)
 {
   GitCall *call = user;
   char *out = NULL, *err = NULL;
-  gboolean ok = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, &err, NULL) &&
-                g_subprocess_get_if_exited(G_SUBPROCESS(source)) &&
-                g_subprocess_get_exit_status(G_SUBPROCESS(source)) == 0;
+  int status =
+      g_subprocess_get_if_exited(G_SUBPROCESS(source)) ? g_subprocess_get_exit_status(G_SUBPROCESS(source)) : -1;
+  gboolean ok = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, &err, NULL) && status == 0;
+  g_debug("%s %s (exit %d)", call->argv && call->argv[0] ? call->argv[0] : "git",
+          call->argv && call->argv[0] && call->argv[1] ? call->argv[1] : "", status);
 
   if (!call->quiet)
     scm.busy = FALSE;

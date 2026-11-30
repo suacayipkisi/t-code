@@ -593,9 +593,16 @@ static void fetched(Fetch *f, const char *index, gsize length, const char *signa
 
   if (entries) {
     char *dir = g_path_get_dirname(f->kept);
+    GError *error = NULL;
     g_mkdir_with_parents(dir, 0700);
-    g_file_set_contents(f->kept, index, length, NULL);
-    g_file_set_contents(kept_signature_path, signature, -1, NULL);
+    if (!g_file_set_contents(f->kept, index, length, &error)) {
+      g_warning("cannot save %s: %s", f->kept, error->message);
+      g_clear_error(&error);
+    }
+    if (!g_file_set_contents(kept_signature_path, signature, -1, &error)) {
+      g_warning("cannot save %s: %s", kept_signature_path, error->message);
+      g_clear_error(&error);
+    }
     g_free(dir);
   } else {
     gsize kept_length = 0;
@@ -1071,7 +1078,7 @@ void registry_set_record(const char *id, const RegistryRecord *record)
   text = json_to_string(root, TRUE);
   g_mkdir_with_parents(dir, 0755);
   if (!g_file_set_contents(path, text, -1, &error)) {
-    g_warning("t-code: cannot save %s: %s", path, error->message);
+    g_warning("cannot save %s: %s", path, error->message);
     g_clear_error(&error);
   }
   g_free(text);

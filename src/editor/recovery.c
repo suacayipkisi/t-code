@@ -75,8 +75,13 @@ void recovery_save_snapshot(Tab *tab)
   /* Replaced in one step (never half written), without waiting for the disk (fsync): this runs on the
    * UI thread every time typing rests, and a journal is for t-code ending badly, which the kernel
    * outlives. */
-  if (g_file_set_contents_full(journal, content, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL))
+  GError *error = NULL;
+  if (g_file_set_contents_full(journal, content, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, &error)) {
     tab->view->journaled = TRUE;
+  } else {
+    g_warning("cannot save recovery journal %s: %s", journal, error->message);
+    g_clear_error(&error);
+  }
 
   g_free(content);
   g_free(text);

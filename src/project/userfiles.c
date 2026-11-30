@@ -195,8 +195,12 @@ void open_user_snippets(App *t)
   char *path = snippets_user_file(), *dir = g_path_get_dirname(path);
 
   if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
+    GError *error = NULL;
     g_mkdir_with_parents(dir, 0700);
-    g_file_set_contents(path, snippets_template, -1, NULL);
+    if (!g_file_set_contents(path, snippets_template, -1, &error)) {
+      g_warning("cannot create %s: %s", path, error->message);
+      g_clear_error(&error);
+    }
   }
   open_file(t, path); /* read at the next start: GtkSourceView reads snippet files once */
   g_free(dir);
@@ -208,8 +212,12 @@ void open_user_theme(App *t)
   char *path = user_theme_file(), *dir = g_path_get_dirname(path);
 
   if (!g_file_test(path, G_FILE_TEST_EXISTS)) {
+    GError *error = NULL;
     g_mkdir_with_parents(dir, 0700);
-    g_file_set_contents(path, theme_template, -1, NULL);
+    if (!g_file_set_contents(path, theme_template, -1, &error)) {
+      g_warning("cannot create %s: %s", path, error->message);
+      g_clear_error(&error);
+    }
   }
   watch(USER_THEME);
   open_file(t, path);
@@ -227,8 +235,13 @@ void move_old_colors(void)
   if (!g_file_test(path, G_FILE_TEST_EXISTS) && g_file_get_contents(old, &text, NULL, NULL)) {
     GString *now = g_string_new(text);
     g_string_replace(now, "id=\"t-code-dark-modern\"", "id=\"t-code-dark-classic\"", 1);
-    if (g_file_set_contents(path, now->str, -1, NULL))
+    GError *error = NULL;
+    if (g_file_set_contents(path, now->str, -1, &error)) {
       g_remove(old);
+    } else {
+      g_warning("cannot move %s to %s: %s", old, path, error->message);
+      g_clear_error(&error);
+    }
     g_string_free(now, TRUE);
   }
   g_free(text);
@@ -251,8 +264,12 @@ void open_editor_colors(App *t)
                              "style (def:comment, c:keyword, ...)\n  and gives it a foreground, background, "
                              "bold or italic.\n-->",
                              after ? after + 2 : text, NULL);
+    GError *error = NULL;
     g_mkdir_with_parents(dir, 0700);
-    g_file_set_contents(path, copy, -1, NULL);
+    if (!g_file_set_contents(path, copy, -1, &error)) {
+      g_warning("cannot create %s: %s", path, error->message);
+      g_clear_error(&error);
+    }
     g_free(copy);
     g_free(head);
     reload_colors(t);

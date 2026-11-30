@@ -163,7 +163,7 @@ static void test_initialize_error(void)
 {
   lsp_stop(&app);
   g_setenv("FAKE_INIT_ERROR", "Could not find a valid TypeScript installation.", TRUE);
-  g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "t-code: started *");
+  g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "started *");
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*did not start: Could not find a valid TypeScript*");
   Tab *tab = new_tab("/tmp/t-code-test/fails.c", "int a;\n");
   lsp_open(tab);
@@ -209,7 +209,7 @@ static void test_server_crash(void)
   lsp_stop(&app);
   g_setenv("FAKE_INIT_CRASH", "error: rust-analyzer is not installed for the toolchain", TRUE);
   for (int i = 0; i < MAX_CRASHES + 1; i++) {
-    g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "t-code: started *");
+    g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "started *");
     g_test_expect_message(NULL, G_LOG_LEVEL_WARNING,
                           "*exited before it started (run *; its last output:*not installed for the toolchain");
   }
@@ -235,7 +235,7 @@ static void test_initialize_timeout(void)
   lsp_stop(&app);
   init_timeout_ms = 300;
   g_setenv("FAKE_INIT_SILENT", "1", TRUE);
-  g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "t-code: started *");
+  g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "started *");
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*did not start: no answer to initialize in 0 s*");
   Tab *tab = new_tab("/tmp/t-code-test/silent.c", "int a;\n");
   lsp_open(tab);
@@ -1483,7 +1483,7 @@ static void test_clangd_flags(void)
   t.settings.clangd.extra = g_strdup("--log='unclosed");
   t.settings.clangd.background_index = FALSE;
   t.settings.clangd.malloc_trim = FALSE;
-  g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "t-code: clangd's extra flags are left out*");
+  g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "clangd's extra flags are left out*");
   flags = server_clangd_flags(&t);
   g_test_assert_expected_messages();
   joined = g_strjoinv(" ", flags);

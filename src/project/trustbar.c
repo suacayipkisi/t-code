@@ -38,7 +38,7 @@ static void on_trust(GtkButton *button G_GNUC_UNUSED, gpointer data)
     return;
   if (!trust_add(t->project.root, &error)) {
     char *message = g_strdup_printf("Could not trust the folder: %s", error->message);
-    g_warning("t-code: %s", message);
+    g_warning("%s", message);
     status_say(t, message);
     g_free(message);
     g_error_free(error);

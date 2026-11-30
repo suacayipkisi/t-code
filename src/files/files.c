@@ -90,6 +90,7 @@ void files_say(gboolean error, const char *text)
 
 void files_say_error(GError *error)
 {
+  g_warning("%s", error->message);
   files_say(TRUE, error->message);
   g_error_free(error);
 }

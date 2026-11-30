@@ -671,7 +671,16 @@ static void on_job_done(GObject *object, GAsyncResult *result, gpointer data)
   gboolean ok = g_subprocess_communicate_finish(proc, result, &bytes, NULL, NULL);
   gboolean stopped = job->stopped;
 
-  ok = ok && g_subprocess_get_if_exited(proc) && g_subprocess_get_exit_status(proc) == 0;
+  int status = g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
+  ok = ok && status == 0;
+  if (!job->listing)
+    g_message("%s test run %s (exit %d)", test_kind_name(job->kind),
+              stopped ? "stopped"
+              : ok    ? "passed"
+                      : "failed",
+              status);
+  else
+    g_debug("%s test list ended (exit %d)", test_kind_name(job->kind), status);
   if (testing.job == job)
     testing.job = NULL;
   if (testing.panel && job->generation == testing.generation) {

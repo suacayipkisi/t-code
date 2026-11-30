@@ -70,6 +70,8 @@ static void change_free(Change *c)
 /* The line under the buttons: the last result ("Committed") or error (in red); NULL hides it. */
 void scm_set_note(const char *text, gboolean error)
 {
+  if (error && text && *text)
+    g_warning("%s", text);
   gtk_label_set_text(scm.note, text ? text : "");
   gtk_widget_set_visible(GTK_WIDGET(scm.note), text && *text);
   if (error)

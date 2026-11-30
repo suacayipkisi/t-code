@@ -373,6 +373,7 @@ void build_window(App *t, GtkApplication *app)
   session_apply_window(t);
   apply_interface(t); /* after the docks are where the session left them */
   session_load_project(t);
+  g_message("Opened project %s", t->project.root);
   if (strcmp(t->project.root, g_get_home_dir()) != 0) /* home means no folder (see reopen_last_project) */
     session_add_recent(t);
   rebuild_recent_menu(t);

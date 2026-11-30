@@ -672,14 +672,18 @@ static void test_save_binary_refused(void)
   Tab *tab;
 
   g_assert_true(g_file_set_contents(path, bytes, sizeof bytes - 1, NULL));
+  g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*program.bin is open read-only*");
   open_file(&app, path);
   tab = find_tab(&app, TAB_EDITOR, path);
   run_until(loaded, tab);
+  g_test_assert_expected_messages();
   g_assert_true(tab->view->lossy);
   g_assert_false(gtk_text_view_get_editable(GTK_TEXT_VIEW(tab->source)));
   gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(tab->buffer), "x", -1); /* as a plugin's edit could */
+  g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*Could not save program.bin*");
   save_editor(tab);
   run_for(100);
+  g_test_assert_expected_messages();
   g_assert_true(g_file_get_contents(path, &text, &length, NULL));
   g_assert_cmpmem(text, length, bytes, sizeof bytes - 1);
   g_free(text);

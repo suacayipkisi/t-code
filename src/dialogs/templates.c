@@ -45,6 +45,7 @@ static void on_save(SaveWindow *w)
     g_free(title);
     gtk_window_close(GTK_WINDOW(w->window));
   } else {
+    g_warning("cannot save template: %s", error->message);
     gtk_label_set_text(GTK_LABEL(w->error), error->message);
     gtk_widget_set_visible(w->error, TRUE);
     gtk_widget_grab_focus(w->name);

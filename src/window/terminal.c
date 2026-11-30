@@ -729,7 +729,7 @@ static void add_location_links(App *t, VteTerminal *term)
   GtkGesture *click = gtk_gesture_click_new();
 
   if (!regex) {
-    g_warning("t-code: %s", error->message);
+    g_warning("%s", error->message);
     g_error_free(error);
     return;
   }

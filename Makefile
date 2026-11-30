@@ -43,9 +43,12 @@ $(OBJ_DIR)/defines: FORCE | build
 	@echo '$(APP_VERSION) $(subst ',,$(APP_DEFS))' | cmp -s - $@ || echo '$(APP_VERSION) $(subst ',,$(APP_DEFS))' > $@
 FORCE:
 
+# Log domain per source module: t-code for main/application, t-code-plugin for plugins, t-code-<dir> for the rest.
+log_domain = $(if $(filter src/application/% src/main.c,$(1)),t-code,$(if $(filter src/plugins/%,$(1)),t-code-plugin,t-code-$(word 2,$(subst /, ,$(1)))))
+
 $(OBJ_DIR)/%.o: src/%.c build/license.h $(OBJ_DIR)/defines Makefile | build
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(APP_VERSION)"' $(APP_DEFS) -MMD -MP -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(APP_VERSION)"' -DG_LOG_DOMAIN='"$(call log_domain,$<)"' $(APP_DEFS) -MMD -MP -c -o $@ $<
 
 $(APP_BIN): $(APP_OBJ) Makefile | build
 	$(CC) $(CFLAGS) -o $@ $(APP_OBJ) $(LDFLAGS) $(shell pkg-config --libs $(PKGS))
@@ -84,8 +87,9 @@ build/license.h: LICENSE | build
 build/compile_commands.json: Makefile $(APP_SRC) $(TEST_SRC) $(TOOL_SRC) | build
 	@( printf '['; sep=; \
 	   for f in $(APP_SRC); do \
-	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "cc %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -c %s"}' \
-	       "$$sep" "$(CURDIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$f"; sep=,; done; \
+	     d=$$(case $$f in src/application/*|src/main.c) echo t-code;; src/plugins/*) echo t-code-plugin;; *) printf 't-code-%s' "$${f#src/}" | cut -d/ -f1;; esac); \
+	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "cc %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -DG_LOG_DOMAIN=\\\\\\"%s\\\\\\" -c %s"}' \
+	       "$$sep" "$(CURDIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$d" "$$f"; sep=,; done; \
 	   for f in $(TEST_SRC); do \
 	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "cc %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -c %s"}' \
 	       "$$sep" "$(CURDIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$f"; sep=,; done; \

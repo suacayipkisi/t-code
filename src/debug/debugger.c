@@ -1576,14 +1576,14 @@ static void open_pty(App *t)
   const char *name = pty ? ptsname(vte_pty_get_fd(pty)) : NULL;
 
   if (!name) {
-    g_warning("t-code: no terminal for the debugger: %s", error ? error->message : "no pty name");
+    g_warning("no terminal for the debugger: %s", error ? error->message : "no pty name");
     g_clear_error(&error);
     g_clear_object(&pty);
     return;
   }
   ui.tty = g_strdup(name);
   if (open(ui.tty, O_RDWR | O_NOCTTY | O_CLOEXEC) < 0) /* held till t-code ends */
-    g_warning("t-code: cannot open %s", ui.tty);
+    g_warning("cannot open %s", ui.tty);
   vte_terminal_set_pty(t->debug.term, pty);
   g_object_unref(pty);
 }

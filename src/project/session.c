@@ -80,9 +80,13 @@ static GKeyFile *load(void)
 static void store_to(GKeyFile *kf, const char *path)
 {
   char *dir = g_path_get_dirname(path);
+  GError *error = NULL;
 
   g_mkdir_with_parents(dir, 0700);
-  g_key_file_save_to_file(kf, path, NULL);
+  if (!g_key_file_save_to_file(kf, path, &error)) {
+    g_warning("cannot save %s: %s", path, error->message);
+    g_clear_error(&error);
+  }
   g_free(dir);
 }
 
@@ -378,8 +382,13 @@ void session_save_settings(App *t)
   if (problem) { /* written over with t-code's settings only: what was typed by hand goes aside, not away */
     char *bad = g_strconcat(path, ".bad", NULL), *text = NULL;
     gsize length = 0;
-    if (g_file_get_contents(path, &text, &length, NULL))
-      g_file_set_contents(bad, text, (gssize)length, NULL);
+    if (g_file_get_contents(path, &text, &length, NULL)) {
+      GError *save_error = NULL;
+      if (!g_file_set_contents(bad, text, (gssize)length, &save_error)) {
+        g_warning("cannot save %s: %s", bad, save_error->message);
+        g_clear_error(&save_error);
+      }
+    }
     g_warning("%s does not parse (%s): kept as %s", path, problem->message, bad);
     g_free(text);
     g_free(bad);
@@ -659,8 +668,10 @@ gboolean session_restore_tabs(App *t)
   }
   g_strfreev(window);
   t->editors.active = window_first_group(t, 0);
-  if (opened)
+  if (opened) {
     focus_current_tab(t);
+    g_message("Restored %d %s for %s", opened, opened == 1 ? "tab" : "tabs", t->project.root);
+  }
   g_free(group);
   g_key_file_free(kf);
   return opened > 0;

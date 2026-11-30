@@ -244,13 +244,20 @@ static void on_fetched(GObject *source, GAsyncResult *result, gpointer data)
   JsonParser *parser;
   GError *error = NULL;
 
-  if (g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, NULL, NULL) && out && *g_strstrip(out)) {
+  if (g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, NULL, &error) && out &&
+      *g_strstrip(out)) {
     parser = json_parser_new();
     if (json_parser_load_from_data(parser, out, -1, &error))
       read_release(parser, check);
+    else if (error)
+      g_debug("update check JSON failed: %s", error->message);
     g_clear_error(&error);
     g_object_unref(parser);
+  } else if (error) {
+    g_debug("update check failed: %s", error->message);
+    g_clear_error(&error);
   } /* nothing readable: offline, or GitHub is unhappy — the window quietly stays away */
+  g_debug("update check result: %s", check->latest ? check->latest : "none");
   g_free(out);
   show_result(check);
 }
@@ -270,6 +277,7 @@ static void fetch_latest(Check *check)
   g_free(found);
   process = g_subprocess_newv(command, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, &error);
   if (!process) { /* neither downloader is there: the check quietly stops this time */
+    g_debug("update check could not start %s: %s", command[0], error->message);
     g_clear_error(&error);
     if (!check->silent)
       show_message(check->app, "Could not check for updates: neither curl nor wget is installed.");

@@ -344,6 +344,7 @@ static void on_request(GObject *source, GAsyncResult *result, gpointer data)
     char *space = strchr(request, ' ');
     if (space)
       *space = '\0';
+    g_debug("socket request: %s", request);
     socket_handling = TRUE;
     c->held = !handle(c, request, space ? space + 1 : "");
     socket_handling = FALSE;
@@ -411,6 +412,7 @@ static gboolean on_incoming(GSocketService *service G_GNUC_UNUSED, GSocketConnec
   c->in = in;
   c->conn = g_object_ref(conn);
   c->refs = 1; /* the reader's */
+  g_debug("socket client connected");
   read_request(in, c);
   return TRUE;
 }
@@ -429,7 +431,7 @@ void start_socket(App *t)
   mode_t mask = umask(0077);
   if (!g_socket_listener_add_address(G_SOCKET_LISTENER(t->service), address, G_SOCKET_TYPE_STREAM,
                                      G_SOCKET_PROTOCOL_DEFAULT, NULL, NULL, &error)) {
-    g_warning("t-code: cannot listen on %s: %s", t->paths.socket, error->message);
+    g_warning("cannot listen on %s: %s", t->paths.socket, error->message);
     g_clear_error(&error);
   }
   umask(mask);

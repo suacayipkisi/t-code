@@ -185,8 +185,8 @@ static void on_crash_report(const char *text, gpointer data)
   Lsp *l = c->lsp;
   const char *name = server_name(l->kind);
 
-  g_warning("t-code: %s %s (run %d of %d)%s%s", name, c->was_ready ? "stopped by itself" : "exited before it started",
-            c->run, MAX_CRASHES + 1, *text ? "; its last output:\n" : ", with nothing on stderr", text);
+  g_warning("%s %s (run %d of %d)%s%s", name, c->was_ready ? "stopped by itself" : "exited before it started", c->run,
+            MAX_CRASHES + 1, *text ? "; its last output:\n" : ", with nothing on stderr", text);
   if (c->last && !l->stopping) { /* not started again: the status bar says so until a restart */
     char *line = err_tail_last_line(text);
     g_free(l->failure);
@@ -232,8 +232,7 @@ static void on_initialized(JsonNode *result, gpointer data)
   g_clear_handle_id(&l->init_timeout_id, g_source_remove);
   if (!result && l->ch && l->failure) { /* it said why: starting it again would only say it again */
     char *err = l->err ? err_tail_text(l->err) : g_strdup("");
-    g_warning("t-code: %s did not start: %s%s%s", server_name(l->kind), l->failure, *err ? "; its last output:\n" : "",
-              err);
+    g_warning("%s did not start: %s%s%s", server_name(l->kind), l->failure, *err ? "; its last output:\n" : "", err);
     g_free(err);
     lsp_server_stop(l);
     return;
@@ -395,6 +394,19 @@ static void dispatch(Lsp *l, JsonNode *message)
     }
   } else if (g_strcmp0(method, "$/progress") == 0) {
     progress(l, message);
+  } else if (g_strcmp0(method, "window/showMessage") == 0) {
+    gint64 type = json_int_at(message, "params.type", 3);
+    const char *text = json_string_at(message, "params.message");
+    if (text && *text) {
+      if (type <= 2)
+        g_warning("%s: %s", server_name(l->kind), text);
+      else
+        g_message("%s: %s", server_name(l->kind), text);
+    }
+  } else if (g_strcmp0(method, "window/logMessage") == 0) {
+    const char *text = json_string_at(message, "params.message");
+    if (text && *text)
+      g_debug("%s: %s", server_name(l->kind), text);
   } else if (g_strcmp0(method, "textDocument/inactiveRegions") == 0) { /* clangd's: #if branches left out */
     Tab *tab = tab_of_uri(l, json_string_at(message, "params.textDocument.uri"));
     if (tab)
@@ -402,10 +414,15 @@ static void dispatch(Lsp *l, JsonNode *message)
   } else if (!method && id && JSON_NODE_HOLDS_VALUE(id)) {
     gint64 number = json_node_get_int(id);
     Pending *p = g_hash_table_lookup(l->pending, &number);
-    if (p && !l->ready && json_at(message, "error")) { /* initialize failed: on_initialized stops it */
+    if (p && json_at(message, "error")) {
       const char *why = json_string_at(message, "error.message");
-      g_free(l->failure);
-      l->failure = g_strdup(why && *why ? why : "initialize failed");
+      gint64 code = json_int_at(message, "error.code", 0);
+      g_debug("%s %s error (%" G_GINT64_FORMAT "): %s", server_name(l->kind), p->method ? p->method : "?", code,
+              why && *why ? why : "unknown");
+      if (!l->ready) { /* initialize failed: on_initialized stops it */
+        g_free(l->failure);
+        l->failure = g_strdup(why && *why ? why : "initialize failed");
+      }
     }
     if (p)
       lsp_finish(p, p->cancelled ? NULL : json_at(message, "result"));
@@ -586,8 +603,7 @@ static gboolean on_init_timeout(gpointer data)
   g_free(l->failure);
   l->failure = g_strdup_printf("no answer to initialize in %u s", init_timeout_ms / 1000);
   l->failed_running = FALSE;
-  g_warning("t-code: %s did not start: %s%s%s", server_name(l->kind), l->failure, *err ? "; its last output:\n" : "",
-            err);
+  g_warning("%s did not start: %s%s%s", server_name(l->kind), l->failure, *err ? "; its last output:\n" : "", err);
   g_free(err);
   lsp_server_stop(l); /* the status bar shows the failure */
   return G_SOURCE_REMOVE;
@@ -667,7 +683,7 @@ static gboolean trim_check(gpointer data)
   growth_kb = (guint64)l->app->settings.server_restart_mb * 1024;
   if (!l->closed || !growth_kb || rss < l->rss_base + MAX(growth_kb, l->rss_base / 4))
     return G_SOURCE_CONTINUE;
-  g_message("t-code: restarting %s to give back memory: %" G_GUINT64_FORMAT " MB resident, %" G_GUINT64_FORMAT
+  g_message("restarting %s to give back memory: %" G_GUINT64_FORMAT " MB resident, %" G_GUINT64_FORMAT
             " MB after its start",
             server_name(l->kind), rss / 1024, l->rss_base / 1024);
   l->trim_id = 0; /* this source ends here */
@@ -687,7 +703,7 @@ void lsp_server_start(Lsp *l)
 
   if (refused) { /* nothing but the project's own TypeScript */
     g_set_str(&l->failure, "no TypeScript of its own (npm install -g typescript), and the folder is not trusted");
-    g_warning("t-code: %s did not start: %s", server_name(l->kind), l->failure);
+    g_warning("%s did not start: %s", server_name(l->kind), l->failure);
     return;
   }
   argv = server_argv(l->app, l->kind);
@@ -699,10 +715,10 @@ void lsp_server_start(Lsp *l)
   l->process = g_subprocess_launcher_spawnv(launcher, (const char *const *)argv, &error);
   g_object_unref(launcher);
   if (l->process)
-    g_message("t-code: started %s (%s) in %s", server_name(l->kind), argv[0], l->workspace);
+    g_message("started %s (%s) in %s", server_name(l->kind), argv[0], l->workspace);
   g_strfreev(argv);
   if (!l->process) {
-    g_warning("t-code: cannot start %s: %s", server_name(l->kind), error->message);
+    g_warning("cannot start %s: %s", server_name(l->kind), error->message);
     l->missing = TRUE;
     g_clear_error(&error);
     g_free(tsserver);

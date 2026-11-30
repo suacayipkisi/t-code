@@ -844,9 +844,9 @@ static void test_gone_logged(void)
   GError *error = NULL;
   Run r = new_run();
 
-  g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "t-code: started the debugger sh");
+  g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "started the debugger sh");
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING,
-                        "t-code: the debugger sh stopped by itself; its last output:\ngdb: unrecognized option -i=dap");
+                        "the debugger sh stopped by itself; its last output:\ngdb: unrecognized option -i=dap");
   Dap *d = dap_start(argv, "/", NULL, NULL, "gdb", on_event, NULL, &r, &error);
   g_assert_no_error(error);
   wait_for(&r);

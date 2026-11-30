@@ -161,15 +161,15 @@ static void on_output(GObject *source, GAsyncResult *result, gpointer data)
   if (env) {
     GString *what = g_string_new(NULL);
     changed = apply(env, what);
-    g_message("t-code: login shell %s: %s", load->shell, changed ? what->str : "nothing new");
+    g_message("login shell %s: %s", load->shell, changed ? what->str : "nothing new");
     g_string_free(what, TRUE);
     g_hash_table_unref(env);
   } else if (load->timed_out) {
-    g_warning("t-code: the login shell %s gave no environment in %u s (its start-up files wait for something): "
+    g_warning("the login shell %s gave no environment in %u s (its start-up files wait for something): "
               "programs on the PATH they set may not be found",
               load->shell, load->timeout_ms / 1000);
   } else {
-    g_warning("t-code: the login shell %s printed no environment (it ended first): programs on the PATH its "
+    g_warning("the login shell %s printed no environment (it ended first): programs on the PATH its "
               "start-up files set may not be found",
               load->shell);
   }
@@ -211,7 +211,7 @@ void shell_env_load(const char *shell, guint timeout_ms, ShellEnvDone done, gpoi
   g_object_unref(launcher);
   g_free(script);
   if (!load->process) {
-    g_warning("t-code: cannot run the login shell %s for its PATH: %s", shell ? shell : "(none)",
+    g_warning("cannot run the login shell %s for its PATH: %s", shell ? shell : "(none)",
               error ? error->message : "no shell");
     g_clear_error(&error);
     g_idle_add(report_failure, load);

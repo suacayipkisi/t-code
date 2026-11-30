@@ -118,6 +118,10 @@ static void on_message(gpointer owner, const char *text)
                         : g_strdup(short_error);
       g_hash_table_steal(d->pending, &seq);
       g_free(p);
+      if (!ok) {
+        const char *cmd = json_string_at(message, "command");
+        g_debug("%s %s failed: %s", d->name ? d->name : "debugger", cmd ? cmd : "?", error ? error : "failed");
+      }
       if (ok && g_strcmp0(json_string_at(message, "command"), "initialize") == 0 && json_at(message, "body"))
         d->capabilities = json_node_copy(json_at(message, "body"));
       if (done.reply) /* it may free d: done.data is ours alone now */
@@ -138,8 +142,8 @@ static void on_gone_report(const char *text, gpointer data)
 {
   char *name = data;
 
-  g_warning("t-code: the debugger %s stopped by itself%s%s", name,
-            *text ? "; its last output:\n" : ", with nothing on stderr", text);
+  g_warning("the debugger %s stopped by itself%s%s", name, *text ? "; its last output:\n" : ", with nothing on stderr",
+            text);
   g_free(name);
 }
 
@@ -362,7 +366,7 @@ Dap *dap_start(const char *const *argv, const char *cwd, char **env, const char 
   if (d->process) {
     d->name = g_strdup(g_ptr_array_index(args, 0));
     d->err = err_tail_new(g_subprocess_get_stderr_pipe(d->process));
-    g_message("t-code: started the debugger %s", d->name);
+    g_message("started the debugger %s", d->name);
   }
   g_ptr_array_free(args, TRUE);
   if (!d->process) {

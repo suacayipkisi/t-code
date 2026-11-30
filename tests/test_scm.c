@@ -239,8 +239,10 @@ static void test_discard_after_switch(void)
        g_strcmp0(app.project.scm_top, other) != 0 && g_get_monotonic_time() < until;)
     g_main_context_iteration(NULL, FALSE);
   g_assert_cmpstr(app.project.scm_top, ==, other);
+  g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "Another repository is open now: nothing was discarded");
   press_dialog_button("Discard");
   run_for(500);
+  g_test_assert_expected_messages();
   g_assert_true(g_file_get_contents(theirs, &text, NULL, NULL));
   g_assert_cmpstr(text, ==, "theirs\n");
   g_free(text);

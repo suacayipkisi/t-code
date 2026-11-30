@@ -29,7 +29,7 @@ static void test_log_runs(void)
   g_assert_cmpint(count_of(text, "=== 20"), ==, LOG_RUNS);
   g_assert_true(g_str_has_prefix(text, "=== 2026-01-01 00:00:11 t-code old, pid 11\n"));
   g_assert_nonnull(strstr(text, " t-code " TCODE_VERSION ", pid "));
-  g_assert_nonnull(strstr(text, "Message: written 42\n"));
+  g_assert_nonnull(strstr(text, "MESSAGE: written 42\n"));
   g_assert_null(strstr(text, "not written"));
   g_assert_cmpint(count_of(text, "=== quit"), ==, LOG_RUNS);
   g_free(text);
@@ -139,6 +139,73 @@ static void test_log_hook(void)
   g_free(hook_seen);
 }
 
+/* Domains are printed before the level, and G_MESSAGES_DEBUG filters debug/info per domain. */
+static void test_log_domains_filter(void)
+{
+  char *p = write_at(dir, "domains.log", "", 0, 0), *text = NULL;
+  char *saved = g_strdup(file_path);
+
+  g_log_writer_default_set_debug_domains(NULL);
+  log_start(p);
+  send(G_LOG_LEVEL_MESSAGE, "t-code-lsp", "started clangd");
+  send(G_LOG_LEVEL_DEBUG, "t-code-lsp", "hidden debug");
+  send(G_LOG_LEVEL_INFO, "t-code-git", "hidden info");
+  const char *domains[] = { "t-code-lsp", NULL };
+  g_log_writer_default_set_debug_domains(domains);
+  send(G_LOG_LEVEL_DEBUG, "t-code-lsp", "shown debug");
+  send(G_LOG_LEVEL_DEBUG, "t-code-git", "filtered git");
+  g_log_writer_default_set_debug_domains(NULL);
+  log_stop();
+
+  g_assert_true(g_file_get_contents(p, &text, NULL, NULL));
+  g_assert_nonnull(strstr(text, "t-code-lsp-MESSAGE: started clangd\n"));
+  g_assert_null(strstr(text, "hidden debug"));
+  g_assert_null(strstr(text, "hidden info"));
+  g_assert_nonnull(strstr(text, "t-code-lsp-DEBUG: shown debug\n"));
+  g_assert_null(strstr(text, "filtered git"));
+  g_free(text);
+  g_free(p);
+  g_free(file_path);
+  file_path = saved;
+}
+
+/* A previous run without a quit mark is noted when its pid is gone, not while it is still running. */
+static void test_log_unclean_end(void)
+{
+  char *saved = g_strdup(file_path), *text = NULL;
+  char *dead = write_at(dir, "dead.log", "=== 2026-01-01 00:00:00 t-code old, pid 99999999\nsomething\n", -1, 0);
+  char *live_body = g_strdup_printf("=== 2026-01-01 00:00:00 t-code old, pid %d\nsomething\n", (int)getpid());
+  char *live = write_at(dir, "live.log", live_body, -1, 0);
+
+  log_start(dead);
+  log_stop();
+  g_assert_true(g_file_get_contents(dead, &text, NULL, NULL));
+  g_assert_nonnull(strstr(text, "=== previous run (pid 99999999) did not quit cleanly (try: coredumpctl list "));
+  g_assert_cmpint(count_of(text, "=== 20"), ==, 2);
+  g_free(text);
+
+  /* A second start does not treat the "=== previous" line as a run start. */
+  log_start(dead);
+  log_stop();
+  g_assert_true(g_file_get_contents(dead, &text, NULL, NULL));
+  g_assert_cmpint(count_of(text, "=== 20"), ==, 3);
+  g_assert_cmpint(count_of(text, "=== previous "), ==, 1);
+  g_free(text);
+
+  /* A running pid (another window) is not reported as crashed. */
+  log_start(live);
+  log_stop();
+  g_assert_true(g_file_get_contents(live, &text, NULL, NULL));
+  g_assert_null(strstr(text, "=== previous "));
+  g_free(text);
+
+  g_free(live_body);
+  g_free(live);
+  g_free(dead);
+  g_free(file_path);
+  file_path = saved;
+}
+
 int main(int argc, char **argv)
 {
   GString *old = g_string_new(NULL);
@@ -160,6 +227,8 @@ int main(int argc, char **argv)
   g_test_add_func("/log/flood", test_log_flood);
   g_test_add_func("/log/two-windows", test_log_two_windows);
   g_test_add_func("/log/hook", test_log_hook);
+  g_test_add_func("/log/domains-filter", test_log_domains_filter);
+  g_test_add_func("/log/unclean-end", test_log_unclean_end);
   status = g_test_run();
   char *rm[] = { "rm", "-rf", dir, NULL };
   g_spawn_sync(NULL, rm, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);

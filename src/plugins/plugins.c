@@ -618,7 +618,7 @@ static void store_disabled(char **ids)
   json_object_set_array_member(obj, "disabled", list);
   text = json_to_string(root, TRUE);
   if (!g_file_set_contents(path, text, -1, &error)) {
-    g_warning("t-code: cannot save %s: %s", path, error->message);
+    g_warning("cannot save %s: %s", path, error->message);
     g_clear_error(&error);
   }
   g_free(text);
@@ -927,12 +927,12 @@ static void run_unref(PluginRun *run)
   g_free(run);
 }
 
-/* Kept for the Plugins window, and on t-code's stderr like before. */
+/* Kept for the Plugins window, and written to the log (domain t-code-plugin). */
 static void keep_line(PluginRun *run, const char *line)
 {
   Plugin *p = run->app ? plugin_find(run->app, run->plugin_id) : NULL;
 
-  g_printerr("%s: %s\n", run->plugin_id, line);
+  g_message("%s: %s", run->plugin_id, line);
   if (!p)
     return;
   g_queue_push_tail(&p->output, g_strdup(line));

@@ -85,6 +85,7 @@ void lsp_finish(Pending *p, JsonNode *result)
   if (p->reply)
     p->reply(result, p->data);
   g_clear_object(&p->cancel);
+  g_free(p->method);
   g_free(p);
 }
 
@@ -155,6 +156,7 @@ void lsp_send(Lsp *l, Tab *tab, const char *method, const char *params, GCancell
   l->active = g_get_monotonic_time();
   p->lsp = l;
   p->id = l->next_id++;
+  p->method = g_strdup(method);
   p->tab = tab;
   p->reply = reply;
   p->data = data;

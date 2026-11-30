@@ -37,6 +37,7 @@ static void show_error(Tab *tab, const char *message, const char *detail)
 {
   GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", message);
 
+  g_warning("%s%s%s", message, detail ? ": " : "", detail ? detail : "");
   gtk_alert_dialog_set_detail(dialog, detail);
   gtk_alert_dialog_show(dialog, tab_window(tab));
   g_object_unref(dialog);

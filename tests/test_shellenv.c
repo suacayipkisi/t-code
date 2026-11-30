@@ -106,8 +106,7 @@ static void test_load(void)
   g_assert_cmpstr(g_getenv("PATH"), ==, expected); /* what was found before still is */
   g_assert_cmpstr(g_getenv("GOPATH"), ==, "/t-code-test/go");
   g_assert_cmpstr(g_getenv("JAVA_HOME"), ==, "/t-code-test/jdk");
-  char *expected_log =
-      g_strdup_printf("t-code: login shell %s: PATH + /t-code-test/node/bin; GOPATH=/t-code-test/go", shell);
+  char *expected_log = g_strdup_printf("login shell %s: PATH + /t-code-test/node/bin; GOPATH=/t-code-test/go", shell);
   g_assert_cmpstr(logged, ==, expected_log); /* what the log file gets */
   g_free(expected_log);
 

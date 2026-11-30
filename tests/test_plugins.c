@@ -436,6 +436,16 @@ static void test_start_project(void)
   g_free(scan_path);
 }
 
+static gboolean allow_broken_exit(const char *domain G_GNUC_UNUSED, GLogLevelFlags level, const char *message,
+                                  gpointer data)
+{
+  if ((level & G_LOG_LEVEL_WARNING) && g_strcmp0(message, "Plugin 'Broken' exited with status 3") == 0) {
+    *(gboolean *)data = TRUE;
+    return FALSE;
+  }
+  return TRUE;
+}
+
 /* One that does not go on SIGTERM is killed STOP_MS later; one that exits with an error failed. */
 static void test_start_stubborn(void)
 {
@@ -451,11 +461,13 @@ static void test_start_stubborn(void)
   app.project.root = g_strdup(tmp_dir);
 
   Plugin *deaf = plugin_find(&app, "deaf"), *broken = plugin_find(&app, "broken");
+  gboolean saw_warning = FALSE;
   g_assert_true(deaf->starts); /* a plugin from before versions: "start" is not checked */
-  g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "Plugin 'Broken' exited with status 3");
+  g_test_log_set_fatal_handler(allow_broken_exit, &saw_warning);
   plugins_start_project(&app);
   g_assert_true(spin_until(not_running, broken, 3000));
-  g_test_assert_expected_messages();
+  g_test_log_set_fatal_handler(NULL, NULL);
+  g_assert_true(saw_warning);
   g_assert_cmpint(broken->state, ==, PLUGIN_FAILED);
   g_assert_true(printed(broken, "nope"));
 

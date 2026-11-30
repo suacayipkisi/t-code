@@ -684,7 +684,11 @@ static void pal_write_scheme(App *t, const char *path)
     g_free(key);
   }
   g_mkdir_with_parents(dir, 0700);
-  g_file_set_contents(path, out->str, -1, NULL);
+  GError *error = NULL;
+  if (!g_file_set_contents(path, out->str, -1, &error)) {
+    g_warning("cannot save style scheme %s: %s", path, error->message);
+    g_clear_error(&error);
+  }
   g_string_free(out, TRUE);
   g_free(text);
   g_free(template);
