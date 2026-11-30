@@ -425,10 +425,40 @@ typedef struct {
   JsonParser *parser; /* a big one's, NULL when it was not JSON */
 } Incoming;
 
+/* Freeing a big message's JsonParser (tens of thousands of hash tables) takes ~100 ms: do it off
+ * the main thread, matching parse_in_thread(). */
+typedef struct {
+  JsonParser *parser;
+  char *body;
+} FreeIncoming;
+
+static void free_in_thread(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data,
+                           GCancellable *cancel G_GNUC_UNUSED)
+{
+  FreeIncoming *f = data;
+
+  g_clear_object(&f->parser);
+  g_free(f->body);
+  g_free(f);
+  g_task_return_boolean(task, TRUE);
+}
+
 static void incoming_free(Incoming *in)
 {
-  g_clear_object(&in->parser);
-  g_free(in->body);
+  if (in->big && in->parser) {
+    FreeIncoming *f = g_new0(FreeIncoming, 1);
+    GTask *task = g_task_new(NULL, NULL, NULL, NULL);
+    f->parser = in->parser;
+    f->body = in->body;
+    in->parser = NULL;
+    in->body = NULL;
+    g_task_set_task_data(task, f, NULL);
+    g_task_run_in_thread(task, free_in_thread);
+    g_object_unref(task);
+  } else {
+    g_clear_object(&in->parser);
+    g_free(in->body);
+  }
   g_free(in);
 }
 

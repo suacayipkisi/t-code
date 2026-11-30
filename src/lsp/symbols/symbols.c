@@ -10,8 +10,9 @@
 #include "lsp/symbols/hierarchy.h"
 #include "lsp/symbols/outline.h"
 
-#define SYMBOLS_MS 500 /* after the last change */
-#define CURSOR_MS 120  /* the cursor rests this long before the breadcrumbs follow it */
+#define SYMBOLS_MS 500        /* after the last change */
+#define CURSOR_MS 120         /* the cursor rests this long before the breadcrumbs follow it */
+#define SYMBOLS_IN_THREAD 500 /* answers this big are built (and old trees freed) off the main thread */
 
 struct Symbols {
   Tab *tab;
@@ -165,6 +166,133 @@ static GPtrArray *symbols_from_information(Where *w, JsonArray *array)
   return roots;
 }
 
+/* Pure GLib variants of symbols_from_document / symbols_from_information for worker threads: no
+ * GtkTextBuffer access, taking LSP line and character directly (ASCII lines match 1:1). */
+static void symbols_range_raw(Sym *sym, JsonNode *range)
+{
+  JsonNode *start = json_at(range, "start"), *end = json_at(range, "end");
+
+  sym->line = (int)json_int_at(start, "line", 0);
+  sym->column = (int)json_int_at(start, "character", 0);
+  sym->end_line = (int)json_int_at(end, "line", 0);
+  sym->end_column = (int)json_int_at(end, "character", 0);
+}
+
+static Sym *symbols_from_document_raw(JsonNode *node)
+{
+  Sym *sym = sym_new();
+  JsonNode *children = json_at(node, "children"), *selection = json_at(node, "selectionRange.start");
+
+  sym->name = g_strdup(json_string_at(node, "name") ?: "");
+  sym->detail = g_strdup(json_string_at(node, "detail"));
+  sym->kind = (int)json_int_at(node, "kind", 0);
+  symbols_range_raw(sym, json_at(node, "range"));
+  if (selection) {
+    sym->name_line = (int)json_int_at(selection, "line", 0);
+    sym->name_column = (int)json_int_at(selection, "character", 0);
+  } else {
+    sym->name_line = sym->line;
+    sym->name_column = sym->column;
+  }
+  for (guint i = 0;
+       children && JSON_NODE_HOLDS_ARRAY(children) && i < json_array_get_length(json_node_get_array(children)); i++)
+    g_ptr_array_add(sym->children, symbols_from_document_raw(json_array_get_element(json_node_get_array(children), i)));
+  return sym;
+}
+
+static GPtrArray *symbols_from_information_raw(JsonArray *array)
+{
+  GPtrArray *all = g_ptr_array_new(), *roots = g_ptr_array_new_with_free_func((GDestroyNotify)sym_free);
+  GPtrArray *open = g_ptr_array_new();
+
+  for (guint i = 0; i < json_array_get_length(array); i++) {
+    JsonNode *node = json_array_get_element(array, i);
+    Sym *sym = sym_new();
+    sym->name = g_strdup(json_string_at(node, "name") ?: "");
+    sym->detail = g_strdup(json_string_at(node, "containerName"));
+    sym->kind = (int)json_int_at(node, "kind", 0);
+    symbols_range_raw(sym, json_at(node, "location.range"));
+    sym->name_line = sym->line;
+    sym->name_column = sym->column;
+    g_ptr_array_add(all, sym);
+  }
+  g_ptr_array_sort(all, symbols_by_place);
+  for (guint i = 0; i < all->len; i++) {
+    Sym *sym = all->pdata[i];
+    while (open->len > 0 && !symbols_holds(open->pdata[open->len - 1], sym))
+      g_ptr_array_remove_index(open, open->len - 1);
+    g_ptr_array_add(open->len > 0 ? ((Sym *)open->pdata[open->len - 1])->children : roots, sym);
+    g_ptr_array_add(open, sym);
+  }
+  g_ptr_array_unref(open);
+  g_ptr_array_unref(all);
+  return roots;
+}
+
+static void roots_free_thread(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data,
+                              GCancellable *cancel G_GNUC_UNUSED)
+{
+  g_ptr_array_unref(data);
+  g_task_return_boolean(task, TRUE);
+}
+
+static void roots_free(GPtrArray *roots)
+{
+  if (!roots)
+    return;
+  if (roots->len >= SYMBOLS_IN_THREAD) {
+    GTask *task = g_task_new(NULL, NULL, NULL, NULL);
+    g_task_set_task_data(task, roots, NULL);
+    g_task_run_in_thread(task, roots_free_thread);
+    g_object_unref(task);
+  } else {
+    g_ptr_array_unref(roots);
+  }
+}
+
+typedef struct {
+  SymbolsAsking *asking;
+  JsonNode *result; /* ref'd; unref'd in the worker thread */
+  GPtrArray *roots; /* built in the worker thread */
+} SymbolsJob;
+
+static void symbols_build_thread(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data,
+                                 GCancellable *cancel G_GNUC_UNUSED)
+{
+  SymbolsJob *job = data;
+  JsonArray *array = json_node_get_array(job->result);
+
+  if (json_array_get_length(array) > 0 && json_at(json_array_get_element(array, 0), "location")) {
+    job->roots = symbols_from_information_raw(array);
+  } else {
+    job->roots = g_ptr_array_new_with_free_func((GDestroyNotify)sym_free);
+    for (guint i = 0; i < json_array_get_length(array); i++)
+      g_ptr_array_add(job->roots, symbols_from_document_raw(json_array_get_element(array, i)));
+  }
+  g_clear_pointer(&job->result, json_node_unref);
+  g_task_return_boolean(task, TRUE);
+}
+
+static void symbols_on_built(GObject *source G_GNUC_UNUSED, GAsyncResult *res, gpointer data G_GNUC_UNUSED)
+{
+  SymbolsJob *job = g_task_get_task_data(G_TASK(res));
+  SymbolsAsking *a = job->asking;
+
+  if (!g_cancellable_is_cancelled(a->cancel) && a->changes == a->symbols->tab->view->changes) {
+    Symbols *s = a->symbols;
+    g_clear_object(&s->asking);
+    roots_free(s->roots);
+    s->roots = job->roots;
+    job->roots = NULL;
+    breadcrumbs_update(s->tab);
+    outline_symbols_changed(s->tab);
+  }
+  roots_free(job->roots);
+  g_object_unref(a->cancel);
+  g_free(a);
+  g_free(job);
+}
+
 static void symbols_on_answer(JsonNode *result, gpointer data)
 {
   SymbolsAsking *a = data;
@@ -176,9 +304,18 @@ static void symbols_on_answer(JsonNode *result, gpointer data)
     g_free(a);
     return;
   }
+  if (json_array_get_length(array) >= SYMBOLS_IN_THREAD) {
+    SymbolsJob *job = g_new0(SymbolsJob, 1);
+    GTask *task = g_task_new(NULL, NULL, symbols_on_built, NULL);
+    job->asking = a;
+    job->result = json_node_ref(result);
+    g_task_set_task_data(task, job, NULL);
+    g_task_run_in_thread(task, symbols_build_thread);
+    g_object_unref(task);
+    return;
+  }
   g_clear_object(&s->asking);
-  if (s->roots)
-    g_ptr_array_unref(s->roots);
+  roots_free(s->roots);
   Where w = { s->tab, a->utf16, -1, FALSE, 0 };
   if (json_array_get_length(array) > 0 && json_at(json_array_get_element(array, 0), "location")) {
     s->roots = symbols_from_information(&w, array);
@@ -318,7 +455,6 @@ void symbols_free(Symbols *s)
   g_clear_handle_id(&s->update_id, g_source_remove);
   g_clear_handle_id(&s->cursor_id, g_source_remove);
   g_signal_handlers_disconnect_by_data(s->buffer, s);
-  if (s->roots)
-    g_ptr_array_unref(s->roots);
+  roots_free(s->roots);
   g_free(s);
 }

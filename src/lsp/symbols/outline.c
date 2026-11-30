@@ -46,7 +46,8 @@ static struct {
   GtkLabel *note;    /* "No symbols" and the like, instead of the list */
   GListStore *rows;  /* TcodeOutlineRow, in the list's order */
   GtkSingleSelection *selection;
-  char *path; /* the editor whose symbols are listed */
+  char *path;     /* the editor whose symbols are listed */
+  gboolean dirty; /* symbols or tab changed while the panel was hidden */
 } outline;
 
 static const char *const outline_css =
@@ -105,6 +106,7 @@ void outline_fill(App *t, Tab *tab, GPtrArray *roots)
   /* One change for the whole list. */
   g_list_store_splice(outline.rows, 0, g_list_model_get_n_items(G_LIST_MODEL(outline.rows)), rows->pdata, rows->len);
   g_ptr_array_unref(rows);
+  outline.dirty = FALSE;
   if (tab && roots)
     outline_cursor_moved(tab);
 }
@@ -113,6 +115,11 @@ void outline_show_tab(App *t)
 {
   Tab *tab = current_tab(t);
 
+  outline_app = t;
+  if (outline.list && !gtk_widget_get_mapped(GTK_WIDGET(outline.list))) {
+    outline.dirty = TRUE;
+    return;
+  }
   if (tab && tab->kind != TAB_EDITOR)
     tab = NULL;
   outline_fill(t, tab, tab ? symbols_roots(tab) : NULL);
@@ -120,8 +127,19 @@ void outline_show_tab(App *t)
 
 void outline_symbols_changed(Tab *tab)
 {
-  if (outline.list && tab == current_tab(tab->app))
-    outline_fill(tab->app, tab, symbols_roots(tab));
+  if (!outline.list || tab != current_tab(tab->app))
+    return;
+  if (!gtk_widget_get_mapped(GTK_WIDGET(outline.list))) {
+    outline.dirty = TRUE;
+    return;
+  }
+  outline_fill(tab->app, tab, symbols_roots(tab));
+}
+
+static void on_outline_mapped(GtkWidget *list G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  if (outline.dirty && outline_app)
+    outline_show_tab(outline_app);
 }
 
 void outline_cursor_moved(Tab *tab)
@@ -245,6 +263,7 @@ GtkWidget *outline_panel(App *t)
   g_object_add_weak_pointer(G_OBJECT(outline.list), (gpointer *)&outline.list);
   gtk_list_view_set_single_click_activate(outline.list, TRUE);
   g_signal_connect(outline.list, "activate", G_CALLBACK(on_outline_row), NULL);
+  g_signal_connect(outline.list, "map", G_CALLBACK(on_outline_mapped), NULL);
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), GTK_WIDGET(outline.list));
   gtk_widget_set_vexpand(scroll, TRUE);

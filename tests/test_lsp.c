@@ -1225,6 +1225,57 @@ static void test_symbol_positions(void)
   free_tab(tab);
 }
 
+/* A big documentSymbol answer (>= SYMBOLS_IN_THREAD) is built off the main thread without blocking
+ * and still populates symbols_roots(); freeing the tab cancels an in-flight build safely. */
+static void test_symbols_in_thread(void)
+{
+  Tab *tab = new_tab("/tmp/t-code-test/many.c", "int f0(void) {}\n");
+  GString *json = g_string_new("[");
+
+  for (int i = 0; i < SYMBOLS_IN_THREAD + 100; i++)
+    g_string_append_printf(json,
+                           "%s{\"name\":\"f%d\",\"kind\":12,\"range\":{\"start\":{\"line\":%d,\"character\":0},"
+                           "\"end\":{\"line\":%d,\"character\":10}},\"selectionRange\":{\"start\":{\"line\":%d,"
+                           "\"character\":4},\"end\":{\"line\":%d,\"character\":6}}}",
+                           i ? "," : "", i, i, i, i, i);
+  g_string_append_c(json, ']');
+
+  JsonNode *result = json_from_string(json->str, NULL);
+  Symbols *s = symbols_of(tab);
+  SymbolsAsking *a = g_new0(SymbolsAsking, 1);
+  s->asking = g_cancellable_new();
+  a->symbols = s;
+  a->cancel = g_object_ref(s->asking);
+  a->changes = tab->view->changes;
+  a->utf16 = TRUE;
+
+  symbols_on_answer(result, a);
+  json_node_unref(result); /* worker holds its own ref */
+  for (gint64 until = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+       !symbols_roots(tab) && g_get_monotonic_time() < until;)
+    g_main_context_iteration(NULL, FALSE);
+  GPtrArray *roots = symbols_roots(tab);
+  g_assert_nonnull(roots);
+  g_assert_cmpuint(roots->len, ==, SYMBOLS_IN_THREAD + 100);
+  g_assert_cmpstr(((Sym *)roots->pdata[0])->name, ==, "f0");
+  g_assert_cmpint(((Sym *)roots->pdata[0])->name_column, ==, 4);
+  g_assert_cmpstr(((Sym *)roots->pdata[roots->len - 1])->name, ==, "f599");
+
+  /* Closing the tab while another big build is in flight must not touch freed state. */
+  result = json_from_string(json->str, NULL);
+  a = g_new0(SymbolsAsking, 1);
+  s->asking = g_cancellable_new();
+  a->symbols = s;
+  a->cancel = g_object_ref(s->asking);
+  a->changes = tab->view->changes;
+  a->utf16 = TRUE;
+  symbols_on_answer(result, a);
+  json_node_unref(result);
+  free_tab(tab);
+  run_for(50);
+  g_string_free(json, TRUE);
+}
+
 /* Waits until the hierarchy's text holds part (or 5 seconds pass); returns it. */
 static char *hierarchy_waiting_for(const char *part)
 {
@@ -2625,6 +2676,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/inlay-hints", test_inlay_hints);
   g_test_add_func("/lsp/symbols", test_symbols);
   g_test_add_func("/lsp/symbol-positions", test_symbol_positions);
+  g_test_add_func("/lsp/symbols-in-thread", test_symbols_in_thread);
   g_test_add_func("/lsp/hierarchy", test_hierarchy);
   g_test_add_func("/lsp/lru-pool", test_lru_pool);
   g_test_add_func("/lsp/open-files-setting", test_open_files_setting);
