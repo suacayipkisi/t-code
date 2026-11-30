@@ -29,7 +29,8 @@ static const char *const css =
     ".tcode-workspace { margin: 0 6px; }"
     "paned > separator { min-width: 6px; min-height: 6px; background: none; box-shadow: none; border: none; }"
     ".tcode-card { background: var(--tc-panel); border-radius: " CARD_RADIUS "; }"
-    ".tcode-card paned > separator { min-width: 1px; min-height: 1px; background: var(--tc-border); }"
+    ".tcode-card paned > separator { min-width: 1px; min-height: 1px; background: var(--tc-border);"
+    "  background-clip: content-box; }"
     ".tcode-shell { padding: 6px 8px; }"
 
     /* Title bar: flat rounded buttons, and window controls of our own instead of the theme's
@@ -366,10 +367,11 @@ static char *layout_css(App *t)
                            ".tcode-tab:first-child { border-top-left-radius: %dpx; }",
                            t->settings.compact ? 27 : 34, MAX(t->settings.corner_radius - 1, 0));
   }
-  /* Inside a card (a panel's own splits): always a thin line, in the divider's color when one is set. */
+  /* Inside a card (a panel's own splits): always a thin 1 px line (background-clip keeps GTK's
+   * invisible grab padding out of the painted bar), in the divider's color when one is set. */
   g_string_append_printf(out,
                          ".tcode-card paned > separator { min-width: 1px; min-height: 1px; background: %s;"
-                         "  background-image: none; }",
+                         "  background-image: none; background-clip: content-box; }",
                          own ? own : "var(--tc-border)");
   return g_string_free(out, FALSE);
 }

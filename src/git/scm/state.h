@@ -31,6 +31,8 @@ typedef struct {
   GtkDropDown *init_kind; /* Git, Mercurial, Subversion */
   GtkWidget *init_url;    /* Subversion: the server's URL to check out from (empty: a local repository) */
   GtkWidget *commits_box;
+  GtkPaned *split;             /* resizable divider between Staged/Changes and Commits */
+  int split_pos;               /* saved divider position while Commits is folded */
   gboolean commits_stale;      /* HEAD moved while Commits was folded: listed once it opens */
   GPtrArray *staged, *changes; /* Change */
   char *head;                  /* the commit HEAD is at: commits are listed again when it moves */

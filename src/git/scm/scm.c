@@ -581,6 +581,14 @@ static void set_section_open(GtkWidget *box, gboolean open)
 {
   GtkWidget *head = gtk_widget_get_first_child(box), *list = gtk_widget_get_next_sibling(head);
 
+  if (box == scm.commits_box && scm.split) {
+    if (!open && gtk_widget_get_visible(list)) {
+      scm.split_pos = gtk_paned_get_position(scm.split);
+      gtk_paned_set_position(scm.split, 100000); /* snap the folded header to the bottom */
+    } else if (open && !gtk_widget_get_visible(list) && scm.split_pos > 0) {
+      gtk_paned_set_position(scm.split, scm.split_pos);
+    }
+  }
   gtk_widget_set_visible(list, open);
   gtk_image_set_from_icon_name(GTK_IMAGE(gtk_widget_get_first_child(head)),
                                open ? "tcode-chevron-down-symbolic" : "tcode-chevron-right-symbolic");
@@ -725,27 +733,33 @@ GtkWidget *scm_panel(App *t)
   gtk_box_append(GTK_BOX(top), GTK_WIDGET(scm.note));
   gtk_box_append(GTK_BOX(panel), top);
 
-  /* Staged Changes and Changes: one virtualized GtkListView directly inside its scrolled window. */
+  /* Staged Changes and Changes over Commits, separated by a resizable divider. */
+  GtkWidget *split = gtk_paned_new(GTK_ORIENTATION_VERTICAL);
+  scm.split = GTK_PANED(split);
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), scm_changes_view());
   g_signal_connect(gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(scroll)), "changed",
                    G_CALLBACK(on_panel_width), NULL);
-  gtk_widget_set_vexpand(scroll, TRUE);
-  gtk_box_append(GTK_BOX(panel), scroll);
+  gtk_paned_set_start_child(scm.split, scroll);
+  gtk_paned_set_resize_start_child(scm.split, TRUE);
+  gtk_paned_set_shrink_start_child(scm.split, TRUE);
 
-  /* Commits: collapsible section at the bottom with its own bounded scroll. */
+  /* Commits: collapsible section below the divider with its own scroll. */
   g_signal_connect_swapped(refresh, "clicked", G_CALLBACK(refresh_branch), t);
   scm.commits_box = section(NULL, "COMMITS", &scm.commits_list, commits_buttons, 1);
   g_object_ref(scm.commits_list);
   gtk_box_remove(GTK_BOX(scm.commits_box), GTK_WIDGET(scm.commits_list));
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(commits_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(commits_scroll), TRUE);
-  gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(commits_scroll), 240);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(commits_scroll), GTK_WIDGET(scm.commits_list));
+  gtk_widget_set_vexpand(commits_scroll, TRUE);
   g_object_unref(scm.commits_list);
   gtk_box_append(GTK_BOX(scm.commits_box), commits_scroll);
   commits_attach();
-  gtk_box_append(GTK_BOX(panel), scm.commits_box);
+  gtk_paned_set_end_child(scm.split, scm.commits_box);
+  gtk_paned_set_resize_end_child(scm.split, FALSE);
+  gtk_paned_set_shrink_end_child(scm.split, TRUE);
+  gtk_widget_set_vexpand(split, TRUE);
+  gtk_box_append(GTK_BOX(panel), split);
   return panel;
 }
 
