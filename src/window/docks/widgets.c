@@ -309,28 +309,44 @@ static void on_dock_hide_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *p
   hide_dock(dock);
 }
 
+static void on_dock_vertical_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *param G_GNUC_UNUSED, gpointer data)
+{
+  Dock *dock = data;
+  App *t = dock->t;
+
+  t->settings.left_vertical = !t->settings.left_vertical;
+  docks_apply_orientation(t);
+  session_save_settings(t);
+}
+
 /* Right-click on the tab bar beside the icons (or its buttons): the Panels menu (panels and the
- * window's parts on and off) and this dock's collapse, hide and the layout's reset. */
+ * window's parts on and off) and this dock's orientation (left only), collapse, hide and layout reset. */
 static void on_header_right_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUSED, double x, double y,
-                                  gpointer data G_GNUC_UNUSED)
+                                  gpointer data)
 {
   GtkWidget *header = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+  Dock *dock = data;
   GtkPopover *pop = g_object_get_data(G_OBJECT(header), "tcode-panels-pop");
+  GMenu *menu = panels_menu(), *section = g_menu_new();
 
+  if (dock->side == 0)
+    g_menu_append(section, dock->t->settings.left_vertical ? "Horizontal Tab Bar" : "Vertical Tab Bar",
+                  "dock.vertical");
+  g_menu_append(section, "Collapse / Expand Dock", "dock.collapse");
+  g_menu_append(section, "Hide Dock", "dock.hide");
+  g_menu_append(section, "Reset Panel Layout", "win.reset-panels");
+  g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+  g_object_unref(section);
   if (!pop) {
-    GMenu *menu = panels_menu(), *section = g_menu_new();
-    g_menu_append(section, "Collapse / Expand Dock", "dock.collapse");
-    g_menu_append(section, "Hide Dock", "dock.hide");
-    g_menu_append(section, "Reset Panel Layout", "win.reset-panels");
-    g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
-    g_object_unref(section);
     pop = GTK_POPOVER(gtk_popover_menu_new_from_model(G_MENU_MODEL(menu)));
-    g_object_unref(menu);
     gtk_popover_set_has_arrow(pop, FALSE);
     gtk_widget_set_halign(GTK_WIDGET(pop), GTK_ALIGN_START);
     gtk_widget_set_parent(GTK_WIDGET(pop), header);
     g_object_set_data(G_OBJECT(header), "tcode-panels-pop", pop);
+  } else {
+    gtk_popover_menu_set_menu_model(GTK_POPOVER_MENU(pop), G_MENU_MODEL(menu));
   }
+  g_object_unref(menu);
   gtk_popover_set_pointing_to(pop, &(const GdkRectangle){ (int)x, (int)y, 1, 1 });
   gtk_popover_popup(pop);
 }
@@ -518,6 +534,7 @@ Dock *dock_new(App *t, int side)
   const GActionEntry dock_actions[] = {
     { .name = "collapse", .activate = on_dock_collapse_action },
     { .name = "hide", .activate = on_dock_hide_action },
+    { .name = "vertical", .activate = on_dock_vertical_action },
   };
   GSimpleActionGroup *group = g_simple_action_group_new();
   g_action_map_add_action_entries(G_ACTION_MAP(group), dock_actions, G_N_ELEMENTS(dock_actions), dock);
@@ -525,7 +542,7 @@ Dock *dock_new(App *t, int side)
   g_object_unref(group);
   GtkGesture *header_right = gtk_gesture_click_new();
   gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(header_right), GDK_BUTTON_SECONDARY);
-  g_signal_connect(header_right, "pressed", G_CALLBACK(on_header_right_click), NULL);
+  g_signal_connect(header_right, "pressed", G_CALLBACK(on_header_right_click), dock);
   gtk_widget_add_controller(header, GTK_EVENT_CONTROLLER(header_right));
   gtk_box_append(GTK_BOX(header), collapse_btn);
   GtkWidget *bar = clip_box(switcher, FALSE);

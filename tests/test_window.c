@@ -4939,6 +4939,17 @@ static void test_interface_off(void)
   g_assert_false(gtk_widget_get_visible(dock->card));
   set_panel_enabled(&app, "problems", TRUE);
 
+  /* the left dock's tab bar right-click menu toggles horizontal/vertical */
+  Dock *left_dock = side_first_dock(&app, 0);
+  GtkWidget *left_header = left_dock->header;
+  gboolean was_vertical = app.settings.left_vertical;
+  g_assert_true(gtk_widget_activate_action(left_header, "dock.vertical", NULL));
+  g_assert_cmpint(app.settings.left_vertical, ==, !was_vertical);
+  g_assert_cmpint(left_dock->vertical, ==, !was_vertical);
+  g_assert_true(gtk_widget_activate_action(left_header, "dock.vertical", NULL));
+  g_assert_cmpint(app.settings.left_vertical, ==, was_vertical);
+  g_assert_cmpint(left_dock->vertical, ==, was_vertical);
+
   /* the title bar's empty middle: the Panels menu instead of the window manager's (headless, its
    * buttons get no size here: that they keep their own clicks is not checked) */
   GtkWidget *titlebar = gtk_window_get_titlebar(app.window);
