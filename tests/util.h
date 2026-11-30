@@ -17,12 +17,19 @@ static inline void run_for(int ms)
     g_main_context_iteration(NULL, FALSE);
 }
 
-/* Runs the main loop until done(data) is true or 5 seconds pass; $TEST_TIME_SCALE times that under a
- * sanitizer (make test-asan-gtk), which runs everything a few times slower. */
-static inline void run_until(gboolean (*done)(gconstpointer), gconstpointer data)
+/* $TEST_TIME_SCALE (at least 1): how many times slower everything runs under a sanitizer (make
+ * test-asan-gtk). Time limits in tests are multiplied by it. */
+static inline int time_scale(void)
 {
   const char *scale = g_getenv("TEST_TIME_SCALE");
-  gint64 end = g_get_monotonic_time() + MAX(scale ? atoi(scale) : 1, 1) * 5 * G_USEC_PER_SEC;
+
+  return MAX(scale ? atoi(scale) : 1, 1);
+}
+
+/* Runs the main loop until done(data) is true or 5 seconds pass (times time_scale()). */
+static inline void run_until(gboolean (*done)(gconstpointer), gconstpointer data)
+{
+  gint64 end = g_get_monotonic_time() + time_scale() * 5 * G_USEC_PER_SEC;
 
   while (!done(data) && g_get_monotonic_time() < end)
     g_main_context_iteration(NULL, FALSE);

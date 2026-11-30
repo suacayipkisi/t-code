@@ -1481,7 +1481,7 @@ static void test_end_programs(void)
   end_programs(&app, on_programs_ended);
   run_until(flag_set, &programs_ended);
   g_assert_true(programs_ended);
-  g_assert_cmpint(g_get_monotonic_time() - start, <, 2 * G_USEC_PER_SEC);
+  g_assert_cmpint(g_get_monotonic_time() - start, <, time_scale() * 2 * G_USEC_PER_SEC);
   g_assert_true(g_file_get_contents(out, &text, NULL, NULL));
   g_assert_cmpstr(text, ==, "quit please");
   g_free(text);
@@ -2988,7 +2988,8 @@ static void test_preview_web_images(void)
 {
   char *bin = g_build_filename(app.project.root, "web-bin", NULL), *log = g_build_filename(bin, "started", NULL);
   char *saved_path = g_strdup(g_getenv("PATH")), *path_env = g_strdup_printf("%s:%s", bin, saved_path);
-  char *script = g_strdup_printf("#!/bin/sh\necho x >> '%s'\nsleep 0.4\nexit 22\n", log);
+  int tenths = 4 * time_scale(); /* each fetch outlasts starting the four (slower under a sanitizer) */
+  char *script = g_strdup_printf("#!/bin/sh\necho x >> '%s'\nsleep %d.%d\nexit 22\n", log, tenths / 10, tenths % 10);
   GString *readme = g_string_new("# Badges\n\n");
   char *path;
   const void *wait[2] = { log, NULL };
@@ -3590,7 +3591,7 @@ static void test_preview_long_paragraph(void)
   gint64 took = g_get_monotonic_time() - start;
   GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
   g_assert_nonnull(node);
-  g_assert_cmpint(took, <, 1000 * 1000); /* drawing each letter's place took seconds */
+  g_assert_cmpint(took, <, time_scale() * G_USEC_PER_SEC); /* drawing each letter's place took seconds */
 
   gsk_render_node_unref(node);
   remove_tab(tab);

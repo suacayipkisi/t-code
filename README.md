@@ -252,5 +252,7 @@ MIT, see [LICENSE](LICENSE). The color themes' and language servers' sources and
 
 ## Contributors
 
-- [@suacayipkisi](https://github.com/suacayipkisi) — Creator & Lead Maintainer
-- [@dontworryplz](https://github.com/dontworryplz) — Plugin system, unified problems panel, tasks runner, crash recovery, Flatpak, Snap & AUR packaging (includes highly AI usage)
+Thanks for all contributers.
+
+- [@suacayipkisi](https://github.com/suacayipkisi) — Creator & Lead Maintainer (Ufuk Deniz Konuk, government name: Abdurrahman Konuk but call me as Ufuk)
+- [@dontworryplz](https://github.com/dontworryplz) — one PR for helping packaging and some problems

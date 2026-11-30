@@ -233,7 +233,7 @@ static void test_stop(void)
     testing_stop();
     run_until(idle, NULL);
     g_assert_false(testing_busy());
-    g_assert_cmpint(g_get_monotonic_time() - start, <, 4 * G_USEC_PER_SEC);
+    g_assert_cmpint(g_get_monotonic_time() - start, <, time_scale() * 4 * G_USEC_PER_SEC);
     assert_text("example.com/m\n  ○ TestOk\n  ○ TestBad\n");
   }
   touch("stubborn", FALSE);
