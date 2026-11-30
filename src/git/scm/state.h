@@ -21,14 +21,16 @@ typedef struct {
   gboolean narrow;             /* the panel is too narrow for Pull's and Push's words: they show arrows */
   char *pull_text, *push_text; /* their words ("Update", "Push ↑2") */
   GtkLabel *note;              /* the last error or result */
-  GtkListBox *staged_list, *changes_list, *commits_list;
+  GtkListView *changes_view;
+  GListStore *changes_model; /* TcodeScmRow: Staged Changes and Changes sections + file rows */
+  gboolean staged_open, changes_open;
+  GtkListBox *commits_list;
   GtkListBox *repos_list; /* Repositories: shown when the project holds more than one */
   GtkWidget *repos_box;
   GtkWidget *init_box;    /* outside any repository: Initialize Repository with a choice of kind */
   GtkDropDown *init_kind; /* Git, Mercurial, Subversion */
   GtkWidget *init_url;    /* Subversion: the server's URL to check out from (empty: a local repository) */
-  GtkLabel *staged_title, *changes_title;
-  GtkWidget *staged_box, *changes_box, *commits_box;
+  GtkWidget *commits_box;
   gboolean commits_stale;      /* HEAD moved while Commits was folded: listed once it opens */
   GPtrArray *staged, *changes; /* Change */
   char *head;                  /* the commit HEAD is at: commits are listed again when it moves */
@@ -101,17 +103,17 @@ GtkWidget *scm_code_label(char code);
 GtkWidget *scm_file_row(const char *path, char code, GtkWidget **box_out);
 /* A small flat button with an icon (tcode-add-symbolic, ...), shown on hover. */
 GtkWidget *scm_icon_button(const char *icon, const char *tooltip);
-/* changes.c: a list filled from changes (staged: their buttons unstage), a row's click (its changes
- * side by side) and right-click menu. */
-void scm_fill_changes(GtkListBox *list, GPtrArray *changes, gboolean staged);
-void scm_on_change_activated(GtkListBox *list, GtkListBoxRow *row, gpointer data);
-/* A click on a changed file shows it in the temporary tab; a double or middle click keeps it. */
-void scm_on_change_kept(GtkListBox *list, GtkListBoxRow *row);
+/* changes.c: the virtualized GtkListView holding Staged Changes and Changes (collapsible headers +
+ * file rows, single-click diff, double/middle-click keep, right-click menu). */
+GtkWidget *scm_changes_view(void);
+void scm_rebuild_changes(void);
+/* Counts file rows in the changes model for staged or unstaged changes (used by tests). */
+guint scm_changes_model_count(gboolean staged);
+gboolean scm_changes_model_has_changelist(gboolean staged, const char *name);
 
 /* scm.c: calls kept(list, row) for a double click (its first click activated the row) or a middle click
  * on a row of list. */
 void scm_attach_keep(GtkListBox *list, void (*kept)(GtkListBox *list, GtkListBoxRow *row));
-void scm_on_changes_menu(GtkWidget *list, double x, double y, gpointer data);
 
 /* commits.c: makes scm.commits_list the Commits list (its clicks, tooltips and right-click menu),
  * and lists the last 100 commits of HEAD (scm.head) in it again. */

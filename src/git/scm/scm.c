@@ -40,8 +40,10 @@ static const char *const css =
     ".tcode-scm .note.error { color: var(--tc-error); }"
     ".tcode-scm .section { font-size: 0.8em; font-weight: bold; color: var(--tc-fg); padding: 2px 10px 2px 2px; }"
     ".tcode-scm .section .chevron { -gtk-icon-size: 12px; margin-right: 4px; color: var(--tc-fg); }"
-    ".tcode-scm list { background: transparent; }"
+    ".tcode-scm list, .tcode-scm listview { background: transparent; }"
     ".tcode-scm row { padding: 0 6px 0 18px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
+    ".tcode-scm listview > row { padding: 0 6px 0 4px; }"
+    ".tcode-scm .change-row { padding-left: 14px; }"
     ".tcode-scm row:hover { background: var(--tc-hover); }"
     ".tcode-scm row:selected { background: var(--tc-selection); }"
     ".tcode-scm row .dim { color: var(--tc-fg-faint); font-size: 0.9em; }"
@@ -284,23 +286,14 @@ void scm_update(App *t, const char *out, gsize size)
   }
 }
 
-/* Fills the Staged Changes and Changes lists (refill: their rows too), their counts and the tab's
- * badge, and the buttons from scm.staged / scm.changes. */
+/* Fills the Staged Changes and Changes list (refill: rebuild its rows), the tab's badge, and the
+ * buttons from scm.staged / scm.changes. */
 static void show_changes(App *t, gboolean refill)
 {
   char *title;
 
-  if (refill) {
-    scm_fill_changes(scm.staged_list, scm.staged, TRUE);
-    scm_fill_changes(scm.changes_list, scm.changes, FALSE);
-  }
-  gtk_widget_set_visible(scm.staged_box, scm.staged->len > 0);
-  title = g_strdup_printf("CHANGES  %u", scm.changes->len);
-  gtk_label_set_text(scm.changes_title, title);
-  g_free(title);
-  title = g_strdup_printf("STAGED CHANGES  %u", scm.staged->len);
-  gtk_label_set_text(scm.staged_title, title);
-  g_free(title);
+  if (refill)
+    scm_rebuild_changes();
   update_buttons();
   /* The tab shows how many files changed. */
   title = scm.staged->len + scm.changes->len ? g_strdup_printf("SOURCE CONTROL  %u", scm.staged->len + scm.changes->len)
@@ -651,16 +644,13 @@ static GtkWidget *section(GtkLabel **title, const char *text, GtkListBox **list,
 GtkWidget *scm_panel(App *t)
 {
   GtkWidget *panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+  GtkWidget *top = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
   GtkWidget *scroll = gtk_scrolled_window_new();
+  GtkWidget *commits_scroll = gtk_scrolled_window_new();
   GtkWidget *overlay = gtk_overlay_new();
   GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
   GtkEventController *keys = gtk_event_controller_key_new();
-  GtkWidget *unstage_all_button = scm_icon_button("tcode-remove-symbolic", "Unstage All");
-  GtkWidget *stage_all_button = scm_icon_button("tcode-add-symbolic", "Stage All");
   GtkWidget *refresh = scm_icon_button("tcode-refresh-symbolic", "Refresh");
-  GtkWidget *staged_buttons[] = { unstage_all_button };
-  GtkWidget *changes_buttons[] = { stage_all_button };
   GtkWidget *commits_buttons[] = { refresh };
   GtkTextBuffer *buffer;
 
@@ -672,14 +662,14 @@ GtkWidget *scm_panel(App *t)
   scm.changes = g_ptr_array_new_with_free_func((GDestroyNotify)change_free);
   gtk_widget_add_css_class(panel, "tcode-scm");
 
-  gtk_widget_set_margin_top(content, 8);
+  gtk_widget_set_margin_top(top, 8);
 
   scm.repos_box = section(NULL, "REPOSITORIES", &scm.repos_list, NULL, 0);
   gtk_widget_set_name(GTK_WIDGET(scm.repos_list), "repositories");
   gtk_list_box_set_activate_on_single_click(scm.repos_list, TRUE);
   g_signal_connect(scm.repos_list, "row-activated", G_CALLBACK(on_repo_activated), NULL);
   gtk_widget_set_visible(scm.repos_box, FALSE);
-  gtk_box_append(GTK_BOX(content), scm.repos_box);
+  gtk_box_append(GTK_BOX(top), scm.repos_box);
 
   /* The commit message, with a hint while it is empty. */
   scm.message = gtk_text_view_new();
@@ -702,7 +692,7 @@ GtkWidget *scm_panel(App *t)
   gtk_overlay_add_overlay(GTK_OVERLAY(overlay), scm.placeholder);
   gtk_widget_add_css_class(overlay, "message");
   gtk_widget_set_overflow(overlay, GTK_OVERFLOW_HIDDEN); /* the text view inside follows its rounded corners */
-  gtk_box_append(GTK_BOX(content), overlay);
+  gtk_box_append(GTK_BOX(top), overlay);
 
   scm.commit = gtk_button_new_with_label("✓ Commit");
   gtk_widget_add_css_class(scm.commit, "primary");
@@ -721,10 +711,10 @@ GtkWidget *scm_panel(App *t)
   gtk_box_append(GTK_BOX(actions), scm.push);
   for (GtkWidget *b = gtk_widget_get_first_child(actions); b; b = gtk_widget_get_next_sibling(b))
     label_shrinks(b); /* a narrow side shortens them rather than cutting them off */
-  gtk_box_append(GTK_BOX(content), actions);
+  gtk_box_append(GTK_BOX(top), actions);
 
   scm.init_box = init_box();
-  gtk_box_append(GTK_BOX(content), scm.init_box);
+  gtk_box_append(GTK_BOX(top), scm.init_box);
 
   scm.note = GTK_LABEL(gtk_label_new(NULL));
   gtk_widget_add_css_class(GTK_WIDGET(scm.note), "note");
@@ -732,34 +722,30 @@ GtkWidget *scm_panel(App *t)
   gtk_label_set_xalign(scm.note, 0);
   gtk_label_set_selectable(scm.note, TRUE);
   gtk_widget_set_visible(GTK_WIDGET(scm.note), FALSE);
-  gtk_box_append(GTK_BOX(content), GTK_WIDGET(scm.note));
+  gtk_box_append(GTK_BOX(top), GTK_WIDGET(scm.note));
+  gtk_box_append(GTK_BOX(panel), top);
 
-  g_signal_connect_swapped(unstage_all_button, "clicked", G_CALLBACK(scm_unstage_all), NULL);
-  g_signal_connect_swapped(stage_all_button, "clicked", G_CALLBACK(scm_stage_all), NULL);
-  g_signal_connect_swapped(refresh, "clicked", G_CALLBACK(refresh_branch), t);
-  scm.staged_box = section(&scm.staged_title, "STAGED CHANGES", &scm.staged_list, staged_buttons, 1);
-  scm.changes_box = section(&scm.changes_title, "CHANGES", &scm.changes_list, changes_buttons, 1);
-  gtk_box_append(GTK_BOX(content), scm.staged_box);
-  gtk_box_append(GTK_BOX(content), scm.changes_box);
-  scm.commits_box = section(NULL, "COMMITS", &scm.commits_list, commits_buttons, 1);
-  gtk_box_append(GTK_BOX(content), scm.commits_box);
-  gtk_list_box_set_activate_on_single_click(scm.staged_list, TRUE);
-  gtk_list_box_set_activate_on_single_click(scm.changes_list, TRUE);
-  g_signal_connect(scm.staged_list, "row-activated", G_CALLBACK(scm_on_change_activated), NULL);
-  g_signal_connect(scm.changes_list, "row-activated", G_CALLBACK(scm_on_change_activated), NULL);
-  scm_attach_keep(scm.staged_list, scm_on_change_kept);
-  scm_attach_keep(scm.changes_list, scm_on_change_kept);
-  commits_attach();
-  context_menu_attach(GTK_WIDGET(scm.staged_list), scm_on_changes_menu, NULL);
-  context_menu_attach(GTK_WIDGET(scm.changes_list), scm_on_changes_menu, NULL);
-  gtk_widget_set_visible(scm.staged_box, FALSE);
-
+  /* Staged Changes and Changes: one virtualized GtkListView directly inside its scrolled window. */
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), content);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), scm_changes_view());
   g_signal_connect(gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(scroll)), "changed",
                    G_CALLBACK(on_panel_width), NULL);
   gtk_widget_set_vexpand(scroll, TRUE);
   gtk_box_append(GTK_BOX(panel), scroll);
+
+  /* Commits: collapsible section at the bottom with its own bounded scroll. */
+  g_signal_connect_swapped(refresh, "clicked", G_CALLBACK(refresh_branch), t);
+  scm.commits_box = section(NULL, "COMMITS", &scm.commits_list, commits_buttons, 1);
+  g_object_ref(scm.commits_list);
+  gtk_box_remove(GTK_BOX(scm.commits_box), GTK_WIDGET(scm.commits_list));
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(commits_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(commits_scroll), TRUE);
+  gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(commits_scroll), 240);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(commits_scroll), GTK_WIDGET(scm.commits_list));
+  g_object_unref(scm.commits_list);
+  gtk_box_append(GTK_BOX(scm.commits_box), commits_scroll);
+  commits_attach();
+  gtk_box_append(GTK_BOX(panel), scm.commits_box);
   return panel;
 }
 

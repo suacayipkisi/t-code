@@ -82,110 +82,172 @@ GtkWidget *scm_file_row(const char *path, char code, GtkWidget **box_out)
   return row;
 }
 
-/* The change of the row a button is on (rows are kept across fills: the Change is the latest one). */
-static Change *change_of(GtkWidget *button)
-{
-  GtkWidget *row = gtk_widget_get_ancestor(button, GTK_TYPE_LIST_BOX_ROW);
+/* The virtualized changes model (Staged Changes + Changes in one GtkListView) ---------------- */
 
-  return row ? g_object_get_data(G_OBJECT(row), "change") : NULL;
+struct _TcodeScmRow {
+  GObject parent;
+  gboolean header;
+  gboolean staged;
+  gboolean open;
+  char *title;
+  Change *change; /* borrowed from scm.staged / scm.changes; replaced before those arrays are freed */
+  char *changelist;
+};
+
+#define TCODE_TYPE_SCM_ROW (tcode_scm_row_get_type())
+G_DECLARE_FINAL_TYPE(TcodeScmRow, tcode_scm_row, TCODE, SCM_ROW, GObject)
+G_DEFINE_FINAL_TYPE(TcodeScmRow, tcode_scm_row, G_TYPE_OBJECT)
+
+static void tcode_scm_row_finalize(GObject *object)
+{
+  TcodeScmRow *self = TCODE_SCM_ROW(object);
+
+  g_free(self->title);
+  g_free(self->changelist);
+  G_OBJECT_CLASS(tcode_scm_row_parent_class)->finalize(object);
+}
+
+static void tcode_scm_row_class_init(TcodeScmRowClass *klass)
+{
+  G_OBJECT_CLASS(klass)->finalize = tcode_scm_row_finalize;
+}
+
+static void tcode_scm_row_init(TcodeScmRow *self G_GNUC_UNUSED)
+{
+}
+
+static TcodeScmRow *scm_row_header(gboolean staged, const char *title, gboolean open)
+{
+  TcodeScmRow *row = g_object_new(TCODE_TYPE_SCM_ROW, NULL);
+
+  row->header = TRUE;
+  row->staged = staged;
+  row->open = open;
+  row->title = g_strdup(title);
+  return row;
+}
+
+static TcodeScmRow *scm_row_change(Change *c, const char *changelist, gboolean staged)
+{
+  TcodeScmRow *row = g_object_new(TCODE_TYPE_SCM_ROW, NULL);
+
+  row->staged = staged;
+  row->change = c;
+  row->changelist = g_strdup(changelist);
+  return row;
+}
+
+/* Walks up from any widget inside a recycled list-item row to its bound TcodeScmRow. */
+static TcodeScmRow *row_of_widget(GtkWidget *w)
+{
+  for (; w; w = gtk_widget_get_parent(w)) {
+    TcodeScmRow *row = g_object_get_data(G_OBJECT(w), "scm-row");
+    if (row)
+      return row;
+  }
+  return NULL;
+}
+
+static void on_header_action_clicked(GtkButton *button, gpointer data G_GNUC_UNUSED)
+{
+  TcodeScmRow *row = row_of_widget(GTK_WIDGET(button));
+
+  if (!row || !row->header)
+    return;
+  if (row->staged)
+    scm_unstage_all();
+  else
+    scm_stage_all();
 }
 
 static void on_stage_clicked(GtkButton *button, gpointer data G_GNUC_UNUSED)
 {
-  Change *c = change_of(GTK_WIDGET(button));
-  if (c)
-    scm_stage(c->path);
+  TcodeScmRow *row = row_of_widget(GTK_WIDGET(button));
+
+  if (row && !row->header && row->change)
+    scm_stage(row->change->path);
 }
 
 static void on_unstage_clicked(GtkButton *button, gpointer data G_GNUC_UNUSED)
 {
-  Change *c = change_of(GTK_WIDGET(button));
-  if (c)
-    scm_unstage(c);
+  TcodeScmRow *row = row_of_widget(GTK_WIDGET(button));
+
+  if (row && !row->header && row->change)
+    scm_unstage(row->change);
 }
 
 static void on_discard_clicked(GtkButton *button, gpointer data G_GNUC_UNUSED)
 {
-  Change *c = change_of(GTK_WIDGET(button));
-  if (c)
-    scm_discard(c);
+  TcodeScmRow *row = row_of_widget(GTK_WIDGET(button));
+
+  if (row && !row->header && row->change)
+    scm_discard(row->change);
 }
 
-/* What a row shows: when a new list's change says the same, its row stays. */
-static char *row_key(const Change *c, const char *changelist)
-{
-  return g_strdup_printf("%c%s\n%s", c->code, c->path, changelist ? changelist : "");
-}
-
-/* A new row for c. */
-static GtkWidget *change_row(Change *c, const char *changelist, gboolean staged)
-{
-  GtkWidget *box, *row = scm_file_row(c->path, c->code, &box);
-  GtkWidget *button;
-
-  if (changelist) { /* svn: the changelist it is in */
-    GtkWidget *tag = gtk_label_new(changelist);
-    gtk_widget_add_css_class(tag, "dim");
-    gtk_widget_set_tooltip_text(tag, "Its Subversion changelist");
-    gtk_box_append(GTK_BOX(box), tag);
-  }
-  if (staged) {
-    button = scm_icon_button("tcode-remove-symbolic", "Unstage");
-    g_signal_connect(button, "clicked", G_CALLBACK(on_unstage_clicked), NULL);
-    gtk_box_append(GTK_BOX(box), button);
-  } else {
-    button = scm_icon_button("tcode-discard-symbolic", "Discard changes");
-    g_signal_connect(button, "clicked", G_CALLBACK(on_discard_clicked), NULL);
-    gtk_box_append(GTK_BOX(box), button);
-    button = scm_icon_button("tcode-add-symbolic", "Stage");
-    g_signal_connect(button, "clicked", G_CALLBACK(on_stage_clicked), NULL);
-    gtk_box_append(GTK_BOX(box), button);
-  }
-  gtk_box_append(GTK_BOX(box), scm_code_label(c->code));
-  g_object_set_data_full(G_OBJECT(row), "key", row_key(c, changelist), g_free);
-  return row;
-}
-
-/* Fills a list from scm.staged or scm.changes, with the buttons each row needs. A row that shows the
- * same as before stays (only its Change is the new one): one changed file among thousands built
- * every row again, a quarter of a second each time a file was saved. */
-void scm_fill_changes(GtkListBox *list, GPtrArray *changes, gboolean staged)
+/* Rebuilds the flat model from scm.staged and scm.changes in one splice. */
+void scm_rebuild_changes(void)
 {
   GitRepo *r = git_shown_repo(scm.app);
   GHashTable *changelists = r && r->kind == VCS_SVN ? r->changelists : NULL;
-  GHashTable *wanted = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-  char **keys = g_new0(char *, changes->len + 1);
-  GtkListBoxRow *row;
+  GPtrArray *items;
+  char *title;
 
-  for (guint i = 0; i < changes->len; i++) {
-    Change *c = g_ptr_array_index(changes, i);
-    keys[i] = row_key(c, changelists ? g_hash_table_lookup(changelists, c->path) : NULL);
-    g_hash_table_add(wanted, g_strdup(keys[i]));
-  }
-  /* The rows that show what is gone go; the rest keep their order. */
-  for (int i = 0; (row = gtk_list_box_get_row_at_index(list, i));) {
-    const char *key = g_object_get_data(G_OBJECT(row), "key");
-    if (key && g_hash_table_contains(wanted, key))
-      i++;
-    else
-      gtk_list_box_remove(list, GTK_WIDGET(row));
-  }
-  /* Each change at its place: the row there when it says the same, else a new one. Rows pushed past
-   * the end (another order) go after. */
-  for (guint i = 0; i < changes->len; i++) {
-    Change *c = g_ptr_array_index(changes, i);
-    row = gtk_list_box_get_row_at_index(list, (int)i);
-    if (!row || g_strcmp0(g_object_get_data(G_OBJECT(row), "key"), keys[i]) != 0) {
-      const char *changelist = changelists ? g_hash_table_lookup(changelists, c->path) : NULL;
-      row = GTK_LIST_BOX_ROW(change_row(c, changelist, staged));
-      gtk_list_box_insert(list, GTK_WIDGET(row), (int)i);
+  if (!scm.changes_model)
+    return;
+  items = g_ptr_array_new_with_free_func(g_object_unref);
+  if (scm.staged->len > 0) {
+    title = g_strdup_printf("STAGED CHANGES  %u", scm.staged->len);
+    g_ptr_array_add(items, scm_row_header(TRUE, title, scm.staged_open));
+    g_free(title);
+    if (scm.staged_open) {
+      for (guint i = 0; i < scm.staged->len; i++) {
+        Change *c = g_ptr_array_index(scm.staged, i);
+        const char *cl = changelists ? g_hash_table_lookup(changelists, c->path) : NULL;
+        g_ptr_array_add(items, scm_row_change(c, cl, TRUE));
+      }
     }
-    g_object_set_data(G_OBJECT(row), "change", c);
   }
-  while ((row = gtk_list_box_get_row_at_index(list, (int)changes->len)))
-    gtk_list_box_remove(list, GTK_WIDGET(row));
-  g_strfreev(keys);
-  g_hash_table_unref(wanted);
+  title = g_strdup_printf("CHANGES  %u", scm.changes->len);
+  g_ptr_array_add(items, scm_row_header(FALSE, title, scm.changes_open));
+  g_free(title);
+  if (scm.changes_open) {
+    for (guint i = 0; i < scm.changes->len; i++) {
+      Change *c = g_ptr_array_index(scm.changes, i);
+      const char *cl = changelists ? g_hash_table_lookup(changelists, c->path) : NULL;
+      g_ptr_array_add(items, scm_row_change(c, cl, FALSE));
+    }
+  }
+  g_list_store_splice(scm.changes_model, 0, g_list_model_get_n_items(G_LIST_MODEL(scm.changes_model)), items->pdata,
+                      items->len);
+  g_ptr_array_unref(items);
+}
+
+guint scm_changes_model_count(gboolean staged)
+{
+  guint n = scm.changes_model ? g_list_model_get_n_items(G_LIST_MODEL(scm.changes_model)) : 0;
+  guint count = 0;
+
+  for (guint i = 0; i < n; i++) {
+    TcodeScmRow *row = g_list_model_get_item(G_LIST_MODEL(scm.changes_model), i);
+    if (!row->header && row->staged == staged)
+      count++;
+    g_object_unref(row);
+  }
+  return count;
+}
+
+gboolean scm_changes_model_has_changelist(gboolean staged, const char *name)
+{
+  guint n = scm.changes_model ? g_list_model_get_n_items(G_LIST_MODEL(scm.changes_model)) : 0;
+
+  for (guint i = 0; i < n; i++) {
+    TcodeScmRow *row = g_list_model_get_item(G_LIST_MODEL(scm.changes_model), i);
+    gboolean hit = !row->header && row->staged == staged && g_strcmp0(row->changelist, name) == 0;
+    g_object_unref(row);
+    if (hit)
+      return TRUE;
+  }
+  return FALSE;
 }
 
 /* Whether path has staged changes too. */
@@ -261,28 +323,16 @@ static void show_working(App *t, const Change *c, gboolean keep)
 }
 
 /* A file in Staged Changes or Changes: its changes side by side, in the temporary tab unless keep. */
-static void show_change(GtkListBox *list, GtkListBoxRow *row, gboolean keep)
+static void show_change(gboolean staged, const Change *c, gboolean keep)
 {
-  Change *c = g_object_get_data(G_OBJECT(row), "change");
-
   if (!c || !scm.app->project.scm_top)
     return;
   if (scm_kind() != VCS_GIT)
     show_working(scm.app, c, keep);
-  else if (list == scm.staged_list)
+  else if (staged)
     show_staged(scm.app, c, keep);
   else
     show_unstaged(scm.app, c, keep);
-}
-
-void scm_on_change_activated(GtkListBox *list, GtkListBoxRow *row, gpointer data G_GNUC_UNUSED)
-{
-  show_change(list, row, FALSE);
-}
-
-void scm_on_change_kept(GtkListBox *list, GtkListBoxRow *row)
-{
-  show_change(list, row, TRUE);
 }
 
 /* A changed file's right-click menu: a copy of its change (the lists are made again at every git
@@ -355,10 +405,11 @@ static void menu_reveal(gpointer data)
 }
 
 /* A right click in Staged Changes or Changes: the file's menu. */
-void scm_on_changes_menu(GtkWidget *list, double x, double y, gpointer data G_GNUC_UNUSED)
+static void on_changes_menu(GtkWidget *list, double x, double y, gpointer data G_GNUC_UNUSED)
 {
-  GtkListBoxRow *row = gtk_list_box_get_row_at_y(GTK_LIST_BOX(list), (int)y);
-  Change *c = row ? g_object_get_data(G_OBJECT(row), "change") : NULL;
+  GtkWidget *hit = gtk_widget_pick(list, x, y, GTK_PICK_DEFAULT);
+  TcodeScmRow *row = row_of_widget(hit);
+  Change *c = row && !row->header ? row->change : NULL;
   MenuItem items[12];
   int n = 0;
 
@@ -366,7 +417,7 @@ void scm_on_changes_menu(GtkWidget *list, double x, double y, gpointer data G_GN
     return;
   MenuChange *m = g_new0(MenuChange, 1);
   m->change = (Change){ g_strdup(c->path), g_strdup(c->old_path), c->code };
-  m->staged = list == GTK_WIDGET(scm.staged_list);
+  m->staged = row->staged;
   items[n++] = (MenuItem){ "Open Changes", menu_open_changes };
   if (c->code != 'D')
     items[n++] = (MenuItem){ "Open File", menu_open_file };
@@ -387,4 +438,181 @@ void scm_on_changes_menu(GtkWidget *list, double x, double y, gpointer data G_GN
   if (c->code != 'D')
     items[n++] = (MenuItem){ "Reveal in Files", menu_reveal };
   context_menu(list, x, y, items, n, m, (GDestroyNotify)menu_change_free);
+}
+
+/* The GtkListView widgetry (recycled row widgets) --------------------------------------------- */
+
+typedef struct {
+  GtkWidget *header_box, *chevron, *title, *header_btn;
+  GtkWidget *file_box, *name, *folder, *cl_tag, *unstage_btn, *discard_btn, *stage_btn, *code;
+} RowWidgets;
+
+static void set_code_class(GtkWidget *label, char code)
+{
+  static const char *const classes[] = { "code-M", "code-A", "code-U", "code-D", "code-R", "code-C", "code-x" };
+  char cls[8];
+
+  for (size_t i = 0; i < G_N_ELEMENTS(classes); i++)
+    gtk_widget_remove_css_class(label, classes[i]);
+  g_snprintf(cls, sizeof(cls), "code-%c", code == '!' ? 'x' : code);
+  gtk_widget_add_css_class(label, cls);
+}
+
+static void setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  RowWidgets *w = g_new0(RowWidgets, 1);
+
+  /* Section header (STAGED CHANGES / CHANGES) */
+  w->header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+  w->chevron = gtk_image_new_from_icon_name("tcode-chevron-down-symbolic");
+  w->title = gtk_label_new(NULL);
+  w->header_btn = scm_icon_button("tcode-add-symbolic", "Stage All");
+  gtk_widget_add_css_class(w->header_box, "section");
+  gtk_widget_add_css_class(w->chevron, "chevron");
+  gtk_label_set_xalign(GTK_LABEL(w->title), 0);
+  gtk_widget_set_hexpand(w->title, TRUE);
+  g_signal_connect(w->header_btn, "clicked", G_CALLBACK(on_header_action_clicked), NULL);
+  gtk_box_append(GTK_BOX(w->header_box), w->chevron);
+  gtk_box_append(GTK_BOX(w->header_box), w->title);
+  gtk_box_append(GTK_BOX(w->header_box), w->header_btn);
+  gtk_box_append(GTK_BOX(wrap), w->header_box);
+
+  /* File change row */
+  w->file_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+  w->name = gtk_label_new(NULL);
+  w->folder = gtk_label_new(NULL);
+  w->cl_tag = gtk_label_new(NULL);
+  w->unstage_btn = scm_icon_button("tcode-remove-symbolic", "Unstage");
+  w->discard_btn = scm_icon_button("tcode-discard-symbolic", "Discard changes");
+  w->stage_btn = scm_icon_button("tcode-add-symbolic", "Stage");
+  w->code = gtk_label_new(NULL);
+  gtk_widget_add_css_class(w->file_box, "change-row");
+  gtk_label_set_ellipsize(GTK_LABEL(w->folder), PANGO_ELLIPSIZE_START);
+  gtk_widget_add_css_class(w->folder, "dim");
+  gtk_widget_set_hexpand(w->folder, TRUE);
+  gtk_label_set_xalign(GTK_LABEL(w->folder), 0);
+  gtk_widget_add_css_class(w->cl_tag, "dim");
+  gtk_widget_set_tooltip_text(w->cl_tag, "Its Subversion changelist");
+  gtk_widget_add_css_class(w->code, "code");
+  g_signal_connect(w->unstage_btn, "clicked", G_CALLBACK(on_unstage_clicked), NULL);
+  g_signal_connect(w->discard_btn, "clicked", G_CALLBACK(on_discard_clicked), NULL);
+  g_signal_connect(w->stage_btn, "clicked", G_CALLBACK(on_stage_clicked), NULL);
+  gtk_box_append(GTK_BOX(w->file_box), w->name);
+  gtk_box_append(GTK_BOX(w->file_box), w->folder);
+  gtk_box_append(GTK_BOX(w->file_box), w->cl_tag);
+  gtk_box_append(GTK_BOX(w->file_box), w->unstage_btn);
+  gtk_box_append(GTK_BOX(w->file_box), w->discard_btn);
+  gtk_box_append(GTK_BOX(w->file_box), w->stage_btn);
+  gtk_box_append(GTK_BOX(w->file_box), w->code);
+  gtk_box_append(GTK_BOX(wrap), w->file_box);
+
+  g_object_set_data_full(G_OBJECT(wrap), "widgets", w, g_free);
+  gtk_list_item_set_child(item, wrap);
+}
+
+static void bind_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, gpointer data G_GNUC_UNUSED)
+{
+  TcodeScmRow *row = gtk_list_item_get_item(item);
+  GtkWidget *wrap = gtk_list_item_get_child(item);
+  RowWidgets *w = g_object_get_data(G_OBJECT(wrap), "widgets");
+
+  g_object_set_data(G_OBJECT(wrap), "scm-row", row);
+  gtk_widget_set_visible(w->header_box, row->header);
+  gtk_widget_set_visible(w->file_box, !row->header);
+  if (row->header) {
+    gtk_image_set_from_icon_name(GTK_IMAGE(w->chevron),
+                                 row->open ? "tcode-chevron-down-symbolic" : "tcode-chevron-right-symbolic");
+    gtk_label_set_text(GTK_LABEL(w->title), row->title ? row->title : "");
+    gtk_button_set_icon_name(GTK_BUTTON(w->header_btn), row->staged ? "tcode-remove-symbolic" : "tcode-add-symbolic");
+    gtk_widget_set_tooltip_text(w->header_btn, row->staged ? "Unstage All" : "Stage All");
+    gtk_widget_set_tooltip_text(wrap, NULL);
+    return;
+  }
+  const Change *c = row->change;
+  char *name = g_path_get_basename(c->path), *dir = g_path_get_dirname(c->path);
+  char code_text[2] = { c->code, 0 };
+
+  gtk_label_set_text(GTK_LABEL(w->name), name);
+  gtk_label_set_text(GTK_LABEL(w->folder), strcmp(dir, ".") == 0 ? "" : dir);
+  gtk_label_set_text(GTK_LABEL(w->cl_tag), row->changelist ? row->changelist : "");
+  gtk_widget_set_visible(w->cl_tag, row->changelist != NULL);
+  gtk_widget_set_visible(w->unstage_btn, row->staged);
+  gtk_widget_set_visible(w->discard_btn, !row->staged);
+  gtk_widget_set_visible(w->stage_btn, !row->staged);
+  gtk_label_set_text(GTK_LABEL(w->code), code_text);
+  set_code_class(w->code, c->code);
+  gtk_widget_set_tooltip_text(wrap, c->path);
+  g_free(dir);
+  g_free(name);
+}
+
+static void unbind_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *wrap = gtk_list_item_get_child(item);
+
+  if (wrap)
+    g_object_set_data(G_OBJECT(wrap), "scm-row", NULL);
+}
+
+static void on_row_activated(GtkListView *view G_GNUC_UNUSED, guint position, gpointer data G_GNUC_UNUSED)
+{
+  TcodeScmRow *row = scm.changes_model ? g_list_model_get_item(G_LIST_MODEL(scm.changes_model), position) : NULL;
+
+  if (!row)
+    return;
+  if (row->header) {
+    if (row->staged)
+      scm.staged_open = !scm.staged_open;
+    else
+      scm.changes_open = !scm.changes_open;
+    scm_rebuild_changes();
+  } else if (row->change) {
+    show_change(row->staged, row->change, FALSE);
+  }
+  g_object_unref(row);
+}
+
+static void on_view_keep_pressed(GtkGestureClick *gesture, int n_press, double x, double y, gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *view = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+  guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+  TcodeScmRow *row;
+
+  if (!((button == GDK_BUTTON_PRIMARY && n_press == 2) || (button == GDK_BUTTON_MIDDLE && n_press == 1)))
+    return;
+  row = row_of_widget(gtk_widget_pick(view, x, y, GTK_PICK_DEFAULT));
+  if (row && !row->header && row->change)
+    show_change(row->staged, row->change, TRUE);
+}
+
+static void on_changes_view_destroyed(GtkWidget *view G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  g_clear_object(&scm.changes_model);
+  scm.changes_view = NULL;
+}
+
+GtkWidget *scm_changes_view(void)
+{
+  GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+  GtkNoSelection *selection;
+  GtkGesture *keep = gtk_gesture_click_new();
+
+  scm.staged_open = TRUE;
+  scm.changes_open = TRUE;
+  scm.changes_model = g_list_store_new(TCODE_TYPE_SCM_ROW);
+  selection = gtk_no_selection_new(G_LIST_MODEL(g_object_ref(scm.changes_model)));
+  g_signal_connect(factory, "setup", G_CALLBACK(setup_row), NULL);
+  g_signal_connect(factory, "bind", G_CALLBACK(bind_row), NULL);
+  g_signal_connect(factory, "unbind", G_CALLBACK(unbind_row), NULL);
+  scm.changes_view = GTK_LIST_VIEW(gtk_list_view_new(GTK_SELECTION_MODEL(selection), factory));
+  gtk_list_view_set_single_click_activate(scm.changes_view, TRUE);
+  g_signal_connect(scm.changes_view, "activate", G_CALLBACK(on_row_activated), NULL);
+  g_signal_connect(scm.changes_view, "destroy", G_CALLBACK(on_changes_view_destroyed), NULL);
+  gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(keep), 0);
+  gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(keep), GTK_PHASE_CAPTURE);
+  g_signal_connect(keep, "pressed", G_CALLBACK(on_view_keep_pressed), NULL);
+  gtk_widget_add_controller(GTK_WIDGET(scm.changes_view), GTK_EVENT_CONTROLLER(keep));
+  context_menu_attach(GTK_WIDGET(scm.changes_view), on_changes_menu, NULL);
+  return GTK_WIDGET(scm.changes_view);
 }

@@ -131,32 +131,22 @@ static char *make_dir(const char *name, const char *file)
   return dir;
 }
 
-/* The panel's lists, in order: Staged Changes, Changes, Commits. */
-static GtkListBox *list(int index)
+/* The panel's Commits GtkListBox. */
+static GtkListBox *commits_list_box(void)
 {
-  GtkWidget *found[3] = { NULL };
-  int n = 0;
-  GPtrArray *queue = g_ptr_array_new();
-
-  g_ptr_array_add(queue, app.scm);
-  for (guint i = 0; i < queue->len && n < 3; i++) {
-    GtkWidget *w = queue->pdata[i];
-    if (GTK_IS_LIST_BOX(w) && strcmp(gtk_widget_get_name(w), "repositories") != 0)
-      found[n++] = w;
-    else
-      for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c))
-        g_ptr_array_add(queue, c);
-  }
-  g_ptr_array_free(queue, TRUE);
-  g_assert_cmpint(n, ==, 3);
-  return GTK_LIST_BOX(found[index]);
+  return scm.commits_list;
 }
 
+/* Row counts: 0 = Staged Changes, 1 = Changes (in the GtkListView model), 2 = Commits. */
 static int rows(int index)
 {
   int n = 0;
 
-  for (GtkWidget *w = gtk_widget_get_first_child(GTK_WIDGET(list(index))); w; w = gtk_widget_get_next_sibling(w))
+  if (index == 0)
+    return (int)scm_changes_model_count(TRUE);
+  if (index == 1)
+    return (int)scm_changes_model_count(FALSE);
+  for (GtkWidget *w = gtk_widget_get_first_child(GTK_WIDGET(commits_list_box())); w; w = gtk_widget_get_next_sibling(w))
     n++;
   return n;
 }
@@ -291,17 +281,21 @@ static void test_no_commits(void)
   g_assert_cmpstr(tab_title(), ==, "SOURCE CONTROL  1");
 }
 
-/* git status runs again (after a save, every 10 seconds): when it says the same, the change rows stay
- * as they are; a new change builds them again. */
+/* git status runs again (after a save, every 10 seconds): when it says the same, the change model
+ * items stay as they are; a new change rebuilds them with the latest Change pointers. */
 static void test_same_status(void)
 {
   open_with_commits();
-  GtkWidget *first = gtk_widget_get_first_child(GTK_WIDGET(list(1)));
+  GObject *first = g_list_model_get_item(G_LIST_MODEL(scm.changes_model), 1); /* index 0 is CHANGES header */
+  g_assert_nonnull(first);
   poll_branch(&app);
   for (gint64 until = g_get_monotonic_time() + 5 * G_USEC_PER_SEC; branch_busy && g_get_monotonic_time() < until;)
     g_main_context_iteration(NULL, FALSE);
   g_assert_false(branch_busy);
-  g_assert_true(gtk_widget_get_first_child(GTK_WIDGET(list(1))) == first);
+  GObject *after = g_list_model_get_item(G_LIST_MODEL(scm.changes_model), 1);
+  g_assert_true(after == first);
+  g_object_unref(after);
+  g_object_unref(first);
   g_assert_cmpstr(tab_title(), ==, "SOURCE CONTROL  2");
 
   char *path = g_build_filename(with_commits, "c.txt", NULL);
@@ -309,10 +303,8 @@ static void test_same_status(void)
   poll_branch(&app);
   wait_for(1, 3);
   g_assert_cmpstr(tab_title(), ==, "SOURCE CONTROL  3");
-  /* one more file: the rows already there stay, each with the new status's change */
-  g_assert_true(gtk_widget_get_parent(first) == GTK_WIDGET(list(1)));
-  int index = gtk_list_box_row_get_index(GTK_LIST_BOX_ROW(first));
-  g_assert_true(g_object_get_data(G_OBJECT(first), "change") == g_ptr_array_index(scm.changes, index));
+  /* one more file: the model holds 1 header + 3 change rows */
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(scm.changes_model)), ==, 4);
   g_assert_true(g_unlink(path) == 0);
   g_free(path);
   poll_branch(&app);
@@ -976,8 +968,8 @@ static void test_hg(void)
   wait_for(1, 0);
 
   /* A commit's files under it. */
-  GtkListBoxRow *last = gtk_list_box_get_row_at_index(list(2), 0);
-  g_signal_emit_by_name(list(2), "row-activated", last);
+  GtkListBoxRow *last = gtk_list_box_get_row_at_index(commits_list_box(), 0);
+  g_signal_emit_by_name(commits_list_box(), "row-activated", last);
   wait_for(2, 4);
   g_free(b);
   g_free(a);
@@ -1166,7 +1158,7 @@ static void test_svn_changelists(void)
 
   open_project_at(top);
   wait_for(1, 2);
-  g_assert_true(row_has_label(list(1), "fixes"));
+  g_assert_true(scm_changes_model_has_changelist(FALSE, "fixes"));
 
   picked_rows = g_ptr_array_new_with_free_func(g_free);
   scm_changelists();
@@ -1183,9 +1175,9 @@ static void test_svn_changelists(void)
   g_assert_true(g_str_has_suffix(out, "M       a.txt"));
   g_free(out);
   for (gint64 end = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
-       !row_has_label(list(0), "later") && g_get_monotonic_time() < end;)
+       !scm_changes_model_has_changelist(TRUE, "later") && g_get_monotonic_time() < end;)
     run_for(50);
-  g_assert_true(row_has_label(list(0), "later"));
+  g_assert_true(scm_changes_model_has_changelist(TRUE, "later"));
 
   scm_changelists();
   picker_pick("remove\t");
