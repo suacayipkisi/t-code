@@ -27,6 +27,7 @@
 
 #define MAX_HITS 2000   /* results shown; the search stops there */
 #define DEBOUNCE_MS 300 /* typing pauses this long before a search starts */
+#define FLUSH_MS 32     /* batch incoming hits into one list splice per ~2 frames */
 
 typedef struct {
   GSubprocess *proc;
@@ -36,6 +37,56 @@ typedef struct {
   char *root; /* the folder searched: result paths are relative to it */
 } Run;
 
+typedef struct SearchGroup SearchGroup;
+
+struct _TcodeSearchRow {
+  GObject parent;
+  gboolean heading;
+  SearchGroup *group; /* heading rows: borrowed while in search.groups */
+  char *path;         /* full path on disk */
+  char *relative;     /* heading rows: relative path */
+  char *text;         /* hit rows: raw line text (markup built lazily on bind) */
+  char *tip;          /* hit rows: stripped line text for tooltip and Copy Line */
+  int line, column, start, end;
+};
+
+#define TCODE_TYPE_SEARCH_ROW (tcode_search_row_get_type())
+G_DECLARE_FINAL_TYPE(TcodeSearchRow, tcode_search_row, TCODE, SEARCH_ROW, GObject)
+G_DEFINE_FINAL_TYPE(TcodeSearchRow, tcode_search_row, G_TYPE_OBJECT)
+
+static void tcode_search_row_finalize(GObject *object)
+{
+  TcodeSearchRow *self = TCODE_SEARCH_ROW(object);
+
+  g_free(self->path);
+  g_free(self->relative);
+  g_free(self->text);
+  g_free(self->tip);
+  G_OBJECT_CLASS(tcode_search_row_parent_class)->finalize(object);
+}
+
+static void tcode_search_row_class_init(TcodeSearchRowClass *klass)
+{
+  G_OBJECT_CLASS(klass)->finalize = tcode_search_row_finalize;
+}
+
+static void tcode_search_row_init(TcodeSearchRow *self G_GNUC_UNUSED)
+{
+}
+
+struct SearchGroup {
+  TcodeSearchRow *heading; /* owned ref */
+  GPtrArray *hits;         /* TcodeSearchRow *, owned refs */
+  gboolean folded;
+};
+
+static void search_group_free(SearchGroup *g)
+{
+  g_clear_object(&g->heading);
+  g_ptr_array_unref(g->hits);
+  g_free(g);
+}
+
 static struct {
   App *app;
   GtkEntry *entry, *include, *exclude, *replacement;
@@ -44,13 +95,15 @@ static struct {
   GRegex *shown;                /* what the results were found with, for the replacement's preview */
   GCancellable *replace_cancel; /* Replace All listing the files */
   GtkLabel *summary;
-  GtkListBox *list;
+  GtkListView *list;
+  GListStore *model; /* TcodeSearchRow (visible headings + unfolded hits) */
+  GPtrArray *groups; /* SearchGroup *, sorted by relative path */
+  SearchGroup *last; /* group of the file currently arriving */
   guint debounce_id;
+  guint flush_id;
   Run *run; /* the search running, NULL when none */
   int hits, files;
   gboolean truncated; /* stopped at MAX_HITS */
-  GtkWidget *heading; /* the row of the file whose lines come in */
-  char *file;         /* its path */
 } search;
 
 static const char *const css =
@@ -72,9 +125,9 @@ static const char *const css =
     ".tcode-search .summary { color: var(--tc-fg-dim); font-size: 0.85em; margin: 8px 6px 4px 10px; }"
     ".tcode-search .summary.error { color: var(--tc-error); }"
     ".tcode-search button.tool { min-height: 0; min-width: 0; padding: 0 5px; margin-top: 4px; }"
-    ".tcode-search list { background: transparent; }"
-    ".tcode-search row { padding: 0 6px 0 28px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
-    ".tcode-search row.heading { padding-left: 6px; }"
+    ".tcode-search listview { background: transparent; }"
+    ".tcode-search listview > row { padding: 0 6px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
+    ".tcode-search .hit-row { padding-left: 22px; }"
     ".tcode-search row:hover { background: var(--tc-hover); }"
     ".tcode-search row:selected { background: var(--tc-selection); }"
     ".tcode-search row .dim { color: var(--tc-fg-faint); font-size: 0.9em; }"
@@ -136,64 +189,51 @@ static void update_summary(void)
   g_free(text);
 }
 
+/* Rebuilds the flat GtkListView model from search.groups in one splice. */
+static void flush_results(void)
+{
+  GPtrArray *items;
+
+  g_clear_handle_id(&search.flush_id, g_source_remove);
+  if (!search.model || !search.groups)
+    return;
+  items = g_ptr_array_new();
+  for (guint i = 0; i < search.groups->len; i++) {
+    SearchGroup *g = search.groups->pdata[i];
+    g_ptr_array_add(items, g->heading);
+    if (!g->folded)
+      for (guint j = 0; j < g->hits->len; j++)
+        g_ptr_array_add(items, g->hits->pdata[j]);
+  }
+  g_list_store_splice(search.model, 0, g_list_model_get_n_items(G_LIST_MODEL(search.model)), items->pdata, items->len);
+  g_ptr_array_unref(items);
+  update_summary();
+}
+
+static gboolean on_flush_timer(gpointer data G_GNUC_UNUSED)
+{
+  search.flush_id = 0;
+  flush_results();
+  return G_SOURCE_REMOVE;
+}
+
+static void schedule_flush(void)
+{
+  if (!search.flush_id)
+    search.flush_id = g_timeout_add(FLUSH_MS, on_flush_timer, NULL);
+}
+
 /* Empties the result list. */
 static void clear_results(void)
 {
-  context_menu_clear_list(search.list);
+  g_clear_handle_id(&search.flush_id, g_source_remove);
+  if (search.model)
+    g_list_store_remove_all(search.model);
+  if (search.groups)
+    g_ptr_array_set_size(search.groups, 0);
   search.hits = search.files = 0;
   search.truncated = FALSE;
-  search.heading = NULL;
-  g_clear_pointer(&search.file, g_free);
-}
-
-/* A file's heading: chevron, name, its folder dimmed and the number of results. */
-static GtkWidget *heading_row(const char *path)
-{
-  GtkWidget *row = gtk_list_box_row_new();
-  GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget *chevron = gtk_label_new("▾");
-  char *name = g_path_get_basename(path), *dir = g_path_get_dirname(path);
-  GtkWidget *label = gtk_label_new(name);
-  GtkWidget *folder = gtk_label_new(strcmp(dir, ".") == 0 ? "" : dir);
-  GtkWidget *badge = gtk_label_new("0");
-
-  gtk_widget_add_css_class(row, "heading");
-  gtk_widget_add_css_class(chevron, "chevron");
-  gtk_label_set_ellipsize(GTK_LABEL(folder), PANGO_ELLIPSIZE_START);
-  gtk_widget_add_css_class(folder, "dim");
-  gtk_widget_set_hexpand(folder, TRUE);
-  gtk_label_set_xalign(GTK_LABEL(folder), 0);
-  gtk_widget_add_css_class(badge, "badge");
-  gtk_widget_set_valign(badge, GTK_ALIGN_CENTER);
-  gtk_box_append(GTK_BOX(box), chevron);
-  gtk_box_append(GTK_BOX(box), label);
-  gtk_box_append(GTK_BOX(box), folder);
-  gtk_box_append(GTK_BOX(box), badge);
-  gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
-  gtk_widget_set_tooltip_text(row, path);
-  g_object_set_data(G_OBJECT(row), "chevron", chevron);
-  g_object_set_data(G_OBJECT(row), "badge", badge);
-  g_object_set_data_full(G_OBJECT(row), "lines", g_ptr_array_new(), (GDestroyNotify)g_ptr_array_unref);
-  g_free(name);
-  g_free(dir);
-  return row;
-}
-
-/* Folds (hides the lines of) or unfolds a file's results. */
-static void set_folded(GtkWidget *heading, gboolean folded)
-{
-  GPtrArray *lines = g_object_get_data(G_OBJECT(heading), "lines");
-
-  g_object_set_data(G_OBJECT(heading), "folded", GINT_TO_POINTER(folded));
-  gtk_label_set_text(g_object_get_data(G_OBJECT(heading), "chevron"), folded ? "▸" : "▾");
-  for (guint i = 0; i < lines->len; i++)
-    gtk_widget_set_visible(lines->pdata[i], !folded);
-}
-
-/* Whether a file's results are folded. */
-static gboolean is_folded(GtkWidget *heading)
-{
-  return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(heading), "folded"));
+  search.last = NULL;
 }
 
 /* What replaces the match at start..end of a line, or NULL when nothing is being replaced. */
@@ -230,102 +270,85 @@ static char *hit_markup(const char *text, int start, int end, const char *before
   return markup;
 }
 
-/* The replacement or its being shown changed: every result's preview again. */
+/* Builds the Pango markup for one hit row (called lazily only for visible rows). */
+static char *format_hit_markup(const TcodeSearchRow *row)
+{
+  char *before, *match, *after, *markup;
+
+  before = search_snippet(row->text, row->start, row->end, &match, &after);
+  if (row->start == row->end)
+    g_strchug(after);
+  markup = hit_markup(row->text, row->start, row->end, before, match, after);
+  g_free(before);
+  g_free(match);
+  g_free(after);
+  return markup;
+}
+
+/* The replacement or its being shown changed: re-bind visible rows with the new preview. */
 static void show_preview(void)
 {
-  for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(search.list)); row;
-       row = gtk_widget_get_next_sibling(row)) {
-    const char *text = g_object_get_data(G_OBJECT(row), "line-text");
-    int start = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "start"));
-    int end = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "end"));
-    char *before, *match, *after, *markup;
-    if (!text)
-      continue;
-    before = search_snippet(text, start, end, &match, &after);
-    if (start == end)
-      g_strchug(after);
-    markup = hit_markup(text, start, end, before, match, after);
-    gtk_label_set_markup(g_object_get_data(G_OBJECT(row), "label"), markup);
-    g_free(markup);
-    g_free(before);
-    g_free(match);
-    g_free(after);
-  }
+  flush_results();
 }
 
-/* Where a new file's heading goes: after the last file whose path sorts before it. ripgrep gives the
- * files in order (the walk from the end stops at once); grep gives them in folder order. */
-static int heading_index(const char *path)
+/* Where a new file's group goes: sorted by relative path (ripgrep gives them in order, so the walk
+ * from the end stops at once; grep gives them in folder order). */
+static SearchGroup *find_or_insert_group(const char *root, const char *relative)
 {
-  for (GtkWidget *row = gtk_widget_get_last_child(GTK_WIDGET(search.list)); row;
-       row = gtk_widget_get_prev_sibling(row)) {
-    const char *relative = g_object_get_data(G_OBJECT(row), "relative");
-    if (relative && strcmp(relative, path) < 0) {
-      GPtrArray *lines = g_object_get_data(G_OBJECT(row), "lines");
-      return gtk_list_box_row_get_index(GTK_LIST_BOX_ROW(row)) + 1 + (int)lines->len;
+  if (search.last && strcmp(search.last->heading->relative, relative) == 0)
+    return search.last;
+  guint pos = search.groups->len;
+  while (pos > 0) {
+    SearchGroup *g = search.groups->pdata[pos - 1];
+    int cmp = strcmp(g->heading->relative, relative);
+    if (cmp == 0) {
+      search.last = g;
+      return g;
     }
+    if (cmp < 0)
+      break;
+    pos--;
   }
-  return 0;
+  SearchGroup *g = g_new0(SearchGroup, 1);
+  TcodeSearchRow *h = g_object_new(TCODE_TYPE_SEARCH_ROW, NULL);
+  h->heading = TRUE;
+  h->group = g;
+  h->path = g_build_filename(root, relative, NULL);
+  h->relative = g_strdup(relative);
+  g->heading = h;
+  g->hits = g_ptr_array_new_with_free_func(g_object_unref);
+  g_ptr_array_insert(search.groups, (int)pos, g);
+  search.files++;
+  search.last = g;
+  return g;
 }
 
-/* A result: the line with the match marked, under its file's heading. */
+/* A result: stored in its file's group and batched into the GtkListView. */
 static void add_hit(const SearchHit *hit, gpointer data)
 {
   Run *run = data;
-  GtkWidget *row, *label;
-  GPtrArray *lines;
-  char *before, *match, *after, *markup, *count, *tip;
+  SearchGroup *g;
+  TcodeSearchRow *row;
 
   if (search.hits >= MAX_HITS) {
     search.truncated = TRUE;
     return;
   }
-  if (!search.file || strcmp(search.file, hit->path) != 0) {
-    g_set_str(&search.file, hit->path);
-    search.heading = heading_row(hit->path);
-    g_object_set_data_full(G_OBJECT(search.heading), "file", g_build_filename(run->root, hit->path, NULL), g_free);
-    g_object_set_data_full(G_OBJECT(search.heading), "relative", g_strdup(hit->path), g_free);
-    gtk_list_box_insert(search.list, search.heading, heading_index(hit->path));
-    search.files++;
-  }
-  before = search_snippet(hit->text, hit->start, hit->end, &match, &after);
-  if (hit->start == hit->end)
-    g_strchug(after);
-  label = gtk_label_new(NULL);
-  markup = hit_markup(hit->text, hit->start, hit->end, before, match, after);
-  gtk_label_set_markup(GTK_LABEL(label), markup);
-  gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
-  gtk_label_set_xalign(GTK_LABEL(label), 0);
-  gtk_label_set_single_line_mode(GTK_LABEL(label), TRUE);
-  row = gtk_list_box_row_new();
-  gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), label);
-  tip = g_strstrip(g_strdelimit(g_strdup(hit->text), "\t", ' '));
-  gtk_widget_set_tooltip_text(row, tip);
-  g_object_set_data_full(G_OBJECT(row), "path", g_build_filename(run->root, hit->path, NULL), g_free);
-  g_object_set_data_full(G_OBJECT(row), "text", g_strdup(tip), g_free);
-  g_object_set_data(G_OBJECT(row), "line", GINT_TO_POINTER(hit->line));
-  g_object_set_data(G_OBJECT(row), "column", GINT_TO_POINTER(hit->column));
-  g_object_set_data_full(G_OBJECT(row), "line-text", g_strdup(hit->text), g_free); /* for the preview */
-  g_object_set_data(G_OBJECT(row), "start", GINT_TO_POINTER(hit->start));
-  g_object_set_data(G_OBJECT(row), "end", GINT_TO_POINTER(hit->end));
-  g_object_set_data(G_OBJECT(row), "label", label);
-  gtk_widget_set_visible(row, !is_folded(search.heading));
-  lines = g_object_get_data(G_OBJECT(search.heading), "lines");
-  gtk_list_box_insert(search.list, row,
-                      gtk_list_box_row_get_index(GTK_LIST_BOX_ROW(search.heading)) + 1 + (int)lines->len);
-  g_ptr_array_add(lines, row);
-  count = g_strdup_printf("%u", lines->len);
-  gtk_label_set_text(g_object_get_data(G_OBJECT(search.heading), "badge"), count);
+  g = find_or_insert_group(run->root, hit->path);
+  row = g_object_new(TCODE_TYPE_SEARCH_ROW, NULL);
+  row->path = g_build_filename(run->root, hit->path, NULL);
+  row->text = g_strdup(hit->text);
+  row->tip = g_strstrip(g_strdelimit(g_strdup(hit->text), "\t", ' '));
+  row->line = hit->line;
+  row->column = hit->column;
+  row->start = hit->start;
+  row->end = hit->end;
+  g_ptr_array_add(g->hits, row);
   search.hits++;
-  g_free(count);
-  g_free(tip);
-  g_free(markup);
-  g_free(before);
-  g_free(match);
-  g_free(after);
+  schedule_flush();
 }
 
-/* The search program exited: the summary says how it went. */
+/* The search program exited: flush any buffered hits and show the final summary. */
 static void on_exit(GObject *source, GAsyncResult *result, gpointer data)
 {
   Run *run = data;
@@ -333,6 +356,7 @@ static void on_exit(GObject *source, GAsyncResult *result, gpointer data)
 
   if (run == search.run) {
     search.run = NULL;
+    flush_results();
     /* 0: found, 1: nothing found, 2: an error (a regular expression ripgrep cannot read). */
     if (ok && search.hits == 0 && g_subprocess_get_if_exited(G_SUBPROCESS(source)) &&
         g_subprocess_get_exit_status(G_SUBPROCESS(source)) > 1)
@@ -366,11 +390,10 @@ static void on_line(GObject *source, GAsyncResult *result, gpointer data)
   g_free(line);
   if (search.truncated) {
     stop_run();
-    update_summary();
+    flush_results();
     run_free(run);
     return;
   }
-  update_summary();
   g_data_input_stream_read_line_async(run->out, G_PRIORITY_DEFAULT, run->cancel, on_line, run);
 }
 
@@ -656,16 +679,29 @@ static void on_replacing(GtkToggleButton *button, gpointer data G_GNUC_UNUSED)
 
 /* The panel ---------------------------------------------------------------------------------- */
 
-static void on_row_activated(GtkListBox *list G_GNUC_UNUSED, GtkListBoxRow *row, gpointer data G_GNUC_UNUSED)
+static TcodeSearchRow *row_of_widget(GtkWidget *w)
 {
-  const char *path = g_object_get_data(G_OBJECT(row), "path");
-
-  if (!path) {
-    set_folded(GTK_WIDGET(row), !is_folded(GTK_WIDGET(row)));
-    return;
+  for (; w; w = gtk_widget_get_parent(w)) {
+    TcodeSearchRow *row = g_object_get_data(G_OBJECT(w), "search-row");
+    if (row)
+      return row;
   }
-  open_file_at(search.app, path, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "line")),
-               GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "column")));
+  return NULL;
+}
+
+static void on_row_activated(GtkListView *list G_GNUC_UNUSED, guint position, gpointer data G_GNUC_UNUSED)
+{
+  TcodeSearchRow *row = search.model ? g_list_model_get_item(G_LIST_MODEL(search.model), position) : NULL;
+
+  if (!row)
+    return;
+  if (row->heading) {
+    row->group->folded = !row->group->folded;
+    flush_results();
+  } else {
+    open_file_at(search.app, row->path, row->line, row->column);
+  }
+  g_object_unref(row);
 }
 
 /* A result's or a file's right-click menu: what it points at, copied (the list may be made again
@@ -724,23 +760,21 @@ static void on_results_menu(GtkWidget *list, double x, double y, gpointer data G
     { "Open", hit_open },           { "Open to the Side", hit_open_side }, { NULL, NULL },
     { "Copy Line", hit_copy_line }, { "Copy Path", hit_copy_path },
   };
-  GtkListBoxRow *row = gtk_list_box_get_row_at_y(GTK_LIST_BOX(list), (int)y);
-  const char *line_path = row ? g_object_get_data(G_OBJECT(row), "path") : NULL;
-  const char *file = row ? g_object_get_data(G_OBJECT(row), "file") : NULL;
+  TcodeSearchRow *row = row_of_widget(gtk_widget_pick(list, x, y, GTK_PICK_DEFAULT));
   Hit *h;
 
-  if (!line_path && !file)
+  if (!row)
     return;
   h = g_new0(Hit, 1);
-  if (line_path) {
-    h->path = g_strdup(line_path);
-    h->text = g_strdup(g_object_get_data(G_OBJECT(row), "text"));
-    h->line = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "line"));
-    h->column = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "column"));
+  if (!row->heading) {
+    h->path = g_strdup(row->path);
+    h->text = g_strdup(row->tip);
+    h->line = row->line;
+    h->column = row->column;
     context_menu(list, x, y, line_items, G_N_ELEMENTS(line_items), h, (GDestroyNotify)hit_free);
   } else {
-    h->path = g_strdup(file);
-    h->relative = g_strdup(g_object_get_data(G_OBJECT(row), "relative"));
+    h->path = g_strdup(row->path);
+    h->relative = g_strdup(row->relative);
     context_menu(list, x, y, file_items, G_N_ELEMENTS(file_items), h, (GDestroyNotify)hit_free);
   }
 }
@@ -750,14 +784,14 @@ static void fold_all(void)
 {
   gboolean all = TRUE;
 
-  for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(search.list)); row;
-       row = gtk_widget_get_next_sibling(row))
-    if (!g_object_get_data(G_OBJECT(row), "path") && !is_folded(row))
+  if (!search.groups)
+    return;
+  for (guint i = 0; i < search.groups->len; i++)
+    if (!((SearchGroup *)search.groups->pdata[i])->folded)
       all = FALSE;
-  for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(search.list)); row;
-       row = gtk_widget_get_next_sibling(row))
-    if (!g_object_get_data(G_OBJECT(row), "path"))
-      set_folded(row, !all);
+  for (guint i = 0; i < search.groups->len; i++)
+    ((SearchGroup *)search.groups->pdata[i])->folded = !all;
+  flush_results();
 }
 
 /* The ✕ button: empties the search text and the results. */
@@ -842,6 +876,140 @@ static GtkWidget *tool_button(const char *icon, const char *tooltip, GCallback c
   return button;
 }
 
+typedef struct {
+  GtkWidget *head_box, *chevron, *name, *folder, *badge;
+  GtkWidget *hit_label;
+} SearchRowWidgets;
+
+static void setup_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
+                             gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  SearchRowWidgets *w = g_new0(SearchRowWidgets, 1);
+
+  w->head_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+  w->chevron = gtk_label_new("▾");
+  w->name = gtk_label_new(NULL);
+  w->folder = gtk_label_new(NULL);
+  w->badge = gtk_label_new(NULL);
+  gtk_widget_add_css_class(w->chevron, "chevron");
+  gtk_label_set_ellipsize(GTK_LABEL(w->folder), PANGO_ELLIPSIZE_START);
+  gtk_widget_add_css_class(w->folder, "dim");
+  gtk_widget_set_hexpand(w->folder, TRUE);
+  gtk_label_set_xalign(GTK_LABEL(w->folder), 0);
+  gtk_widget_add_css_class(w->badge, "badge");
+  gtk_widget_set_valign(w->badge, GTK_ALIGN_CENTER);
+  gtk_box_append(GTK_BOX(w->head_box), w->chevron);
+  gtk_box_append(GTK_BOX(w->head_box), w->name);
+  gtk_box_append(GTK_BOX(w->head_box), w->folder);
+  gtk_box_append(GTK_BOX(w->head_box), w->badge);
+  gtk_box_append(GTK_BOX(wrap), w->head_box);
+
+  w->hit_label = gtk_label_new(NULL);
+  gtk_widget_add_css_class(w->hit_label, "hit-row");
+  gtk_label_set_ellipsize(GTK_LABEL(w->hit_label), PANGO_ELLIPSIZE_END);
+  gtk_label_set_xalign(GTK_LABEL(w->hit_label), 0);
+  gtk_label_set_single_line_mode(GTK_LABEL(w->hit_label), TRUE);
+  gtk_box_append(GTK_BOX(wrap), w->hit_label);
+
+  g_object_set_data_full(G_OBJECT(wrap), "widgets", w, g_free);
+  gtk_list_item_set_child(item, wrap);
+}
+
+static void bind_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
+                            gpointer data G_GNUC_UNUSED)
+{
+  TcodeSearchRow *row = gtk_list_item_get_item(item);
+  GtkWidget *wrap = gtk_list_item_get_child(item);
+  SearchRowWidgets *w = g_object_get_data(G_OBJECT(wrap), "widgets");
+
+  g_object_set_data(G_OBJECT(wrap), "search-row", row);
+  gtk_widget_set_visible(w->head_box, row->heading);
+  gtk_widget_set_visible(w->hit_label, !row->heading);
+  if (row->heading) {
+    char *name = g_path_get_basename(row->relative), *dir = g_path_get_dirname(row->relative);
+    char count[16];
+    g_snprintf(count, sizeof(count), "%u", row->group ? row->group->hits->len : 0);
+    gtk_label_set_text(GTK_LABEL(w->chevron), row->group && row->group->folded ? "▸" : "▾");
+    gtk_label_set_text(GTK_LABEL(w->name), name);
+    gtk_label_set_text(GTK_LABEL(w->folder), strcmp(dir, ".") == 0 ? "" : dir);
+    gtk_label_set_text(GTK_LABEL(w->badge), count);
+    gtk_widget_set_tooltip_text(wrap, row->relative);
+    g_free(dir);
+    g_free(name);
+    return;
+  }
+  char *markup = format_hit_markup(row);
+  gtk_label_set_markup(GTK_LABEL(w->hit_label), markup);
+  gtk_widget_set_tooltip_text(wrap, row->tip);
+  g_free(markup);
+}
+
+static void unbind_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
+                              gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *wrap = gtk_list_item_get_child(item);
+
+  if (wrap)
+    g_object_set_data(G_OBJECT(wrap), "search-row", NULL);
+}
+
+static void on_search_panel_destroyed(GtkWidget *panel G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  g_clear_handle_id(&search.debounce_id, g_source_remove);
+  g_clear_handle_id(&search.flush_id, g_source_remove);
+  stop_run();
+  g_clear_object(&search.model);
+  g_clear_pointer(&search.groups, g_ptr_array_unref);
+  search.list = NULL;
+  search.last = NULL;
+}
+
+int search_count_rows(gboolean headings, gboolean visible_only)
+{
+  int n = 0;
+
+  if (!search.groups)
+    return 0;
+  for (guint i = 0; i < search.groups->len; i++) {
+    SearchGroup *g = search.groups->pdata[i];
+    if (headings)
+      n++;
+    else if (!visible_only || !g->folded)
+      n += (int)g->hits->len;
+  }
+  return n;
+}
+
+char *search_row_text(int index)
+{
+  TcodeSearchRow *row =
+      search.model && index >= 0 && (guint)index < g_list_model_get_n_items(G_LIST_MODEL(search.model))
+          ? g_list_model_get_item(G_LIST_MODEL(search.model), (guint)index)
+          : NULL;
+  if (!row)
+    return NULL;
+  char *out;
+  if (row->heading) {
+    char *name = g_path_get_basename(row->relative), *dir = g_path_get_dirname(row->relative);
+    const char *chev = row->group && row->group->folded ? "▸" : "▾";
+    if (strcmp(dir, ".") == 0)
+      out = g_strdup_printf("%s %s %u", chev, name, row->group ? row->group->hits->len : 0);
+    else
+      out = g_strdup_printf("%s %s %s %u", chev, name, dir, row->group ? row->group->hits->len : 0);
+    g_free(dir);
+    g_free(name);
+  } else {
+    char *markup = format_hit_markup(row);
+    char *plain = NULL;
+    pango_parse_markup(markup, -1, 0, NULL, &plain, NULL, NULL);
+    out = plain ? plain : g_strdup("");
+    g_free(markup);
+  }
+  g_object_unref(row);
+  return out;
+}
+
 GtkWidget *search_panel(App *t)
 {
   GtkWidget *panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -919,15 +1087,26 @@ GtkWidget *search_panel(App *t)
   gtk_box_append(GTK_BOX(head), tool_button("tcode-close-symbolic", "Clear Search Results", G_CALLBACK(clear_search)));
   gtk_box_append(GTK_BOX(panel), head);
 
-  search.list = GTK_LIST_BOX(gtk_list_box_new());
-  gtk_list_box_set_selection_mode(search.list, GTK_SELECTION_SINGLE);
-  gtk_list_box_set_activate_on_single_click(search.list, TRUE);
-  g_signal_connect(search.list, "row-activated", G_CALLBACK(on_row_activated), NULL);
+  GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+  GtkSingleSelection *selection;
+
+  search.groups = g_ptr_array_new_with_free_func((GDestroyNotify)search_group_free);
+  search.model = g_list_store_new(TCODE_TYPE_SEARCH_ROW);
+  selection = gtk_single_selection_new(G_LIST_MODEL(g_object_ref(search.model)));
+  gtk_single_selection_set_autoselect(selection, FALSE);
+  gtk_single_selection_set_can_unselect(selection, TRUE);
+  g_signal_connect(factory, "setup", G_CALLBACK(setup_search_row), NULL);
+  g_signal_connect(factory, "bind", G_CALLBACK(bind_search_row), NULL);
+  g_signal_connect(factory, "unbind", G_CALLBACK(unbind_search_row), NULL);
+  search.list = GTK_LIST_VIEW(gtk_list_view_new(GTK_SELECTION_MODEL(selection), factory));
+  gtk_list_view_set_single_click_activate(search.list, TRUE);
+  g_signal_connect(search.list, "activate", G_CALLBACK(on_row_activated), NULL);
   context_menu_attach(GTK_WIDGET(search.list), on_results_menu, NULL);
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), GTK_WIDGET(search.list));
   gtk_widget_set_vexpand(scroll, TRUE);
   gtk_box_append(GTK_BOX(panel), scroll);
+  g_signal_connect(panel, "destroy", G_CALLBACK(on_search_panel_destroyed), NULL);
   return panel;
 }
 

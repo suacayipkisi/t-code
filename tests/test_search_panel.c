@@ -53,9 +53,9 @@ static GtkEditable *entry(void)
   return GTK_EDITABLE(find_widget(panel, GTK_TYPE_ENTRY, NULL, NULL));
 }
 
-static GtkListBox *list(void)
+static GtkListView *list(void)
 {
-  return GTK_LIST_BOX(find_widget(panel, GTK_TYPE_LIST_BOX, NULL, NULL));
+  return GTK_LIST_VIEW(find_widget(panel, GTK_TYPE_LIST_VIEW, NULL, NULL));
 }
 
 static const char *summary(void)
@@ -91,34 +91,17 @@ static void search_for(const char *text)
 
 static int rows(gboolean headings, gboolean visible_only)
 {
-  int n = 0;
-
-  for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(list())); row; row = gtk_widget_get_next_sibling(row))
-    if (gtk_widget_has_css_class(row, "heading") == headings && (!visible_only || gtk_widget_get_visible(row)))
-      n++;
-  return n;
+  return search_count_rows(headings, visible_only);
 }
 
-static GtkListBoxRow *nth_row(int index)
+static char *text_of(int index)
 {
-  return gtk_list_box_get_row_at_index(list(), index);
+  return search_row_text(index);
 }
 
-/* The text of a row's labels, joined with spaces. */
-static void row_text(GtkWidget *widget, GString *out)
+static void activate_row(int index)
 {
-  if (GTK_IS_LABEL(widget) && *gtk_label_get_text(GTK_LABEL(widget)))
-    g_string_append_printf(out, "%s%s", out->len ? " " : "", gtk_label_get_text(GTK_LABEL(widget)));
-  for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
-    row_text(child, out);
-}
-
-static char *text_of(GtkListBoxRow *row)
-{
-  GString *out = g_string_new(NULL);
-
-  row_text(GTK_WIDGET(row), out);
-  return g_string_free(out, FALSE);
+  g_signal_emit_by_name(list(), "activate", (guint)index);
 }
 
 static void reset_options(void)
@@ -139,13 +122,13 @@ static void test_results(void)
   g_assert_cmpint(rows(FALSE, FALSE), ==, 4);
 
   /* Sorted by path: a.c first, with its folder empty and one result. */
-  text = text_of(nth_row(0));
+  text = text_of(0);
   g_assert_cmpstr(text, ==, "▾ a.c 1");
   g_free(text);
-  text = text_of(nth_row(1));
+  text = text_of(1);
   g_assert_cmpstr(text, ==, "return foo();");
   g_free(text);
-  text = text_of(nth_row(2));
+  text = text_of(2);
   g_assert_cmpstr(text, ==, "▾ b.h sub 3");
   g_free(text);
 }
@@ -177,13 +160,13 @@ static void test_open(void)
 
   reset_options();
   search_for("foo");
-  g_signal_emit_by_name(list(), "row-activated", nth_row(1));
+  activate_row(1);
   g_assert_cmpstr(opened.path, ==, expected);
   g_assert_cmpint(opened.line, ==, 3);
   g_assert_cmpint(opened.column, ==, 12);
 
   /* sub/b.h "Foo foo FOO": the third match. */
-  g_signal_emit_by_name(list(), "row-activated", nth_row(5));
+  activate_row(5);
   g_assert_true(g_str_has_suffix(opened.path, "/sub/b.h"));
   g_assert_cmpint(opened.line, ==, 1);
   g_assert_cmpint(opened.column, ==, 9);
@@ -194,9 +177,9 @@ static void test_fold(void)
 {
   reset_options();
   search_for("foo");
-  g_signal_emit_by_name(list(), "row-activated", nth_row(2)); /* sub/b.h */
+  activate_row(2); /* sub/b.h */
   g_assert_cmpint(rows(FALSE, TRUE), ==, 1);
-  g_signal_emit_by_name(list(), "row-activated", nth_row(2));
+  activate_row(2);
   g_assert_cmpint(rows(FALSE, TRUE), ==, 4);
 
   /* Collapse All folds both files, pressed again unfolds them. */
@@ -260,7 +243,7 @@ static void test_clear(void)
   g_signal_emit_by_name(find_widget(panel, GTK_TYPE_BUTTON, "Clear Search Results", NULL), "clicked");
   g_assert_cmpstr(gtk_editable_get_text(entry()), ==, "");
   g_assert_cmpstr(summary(), ==, "");
-  g_assert_null(nth_row(0));
+  g_assert_null(text_of(0));
 }
 
 static void test_limit(void)
@@ -330,7 +313,7 @@ static void test_replace_all(void)
   g_assert_cmpstr(summary(), ==, "2 results in 1 file");
   gtk_toggle_button_set_active(option("Toggle Replace"), TRUE);
   gtk_editable_set_text(entry_with(panel, "Replace"), "<$1>");
-  row = text_of(nth_row(1));
+  row = text_of(1);
   g_assert_nonnull(strstr(row, "zeta<ta>")); /* the match, struck out, then what replaces it */
   g_free(row);
 
