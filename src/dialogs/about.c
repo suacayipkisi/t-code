@@ -146,6 +146,50 @@ static char *libraries(App *t)
   /* clang-format on */
 }
 
+static GtkStack *find_stack(GtkWidget *root)
+{
+  if (GTK_IS_STACK(root))
+    return GTK_STACK(root);
+  for (GtkWidget *c = gtk_widget_get_first_child(root); c; c = gtk_widget_get_next_sibling(c)) {
+    GtkStack *found = find_stack(c);
+    if (found)
+      return found;
+  }
+  return NULL;
+}
+
+/* Inserts the "Telemetry" tab between License and System in GtkAboutDialog's internal stack. */
+static void add_telemetry_tab(GtkWidget *dialog)
+{
+  GtkStack *stack = find_stack(dialog);
+  GtkWidget *box, *label, *sys;
+
+  if (!stack)
+    return;
+  box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_set_margin_start(box, 24);
+  gtk_widget_set_margin_end(box, 24);
+  gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
+  label = gtk_label_new("Telemetry? Never heard of such a thing. This app is just a tool. "
+                        "We do not collect any information under any circumstances.");
+  gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+  gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER);
+  gtk_box_append(GTK_BOX(box), label);
+
+  sys = gtk_stack_get_child_by_name(stack, "system");
+  if (sys) {
+    char *title = g_strdup(gtk_stack_page_get_title(gtk_stack_get_page(stack, sys)));
+    g_object_ref(sys);
+    gtk_stack_remove(stack, sys);
+    gtk_stack_add_titled(stack, box, "telemetry", "Telemetry");
+    gtk_stack_add_titled(stack, sys, "system", title ? title : "System");
+    g_object_unref(sys);
+    g_free(title);
+  } else {
+    gtk_stack_add_titled(stack, box, "telemetry", "Telemetry");
+  }
+}
+
 void show_about(App *t)
 {
   static GtkWidget *window;
@@ -195,6 +239,7 @@ void show_about(App *t)
   for (size_t i = 0; i < G_N_ELEMENTS(tools); i++)
     ask_version(info, i);
   show_system_info(info);
+  add_telemetry_tab(window);
   system_info_unref(info);
   gtk_window_present(GTK_WINDOW(window));
 }
