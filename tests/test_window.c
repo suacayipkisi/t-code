@@ -4685,13 +4685,17 @@ static void test_thin_layout(void)
   run_for(50);
   g_assert_cmpint(count_of(GTK_WIDGET(app.shell.strip_tabs), GTK_TYPE_LABEL), ==, tabs);
 
-  /* the left docks' tab bar as a column and back; the bottom's stays a row */
+  /* the left docks' tab bar as a column and back; the bottom and right stay rows */
   app.settings.left_vertical = TRUE;
   docks_apply_orientation(&app);
   g_assert_true(side_first_dock(&app, 0)->vertical);
+  g_assert_true(gtk_widget_has_css_class(side_first_dock(&app, 0)->card, "tcode-vertical"));
   g_assert_cmpint(gtk_orientable_get_orientation(GTK_ORIENTABLE(side_first_dock(&app, 0)->switcher)), ==,
                   GTK_ORIENTATION_VERTICAL);
   g_assert_false(side_first_dock(&app, 1)->vertical);
+  g_assert_false(gtk_widget_has_css_class(side_first_dock(&app, 1)->card, "tcode-vertical"));
+  g_assert_false(side_first_dock(&app, 2)->vertical);
+  g_assert_false(gtk_widget_has_css_class(side_first_dock(&app, 2)->card, "tcode-vertical"));
   /* the Source Control icon in a column: no number, the warning color while there are changes */
   GtkStackPage *scm_page = gtk_stack_get_page(panel_dock(&app, "scm")->stack,
                                               gtk_stack_get_child_by_name(panel_dock(&app, "scm")->stack, "scm"));
@@ -4709,6 +4713,7 @@ static void test_thin_layout(void)
   app.settings.left_vertical = FALSE;
   docks_apply_orientation(&app);
   g_assert_false(side_first_dock(&app, 0)->vertical);
+  g_assert_false(gtk_widget_has_css_class(side_first_dock(&app, 0)->card, "tcode-vertical"));
   g_assert_cmpint(gtk_orientable_get_orientation(GTK_ORIENTABLE(side_first_dock(&app, 0)->switcher)), ==,
                   GTK_ORIENTATION_HORIZONTAL);
 

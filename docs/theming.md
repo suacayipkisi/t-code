@@ -117,7 +117,7 @@ The selectors below are stable: t-code's own CSS uses them too. GTK's own node n
 | The area with all the panels | `.tcode-workspace` | Its margin is the frame on the left and right |
 | A panel (a card) | `.tcode-card` | Files, editors, docks: background, `border`, `border-radius` |
 | The dividers between panels | `paned > separator` | `paned.horizontal > separator` (side by side), `paned.vertical > separator` (above one another). Prefer the Settings |
-| A dock (left, bottom, right) | `.tcode-sidebar` | `.tcode-sidebar.vertical` when its tab bar is a column |
+| A dock (left, bottom, right) | `.tcode-sidebar` | `.tcode-sidebar.tcode-vertical` when its tab bar is a column |
 | A dock's tab bar | `.tcode-dock-header` | The row (or column) of panel icons |
 | A panel icon | `.tcode-sidebar stackswitcher button` | `:checked` for the shown panel |
 | Dock buttons (collapse, close, more) | `.tcode-dock-close` | |

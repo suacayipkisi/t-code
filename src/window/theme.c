@@ -351,8 +351,8 @@ static char *layout_css(App *t)
      * make by themselves, the same share of a wider one; their buttons as tall as wide-ish. */
     int width = t->settings.vertical_bar_width, icon = CLAMP((width * 4 + 3) / 7, 16, 48);
     g_string_append_printf(out,
-                           ".tcode-sidebar.vertical > .tcode-dock-header { min-width: %dpx; }"
-                           ".tcode-sidebar.vertical stackswitcher button { -gtk-icon-size: %dpx;"
+                           ".tcode-sidebar.tcode-vertical > .tcode-dock-header { min-width: %dpx; }"
+                           ".tcode-sidebar.tcode-vertical stackswitcher button { -gtk-icon-size: %dpx;"
                            "  min-height: %dpx; }",
                            width, icon, icon + 6);
   }

@@ -600,9 +600,9 @@ void dock_set_vertical(Dock *dock, gboolean vertical)
     gtk_box_insert_child_after(GTK_BOX(dock->header), dock->slot, dock->bar);
   g_object_unref(dock->slot);
   if (vertical)
-    gtk_widget_add_css_class(dock->card, "vertical");
+    gtk_widget_add_css_class(dock->card, "tcode-vertical");
   else
-    gtk_widget_remove_css_class(dock->card, "vertical");
+    gtk_widget_remove_css_class(dock->card, "tcode-vertical");
   sync_extras(dock);
   if (dock->collapsed)
     set_dock_collapsed(dock, TRUE);         /* collapsed the other way */
@@ -777,10 +777,10 @@ void docks_create(App *t)
 {
   static const char *const css =
       ".tcode-dock-header { border-bottom: 1px solid var(--tc-border); padding: 0 2px; }"
-      ".tcode-sidebar.vertical > .tcode-dock-header { border-bottom: none; border-right: 1px solid var(--tc-border);"
+      ".tcode-sidebar.tcode-vertical > .tcode-dock-header { border-bottom: none; border-right: 1px solid var(--tc-border);"
       "  padding: 2px 0; }"
-      ".tcode-sidebar.vertical .tcode-dock-extras { border-bottom: 1px solid var(--tc-border); }"
-      ".tcode-sidebar.vertical .tcode-terminals-strip { margin-left: 0; box-shadow: none; }"
+      ".tcode-sidebar.tcode-vertical .tcode-dock-extras { border-bottom: 1px solid var(--tc-border); }"
+      ".tcode-sidebar.tcode-vertical .tcode-terminals-strip { margin-left: 0; box-shadow: none; }"
       ".tcode-sidebar stackswitcher { padding: 4px 2px; border-spacing: 4px; }"
       ".tcode-sidebar stackswitcher button, .tcode-dock-close { min-height: 24px; min-width: 24px;"
       "  padding: 2px 5px; border-radius: 7px; background: none; box-shadow: none; border: none; color: var(--tc-fg-dim); }"
