@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.1
+Version:        0.5.2
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -105,6 +105,14 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Tue Dec 01 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.2-1
+- Performance and memory: tuned clangd malloc defaults, idle bloated server restarts, clangd settings, virtualized Source Control and Search lists, shared git status, and off-thread document symbols
+- Logging: per-module log domains, error and LSP/DAP logging, and unclean-end detection with coredumpctl hints
+- Editor and docks: multi-group editor splits, multi-dock sides, vertical left tab bar, title bar search, relative line numbers, block comments (Alt+C), Ctrl+click links, and selectable Markdown tables
+- Look and themes: Insane Dark and four more themes, density/divider/outline settings, menu bar icon/label modes, and hiding panels
+- Plugins and security: plugin API tapi_1_1, Trusted Folders for project commands, and a Rust Claude Code chat panel plugin
+- Fixes: separate comparison tabs, cleared stale state on project switch, Wayland context menus, and crash and edge-case fixes
+
 * Sat Nov 21 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.1-1
 - Fix: no crash when a plugin command ends at once, which a busy machine made likely
 

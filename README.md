@@ -2,31 +2,31 @@
 
 A light C/C++ IDE for Linux in one GTK4 window, with a dark look (Dark Classic) and other color themes.
 
-### Jump => [Latest Release v0.5.1](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.1) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
+### Jump => [Latest Release v0.5.2](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.2) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
-![t-code 0.4 in the Dark Classic color theme with the squared look](docs/dark_classic-squared.png)
+![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
 
-<sub>t-code 0.4: Dark Classic, rounded.</sub>
+<sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
-**New in 0.5.0:** a Testing panel, terminals as tabs, Mercurial and Subversion, a plugin registry with
-fifteen plugins, a Process Monitor, t-code's own icons and quicker big repositories.
+**New in 0.5.2:** lower clangd memory on C++ projects, faster big repositories, structured logging,
+multi-group editor and dock splits, appearance settings and plugin API 1.1.
 
-- Testing panel: CTest (with GoogleTest cases), pytest, go test, cargo test and JUnit (Maven, Gradle); run or debug one test,
-  a group or all, ▶ in the editor gutter next to each test, a double click goes to its source
-- Terminal tabs in the shell panel (`Ctrl+Shift+T`): the first one runs Build and Run, each can be renamed
-- Source Control for Mercurial and Subversion repositories next to git, and the repositories nested in a project
-- Plugins: browse and install them from the registry, a Plugins panel and menu, plugins that bring
-  language servers, Run commands and snippets; new plugins for Java (jdtls), CMake, MATLAB, Octave,
-  LaTeX / Typst, ShellCheck, Spell Check, Format on Save, TODO Finder, Targets, Commit Message Helper,
-  Open on GitHub / GitLab, Pomodoro, Word Count and Text Tools
-- Help: Process Monitor: CPU and memory of every language server, plugin and terminal t-code started
-- File and interface icons drawn from t-code's own SVGs, in dark and light
-- A welcome window when there is no folder to open
-- Completion: Tab takes the proposal, Enter starts a new line
-- Panels give way when their side narrows; dragging the edge of a hidden side opens it
-- Big repositories: Source Control, Outline and the editor no longer stall on thousands of files
-- Fix: Ctrl+J no longer brings back the Files panel Ctrl+B hid
-- Fix: the shell and the right side keep their size in a small window instead of disappearing
+- Memory and clangd: tuned malloc defaults for clangd, automatic restart of bloated idle language
+  servers, and clangd memory and idle settings in Settings
+- Faster big repositories: virtualized Source Control and Search lists (`GtkListView`), shared git
+  status between the editor and Files panel, off-thread document symbol trees, and smoother big-file
+  editing and diff comparisons
+- Structured logging: per-module log domains, logged LSP/DAP and file errors, and unclean-end
+  detection with `coredumpctl` hints
+- Editor and dock splits: split the editor area into any number of groups and sides into multiple
+  docks, toggle a vertical left tab bar, search from the title bar, or hide panels and window parts
+- Look and editing: Insane Dark and four more themes, density/divider/outline settings, menu bar
+  icon/label modes, relative line numbers (`Ctrl+Alt+L`), block comments (`Alt+C`), `Ctrl+click`
+  links, and selectable Markdown preview tables
+- Plugins and security: plugin API minor versions (`tapi_1_1`), Trusted Folders for running project
+  commands, and a Rust Claude Code chat panel plugin
+- Fixes: separate history comparison tabs, cleared stale panel state on project switch, Wayland
+  context menus, and stability and edge-case fixes
 
 **0.4.2** added a much fuller Markdown preview (TeX math, GitHub alerts, emoji, footnotes, mermaid),
 images in tabs, a Hierarchy that follows the cursor and an autosave delay setting.
@@ -128,15 +128,15 @@ sudo snap alias t-code-ide t-code    # optional: run it as t-code
 The Snap is strictly confined: it bundles its own compiler, clangd, gdb, CMake and Python, and sees
 the projects in your home folder.
 
-### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.1), x86_64)
+### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.2), x86_64)
 
 ```sh
-sudo dnf install ./t-code-ide-0.5.1-1.fc44.x86_64.rpm        # Fedora 44
-sudo pacman -U t-code-ide-0.5.1-1-x86_64.pkg.tar.zst         # Arch Linux
-sudo apt install ./t-code-ide_0.5.1-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
-xbps-rindex -a t-code-ide-0.5.1_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
-flatpak install --user ./t-code-0.5.1-x86_64.flatpak         # Flatpak
-sudo snap install --dangerous ./t-code-ide_0.5.1_amd64.snap  # Snap (strict confinement)
+sudo dnf install ./t-code-ide-0.5.2-1.fc44.x86_64.rpm        # Fedora 44
+sudo pacman -U t-code-ide-0.5.2-1-x86_64.pkg.tar.zst         # Arch Linux
+sudo apt install ./t-code-ide_0.5.2-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
+xbps-rindex -a t-code-ide-0.5.2_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
+flatpak install --user ./t-code-0.5.2-x86_64.flatpak         # Flatpak
+sudo snap install --dangerous ./t-code-ide_0.5.2_amd64.snap  # Snap (strict confinement)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:

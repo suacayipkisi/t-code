@@ -36,6 +36,21 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.5.2" date="2026-12-01">
+      <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.2</url>
+      <description>
+        <p>Performance, memory, logging, editor and dock splits, appearance settings, and plugin API 1.1:</p>
+        <ul>
+          <li>Memory and clangd: tuned malloc defaults for clangd, idle bloated server restarts, and clangd memory flags in Settings</li>
+          <li>Faster big repositories: virtualized Source Control and Search lists (GtkListView), shared git status, off-thread document symbols, and smoother big-file editing</li>
+          <li>Structured logging: per-module log domains, LSP/DAP and error logging, and unclean-end detection with coredumpctl hints</li>
+          <li>Editor and docks: split the editor area into any number of groups and sides into multiple docks, vertical left tab bar, title bar search, and hiding panels or chrome</li>
+          <li>Look and themes: Insane Dark and four more themes, density/divider/outline settings, menu bar display modes, relative line numbers (Ctrl+Alt+L), and selectable Markdown tables</li>
+          <li>Plugins and security: plugin API minor versions (tapi_1_1), Trusted Folders for running project commands, and a Rust Claude Code chat panel plugin</li>
+          <li>Fixes: separate comparison tabs, stale panel state cleared on project switch, Wayland context menus, and crash/edge-case fixes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-11-21">
       <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.1</url>
       <description>
