@@ -226,24 +226,23 @@ to adding new features in their IDE is takes more time than making it myself usi
 
 ## Performance
 
-Measured on Fedora 44 (0.5.0: Fedora 45, clangd 23) with the same 25 C files of this repository
-open, each tab shown in turn (`tools/measure.sh`; PSS, so the rows add up):
+Measured on Fedora 44 (0.5.0 and 0.5.2: Fedora 45, clangd 23) with the same 25 C files of this
+repository open, each tab shown in turn (`tools/measure.sh`; PSS, so the numbers in a row add up):
 
-| all 25 tabs shown | 0.1.1 (micro) | 0.2 (GtkSourceView) | 0.3 | 0.4.1 | 0.5.0 |
-|---|---:|---:|---:|---:|---:|
-| editors | 25 micro processes, 412 MB | in the window | in the window | in the window | in the window |
-| t-code window | 57 MB | 83 MB | 70 MB | 70–72 MB | 70–76 MB |
-| helper processes per editor | 50, 6 MB | none | none | none | none |
-| clangd | 361 MB | 470 MB | 345–367 MB | 372–392 MB | 372–416 MB |
-| **memory in all** | **839 MB** | **557 MB** | **418–442 MB** | **445–467 MB** | **445–495 MB** |
+| version (all 25 tabs shown) | editors | t-code window | helpers | clangd | **memory in all** |
+|---|---|---:|---|---:|---:|
+| 0.1.1 (micro) | 25 micro processes, 412 MB | 57 MB | 50, 6 MB | 361 MB | **839 MB** |
+| 0.2 (GtkSourceView) | in the window | 83 MB | none | 470 MB | **557 MB** |
+| 0.3 | in the window | 70 MB | none | 345–367 MB | **418–442 MB** |
+| 0.4.1 | in the window | 70–72 MB | none | 372–392 MB | **445–467 MB** |
+| 0.5.0 | in the window | 70–76 MB | none | 372–416 MB | **445–495 MB** |
+| **0.5.2** | in the window | **73–74 MB** | none | **293–294 MB** | **366–368 MB** |
 
-RSS, which counts shared libraries in full, for 0.5.0: window 111–112 MB, clangd 419–442 MB.
-On Fedora 45 the same day, 0.4.2 measured 89–90 MB for the window, 394–532 MB for clangd and
-487–625 MB in all, so 0.5.0 is smaller than the release before it on the same system.
+RSS, which counts shared libraries in full, for 0.5.2: window 113–114 MB, clangd 321–322 MB.
 
-clangd gets a file only once its tab is shown, keeps at most five open, runs with two malloc
-arenas and stops when its last file closes; idle, t-code uses no CPU. What keeps it small and how
-to measure it yourself: [docs/performance.md](docs/performance.md).
+clangd gets a file only once its tab is shown, keeps at most five open, runs with one malloc arena
+and a 64 KB mmap threshold, and stops when its last file closes; idle, t-code uses no CPU. What
+keeps it small and how to measure it yourself: [docs/performance.md](docs/performance.md).
 
 ## License
 
