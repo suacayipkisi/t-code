@@ -23,7 +23,7 @@ pkgbase = t-code-ide
 	optdepends = subversion: Source Control in Subversion working copies
 	conflicts = t-code
 	source = t-code-0.5.2.tar.gz::https://github.com/suacayipkisi/t-code/archive/refs/tags/v0.5.2.tar.gz
-	sha256sums = e971582901c2e4b33f6e1d4b2b40b6107d6eb245e9b8e43a4569835025a14973
+	sha256sums = 47b4c0aeea255d5510c5656b9c7c68910fa3ed787f48d464f43c28d711b21ea2
 
 pkgname = t-code-ide
 
