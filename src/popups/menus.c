@@ -147,6 +147,7 @@ void menus_init(void)
   if (done)
     return;
   done = TRUE;
+  g_type_class_unref(g_type_class_ref(GTK_TYPE_WIDGET));
   g_type_ensure(GTK_TYPE_POPOVER_MENU);
   g_signal_add_emission_hook(g_signal_lookup("show", GTK_TYPE_WIDGET), 0, on_show, NULL, NULL);
 }
