@@ -8,6 +8,7 @@ Build-Depends: debhelper-compat (= 13),
                libjson-glib-dev,
                libvte-2.91-gtk4-dev,
                libmd4c-dev,
+               libwebkitgtk-6.0-dev,
                desktop-file-utils
 Standards-Version: 4.7.4
 Homepage: https://github.com/suacayipkisi/t-code

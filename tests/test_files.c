@@ -38,11 +38,13 @@ void open_to_side(App *t G_GNUC_UNUSED, const char *path)
 
 /* clang-format off */
 void open_preview(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
+void open_preview_in_new_tab(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("preview-tab ", path, NULL); }
+gboolean is_html(const char *path) { return g_str_has_suffix(path, ".html"); }
 void open_in_new_window(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 GtkWidget *open_tabs_new(App *t G_GNUC_UNUSED) { return gtk_box_new(GTK_ORIENTATION_VERTICAL, 0); }
 void open_tabs_changed(App *t G_GNUC_UNUSED) {}
 gboolean is_markdown(const char *path) { return g_str_has_suffix(path, ".md"); }
-gboolean has_preview(const char *path) { return is_markdown(path) || g_str_has_suffix(path, ".svg"); }
+gboolean has_preview(const char *path) { return is_markdown(path) || g_str_has_suffix(path, ".svg") || is_html(path); }
 void compare_with_head(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 void file_history(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 void open_project(App *t G_GNUC_UNUSED, const char *root G_GNUC_UNUSED) {}
@@ -416,6 +418,53 @@ static void test_open(void)
   forget_project();
 }
 
+/* Whether the menu (or one of its sections) has an item for action. */
+static gboolean menu_has(GMenuModel *menu, const char *action)
+{
+  for (int i = 0; i < g_menu_model_get_n_items(menu); i++) {
+    char *name = NULL;
+    GMenuModel *section = g_menu_model_get_item_link(menu, i, G_MENU_LINK_SECTION);
+    gboolean found = section ? menu_has(section, action)
+                             : g_menu_model_get_item_attribute(menu, i, G_MENU_ATTRIBUTE_ACTION, "s", &name) &&
+                                   g_strcmp0(name, action) == 0;
+    g_clear_object(&section);
+    g_free(name);
+    if (found)
+      return TRUE;
+  }
+  return FALSE;
+}
+
+/* The right-click menu of an HTML file offers its preview in a tab of its own (the HTML preview tab is shared
+ * otherwise); a Markdown file's only Open Preview. */
+static void test_menu_preview(void)
+{
+  char *html, *readme;
+
+  project();
+  html = g_build_filename(app.project.root, "page.html", NULL);
+  g_assert_true(g_file_set_contents(html, "<p>page</p>", -1, NULL));
+  readme = g_build_filename(app.project.root, "README.md", NULL);
+
+  files_show_menu(html, 1, 1);
+  GMenuModel *menu = gtk_popover_menu_get_menu_model(GTK_POPOVER_MENU(files.menu));
+  g_assert_true(menu_has(menu, "files.preview") && menu_has(menu, "files.preview-tab"));
+  gtk_widget_activate_action(files.panel, "files.preview-tab", NULL);
+  char *want = g_strconcat("preview-tab ", html, NULL);
+  g_assert_cmpstr(opened, ==, want);
+  g_free(want);
+  gtk_popover_popdown(files.menu);
+
+  files_show_menu(readme, 1, 1);
+  menu = gtk_popover_menu_get_menu_model(GTK_POPOVER_MENU(files.menu));
+  g_assert_true(menu_has(menu, "files.preview") && !menu_has(menu, "files.preview-tab"));
+  gtk_popover_popdown(files.menu);
+
+  g_free(readme);
+  g_free(html);
+  forget_project();
+}
+
 /* A second click on the same file within the double-click time (by the clicks' own times, however
  * late they are handled) is a double click; a third starts again; another file or a late click is a
  * first one. */
@@ -590,6 +639,7 @@ int main(int argc, char **argv)
   g_test_add_func("/files/templates", test_templates);
   g_test_add_func("/files/cut-paste", test_cut_paste);
   g_test_add_func("/files/open", test_open);
+  g_test_add_func("/files/menu-preview", test_menu_preview);
   g_test_add_func("/files/double-click", test_double_click);
   g_test_add_func("/files/rows-not-activatable", test_rows_not_activatable);
   g_test_add_func("/files/dotfiles", test_dotfiles);

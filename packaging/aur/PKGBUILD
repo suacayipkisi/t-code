@@ -12,7 +12,7 @@ pkgdesc='Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell'
 arch=('x86_64')
 url='https://github.com/suacayipkisi/t-code'
 license=('MIT')
-depends=('glib2' 'gtk4' 'gtksourceview5' 'json-glib' 'vte4' 'md4c' 'clang' 'git'
+depends=('glib2' 'gtk4' 'gtksourceview5' 'json-glib' 'vte4' 'md4c' 'webkitgtk-6.0' 'clang' 'git'
          'ttf-cascadia-code' 'hicolor-icon-theme' 'librsvg')
 makedepends=('pkgconf')
 conflicts=('t-code')

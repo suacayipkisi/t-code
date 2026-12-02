@@ -1,8 +1,7 @@
 /*
- * Markdown preview tabs (Ctrl+Shift+V, or "Open Preview" in the file manager): md4c parses the
+ * Preview tabs (Ctrl+Shift+V, or "Open Preview" in the file manager). Markdown: md4c parses the
  * file and it is shown as styled text in a read-only GtkTextView (no browser engine), TeX math
- * included. It follows
- * the file as it is saved.
+ * included. HTML: a WebKitGTK view (web.c). Both follow the file as it is saved.
  */
 #pragma once
 
@@ -11,15 +10,21 @@
 /* Whether path's extension is a Markdown one (.md, .markdown, ...). */
 gboolean is_markdown(const char *path);
 
+/* Whether path's extension is an HTML one (.html, .htm, .xhtml). Its preview is a WebKitGTK view (web.c), one
+ * tab for them all unless asked for more; it opens in an editor like any text file. */
+gboolean is_html(const char *path);
+
 /* Whether path is an image t-code shows instead of editing (.png, .jpg, .gif, .webp, ...; not .svg, which
  * is text: it opens in an editor and has a preview). */
 gboolean is_image(const char *path);
 
-/* Whether path has a preview: Markdown, and SVG drawn. */
+/* Whether path has a preview: Markdown, SVG drawn, and HTML when built with WebKitGTK. */
 gboolean has_preview(const char *path);
 
 /* Opens a preview of path in a new tab, or switches to the one that shows it already. */
 void open_preview(App *t, const char *path);
+/* The same, but an HTML file's preview goes into a tab of its own instead of taking over the HTML preview tab. */
+void open_preview_in_new_tab(App *t, const char *path);
 
 /* The preview's zoom for the window's text size. */
 void preview_set_zoom(Tab *tab, double scale);

@@ -50,11 +50,18 @@ gboolean is_image(const char *path)
   return has_extension(path, extensions);
 }
 
+gboolean is_html(const char *path)
+{
+  static const char *const extensions[] = { ".html", ".htm", ".xhtml", NULL };
+
+  return has_extension(path, extensions);
+}
+
 gboolean has_preview(const char *path)
 {
   static const char *const svg[] = { ".svg", NULL };
 
-  return is_markdown(path) || has_extension(path, svg);
+  return is_markdown(path) || has_extension(path, svg) || (is_html(path) && preview_web_available());
 }
 
 /* Rendering ---------------------------------------------------------------------------------- */
@@ -75,6 +82,10 @@ static void reload(Preview *p)
   GtkTextIter iter;
   int top_line = -1;
 
+  if (p->webkit) {
+    preview_web_reload(p);
+    return;
+  }
   if (gtk_text_buffer_get_char_count(p->buffer) > 0) {
     gtk_text_view_get_visible_rect(p->view, &visible);
     gtk_text_view_get_line_at_y(p->view, &iter, visible.y, NULL);
@@ -200,9 +211,8 @@ static const Link *link_at(Preview *p, double x, double y)
   return NULL;
 }
 
-/* Whether url may go to the default app: web pages and mail only (a README's link to another scheme
- * could start any program registered for it). */
-static gboolean launchable(const char *url)
+/* Web pages and mail only: a README's link to another scheme could start any program registered for it. */
+gboolean preview_launchable(const char *url)
 {
   const char *scheme = g_uri_peek_scheme(url); /* lowercase, GLib's own */
 
@@ -228,7 +238,7 @@ void preview_follow(Preview *p, const char *url)
     open_preview(p->app, path);
   } else if (path && g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
     open_file(p->app, path);
-  } else if (!path && !launchable(url)) {
+  } else if (!path && !preview_launchable(url)) {
     status_say(p->app, "Only web and mail links open from a preview");
   } else if (!path) {
     GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
@@ -320,13 +330,20 @@ static gboolean on_query_tooltip(GtkWidget *view G_GNUC_UNUSED, int x, int y, gb
 
 void preview_free(Preview *p)
 {
-  g_cancellable_cancel(p->cancel); /* the background fetches: their answers find no preview */
-  g_object_unref(p->cancel);
   g_clear_handle_id(&p->reload_id, g_source_remove);
   if (p->monitor) {
     g_file_monitor_cancel(p->monitor);
     g_object_unref(p->monitor);
   }
+  if (!p->buffer) { /* an HTML preview: none of the text's fields */
+    preview_web_free(p);
+    g_free(p->path);
+    g_free(p->dir);
+    g_free(p);
+    return;
+  }
+  g_cancellable_cancel(p->cancel); /* the background fetches: their answers find no preview */
+  g_object_unref(p->cancel);
   clear_links(p);
   g_array_free(p->links, TRUE);
   g_array_free(p->code_spans, TRUE);
@@ -349,15 +366,18 @@ void preview_free(Preview *p)
 
 void preview_restyle(Tab *tab)
 {
-  if (!tab->preview)
-    return;
+  if (!tab->preview || !tab->preview->buffer)
+    return; /* an HTML page keeps its own colors */
   preview_color_tags(tab->preview->buffer);
   reload(tab->preview); /* code blocks colored with the new scheme */
 }
 
 void preview_set_zoom(Tab *tab, double scale)
 {
-  if (tab->preview) {
+  if (tab->preview && !tab->preview->buffer) {
+    tab->preview->scale = scale;
+    preview_web_zoom(tab->preview);
+  } else if (tab->preview) {
     tab->preview->scale = scale;
     reload(tab->preview); /* the tables' cells and columns are sized at the text size */
   }
@@ -427,6 +447,28 @@ static GtkWidget *preview_new(App *t, Preview *p)
   return scrolled;
 }
 
+void preview_watch(Preview *p)
+{
+  GFile *file = g_file_new_for_path(p->path);
+
+  if (p->monitor) {
+    g_file_monitor_cancel(p->monitor);
+    g_object_unref(p->monitor);
+  }
+  p->monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
+  if (p->monitor)
+    g_signal_connect(p->monitor, "changed", G_CALLBACK(on_file_changed), p);
+  g_object_unref(file);
+}
+
+void open_preview_in_new_tab(App *t, const char *path)
+{
+  if (is_html(path))
+    preview_web_open(t, path, TRUE);
+  else
+    open_preview(t, path);
+}
+
 void open_preview(App *t, const char *path)
 {
   Tab *open = find_tab(t, TAB_PREVIEW, path);
@@ -435,9 +477,12 @@ void open_preview(App *t, const char *path)
     select_tab(open);
     return;
   }
+  if (is_html(path)) {
+    preview_web_open(t, path, FALSE);
+    return;
+  }
 
   Preview *p = g_new0(Preview, 1);
-  GFile *file = g_file_new_for_path(path);
   GtkWidget *scrolled;
 
   p->image = !is_markdown(path); /* an image, or an SVG drawn */
@@ -446,10 +491,7 @@ void open_preview(App *t, const char *path)
   scrolled = preview_new(t, p);
   p->tab = add_tab(t, TAB_PREVIEW, scrolled, path);
   p->tab->preview = p;
-  p->monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
-  if (p->monitor)
-    g_signal_connect(p->monitor, "changed", G_CALLBACK(on_file_changed), p);
-  g_object_unref(file);
+  preview_watch(p);
 
   if (p->image)
     reload(p);

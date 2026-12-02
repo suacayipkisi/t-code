@@ -654,6 +654,22 @@ t-code itself with Pango and cairo, no TeX installation needed; in table cells o
 **Diagrams:** ```` ```mermaid ```` diagrams are drawn when mermaid-cli (`mmdc`) is installed;
 without it, and for GeoJSON, TopoJSON and STL blocks, the code shows under a line saying what it is.
 
+### HTML
+
+An HTML file opens in an editor like any text file; **Open Preview** (`Ctrl+Shift+V`, or the right-click
+menu of the file or its tab) shows it as a browser does, styles and scripts included (WebKitGTK; a build
+without it has no HTML preview). The preview follows the file as it is saved, keeping its scroll
+position, and `Ctrl+=` / `Ctrl+-` zoom it.
+
+A browser engine costs memory, so **one tab shows the HTML previews in turn**: previewing another HTML
+file takes that tab over. **Open Preview in New Tab** opens a tab of its own, which is never taken over;
+**HTML previews in new tabs** in Settings (`preview-html-new-tabs` in settings.ini) opens every one in
+its own tab. Closing the last HTML preview ends the engine's processes.
+
+**Links** to other HTML files open in the same preview, other local files in an editor, and web and
+mail links in the browser or mail app. Pages load in a private session: nothing (cookies, cache) is
+written to disk.
+
 ### Images and other files
 
 - **Images** (`.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.ico`, `.tiff`, `.avif`) open in a tab that
@@ -722,7 +738,7 @@ key) and the results drop down from the bar.
 | anywhere    | `Ctrl+Shift+D` / `Ctrl+Shift+G`        | Run and Debug / Source Control panel      |
 | anywhere    | `Ctrl+Shift+M`                         | Problems panel (errors and warnings across files) |
 | anywhere    | `Ctrl+Alt+D` / `Ctrl+Alt+H`            | compare with the last commit / with a commit from the file's history |
-| anywhere    | `Ctrl+Shift+V`                         | markdown preview of the current file      |
+| anywhere    | `Ctrl+Shift+V`                         | preview of the current file (Markdown, HTML, SVG) |
 | anywhere    | `Ctrl+Shift+O`                         | open another project folder               |
 | anywhere    | `Ctrl+\`                               | a new editor group on the right / close an empty one |
 | anywhere    | `Ctrl+1` … `Ctrl+9`                    | editor group 1 … 9                        |
@@ -745,7 +761,7 @@ key) and the results drop down from the bar.
 | files       | `Ctrl+X` / `Ctrl+C` / `Ctrl+V`         | cut / copy / paste files and folders      |
 | files       | drag a row onto a folder / the editors | move it there / open it                   |
 | files       | `.` / `R`                              | hide / show dotfiles (shown by default) / read the tree again |
-| files       | right click                            | Open, Open to the Side, Open Preview, Compare with HEAD, File History, New File/Folder, New File from Template, Open in Terminal, Cut/Copy/Paste, Copy (Relative) Path, Rename, Delete, Open Folder as Project |
+| files       | right click                            | Open, Open to the Side, Open Preview (HTML: also in New Tab), Compare with HEAD, File History, New File/Folder, New File from Template, Open in Terminal, Cut/Copy/Paste, Copy (Relative) Path, Rename, Delete, Open Folder as Project |
 | editor      | `Ctrl+S` / `Ctrl+W`                    | save / close this tab                     |
 | editor      | `Ctrl+F` / `Ctrl+H`, `F3` / `Shift+F3` | find / replace, next / previous           |
 | editor      | `Ctrl+/`, `Shift+Alt+↓`, `Ctrl+Shift+K` | comment lines, duplicate, delete them    |

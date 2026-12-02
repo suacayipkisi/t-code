@@ -12,6 +12,7 @@ pkgbase = t-code-ide
 	depends = json-glib
 	depends = vte4
 	depends = md4c
+	depends = webkitgtk-6.0
 	depends = clang
 	depends = git
 	depends = ttf-cascadia-code

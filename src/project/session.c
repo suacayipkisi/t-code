@@ -257,6 +257,9 @@ static const Setting settings[] = {
                " scripts, test listing); off: only in the folders in ~/.config/t-code/trusted"),
   BOOL_SETTING("preview-web-images", web_images, TRUE,
                " Markdown previews fetch their web images (badges, screenshots); off: nothing is fetched"),
+  BOOL_SETTING("preview-html-new-tabs", html_new_tabs, FALSE,
+               " Each HTML preview opens in a tab of its own; off: one tab shows them in turn (a browser engine"
+               " per tab costs memory)"),
   BOOL_SETTING("check-updates", check_updates, TRUE,
                " Once at start-up, the latest release on GitHub goes against this version; a newer one asks"),
   BOOL_SETTING("menu-bar", menu_bar, TRUE,

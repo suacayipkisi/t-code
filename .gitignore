@@ -4,6 +4,7 @@ build/
 .vscode/
 .cache/
 CLAUDE.md
+GEMINI.md
 review/
 REVIEW_GUIDE.md
 packaging/packages/

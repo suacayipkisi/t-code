@@ -12,7 +12,13 @@ CFLAGS  += -Wall -Wextra -std=c23
 PREFIX     ?= /usr/local
 BINDIR     ?= $(PREFIX)/bin
 DATADIR    ?= $(PREFIX)/share
-APP_CFLAGS := $(shell pkg-config --cflags $(PKGS) 2>/dev/null) -Isrc -Ibuild
+# HTML previews (src/editor/preview/web.c) use WebKitGTK when its development files are there; make WEBKIT=0
+# builds without it (HTML files then have no preview).
+WEBKIT  ?= $(shell pkg-config --exists webkitgtk-6.0 2>/dev/null && echo 1 || echo 0)
+ifeq ($(WEBKIT),1)
+PKGS    += webkitgtk-6.0
+endif
+APP_CFLAGS := $(shell pkg-config --cflags $(PKGS) 2>/dev/null) -Isrc -Ibuild $(if $(filter 1,$(WEBKIT)),-DHAVE_WEBKIT)
 
 # make DEV=1: the dev variant, to try the latest changes next to an installed t-code. It is
 # build/t-code-dev (objects in build/dev/), named t-code-dev for its config, state, cache, socket
@@ -40,7 +46,8 @@ APP_OBJ += $(OBJ_DIR)/resources.o
 # Rewritten only when the defines change (a new commit changes the dev version): the objects rebuild then.
 $(OBJ_DIR)/defines: FORCE | build
 	@mkdir -p $(dir $@)
-	@echo '$(APP_VERSION) $(subst ',,$(APP_DEFS))' | cmp -s - $@ || echo '$(APP_VERSION) $(subst ',,$(APP_DEFS))' > $@
+	@echo '$(APP_VERSION) webkit=$(WEBKIT) $(subst ',,$(APP_DEFS))' | cmp -s - $@ || \
+	  echo '$(APP_VERSION) webkit=$(WEBKIT) $(subst ',,$(APP_DEFS))' > $@
 FORCE:
 
 # Log domain per source module: t-code for main/application, t-code-plugin for plugins, t-code-<dir> for the rest.

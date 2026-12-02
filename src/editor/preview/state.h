@@ -1,5 +1,5 @@
 /*
- * What the Markdown preview's files share (preview.c, markdown.c, html.c, images.c, footnotes.c, math.c,
+ * What the preview's files share (preview.c, markdown.c, html.c, images.c, footnotes.c, math.c, web.c,
  * table.c, view.c). Only they include it.
  */
 #pragma once
@@ -115,7 +115,27 @@ struct Preview {
   guint reload_id;
   gboolean render_pending; /* the first rendering waits for the view's width: its tables are laid out for it */
   gboolean follow;         /* a text's: its end stays in view as it grows (it showed its end) */
+  GtkWidget *webkit;       /* an HTML file's preview (web.c): its WebKitWebView, the tab's page; the text's fields
+                            * above stay empty */
+  gboolean own_tab;        /* an HTML preview opened in a tab of its own: another file's preview never takes it */
 };
+
+/* preview.c: the file monitor follows p->path (again, when it changed): a save shows it again. */
+void preview_watch(Preview *p);
+/* preview.c: whether url may go to the default app: web pages and mail only. */
+gboolean preview_launchable(const char *url);
+
+/* web.c: HTML previews in WebKitGTK. Whether t-code was built with it (without it, HTML files open in an
+ * editor). */
+gboolean preview_web_available(void);
+/* web.c: path in the HTML preview tab, which it takes over, or in a new one (new_tab or
+ * settings.html_new_tabs); the tab already showing path is switched to. */
+void preview_web_open(App *t, const char *path, gboolean new_tab);
+/* web.c: the file again (it was saved), its scroll position kept; the previews' size (p->scale) applied;
+ * what preview_free frees of an HTML preview. */
+void preview_web_reload(Preview *p);
+void preview_web_zoom(Preview *p);
+void preview_web_free(Preview *p);
 
 /* markdown.c: parses the file and appends it to the (empty) buffer: its text, tags, links,
  * anchors, blocks, tables and images. */

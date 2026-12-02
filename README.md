@@ -147,11 +147,11 @@ Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 ### From the source
 
 Needs `gcc` 14 (C23), `make` and the GTK4, GtkSourceView 5 (5.16+), json-glib, VTE and md4c
-headers; at run time `clangd`, `git`, the Cascadia Code font, optionally `ripgrep`, `gdb` 14+ (or
+headers (WebKitGTK 6.0's too for HTML previews: without it they are left out); at run time `clangd`, `git`, the Cascadia Code font, optionally `ripgrep`, `gdb` 14+ (or
 `lldb-dap`), `debugpy` and `dlv`.
 
 ```sh
-sudo dnf install gtk4-devel gtksourceview5-devel json-glib-devel vte291-gtk4-devel md4c-devel
+sudo dnf install gtk4-devel gtksourceview5-devel json-glib-devel vte291-gtk4-devel md4c-devel webkitgtk6.0-devel
 packaging/install.sh      # builds and installs into ~/.local (packaging/uninstall.sh removes it)
 ```
 

@@ -185,6 +185,14 @@ static void on_preview(gpointer data)
     open_preview(tab->app, tab->path);
 }
 
+static void on_preview_tab(gpointer data)
+{
+  Tab *tab = target_tab(data);
+
+  if (tab)
+    open_preview_in_new_tab(tab->app, tab->path);
+}
+
 static void on_copy_path(gpointer data)
 {
   Tab *tab = target_tab(data);
@@ -225,7 +233,7 @@ static void on_save_template(gpointer data)
 
 void tab_menu(Tab *tab, GtkWidget *widget, double x, double y)
 {
-  MenuItem items[18];
+  MenuItem items[20];
   Target *target = g_new(Target, 1);
   GtkNotebook *group = tab_group(tab);
   int n = 0, window = group_window(tab->app, group);
@@ -241,6 +249,8 @@ void tab_menu(Tab *tab, GtkWidget *widget, double x, double y)
     items[n++] = (MenuItem){ "Keep Open", on_keep };
   if (tab->kind == TAB_EDITOR && has_preview(tab->path) && !tab->compare.with)
     items[n++] = (MenuItem){ "Open Preview", on_preview };
+  if (tab->kind == TAB_EDITOR && has_preview(tab->path) && is_html(tab->path) && !tab->compare.with)
+    items[n++] = (MenuItem){ "Open Preview in New Tab", on_preview_tab };
   items[n++] = (MenuItem){ window == 0 ? "Move to Other Group" : "Move to Main Window", on_other_group };
   if (gtk_notebook_get_n_pages(group) > 1) {
     items[n++] = (MenuItem){ "Split Right", on_split_right };

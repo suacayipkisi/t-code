@@ -29,11 +29,15 @@ static inline GtkWidget *find_widget(GtkWidget *root, GType type, const char *to
 /* GTK's own frame clock: 4.24 warns about its frame timings now and then, and 4.25's frame throttling
  * asserts in its own timeout. GTK 4.25 also asserts while drawing a GtkSourceView whose coloring
  * changed since it was laid out ("onscreen_validated"; application/log.c drops it too). No t-code code
- * in any of their stacks. */
+ * in any of their stacks. WebKit (an HTML preview) warns that it draws without OpenGL and has no AT-SPI socket on
+ * Broadway, which has neither. */
 static inline gboolean gtk_noise(const char *domain, const char *message)
 {
   if (!message)
     return FALSE;
+  if (!domain && (strstr(message, "Disabled hardware acceleration because GTK failed to initialize GL") ||
+                  strstr(message, "Error creating WebKitWebView a11y socket")))
+    return TRUE;
   if (g_strcmp0(domain, "Gdk") == 0)
     return strstr(message, "gdk_frame_timings_submitted") || strstr(message, "gdk_draw_context_frame_stop_throttling");
   return g_strcmp0(domain, "Gtk") == 0 && strstr(message, "gtk_text_view_paint") &&

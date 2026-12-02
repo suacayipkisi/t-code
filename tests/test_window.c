@@ -20,6 +20,9 @@
 #include "editor/dropzone.h"
 #include "editor/editorview.h"
 #include "editor/preview/preview.h"
+#ifdef HAVE_WEBKIT
+#include <webkit/webkit.h>
+#endif
 #include "editor/recovery.h"
 #include "editor/tabmenu.h"
 #include "editor/tabs.h"
@@ -3034,6 +3037,84 @@ static void test_preview_web_images(void)
   g_free(bin);
 }
 
+#ifdef HAVE_WEBKIT
+static int preview_tabs(void)
+{
+  int n = 0;
+
+  for (int i = 0; i < tab_count(&app); i++)
+    n += tab_nth(&app, i)->kind == TAB_PREVIEW;
+  return n;
+}
+
+static gboolean web_title_is(gconstpointer title)
+{
+  Tab *tab = current_tab(&app);
+  const char *shown = tab && tab->preview && tab->preview->webkit
+                          ? webkit_web_view_get_title(WEBKIT_WEB_VIEW(tab->preview->webkit))
+                          : NULL;
+  return g_strcmp0(shown, title) == 0;
+}
+
+/* HTML previews are WebKit views: one tab shows them in turn (another file's preview takes it over), "Open
+ * Preview in New Tab" and the "HTML previews in new tabs" setting open tabs of their own, which are never taken
+ * over; an HTML file still opens in an editor. */
+static void test_preview_html(void)
+{
+  char *a = put(app.project.root, "a.html", "<html><head><title>Page A</title></head><body>A</body></html>", 0644);
+  char *b = put(app.project.root, "b.htm", "<title>Page B</title><p>B", 0644);
+  char *c = put(app.project.root, "c.html", "<title>Page C</title><p>C", 0644);
+  char *d = put(app.project.root, "d.html", "<title>Page D</title><p>D", 0644);
+
+  /* CI's containers cannot start WebKit's bubblewrap sandbox; the pages here are the test's own */
+  g_setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", TRUE);
+  g_assert_true(has_preview(a) && has_preview(b) && is_html(b) && !is_html(app.project.root));
+  open_file(&app, a);
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+
+  open_preview(&app, a);
+  Tab *shared = current_tab(&app);
+  g_assert_cmpint(shared->kind, ==, TAB_PREVIEW);
+  g_assert_nonnull(shared->preview->webkit);
+  run_until(web_title_is, "Page A");
+
+  open_preview(&app, b); /* takes the tab over */
+  g_assert_cmpint(preview_tabs(), ==, 1);
+  g_assert_true(current_tab(&app) == shared);
+  g_assert_cmpstr(shared->path, ==, b);
+  g_assert_null(find_tab(&app, TAB_PREVIEW, a));
+  run_until(web_title_is, "Page B");
+
+  open_preview_in_new_tab(&app, c); /* a tab of its own */
+  Tab *own = current_tab(&app);
+  g_assert_cmpint(preview_tabs(), ==, 2);
+  g_assert_true(own != shared);
+  open_preview(&app, a); /* the shared tab again, not c's */
+  g_assert_true(current_tab(&app) == shared);
+  g_assert_cmpstr(own->path, ==, c);
+  g_assert_cmpstr(shared->path, ==, a);
+  open_preview_in_new_tab(&app, c); /* shown already: switched to */
+  g_assert_true(current_tab(&app) == own);
+  g_assert_cmpint(preview_tabs(), ==, 2);
+
+  app.settings.html_new_tabs = TRUE;
+  open_preview(&app, d);
+  g_assert_cmpint(preview_tabs(), ==, 3);
+  g_assert_cmpstr(shared->path, ==, a);
+  app.settings.html_new_tabs = FALSE;
+
+  set_preview_zoom_scale(&app, 1.5);
+  g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.5);
+  set_preview_zoom_scale(&app, 1.0);
+  close_everything();
+
+  g_free(a);
+  g_free(b);
+  g_free(c);
+  g_free(d);
+}
+#endif
+
 /* The text in the preview's buffer from where needle starts. */
 static GtkTextIter preview_find(GtkTextBuffer *buffer, const char *needle)
 {
@@ -5604,7 +5685,8 @@ static void test_settings_pages(void)
     g_assert_true(GTK_IS_SCROLLED_WINDOW(page));
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
-  g_assert_cmpint(switches, ==, 24 + SERVER_NONE); /* none lost on the way; one per built-in server */
+  /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
+  g_assert_cmpint(switches, ==, 24 + SERVER_NONE + has_preview("index.html"));
   /* the editor's font: fixed width ones only; the Files panel's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);
@@ -7037,6 +7119,9 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-html-scope", test_preview_html_scope);
   g_test_add_func("/window/preview-lists", test_preview_lists);
   g_test_add_func("/window/preview-svg-text", test_preview_svg_text);
+#ifdef HAVE_WEBKIT
+  g_test_add_func("/window/preview-html", test_preview_html);
+#endif
   g_test_add_func("/window/open-images", test_open_images);
   g_test_add_func("/window/run-scripts", test_run_scripts);
   g_test_add_func("/window/run-tests", test_run_tests);

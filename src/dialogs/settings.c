@@ -8,6 +8,7 @@
 #include "dialogs/keybinds.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
+#include "editor/preview/preview.h"
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
 #include "lsp/servers.h"
@@ -608,6 +609,11 @@ void show_settings(App *t)
           "Markdown previews fetch the images their text links on the web (badges, screenshots); off: "
           "nothing is fetched, the image's text shows",
           setting_switch(&t->settings.web_images, NULL));
+  if (has_preview("index.html")) /* built with WebKitGTK */
+    add_row(GTK_GRID(grid), &row, "HTML previews in new tabs",
+            "Each HTML preview opens in a tab of its own; off: one tab shows them in turn, as each costs memory "
+            "(\"Open Preview in New Tab\" opens another one anyway)",
+            setting_switch(&t->settings.html_new_tabs, NULL));
 
   grid = add_page(GTK_STACK(stack), "interface", "Interface", &row);
   add_row(GTK_GRID(grid), &row, "Menu bar", "Off: the menus open from t-code's icon in the title bar",
