@@ -3346,12 +3346,19 @@ static void test_preview_github(void)
   g_object_unref(controllers);
   g_assert_nonnull(click);
   gtk_text_iter_forward_chars(&iter, 4);
+  /* Wait until the summary stays put: pictures above it load late (slower still under ASan), and
+     the lines they sit on grow after the summary has a first place. */
   gint64 end = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+  int still = 0;
+  GdkRectangle before = { 0 };
   do {
     run_for(20);
     gtk_text_view_get_iter_location(view, &iter, &where);
-  } while (where.height <= 0 && g_get_monotonic_time() < end);
-  gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, where.x + 1, where.y + where.height / 2, &x, &y);
+    gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, where.x + 1, where.y + where.height / 2, &x,
+                                          &y);
+    still = where.height > 0 && where.y == before.y && where.height == before.height ? still + 1 : 0;
+    before = where;
+  } while (still < 5 && g_get_monotonic_time() < end);
   g_signal_emit_by_name(click, "released", 1, (double)x, (double)y);
   iter = preview_find(buffer, "secret text");
   g_assert_false(has_tag(&iter, "hidden"));
