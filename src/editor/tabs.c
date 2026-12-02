@@ -11,10 +11,12 @@
 #include "editor/preview/preview.h"
 #include "editor/tabmenu.h"
 #include "files/files.h"
+#include "files/icons.h"
 #include "files/opentabs.h"
 #include "git/compare.h"
 #include "ipc/socket.h"
 #include "popups/contextmenu.h"
+#include "window/palette.h"
 #include "window/statusbar.h"
 #include "lsp/problems.h"
 #include "lsp/symbols/outline.h"
@@ -262,6 +264,12 @@ void update_tab_label(Tab *tab)
                                           : g_strdup_printf("%s%s", tab->modified ? "● " : "", name);
 
   gtk_label_set_text(tab->label, text);
+  if (tab->icon) { /* the file's, in the color theme's light or dark set; none for a plugin's view */
+    char *base = g_path_get_basename(tab->compare.with ? tab->compare.with : tab->path);
+    gtk_image_set_from_icon_name(tab->icon, file_icon(base, FALSE, FALSE)->name[palette_light()]);
+    gtk_widget_set_visible(GTK_WIDGET(tab->icon), tab->kind != TAB_VIEW);
+    g_free(base);
+  }
   if (tab->temporary)
     gtk_widget_add_css_class(GTK_WIDGET(tab->label), "temporary"); /* in italics */
   else
@@ -314,6 +322,8 @@ static GtkWidget *tab_label(Tab *tab)
   GtkDragSource *drag = gtk_drag_source_new();
 
   gtk_widget_add_css_class(box, "tcode-tab");
+  tab->icon = GTK_IMAGE(gtk_image_new());
+  gtk_box_append(GTK_BOX(box), GTK_WIDGET(tab->icon));
   tab->label = GTK_LABEL(gtk_label_new(NULL));
   gtk_box_append(GTK_BOX(box), GTK_WIDGET(tab->label));
   gtk_button_set_has_frame(GTK_BUTTON(close), FALSE);

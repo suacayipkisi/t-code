@@ -428,6 +428,7 @@ void color_theme_apply(App *t, const char *id)
   files_restyle(t);
   for (int i = 0; i < tab_count(t); i++) {
     Tab *tab = tab_nth(t, i);
+    update_tab_label(tab); /* its icon: the theme's light or dark one */
     if (tab->kind == TAB_EDITOR) {
       editor_view_apply_settings(tab); /* the new scheme */
       semantic_recolor(tab);

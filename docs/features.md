@@ -468,6 +468,8 @@ repository of its own on this computer (made in `~/.local/share/t-code/svn/<fold
 - A click opens a file in a temporary tab (its name in italics) that the next click replaces, so
   browsing does not pile up tabs; editing the file or double-clicking it (in the tree or on the
   tab) keeps it, and a middle click opens it to the side.
+- Editor and preview tabs show the file's icon left of its name, the same one the Files panel and
+  Open Tabs show.
 
 ### File templates
 
@@ -763,6 +765,7 @@ key) and the results drop down from the bar.
 | files       | `.` / `R`                              | hide / show dotfiles (shown by default) / read the tree again |
 | files       | right click                            | Open, Open to the Side, Open Preview (HTML: also in New Tab), Compare with HEAD, File History, New File/Folder, New File from Template, Open in Terminal, Cut/Copy/Paste, Copy (Relative) Path, Rename, Delete, Open Folder as Project |
 | editor      | `Ctrl+S` / `Ctrl+W`                    | save / close this tab                     |
+| preview     | `Ctrl+W`                               | close this preview tab                    |
 | editor      | `Ctrl+F` / `Ctrl+H`, `F3` / `Shift+F3` | find / replace, next / previous           |
 | editor      | `Ctrl+/`, `Shift+Alt+↓`, `Ctrl+Shift+K` | comment lines, duplicate, delete them    |
 | editor      | `Alt+C`                                | block comment (`/*  */` on a blank line)  |

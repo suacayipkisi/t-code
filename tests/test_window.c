@@ -20,6 +20,7 @@
 #include "editor/dropzone.h"
 #include "editor/editorview.h"
 #include "editor/preview/preview.h"
+#include "files/icons.h"
 #ifdef HAVE_WEBKIT
 #include <webkit/webkit.h>
 #endif
@@ -3037,6 +3038,36 @@ static void test_preview_web_images(void)
   g_free(bin);
 }
 
+/* The window's shortcut whose trigger is trigger ("<Control>w"), run as its key would: whether it was handled. */
+static gboolean press_shortcut(const char *trigger)
+{
+  GListModel *controllers = gtk_widget_observe_controllers(GTK_WIDGET(app.window));
+  gboolean handled = FALSE, found = FALSE;
+
+  for (guint i = 0; !found && i < g_list_model_get_n_items(controllers); i++) {
+    GObject *controller = g_list_model_get_item(controllers, i);
+    for (guint j = 0;
+         GTK_IS_SHORTCUT_CONTROLLER(controller) && !found && j < g_list_model_get_n_items(G_LIST_MODEL(controller));
+         j++) {
+      GtkShortcut *shortcut = g_list_model_get_item(G_LIST_MODEL(controller), j);
+      char *triggers = gtk_shortcut_trigger_to_string(gtk_shortcut_get_trigger(shortcut));
+      char **each = g_strsplit(triggers, "|", -1);
+      if (g_strv_contains((const char *const *)each, trigger)) {
+        found = TRUE;
+        handled = gtk_shortcut_action_activate(gtk_shortcut_get_action(shortcut), GTK_SHORTCUT_ACTION_EXCLUSIVE,
+                                               GTK_WIDGET(app.window), gtk_shortcut_get_arguments(shortcut));
+      }
+      g_strfreev(each);
+      g_free(triggers);
+      g_object_unref(shortcut);
+    }
+    g_object_unref(controller);
+  }
+  g_object_unref(controllers);
+  g_assert_true(found);
+  return handled;
+}
+
 #ifdef HAVE_WEBKIT
 static int preview_tabs(void)
 {
@@ -3106,6 +3137,12 @@ static void test_preview_html(void)
   set_preview_zoom_scale(&app, 1.5);
   g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.5);
   set_preview_zoom_scale(&app, 1.0);
+  select_tab(shared);
+  gtk_widget_grab_focus(shared->page);
+  run_for(50);
+  g_assert_true(press_shortcut("<Control>w")); /* closes the WebKit view's tab as well */
+  run_for(50);
+  g_assert_cmpint(preview_tabs(), ==, 2);
   close_everything();
 
   g_free(a);
@@ -3114,6 +3151,37 @@ static void test_preview_html(void)
   g_free(d);
 }
 #endif
+
+/* Ctrl+W closes a preview tab with the keyboard in it, as it does an editor; the other editing keys (Ctrl+F) still
+ * go on to the preview. Tabs show their file's icon, the one the Files panel shows. */
+static void test_preview_close_key(void)
+{
+  char *readme = put(app.project.root, "KEYS.md", "# Keys\n\ntext\n", 0644);
+  char *source = put(app.project.root, "keys.c", "int x;\n", 0644);
+
+  open_file(&app, source);
+  Tab *editor = current_tab(&app);
+  g_assert_cmpstr(gtk_image_get_icon_name(editor->icon), ==, file_icon("keys.c", FALSE, FALSE)->name[palette_light()]);
+  g_assert_true(gtk_widget_get_visible(GTK_WIDGET(editor->icon)));
+
+  open_preview_rendered(readme);
+  Tab *preview = current_tab(&app);
+  g_assert_cmpint(preview->kind, ==, TAB_PREVIEW);
+  g_assert_cmpstr(gtk_image_get_icon_name(preview->icon), ==,
+                  file_icon("KEYS.md", FALSE, FALSE)->name[palette_light()]);
+  GtkWidget *view = gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(preview->page));
+  gtk_widget_grab_focus(view);
+  run_for(50);
+  g_assert_false(press_shortcut("<Control>f")); /* an editor's key: not here */
+  g_assert_true(press_shortcut("<Control>w"));
+  run_for(50);
+  g_assert_null(find_tab(&app, TAB_PREVIEW, readme));
+  g_assert_nonnull(find_tab(&app, TAB_EDITOR, source));
+  close_everything();
+
+  g_free(source);
+  g_free(readme);
+}
 
 /* The text in the preview's buffer from where needle starts. */
 static GtkTextIter preview_find(GtkTextBuffer *buffer, const char *needle)
@@ -7119,6 +7187,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-html-scope", test_preview_html_scope);
   g_test_add_func("/window/preview-lists", test_preview_lists);
   g_test_add_func("/window/preview-svg-text", test_preview_svg_text);
+  g_test_add_func("/window/preview-close-key", test_preview_close_key);
 #ifdef HAVE_WEBKIT
   g_test_add_func("/window/preview-html", test_preview_html);
 #endif

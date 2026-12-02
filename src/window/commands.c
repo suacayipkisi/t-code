@@ -715,12 +715,22 @@ static gboolean in_editor(GtkWidget *focus)
   return FALSE;
 }
 
+/* Whether the keyboard is in a preview tab's page (Markdown, HTML, an image): Close Tab works there too. */
+static gboolean in_preview_tab(GtkWidget *focus)
+{
+  for (; focus; focus = gtk_widget_get_parent(focus))
+    if (gtk_widget_has_css_class(focus, "tcode-preview-tab"))
+      return TRUE;
+  return FALSE;
+}
+
 static gboolean on_shortcut(GtkWidget *window, GVariant *args G_GNUC_UNUSED, gpointer data)
 {
   const Command *command = data;
   App *t = g_object_get_data(G_OBJECT(window), "t-code-app");
+  GtkWidget *focus = gtk_root_get_focus(GTK_ROOT(window));
 
-  if (command->editor && !in_editor(gtk_root_get_focus(GTK_ROOT(window))))
+  if (command->editor && !in_editor(focus) && !(command->run == close_current && in_preview_tab(focus)))
     return FALSE;
   if (command->debugging && !debug_active(t))
     return FALSE;

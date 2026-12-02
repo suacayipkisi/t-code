@@ -489,6 +489,7 @@ void open_preview(App *t, const char *path)
   p->path = g_strdup(path);
   p->dir = g_path_get_dirname(path);
   scrolled = preview_new(t, p);
+  gtk_widget_add_css_class(scrolled, "tcode-preview-tab"); /* Ctrl+W closes it (window/commands.c) */
   p->tab = add_tab(t, TAB_PREVIEW, scrolled, path);
   p->tab->preview = p;
   preview_watch(p);

@@ -67,8 +67,8 @@ void remove_tab(Tab *tab);
 /* Removes every tab without asking (a project switch, after asking); the second window goes too. */
 void close_all_tabs(App *t);
 
-/* The label: the file name, "●" when unsaved, "Preview" for previews, in italics while temporary;
- * the path as tooltip. */
+/* The label: the file's icon (as in the Files panel; also again when the color theme changes), the file name,
+ * "●" when unsaved, "Preview" for previews, in italics while temporary; the path as tooltip. */
 void update_tab_label(Tab *tab);
 
 /* Focus -------------------------------------------------------------------------------------- */

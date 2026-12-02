@@ -177,6 +177,7 @@ void preview_web_open(App *t, const char *path, gboolean new_tab)
   g_object_add_weak_pointer(G_OBJECT(p->webkit), (gpointer *)&p->webkit);
   gtk_widget_set_hexpand(p->webkit, TRUE);
   gtk_widget_set_vexpand(p->webkit, TRUE);
+  gtk_widget_add_css_class(p->webkit, "tcode-preview-tab"); /* Ctrl+W closes it (window/commands.c) */
   g_signal_connect(p->webkit, "decide-policy", G_CALLBACK(on_decide_policy), p);
   g_signal_connect(p->webkit, "load-changed", G_CALLBACK(on_load_changed), p);
   preview_web_zoom(p);
