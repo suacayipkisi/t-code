@@ -893,8 +893,9 @@ void plugins_add_shortcuts(GtkShortcutController *controller, App *t)
 /* Running their programs ---------------------------------------------------------------------- */
 
 enum {
-  STOP_MS = 2000, /* a stopped program gets SIGTERM, then SIGKILL after this */
-  QUIT_MS = 1000, /* the same while t-code quits: it waits this long */
+  STOP_MS = 2000,  /* a stopped program gets SIGTERM, then SIGKILL after this */
+  QUIT_MS = 1000,  /* the same while t-code quits: it waits this long */
+  LOG_LINES = 200, /* lines of one program's output written to the log (a chatty one would fill it) */
 };
 
 struct PluginRun {
@@ -909,6 +910,7 @@ struct PluginRun {
   gboolean ended;
   guint kill_id; /* SIGKILL when SIGTERM was not enough */
   int refs;      /* the output reader and the wait */
+  guint logged;  /* its lines written to the log so far */
 };
 
 static GList *runs; /* PluginRun *: every program started and not ended */
@@ -927,12 +929,19 @@ static void run_unref(PluginRun *run)
   g_free(run);
 }
 
-/* Kept for the Plugins window, and written to the log (domain t-code-plugin). */
+/* Kept for the Plugins window, and written to the log (domain t-code-plugin): the first LOG_LINES
+ * lines of each program, then a note that the rest is only in the Plugins window. */
 static void keep_line(PluginRun *run, const char *line)
 {
   Plugin *p = run->app ? plugin_find(run->app, run->plugin_id) : NULL;
 
-  g_message("%s: %s", run->plugin_id, line);
+  if (run->logged < LOG_LINES)
+    g_message("%s: %s", run->plugin_id, line);
+  else if (run->logged == LOG_LINES)
+    g_message("%s: more output than %d lines; the rest is not logged (the Plugins window shows the last %d)",
+              run->plugin_id, LOG_LINES, PLUGIN_OUTPUT_LINES);
+  if (run->logged <= LOG_LINES)
+    run->logged++;
   if (!p)
     return;
   g_queue_push_tail(&p->output, g_strdup(line));

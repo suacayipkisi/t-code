@@ -41,6 +41,17 @@ static void test_contents(void)
   g_assert_nonnull(strstr(gtk_about_dialog_get_license(dialog), "MIT License"));
   g_assert_nonnull(strstr(gtk_about_dialog_get_license(dialog), "Permission is hereby granted"));
 
+  /* The Telemetry page sits between License and System in GtkAboutDialog's own stack: a GTK that
+   * builds the window otherwise shows here, not as a page silently gone. */
+  GtkStack *stack = find_stack(GTK_WIDGET(dialog));
+  GString *pages = g_string_new(NULL);
+  g_assert_nonnull(stack);
+  for (GtkWidget *c = gtk_widget_get_first_child(GTK_WIDGET(stack)); c; c = gtk_widget_get_next_sibling(c))
+    g_string_append_printf(pages, "%s ",
+                           gtk_stack_get_page(stack, c) ? gtk_stack_page_get_name(gtk_stack_get_page(stack, c)) : "?");
+  g_assert_nonnull(strstr(pages->str, "license telemetry system "));
+  g_string_free(pages, TRUE);
+
   /* Shown again while open: the same window. */
   show_about(&app);
   g_assert_true(open_about() == NULL);

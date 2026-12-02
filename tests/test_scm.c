@@ -1119,23 +1119,6 @@ static void test_nested_others(void)
   g_free(top);
 }
 
-/* Whether a row of the list holds a label reading text. */
-static gboolean row_has_label(GtkListBox *box, const char *text)
-{
-  GPtrArray *queue = g_ptr_array_new();
-  gboolean found = FALSE;
-
-  g_ptr_array_add(queue, box);
-  for (guint i = 0; i < queue->len && !found; i++) {
-    GtkWidget *w = queue->pdata[i];
-    found = GTK_IS_LABEL(w) && strcmp(gtk_label_get_text(GTK_LABEL(w)), text) == 0;
-    for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c))
-      g_ptr_array_add(queue, c);
-  }
-  g_ptr_array_free(queue, TRUE);
-  return found;
-}
-
 /* Subversion's changelists: a file's one shows on its row; picking a changelist stages its files,
  * a typed name puts the staged files in a new one, they can be taken out again, and the commit takes
  * only the staged files. */
@@ -1556,6 +1539,34 @@ static void test_choice(void)
   g_free(top);
 }
 
+/* Shown in a window, Commits gets room for several commits below the divider (not only its header);
+ * folded, it is a header at the bottom; opened again, it has its height back. */
+static void test_commits_height(void)
+{
+  GtkWidget *window = gtk_window_new(), *scroll;
+  int height;
+
+  open_project_at(with_commits);
+  wait_for(2, commits);
+  scm_show_commits(TRUE);
+  g_object_ref_sink(app.dock.scm_stack); /* kept when the window goes */
+  gtk_window_set_default_size(GTK_WINDOW(window), 320, 700);
+  gtk_window_set_child(GTK_WINDOW(window), GTK_WIDGET(app.dock.scm_stack));
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(500);
+  scroll = gtk_widget_get_ancestor(GTK_WIDGET(scm.commits_list), GTK_TYPE_SCROLLED_WINDOW);
+  height = gtk_widget_get_height(scroll);
+  g_assert_cmpint(height, >=, 150);
+  scm_show_commits(FALSE);
+  run_for(200);
+  g_assert_cmpint(gtk_widget_get_height(scm.commits_box), <, 60);
+  scm_show_commits(TRUE);
+  run_for(200);
+  g_assert_cmpint(gtk_widget_get_height(scroll), ==, height);
+  gtk_window_set_child(GTK_WINDOW(window), NULL); /* the stack stays the app's */
+  gtk_window_destroy(GTK_WINDOW(window));
+}
+
 int main(int argc, char **argv)
 {
   int status;
@@ -1619,6 +1630,7 @@ int main(int argc, char **argv)
   g_test_add_func("/scm/svn", test_svn);
   g_test_add_func("/scm/svn-init", test_svn_init);
   g_test_add_func("/scm/choice", test_choice);
+  g_test_add_func("/scm/commits-height", test_commits_height);
   status = g_test_run();
 
   app.closing = TRUE;

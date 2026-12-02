@@ -20,6 +20,6 @@ void search_reset(void);
  * project gets the replacement, in open files' editors or on disk; then the search runs again. */
 void search_replace_run(void);
 
-/* Inspection helpers for tests: row counts and the rendered plain text of row index. */
+/* For tests: how many headings (headings) or result lines there are, only the unfolded ones when
+ * visible_only. */
 int search_count_rows(gboolean headings, gboolean visible_only);
-char *search_row_text(int index);

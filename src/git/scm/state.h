@@ -33,6 +33,8 @@ typedef struct {
   GtkWidget *commits_box;
   GtkPaned *split;             /* resizable divider between Staged/Changes and Commits */
   int split_pos;               /* saved divider position while Commits is folded */
+  gboolean split_placed;       /* the divider got its first place (place_split) */
+  guint split_idle;            /* placing it */
   gboolean commits_stale;      /* HEAD moved while Commits was folded: listed once it opens */
   GPtrArray *staged, *changes; /* Change */
   char *head;                  /* the commit HEAD is at: commits are listed again when it moves */

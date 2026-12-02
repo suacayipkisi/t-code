@@ -66,6 +66,17 @@ static void write_mark(const char *format)
   g_date_time_unref(now);
 }
 
+/* The process id in a start or quit line of length len (", pid <n>"), or -1 when it has none. */
+static int pid_in(const char *line, gsize len)
+{
+  for (gsize p = 0; p + 6 < len; p++)
+    if (memcmp(line + p, ", pid ", 6) == 0) {
+      long pid = strtol(line + p + 6, NULL, 10);
+      return pid > 0 && pid <= G_MAXINT ? (int)pid : -1;
+    }
+  return -1;
+}
+
 /* Keeps the last LOG_RUNS - 1 runs (this one comes after them), fewer when they hold over
  * LOG_MAX_BYTES; a run starts at a line "=== <date> t-code ...". The file is cut in place under a
  * lock: another t-code writing to it keeps its open file (a new file in its place would take its lines).
@@ -94,18 +105,15 @@ static int drop_old_runs(void)
     gsize len = end ? (gsize)(end - (text + at)) : size - at;
     if (len >= 4 && memcmp(text + at, "=== ", 4) == 0) {
       if (len >= 8 && memcmp(text + at, "=== quit", 8) == 0) {
-        last_quit = TRUE;
+        /* Another t-code's quit (both write here) says nothing about this run; an older quit line
+         * has no pid. */
+        int pid = pid_in(text + at, len);
+        if (pid < 0 || pid == last_pid)
+          last_quit = TRUE;
       } else if (!(len >= 13 && memcmp(text + at, "=== previous ", 13) == 0)) {
         g_array_append_val(starts, at);
         last_quit = FALSE;
-        last_pid = -1;
-        for (gsize p = at; p + 6 < at + len; p++)
-          if (memcmp(text + p, ", pid ", 6) == 0) {
-            long pid = strtol(text + p + 6, NULL, 10);
-            if (pid > 0)
-              last_pid = (int)pid;
-            break;
-          }
+        last_pid = pid_in(text + at, len);
       }
     }
     at = end ? (gsize)(end - text) + 1 : size;
@@ -212,7 +220,9 @@ void log_stop(void)
 {
   g_mutex_lock(&lock);
   if (file) {
-    write_mark("quit %H:%M:%S");
+    char *format = g_strdup_printf("quit %%H:%%M:%%S, pid %d", (int)getpid());
+    write_mark(format);
+    g_free(format);
     fclose(file);
     file = NULL;
   }

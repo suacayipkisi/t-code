@@ -199,6 +199,34 @@ static void test_log_unclean_end(void)
   g_assert_null(strstr(text, "=== previous "));
   g_free(text);
 
+  /* Two windows: the other one's quit after this run's start does not hide that this run never quit. */
+  char *masked_body = g_strdup_printf("=== 2026-01-01 00:00:00 t-code old, pid %d\n"
+                                      "=== 2026-01-01 00:00:01 t-code old, pid 99999999\n"
+                                      "=== quit 00:00:02, pid %d\n",
+                                      (int)getpid(), (int)getpid());
+  char *masked = write_at(dir, "masked.log", masked_body, -1, 0);
+  log_start(masked);
+  log_stop();
+  g_assert_true(g_file_get_contents(masked, &text, NULL, NULL));
+  g_assert_nonnull(strstr(text, "=== previous run (pid 99999999) did not quit cleanly"));
+  g_free(text);
+
+  /* Its own quit line (with its pid), and an older one without a pid, end a run cleanly. */
+  char *clean_body = "=== 2026-01-01 00:00:00 t-code old, pid 99999999\n=== quit 00:00:02, pid 99999999\n"
+                     "=== 2026-01-01 00:00:03 t-code older, pid 99999998\n=== quit 00:00:04\n";
+  char *clean = write_at(dir, "clean.log", clean_body, -1, 0);
+  log_start(clean);
+  log_stop();
+  g_assert_true(g_file_get_contents(clean, &text, NULL, NULL));
+  g_assert_null(strstr(text, "=== previous "));
+  char *own_quit = g_strdup_printf(", pid %d\n", (int)getpid()); /* this run's quit line ends so */
+  g_assert_true(g_str_has_suffix(text, own_quit));
+  g_free(own_quit);
+  g_free(text);
+
+  g_free(clean);
+  g_free(masked);
+  g_free(masked_body);
   g_free(live_body);
   g_free(live);
   g_free(dead);

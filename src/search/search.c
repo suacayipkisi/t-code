@@ -48,6 +48,8 @@ struct _TcodeSearchRow {
   char *text;         /* hit rows: raw line text (markup built lazily on bind) */
   char *tip;          /* hit rows: stripped line text for tooltip and Copy Line */
   int line, column, start, end;
+  GtkWidget *bound; /* the row widget showing it, NULL when none: a splice that puts the same row back
+                       keeps its widget without binding it again, so changes are drawn through this */
 };
 
 #define TCODE_TYPE_SEARCH_ROW (tcode_search_row_get_type())
@@ -189,6 +191,24 @@ static void update_summary(void)
   g_free(text);
 }
 
+static void fill_row(GtkWidget *wrap, TcodeSearchRow *row);
+
+/* Draws again the rows on screen: the headings (chevron, count), and the lines too when hits (their
+ * preview changed). */
+static void refresh_bound(gboolean hits)
+{
+  for (guint i = 0; search.groups && i < search.groups->len; i++) {
+    SearchGroup *g = search.groups->pdata[i];
+    if (g->heading->bound)
+      fill_row(g->heading->bound, g->heading);
+    for (guint j = 0; hits && !g->folded && j < g->hits->len; j++) {
+      TcodeSearchRow *row = g->hits->pdata[j];
+      if (row->bound)
+        fill_row(row->bound, row);
+    }
+  }
+}
+
 /* Rebuilds the flat GtkListView model from search.groups in one splice. */
 static void flush_results(void)
 {
@@ -207,6 +227,7 @@ static void flush_results(void)
   }
   g_list_store_splice(search.model, 0, g_list_model_get_n_items(G_LIST_MODEL(search.model)), items->pdata, items->len);
   g_ptr_array_unref(items);
+  refresh_bound(FALSE);
   update_summary();
 }
 
@@ -285,10 +306,11 @@ static char *format_hit_markup(const TcodeSearchRow *row)
   return markup;
 }
 
-/* The replacement or its being shown changed: re-bind visible rows with the new preview. */
+/* The replacement or its being shown changed: the rows on screen show the new preview (the others get
+ * it when they are bound). */
 static void show_preview(void)
 {
-  flush_results();
+  refresh_bound(TRUE);
 }
 
 /* Where a new file's group goes: sorted by relative path (ripgrep gives them in order, so the walk
@@ -923,14 +945,11 @@ static void setup_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, Gt
   gtk_list_item_set_child(item, wrap);
 }
 
-static void bind_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
-                            gpointer data G_GNUC_UNUSED)
+/* Shows row in its widget (a recycled one, or the one it is bound to again). */
+static void fill_row(GtkWidget *wrap, TcodeSearchRow *row)
 {
-  TcodeSearchRow *row = gtk_list_item_get_item(item);
-  GtkWidget *wrap = gtk_list_item_get_child(item);
   SearchRowWidgets *w = g_object_get_data(G_OBJECT(wrap), "widgets");
 
-  g_object_set_data(G_OBJECT(wrap), "search-row", row);
   gtk_widget_set_visible(w->head_box, row->heading);
   gtk_widget_set_visible(w->hit_label, !row->heading);
   if (row->heading) {
@@ -952,11 +971,25 @@ static void bind_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, Gtk
   g_free(markup);
 }
 
+static void bind_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
+                            gpointer data G_GNUC_UNUSED)
+{
+  TcodeSearchRow *row = gtk_list_item_get_item(item);
+  GtkWidget *wrap = gtk_list_item_get_child(item);
+
+  g_object_set_data(G_OBJECT(wrap), "search-row", row);
+  row->bound = wrap;
+  fill_row(wrap, row);
+}
+
 static void unbind_search_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
                               gpointer data G_GNUC_UNUSED)
 {
+  TcodeSearchRow *row = gtk_list_item_get_item(item);
   GtkWidget *wrap = gtk_list_item_get_child(item);
 
+  if (row && row->bound == wrap)
+    row->bound = NULL;
   if (wrap)
     g_object_set_data(G_OBJECT(wrap), "search-row", NULL);
 }
@@ -986,35 +1019,6 @@ int search_count_rows(gboolean headings, gboolean visible_only)
       n += (int)g->hits->len;
   }
   return n;
-}
-
-char *search_row_text(int index)
-{
-  TcodeSearchRow *row =
-      search.model && index >= 0 && (guint)index < g_list_model_get_n_items(G_LIST_MODEL(search.model))
-          ? g_list_model_get_item(G_LIST_MODEL(search.model), (guint)index)
-          : NULL;
-  if (!row)
-    return NULL;
-  char *out;
-  if (row->heading) {
-    char *name = g_path_get_basename(row->relative), *dir = g_path_get_dirname(row->relative);
-    const char *chev = row->group && row->group->folded ? "▸" : "▾";
-    if (strcmp(dir, ".") == 0)
-      out = g_strdup_printf("%s %s %u", chev, name, row->group ? row->group->hits->len : 0);
-    else
-      out = g_strdup_printf("%s %s %s %u", chev, name, dir, row->group ? row->group->hits->len : 0);
-    g_free(dir);
-    g_free(name);
-  } else {
-    char *markup = format_hit_markup(row);
-    char *plain = NULL;
-    pango_parse_markup(markup, -1, 0, NULL, &plain, NULL, NULL);
-    out = plain ? plain : g_strdup("");
-    g_free(markup);
-  }
-  g_object_unref(row);
-  return out;
 }
 
 GtkWidget *search_panel(App *t)

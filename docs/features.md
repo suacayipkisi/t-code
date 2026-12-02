@@ -669,7 +669,8 @@ without it, and for GeoJSON, TopoJSON and STL blocks, the code shows under a lin
 `~/.local/state/t-code/t-code.log` keeps the last 50 starts. "Help: Open Log File" opens it.
 
 - A line for each start (the date, the version and the process id) and for each clean quit
-  (`=== quit`), so a run without one crashed or was killed.
+  (`=== quit`, with the same process id), so a run without one crashed or was killed. The next start
+  notes such a run when its process is gone.
 - t-code's and GTK's warnings in between, each with its time.
 - Notes say which language server and debugger started from which file and what the login shell
   added to `PATH`.

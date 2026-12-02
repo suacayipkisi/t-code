@@ -164,8 +164,10 @@ static void add_telemetry_tab(GtkWidget *dialog)
   GtkStack *stack = find_stack(dialog);
   GtkWidget *box, *label, *sys;
 
-  if (!stack)
+  if (!stack) { /* GTK built the window otherwise (tests/test_about.c notices) */
+    g_debug("the About window has no page stack: no Telemetry page");
     return;
+  }
   box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_margin_start(box, 24);
   gtk_widget_set_margin_end(box, 24);

@@ -578,6 +578,37 @@ void scm_attach_keep(GtkListBox *list, void (*kept)(GtkListBox *list, GtkListBox
   gtk_widget_add_controller(GTK_WIDGET(list), GTK_EVENT_CONTROLLER(gesture));
 }
 
+#define COMMITS_PX 260 /* Commits' first height: its header and about ten commits */
+
+/* The divider's first place, once the panel has its height: Commits gets COMMITS_PX (at most half),
+ * or its header only while it is folded (opening it gives it that height). */
+static void place_split(gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *list;
+  int max;
+
+  scm.split_idle = 0;
+  if (!scm.split || !scm.commits_box)
+    return;
+  max = 0;
+  g_object_get(scm.split, "max-position", &max, NULL);
+  list = gtk_widget_get_next_sibling(gtk_widget_get_first_child(scm.commits_box));
+  scm.split_pos = MAX(max - COMMITS_PX, max / 2);
+  gtk_paned_set_position(scm.split, gtk_widget_get_visible(list) ? scm.split_pos : 100000);
+}
+
+static void on_split_max(GObject *split, GParamSpec *spec G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  int max = 0;
+
+  g_object_get(split, "max-position", &max, NULL);
+  if (max <= COMMITS_PX / 2 || scm.split_placed)
+    return;
+  scm.split_placed = TRUE; /* the user's own place from here on */
+  g_signal_handlers_disconnect_by_func(split, on_split_max, NULL);
+  scm.split_idle = g_idle_add_once(place_split, NULL); /* not while GTK allocates */
+}
+
 /* A section opens or folds; Commits lists what it missed while folded. */
 static void set_section_open(GtkWidget *box, gboolean open)
 {
@@ -738,6 +769,7 @@ GtkWidget *scm_panel(App *t)
   /* Staged Changes and Changes over Commits, separated by a resizable divider. */
   GtkWidget *split = gtk_paned_new(GTK_ORIENTATION_VERTICAL);
   scm.split = GTK_PANED(split);
+  g_object_add_weak_pointer(G_OBJECT(split), (gpointer *)&scm.split); /* NULL once the panel is gone */
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), scm_changes_view());
   g_signal_connect(gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(scroll)), "changed",
@@ -757,6 +789,7 @@ GtkWidget *scm_panel(App *t)
   g_object_unref(scm.commits_list);
   gtk_box_append(GTK_BOX(scm.commits_box), commits_scroll);
   commits_attach();
+  g_signal_connect(split, "notify::max-position", G_CALLBACK(on_split_max), NULL);
   gtk_paned_set_end_child(scm.split, scm.commits_box);
   gtk_paned_set_resize_end_child(scm.split, FALSE);
   gtk_paned_set_shrink_end_child(scm.split, TRUE);

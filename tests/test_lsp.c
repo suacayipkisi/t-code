@@ -1229,16 +1229,20 @@ static void test_symbol_positions(void)
  * and still populates symbols_roots(); freeing the tab cancels an in-flight build safely. */
 static void test_symbols_in_thread(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/many.c", "int f0(void) {}\n");
-  GString *json = g_string_new("[");
+  GString *text = g_string_new(NULL), *json = g_string_new("[");
 
+  /* Line 1 has a character outside the BMP before its name: two UTF-16 units, one character. */
+  for (int i = 0; i < SYMBOLS_IN_THREAD + 100; i++)
+    g_string_append_printf(text, i == 1 ? "/* \U0001F600 */ int f%d(void) {}\n" : "int f%d(void) {}\n", i);
+  Tab *tab = new_tab("/tmp/t-code-test/many.c", text->str);
   for (int i = 0; i < SYMBOLS_IN_THREAD + 100; i++)
     g_string_append_printf(json,
                            "%s{\"name\":\"f%d\",\"kind\":12,\"range\":{\"start\":{\"line\":%d,\"character\":0},"
                            "\"end\":{\"line\":%d,\"character\":10}},\"selectionRange\":{\"start\":{\"line\":%d,"
-                           "\"character\":4},\"end\":{\"line\":%d,\"character\":6}}}",
-                           i ? "," : "", i, i, i, i, i);
+                           "\"character\":%d},\"end\":{\"line\":%d,\"character\":6}}}",
+                           i ? "," : "", i, i, i, i, i == 1 ? 13 : 4, i);
   g_string_append_c(json, ']');
+  g_string_free(text, TRUE);
 
   JsonNode *result = json_from_string(json->str, NULL);
   Symbols *s = symbols_of(tab);
@@ -1259,6 +1263,8 @@ static void test_symbols_in_thread(void)
   g_assert_cmpuint(roots->len, ==, SYMBOLS_IN_THREAD + 100);
   g_assert_cmpstr(((Sym *)roots->pdata[0])->name, ==, "f0");
   g_assert_cmpint(((Sym *)roots->pdata[0])->name_column, ==, 4);
+  g_assert_cmpint(((Sym *)roots->pdata[1])->name_column, ==, 12); /* UTF-16 unit 13 is character 12 */
+  g_assert_cmpint(((Sym *)roots->pdata[2])->end_column, ==, 10);
   g_assert_cmpstr(((Sym *)roots->pdata[roots->len - 1])->name, ==, "f599");
 
   /* Closing the tab while another big build is in flight must not touch freed state. */

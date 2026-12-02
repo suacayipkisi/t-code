@@ -381,6 +381,35 @@ static void test_run_ends_at_once(void)
   g_free(app.paths.socket);
 }
 
+static void count_logged(const char *domain G_GNUC_UNUSED, GLogLevelFlags level G_GNUC_UNUSED, const char *message,
+                         gpointer data)
+{
+  int *counts = data;
+
+  if (g_str_has_prefix(message, "chatty: line"))
+    counts[0]++;
+  else if (g_str_has_prefix(message, "chatty: more output"))
+    counts[1]++;
+}
+
+/* A program's output goes to the log up to LOG_LINES lines, then one note; the Plugins window keeps
+ * the last lines all the same. */
+static void test_output_logged(void)
+{
+  PluginRun run = { .plugin_id = (char *)"chatty" };
+  int counts[2] = { 0, 0 };
+  GLogFunc old = g_log_set_default_handler(count_logged, counts);
+
+  for (int i = 0; i < LOG_LINES + 50; i++) {
+    char *line = g_strdup_printf("line %d", i);
+    keep_line(&run, line);
+    g_free(line);
+  }
+  g_log_set_default_handler(old, NULL);
+  g_assert_cmpint(counts[0], ==, LOG_LINES);
+  g_assert_cmpint(counts[1], ==, 1);
+}
+
 /* A plugin with "start": "project" runs while a project is open: with command id "start", its output
  * kept, stopped (SIGTERM) when the project closes and on quit. None starts without a project. */
 static void test_start_project(void)
@@ -943,6 +972,7 @@ int main(int argc, char **argv)
   g_test_add_func("/plugins/tapi-manifest", test_tapi_manifest);
   g_test_add_func("/plugins/run-command", test_run_command);
   g_test_add_func("/plugins/run-ends-at-once", test_run_ends_at_once);
+  g_test_add_func("/plugins/output-logged", test_output_logged);
   g_test_add_func("/plugins/start-project", test_start_project);
   g_test_add_func("/plugins/start-stubborn", test_start_stubborn);
   g_test_add_func("/plugins/start-manifest", test_start_manifest);

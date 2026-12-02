@@ -94,9 +94,53 @@ static int rows(gboolean headings, gboolean visible_only)
   return search_count_rows(headings, visible_only);
 }
 
+/* The row widget under root that shows item, or NULL. */
+static GtkWidget *widget_showing(GtkWidget *root, gpointer item)
+{
+  if (g_object_get_data(G_OBJECT(root), "search-row") == item)
+    return root;
+  for (GtkWidget *child = gtk_widget_get_first_child(root); child; child = gtk_widget_get_next_sibling(child)) {
+    GtkWidget *found = widget_showing(child, item);
+    if (found)
+      return found;
+  }
+  return NULL;
+}
+
+/* What row index shows on screen: its visible labels' text, joined by spaces (empty ones left out);
+ * NULL past the last row. */
 static char *text_of(int index)
 {
-  return search_row_text(index);
+  GListModel *model = G_LIST_MODEL(gtk_list_view_get_model(list()));
+  gpointer item = g_list_model_get_item(model, (guint)index);
+  GtkWidget *wrap;
+  GString *out = g_string_new(NULL);
+
+  if (!item) {
+    g_string_free(out, TRUE);
+    return NULL;
+  }
+  run_for(50); /* the list binds its rows at the next layout */
+  wrap = widget_showing(GTK_WIDGET(list()), item);
+  g_assert_nonnull(wrap);
+  for (GtkWidget *part = gtk_widget_get_first_child(wrap); part; part = gtk_widget_get_next_sibling(part)) {
+    if (!gtk_widget_get_visible(part))
+      continue;
+    GtkWidget *labels[8];
+    int n = 0;
+    if (GTK_IS_LABEL(part))
+      labels[n++] = part;
+    for (GtkWidget *c = gtk_widget_get_first_child(part); c && n < 8; c = gtk_widget_get_next_sibling(c))
+      if (GTK_IS_LABEL(c))
+        labels[n++] = c;
+    for (int i = 0; i < n; i++) {
+      const char *text = gtk_label_get_text(GTK_LABEL(labels[i]));
+      if (*text)
+        g_string_append_printf(out, "%s%s", out->len ? " " : "", text);
+    }
+  }
+  g_object_unref(item);
+  return g_string_free(out, FALSE);
 }
 
 static void activate_row(int index)
@@ -177,8 +221,14 @@ static void test_fold(void)
 {
   reset_options();
   search_for("foo");
+  char *text = text_of(2);
+  g_assert_cmpstr(text, ==, "▾ b.h sub 3");
+  g_free(text);
   activate_row(2); /* sub/b.h */
   g_assert_cmpint(rows(FALSE, TRUE), ==, 1);
+  text = text_of(2); /* the same row put back: its chevron follows */
+  g_assert_cmpstr(text, ==, "▸ b.h sub 3");
+  g_free(text);
   activate_row(2);
   g_assert_cmpint(rows(FALSE, TRUE), ==, 4);
 
@@ -186,6 +236,9 @@ static void test_fold(void)
   GtkWidget *fold = find_widget(panel, GTK_TYPE_BUTTON, "Collapse / Expand All", NULL);
   g_signal_emit_by_name(fold, "clicked");
   g_assert_cmpint(rows(FALSE, TRUE), ==, 0);
+  text = text_of(0);
+  g_assert_cmpstr(text, ==, "▸ a.c 1");
+  g_free(text);
   g_signal_emit_by_name(fold, "clicked");
   g_assert_cmpint(rows(FALSE, TRUE), ==, 4);
 }
@@ -312,6 +365,9 @@ static void test_replace_all(void)
   search_for("ze(ta)");
   g_assert_cmpstr(summary(), ==, "2 results in 1 file");
   gtk_toggle_button_set_active(option("Toggle Replace"), TRUE);
+  row = text_of(1); /* shown before the replacement is: its widget stays bound when the preview comes */
+  g_assert_null(strstr(row, "<ta>"));
+  g_free(row);
   gtk_editable_set_text(entry_with(panel, "Replace"), "<$1>");
   row = text_of(1);
   g_assert_nonnull(strstr(row, "zeta<ta>")); /* the match, struck out, then what replaces it */

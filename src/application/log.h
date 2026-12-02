@@ -1,6 +1,6 @@
 /*
  * t-code's log file, ~/.local/state/t-code/t-code.log: a line for each start ("=== <date> t-code
- * <version>, pid <n>") and one for each clean quit ("=== quit"), so a run without the second one
+ * <version>, pid <n>") and one for each clean quit ("=== quit <time>, pid <n>"), so a run without the second one
  * crashed or was killed; GLib's and GTK's warnings and worse, and t-code's notes (g_message: a
  * language server started, the login shell's PATH), in between, each with its time (debug and info
  * lines only with G_MESSAGES_DEBUG). For a t-code started from the desktop's menu, where no terminal shows
