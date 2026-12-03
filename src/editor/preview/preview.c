@@ -86,11 +86,12 @@ static void reload(Preview *p)
     preview_web_reload(p);
     return;
   }
-  if (gtk_text_buffer_get_char_count(p->buffer) > 0) {
+  if (gtk_text_buffer_get_char_count(p->buffer) > 0 && !p->from_top) {
     gtk_text_view_get_visible_rect(p->view, &visible);
     gtk_text_view_get_line_at_y(p->view, &iter, visible.y, NULL);
     top_line = gtk_text_iter_get_line(&iter);
   }
+  p->from_top = FALSE;
   g_ptr_array_set_size(p->tables, 0);
   g_ptr_array_set_size(p->pictures, 0);
   g_array_set_size(p->code_spans, 0);
@@ -461,24 +462,67 @@ void preview_watch(Preview *p)
   g_object_unref(file);
 }
 
-void open_preview_in_new_tab(App *t, const char *path)
+/* The Markdown preview tab another Markdown file's preview takes over (settings.markdown_single): one not opened
+ * as a tab of its own. */
+static Tab *shared_markdown_tab(App *t)
 {
-  if (is_html(path))
-    preview_web_open(t, path, TRUE);
-  else
-    open_preview(t, path);
+  for (int i = 0; i < tab_count(t); i++) {
+    Tab *tab = tab_nth(t, i);
+    Preview *p = tab->kind == TAB_PREVIEW ? tab->preview : NULL;
+    if (p && !p->webkit && !p->image && !p->own_tab)
+      return tab;
+  }
+  return NULL;
 }
 
-void open_preview(App *t, const char *path)
+/* The shared Markdown preview shows path now, from its top. */
+static void show_markdown(Preview *p, const char *path)
 {
-  Tab *open = find_tab(t, TAB_PREVIEW, path);
+  g_set_str(&p->path, path);
+  g_free(p->dir);
+  p->dir = g_path_get_dirname(path);
+  g_set_str(&p->tab->path, path);
+  update_tab_label(p->tab);
+  preview_watch(p);
+  p->from_top = TRUE;
+  if (p->render_pending) /* not rendered yet: preview_sized() renders the new file */
+    return;
+  g_clear_handle_id(&p->reload_id, g_source_remove);
+  reload(p);
+}
+
+gboolean preview_shares_tab(App *t, const char *path)
+{
+  return (is_html(path) && preview_web_available()) || (is_markdown(path) && t->settings.markdown_single);
+}
+
+void preview_follow_editor(App *t, Tab *tab)
+{
+  Tab *shared;
+
+  if (!tab || tab->kind != TAB_EDITOR || !tab->path || tab->compare.with || find_tab(t, TAB_PREVIEW, tab->path))
+    return;
+  if (is_html(tab->path) && !t->settings.html_new_tabs)
+    preview_web_follow(t, tab->path);
+  else if (is_markdown(tab->path) && t->settings.markdown_single && (shared = shared_markdown_tab(t)))
+    show_markdown(shared->preview, tab->path);
+}
+
+static void open_tab(App *t, const char *path, gboolean new_tab)
+{
+  Tab *open = find_tab(t, TAB_PREVIEW, path), *shared;
 
   if (open) {
     select_tab(open);
     return;
   }
   if (is_html(path)) {
-    preview_web_open(t, path, FALSE);
+    preview_web_open(t, path, new_tab);
+    return;
+  }
+  if (!new_tab && is_markdown(path) && t->settings.markdown_single && (shared = shared_markdown_tab(t))) {
+    show_markdown(shared->preview, path);
+    select_tab(shared);
     return;
   }
 
@@ -486,6 +530,7 @@ void open_preview(App *t, const char *path)
   GtkWidget *scrolled;
 
   p->image = !is_markdown(path); /* an image, or an SVG drawn */
+  p->own_tab = new_tab && !p->image;
   p->path = g_strdup(path);
   p->dir = g_path_get_dirname(path);
   scrolled = preview_new(t, p);
@@ -499,6 +544,16 @@ void open_preview(App *t, const char *path)
   else if (gtk_widget_get_width(GTK_WIDGET(p->view)) > 0) /* sized already, as the tab was added */
     preview_sized(p);
   focus_current_tab(t);
+}
+
+void open_preview(App *t, const char *path)
+{
+  open_tab(t, path, FALSE);
+}
+
+void open_preview_in_new_tab(App *t, const char *path)
+{
+  open_tab(t, path, TRUE);
 }
 
 /* Texts -------------------------------------------------------------------------------------- */

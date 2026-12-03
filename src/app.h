@@ -242,6 +242,7 @@ struct App {
     double preview_scale;      /* Markdown previews' text size; session.ini keeps it */
     gboolean web_images;       /* previews fetch their web images (curl, at most a few at a time) */
     gboolean html_new_tabs;    /* each HTML preview in a tab of its own; off: one tab shows them in turn */
+    gboolean markdown_single;  /* one tab shows the Markdown previews in turn; off: each in a tab of its own */
     guint panels_off;          /* t-code's own panels turned off: bit 1 << their index in panel_names */
     gboolean menu_bar;         /* the menu bar in the title bar; off: its menus open from t-code's icon */
     int menu_titles;           /* the menu bar's titles: 0 names, 1 icons, 2 icons and names (window/titlebar.c) */

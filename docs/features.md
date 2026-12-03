@@ -646,6 +646,15 @@ Settings, `preview-web-images` in settings.ini, turns fetching off), SVG include
 16 million pixels drawn is not shown); an image inside a link follows it when clicked, and link titles
 show over links.
 
+**Opening:** `Ctrl+Shift+V`, **Open Preview** in the right-click menu of the file or its tab, or a
+middle click on the file in the Files panel (a Markdown, HTML or SVG file opens as its preview, not in an
+editor). A preview tab's right-click menu has **Open as Text**: the file in an editor.
+
+**Markdown previews in one tab** in Settings (`preview-markdown-one-tab` in settings.ini, off by default,
+as a Markdown preview costs little) makes them share a tab the way HTML previews do: previewing another
+Markdown file takes it over, and it follows the Markdown file shown in an editor. **Open Preview in New
+Tab** opens one of its own, never taken over.
+
 **Links** to other markdown files open their preview, other local files open in an editor, and web
 and mail links open in the browser or mail app; links of other kinds are not followed.
 
@@ -664,7 +673,8 @@ without it has no HTML preview). The preview follows the file as it is saved, ke
 position, and `Ctrl+=` / `Ctrl+-` zoom it.
 
 A browser engine costs memory, so **one tab shows the HTML previews in turn**: previewing another HTML
-file takes that tab over. **Open Preview in New Tab** opens a tab of its own, which is never taken over;
+file takes that tab over, and while it is open it follows the HTML file shown in an editor (switching to
+an HTML file's editor tab shows that file in it, no need to open the preview again). **Open Preview in New Tab** opens a tab of its own, which is never taken over;
 **HTML previews in new tabs** in Settings (`preview-html-new-tabs` in settings.ini) opens every one in
 its own tab. Closing the last HTML preview ends the engine's processes.
 
@@ -756,16 +766,17 @@ key) and the results drop down from the bar.
 | terminal tab | double click / `×`                    | rename / close                            |
 | tab         | double click                           | keep a temporary (italic) tab             |
 | files       | click, `Enter`, `l`                    | open or close a folder, or open the file in a temporary tab (italic; the next click replaces it) |
-| files       | double click / middle click            | open the file for good / to the side      |
+| files       | double click / middle click            | open the file for good / the same, a Markdown, HTML or SVG file as its preview |
 | files       | `→` / `←`, `h`, `Backspace`            | open a folder or go into it / close it or go to its parent |
 | files       | `↑` `↓`, `j` `k`, `g` `G`, wheel        | move / first / last / scroll              |
 | files       | `a` / `r`, `F2` / `d`, `Delete`        | new file (`a/b.c` makes folders, end with `/` for a folder) / rename / delete |
 | files       | `Ctrl+X` / `Ctrl+C` / `Ctrl+V`         | cut / copy / paste files and folders      |
 | files       | drag a row onto a folder / the editors | move it there / open it                   |
 | files       | `.` / `R`                              | hide / show dotfiles (shown by default) / read the tree again |
-| files       | right click                            | Open, Open to the Side, Open Preview (HTML: also in New Tab), Compare with HEAD, File History, New File/Folder, New File from Template, Open in Terminal, Cut/Copy/Paste, Copy (Relative) Path, Rename, Delete, Open Folder as Project |
+| files       | right click                            | Open, Open to the Side, Open Preview (HTML, and Markdown with one preview tab: also in New Tab), Compare with HEAD, File History, New File/Folder, New File from Template, Open in Terminal, Cut/Copy/Paste, Copy (Relative) Path, Rename, Delete, Open Folder as Project |
 | editor      | `Ctrl+S` / `Ctrl+W`                    | save / close this tab                     |
 | preview     | `Ctrl+W`                               | close this preview tab                    |
+| preview tab | right click                            | Open as Text (the file in an editor), Close, Move, Split, Copy Path, ... |
 | editor      | `Ctrl+F` / `Ctrl+H`, `F3` / `Shift+F3` | find / replace, next / previous           |
 | editor      | `Ctrl+/`, `Shift+Alt+↓`, `Ctrl+Shift+K` | comment lines, duplicate, delete them    |
 | editor      | `Alt+C`                                | block comment (`/*  */` on a blank line)  |

@@ -193,6 +193,14 @@ static void on_preview_tab(gpointer data)
     open_preview_in_new_tab(tab->app, tab->path);
 }
 
+static void on_open_text(gpointer data)
+{
+  Tab *tab = target_tab(data);
+
+  if (tab)
+    open_file(tab->app, tab->path);
+}
+
 static void on_copy_path(gpointer data)
 {
   Tab *tab = target_tab(data);
@@ -249,8 +257,11 @@ void tab_menu(Tab *tab, GtkWidget *widget, double x, double y)
     items[n++] = (MenuItem){ "Keep Open", on_keep };
   if (tab->kind == TAB_EDITOR && has_preview(tab->path) && !tab->compare.with)
     items[n++] = (MenuItem){ "Open Preview", on_preview };
-  if (tab->kind == TAB_EDITOR && has_preview(tab->path) && is_html(tab->path) && !tab->compare.with)
+  if (tab->kind == TAB_EDITOR && has_preview(tab->path) && preview_shares_tab(tab->app, tab->path) &&
+      !tab->compare.with)
     items[n++] = (MenuItem){ "Open Preview in New Tab", on_preview_tab };
+  if (tab->kind == TAB_PREVIEW && !is_image(tab->path) && g_file_test(tab->path, G_FILE_TEST_IS_REGULAR))
+    items[n++] = (MenuItem){ "Open as Text", on_open_text };
   items[n++] = (MenuItem){ window == 0 ? "Move to Other Group" : "Move to Main Window", on_other_group };
   if (gtk_notebook_get_n_pages(group) > 1) {
     items[n++] = (MenuItem){ "Split Right", on_split_right };

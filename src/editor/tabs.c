@@ -486,6 +486,7 @@ static void on_group_destroy(GtkNotebook *group, App *t)
 static void tell_active(App *t, Tab *tab)
 {
   socket_active_changed(t, tab && tab->kind == TAB_EDITOR ? tab->path : NULL);
+  preview_follow_editor(t, tab);
 }
 
 /* Another tab became the current one of a group: that group is the active one now. Connected after the

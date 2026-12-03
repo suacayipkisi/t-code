@@ -37,7 +37,7 @@ void open_to_side(App *t G_GNUC_UNUSED, const char *path)
 }
 
 /* clang-format off */
-void open_preview(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
+void open_preview(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("preview ", path, NULL); }
 void open_preview_in_new_tab(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("preview-tab ", path, NULL); }
 gboolean is_html(const char *path) { return g_str_has_suffix(path, ".html"); }
 void open_in_new_window(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
@@ -45,6 +45,7 @@ GtkWidget *open_tabs_new(App *t G_GNUC_UNUSED) { return gtk_box_new(GTK_ORIENTAT
 void open_tabs_changed(App *t G_GNUC_UNUSED) {}
 gboolean is_markdown(const char *path) { return g_str_has_suffix(path, ".md"); }
 gboolean has_preview(const char *path) { return is_markdown(path) || g_str_has_suffix(path, ".svg") || is_html(path); }
+gboolean preview_shares_tab(App *t G_GNUC_UNUSED, const char *path) { return is_html(path); }
 void compare_with_head(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 void file_history(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 void open_project(App *t G_GNUC_UNUSED, const char *root G_GNUC_UNUSED) {}
@@ -408,6 +409,20 @@ static void test_open(void)
   files_activate_row(row, FALSE);
   g_assert_true(g_str_has_prefix(opened, "open ") && g_str_has_suffix(opened, "/README.md"));
   g_object_unref(row);
+
+  /* a middle click opens a file for good, one with a preview as its preview */
+  FileRow click = { .row = row_named("README.md") };
+  click.path = g_build_filename(app.project.root, "README.md", NULL);
+  row_clicked(&click, GDK_BUTTON_MIDDLE, 0);
+  g_assert_true(g_str_has_prefix(opened, "preview ") && g_str_has_suffix(opened, "/README.md"));
+  g_object_unref(click.row);
+  g_free(click.path);
+  click.row = row_named("main.c");
+  click.path = g_build_filename(app.project.root, "main.c", NULL);
+  row_clicked(&click, GDK_BUTTON_MIDDLE, 0);
+  g_assert_true(g_str_has_prefix(opened, "open ") && g_str_has_suffix(opened, "/main.c"));
+  g_object_unref(click.row);
+  g_free(click.path);
 
   g_clear_pointer(&opened, g_free);
   row = row_named("src");

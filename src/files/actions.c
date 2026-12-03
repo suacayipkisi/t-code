@@ -398,7 +398,7 @@ void files_show_menu(const char *path, double x, double y)
   if (dir) {
     add_section(menu, (const char *const[]){ "Open", "open", "Open Folder as Project", "project", NULL });
   } else if (path) {
-    if (has_preview(path) && is_html(path))
+    if (has_preview(path) && preview_shares_tab(files.app, path))
       add_section(menu, (const char *const[]){ "Open", "open", "Open to the Side", "open-side", "Open in New Window",
                                                "open-window", "Open Preview", "preview", "Open Preview in New Tab",
                                                "preview-tab", NULL });

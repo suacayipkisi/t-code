@@ -3135,6 +3135,11 @@ static void test_preview_html(void)
   g_assert_cmpstr(shared->path, ==, a);
   app.settings.html_new_tabs = FALSE;
 
+  open_file(&app, b); /* the shared tab follows the HTML file shown in an editor */
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+  g_assert_cmpstr(shared->path, ==, b);
+  g_assert_cmpstr(own->path, ==, c);
+
   set_preview_zoom_scale(&app, 1.5);
   g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.5);
   set_preview_zoom_scale(&app, 1.0);
@@ -3152,6 +3157,70 @@ static void test_preview_html(void)
   g_free(d);
 }
 #endif
+
+static Preview *shown_preview; /* preview_shows()'s */
+
+/* Whether shown_preview's text has text in it. */
+static gboolean preview_shows(gconstpointer text)
+{
+  GtkTextIter start, end;
+
+  gtk_text_buffer_get_bounds(shown_preview->buffer, &start, &end);
+  char *all = gtk_text_buffer_get_text(shown_preview->buffer, &start, &end, FALSE);
+  gboolean found = strstr(all, text) != NULL;
+  g_free(all);
+  return found;
+}
+
+/* "Markdown previews in one tab" (off by default): another Markdown file's preview takes that tab over, and it
+ * follows the Markdown file shown in an editor; "Open Preview in New Tab" opens one of its own, never taken over.
+ * A preview tab's menu opens its file as text. */
+static void test_preview_one_tab(void)
+{
+  char *first = put(app.project.root, "first.md", "# First heading\n", 0644);
+  char *second = put(app.project.root, "second.md", "# Second heading\n", 0644);
+  char *third = put(app.project.root, "third.md", "# Third heading\n", 0644);
+
+  open_preview_rendered(first); /* off: each in a tab of its own */
+  open_preview_rendered(second);
+  g_assert_nonnull(find_tab(&app, TAB_PREVIEW, first));
+  close_everything();
+
+  app.settings.markdown_single = TRUE;
+  open_preview_rendered(first);
+  Tab *shared = current_tab(&app);
+  shown_preview = shared->preview;
+  open_preview(&app, second); /* takes the tab over */
+  g_assert_true(current_tab(&app) == shared);
+  g_assert_cmpstr(shared->path, ==, second);
+  g_assert_null(find_tab(&app, TAB_PREVIEW, first));
+  run_until(preview_shows, "Second heading");
+
+  open_preview_in_new_tab(&app, first); /* a tab of its own */
+  Tab *own = current_tab(&app);
+  g_assert_true(own != shared && own->preview->own_tab);
+
+  open_file(&app, third); /* the shared tab follows the editor, not the own one */
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+  g_assert_cmpstr(shared->path, ==, third);
+  g_assert_cmpstr(own->path, ==, first);
+  run_until(preview_shows, "Third heading");
+  open_file(&app, first); /* shown in a preview of its own already: the shared tab stays */
+  g_assert_cmpstr(shared->path, ==, third);
+
+  select_tab(shared); /* "Open as Text" */
+  run_for(20);
+  tab_menu(shared, shared->item, 1, 1);
+  choose_menu_item(shared->item, "Open as Text");
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+  g_assert_cmpstr(current_tab(&app)->path, ==, third);
+  app.settings.markdown_single = FALSE;
+  close_everything();
+
+  g_free(first);
+  g_free(second);
+  g_free(third);
+}
 
 /* Ctrl+W closes a preview tab with the keyboard in it, as it does an editor; the other editing keys (Ctrl+F) still
  * go on to the preview. Tabs show their file's icon, the one the Files panel shows. */
@@ -5755,7 +5824,7 @@ static void test_settings_pages(void)
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
-  g_assert_cmpint(switches, ==, 24 + SERVER_NONE + has_preview("index.html"));
+  g_assert_cmpint(switches, ==, 25 + SERVER_NONE + has_preview("index.html"));
   /* the editor's font: fixed width ones only; the Files panel's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);
@@ -7196,6 +7265,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-lists", test_preview_lists);
   g_test_add_func("/window/preview-svg-text", test_preview_svg_text);
   g_test_add_func("/window/preview-close-key", test_preview_close_key);
+  g_test_add_func("/window/preview-one-tab", test_preview_one_tab);
 #ifdef HAVE_WEBKIT
   g_test_add_func("/window/preview-html", test_preview_html);
 #endif

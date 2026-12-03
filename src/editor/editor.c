@@ -662,6 +662,7 @@ Tab *open_editor(App *t, const char *path, int line, int column, gboolean readon
     update_status(t);
     outline_show_tab(t);
     socket_active_changed(t, tab->path);
+    preview_follow_editor(t, tab);
   }
   focus_current_tab(t);
   return tab;

@@ -609,10 +609,14 @@ void show_settings(App *t)
           "Markdown previews fetch the images their text links on the web (badges, screenshots); off: "
           "nothing is fetched, the image's text shows",
           setting_switch(&t->settings.web_images, NULL));
+  add_row(GTK_GRID(grid), &row, "Markdown previews in one tab",
+          "One tab shows the Markdown previews in turn and follows the Markdown file shown in an editor; off: "
+          "each preview opens in a tab of its own",
+          setting_switch(&t->settings.markdown_single, NULL));
   if (has_preview("index.html")) /* built with WebKitGTK */
     add_row(GTK_GRID(grid), &row, "HTML previews in new tabs",
-            "Each HTML preview opens in a tab of its own; off: one tab shows them in turn, as each costs memory "
-            "(\"Open Preview in New Tab\" opens another one anyway)",
+            "Each HTML preview opens in a tab of its own; off: one tab shows them in turn and follows the HTML file "
+            "shown in an editor, as each costs memory (\"Open Preview in New Tab\" opens another one anyway)",
             setting_switch(&t->settings.html_new_tabs, NULL));
 
   grid = add_page(GTK_STACK(stack), "interface", "Interface", &row);

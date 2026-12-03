@@ -117,7 +117,9 @@ struct Preview {
   gboolean follow;         /* a text's: its end stays in view as it grows (it showed its end) */
   GtkWidget *webkit;       /* an HTML file's preview (web.c): its WebKitWebView, the tab's page; the text's fields
                             * above stay empty */
-  gboolean own_tab;        /* an HTML preview opened in a tab of its own: another file's preview never takes it */
+  gboolean own_tab;        /* an HTML or Markdown preview opened in a tab of its own ("Open Preview in New Tab"):
+                            * another file's preview never takes it */
+  gboolean from_top;       /* a Markdown preview taken over by another file: shown from its top, not where it was */
 };
 
 /* preview.c: the file monitor follows p->path (again, when it changed): a save shows it again. */
@@ -131,6 +133,8 @@ gboolean preview_web_available(void);
 /* web.c: path in the HTML preview tab, which it takes over, or in a new one (new_tab or
  * settings.html_new_tabs); the tab already showing path is switched to. */
 void preview_web_open(App *t, const char *path, gboolean new_tab);
+/* web.c: the HTML preview tab, when there is one, shows path (an HTML file shown in an editor); not switched to. */
+void preview_web_follow(App *t, const char *path);
 /* web.c: the file again (it was saved), its scroll position kept; the previews' size (p->scale) applied;
  * what preview_free frees of an HTML preview. */
 void preview_web_reload(Preview *p);

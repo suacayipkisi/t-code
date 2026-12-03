@@ -21,10 +21,17 @@ gboolean is_image(const char *path);
 /* Whether path has a preview: Markdown, SVG drawn, and HTML when built with WebKitGTK. */
 gboolean has_preview(const char *path);
 
-/* Opens a preview of path in a new tab, or switches to the one that shows it already. */
+/* Opens a preview of path in a new tab, or switches to the one that shows it already. An HTML file's preview
+ * takes over the HTML preview tab (unless settings.html_new_tabs), a Markdown file's the Markdown one when
+ * settings.markdown_single is on. */
 void open_preview(App *t, const char *path);
-/* The same, but an HTML file's preview goes into a tab of its own instead of taking over the HTML preview tab. */
+/* The same, but the preview goes into a tab of its own instead of taking one over. */
 void open_preview_in_new_tab(App *t, const char *path);
+/* Whether "Open Preview in New Tab" differs from "Open Preview" for path: its previews share a tab. */
+gboolean preview_shares_tab(App *t, const char *path);
+/* tab became the current one: when it is an editor of an HTML (or, with settings.markdown_single, Markdown)
+ * file, the preview tab those share shows that file, so it need not be opened again for each. */
+void preview_follow_editor(App *t, Tab *tab);
 
 /* The preview's zoom for the window's text size. */
 void preview_set_zoom(Tab *tab, double scale);

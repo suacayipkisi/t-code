@@ -188,6 +188,16 @@ void preview_web_open(App *t, const char *path, gboolean new_tab)
   focus_current_tab(t);
 }
 
+void preview_web_follow(App *t, const char *path)
+{
+  Tab *shared = shared_tab(t);
+
+  if (shared && g_strcmp0(shared->preview->path, path) != 0) {
+    set_path(shared->preview, path);
+    load(shared->preview);
+  }
+}
+
 #else /* no WebKitGTK: HTML files open in an editor */
 
 gboolean preview_web_available(void)
@@ -200,6 +210,9 @@ void preview_web_open(App *t, const char *path, gboolean new_tab G_GNUC_UNUSED)
   open_file(t, path);
 }
 
+void preview_web_follow(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED)
+{
+}
 void preview_web_reload(Preview *p G_GNUC_UNUSED)
 {
 }

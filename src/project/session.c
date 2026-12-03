@@ -260,6 +260,9 @@ static const Setting settings[] = {
   BOOL_SETTING("preview-html-new-tabs", html_new_tabs, FALSE,
                " Each HTML preview opens in a tab of its own; off: one tab shows them in turn (a browser engine"
                " per tab costs memory)"),
+  BOOL_SETTING("preview-markdown-one-tab", markdown_single, FALSE,
+               " One tab shows the Markdown previews in turn, following the Markdown file shown in an editor;"
+               " off: each preview in a tab of its own"),
   BOOL_SETTING("check-updates", check_updates, TRUE,
                " Once at start-up, the latest release on GitHub goes against this version; a newer one asks"),
   BOOL_SETTING("menu-bar", menu_bar, TRUE,

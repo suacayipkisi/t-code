@@ -5,6 +5,7 @@
 #include "files/panel.h"
 
 #include "editor/editor.h"
+#include "editor/preview/preview.h"
 #include "files/fileops.h"
 
 #include <string.h>
@@ -53,22 +54,27 @@ static gboolean is_double_click(GtkWidget *widget, const char *path, guint32 tim
 }
 
 /* A left click opens a file (source code in a temporary tab; a double click keeps it) or opens /
- * closes a folder, on release: dragging the row cancels it. A middle click opens a file for good. */
-static void on_row_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUSED, double x G_GNUC_UNUSED,
-                         double y G_GNUC_UNUSED, FileRow *r)
+ * closes a folder, on release: dragging the row cancels it. A middle click opens a file for good, a file with a
+ * preview (Markdown, HTML, SVG) as its preview. */
+static void row_clicked(FileRow *r, guint button, guint32 time)
 {
-  guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
-
   if (!r->row || button == GDK_BUTTON_SECONDARY) /* the menu's */
     return;
   if (r->dir)
     files_activate_row(r->row, FALSE);
-  else if (button == GDK_BUTTON_MIDDLE ||
-           is_double_click(r->expander, r->path,
-                           gtk_event_controller_get_current_event_time(GTK_EVENT_CONTROLLER(gesture))))
+  else if (button == GDK_BUTTON_MIDDLE && has_preview(r->path))
+    open_preview(files.app, r->path);
+  else if (button == GDK_BUTTON_MIDDLE || is_double_click(r->expander, r->path, time))
     open_file(files.app, r->path);
   else
     files_activate_row(r->row, FALSE);
+}
+
+static void on_row_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUSED, double x G_GNUC_UNUSED,
+                         double y G_GNUC_UNUSED, FileRow *r)
+{
+  row_clicked(r, gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)),
+              gtk_event_controller_get_current_event_time(GTK_EVENT_CONTROLLER(gesture)));
 }
 
 static GdkContentProvider *on_drag_prepare(GtkDragSource *source G_GNUC_UNUSED, double x G_GNUC_UNUSED,
