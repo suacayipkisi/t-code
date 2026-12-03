@@ -2276,7 +2276,8 @@ static void test_open_tabs(void)
 
   row = gtk_list_box_get_row_at_index(list, 0);
   g_signal_emit_by_name(list, "row-activated", row);
-  run_for(50);
+  for (int i = 0; i < 100 && current_tab(&app) != tab_nth(&app, 0); i++)
+    run_for(50);
   g_assert_true(current_tab(&app) == tab_nth(&app, 0)); /* o1 */
 
   move_tab(tab_nth(&app, 1), split_group(window_first_group(&app, 0), SPLIT_RIGHT));
@@ -6408,16 +6409,23 @@ static void test_example_plugins(void)
     g_assert_true(says(GTK_WIDGET(monitor), "RSS"));
     char *pid = g_strdup_printf("%d", word_count);
     GtkWidget *grid = NULL, *end = NULL;
-    for (GtkWidget *w = find_widget(GTK_WIDGET(monitor), GTK_TYPE_GRID, NULL, NULL); w && !end;
-         w = gtk_widget_get_next_sibling(w)) {
-      if (!GTK_IS_GRID(w))
-        continue;
-      grid = w;
-      for (GtkWidget *c = gtk_widget_get_first_child(grid); c && !end; c = gtk_widget_get_next_sibling(c)) {
-        int column, row;
-        gtk_grid_query_child(GTK_GRID(grid), c, &column, &row, NULL, NULL);
-        if (column == 1 && GTK_IS_LABEL(c) && strcmp(gtk_label_get_text(GTK_LABEL(c)), pid) == 0)
-          end = gtk_grid_get_child_at(GTK_GRID(grid), 7, row);
+    /* the rows are rebuilt when a later look finds other processes: wait for Word Count's End button */
+    for (int i = 0; i < 100 && !end; i++) {
+      for (GtkWidget *w = find_widget(GTK_WIDGET(monitor), GTK_TYPE_GRID, NULL, NULL); w && !end;
+           w = gtk_widget_get_next_sibling(w)) {
+        if (!GTK_IS_GRID(w))
+          continue;
+        grid = w;
+        for (GtkWidget *c = gtk_widget_get_first_child(grid); c && !end; c = gtk_widget_get_next_sibling(c)) {
+          int column, row;
+          gtk_grid_query_child(GTK_GRID(grid), c, &column, &row, NULL, NULL);
+          if (column == 1 && GTK_IS_LABEL(c) && strcmp(gtk_label_get_text(GTK_LABEL(c)), pid) == 0)
+            end = gtk_grid_get_child_at(GTK_GRID(grid), 7, row);
+        }
+      }
+      if (!GTK_IS_BUTTON(end)) {
+        end = NULL;
+        run_for(50);
       }
     }
     g_free(pid);
