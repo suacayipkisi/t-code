@@ -384,6 +384,28 @@ void preview_set_zoom(Tab *tab, double scale)
   }
 }
 
+/* "Open as Text": the file the preview shows, in an editor. */
+static void on_open_text(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer data)
+{
+  Preview *p = data;
+
+  if (p->path && g_file_test(p->path, G_FILE_TEST_IS_REGULAR))
+    open_file(p->app, p->path);
+}
+
+GAction *preview_open_text_action(Preview *p, GtkWidget *widget)
+{
+  GSimpleActionGroup *group = g_simple_action_group_new();
+  GSimpleAction *action = g_simple_action_new("open-text", NULL);
+
+  g_signal_connect(action, "activate", G_CALLBACK(on_open_text), p);
+  g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(action));
+  g_object_unref(action); /* the group holds it, and the widget the group */
+  gtk_widget_insert_action_group(widget, "preview", G_ACTION_GROUP(group));
+  g_object_unref(group);
+  return G_ACTION(action);
+}
+
 /* A preview's view in a scrolled window (returned), not yet showing anything. */
 static GtkWidget *preview_new(App *t, Preview *p)
 {
@@ -535,6 +557,13 @@ static void open_tab(App *t, const char *path, gboolean new_tab)
   p->dir = g_path_get_dirname(path);
   scrolled = preview_new(t, p);
   gtk_widget_add_css_class(scrolled, "tcode-preview-tab"); /* Ctrl+W closes it (window/commands.c) */
+  if (!is_image(path)) { /* Markdown or SVG: its right-click menu also opens it as text */
+    preview_open_text_action(p, GTK_WIDGET(p->view));
+    GMenu *menu = g_menu_new();
+    g_menu_append(menu, "Open as Text", "preview.open-text");
+    gtk_text_view_set_extra_menu(p->view, G_MENU_MODEL(menu));
+    g_object_unref(menu);
+  }
   p->tab = add_tab(t, TAB_PREVIEW, scrolled, path);
   p->tab->preview = p;
   preview_watch(p);

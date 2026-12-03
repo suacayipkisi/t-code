@@ -102,6 +102,15 @@ static gboolean on_decide_policy(WebKitWebView *view G_GNUC_UNUSED, WebKitPolicy
   return TRUE;
 }
 
+/* The page's right-click menu (Back, Reload, Copy, ...) also opens the file as text. */
+static gboolean on_context_menu(WebKitWebView *view G_GNUC_UNUSED, WebKitContextMenu *menu,
+                                WebKitHitTestResult *hit G_GNUC_UNUSED, GAction *open_text)
+{
+  webkit_context_menu_append(menu, webkit_context_menu_item_new_separator());
+  webkit_context_menu_append(menu, webkit_context_menu_item_new_from_gaction(open_text, "Open as Text", NULL));
+  return FALSE;
+}
+
 static void load(Preview *p)
 {
   char *uri = g_filename_to_uri(p->path, NULL, NULL);
@@ -131,6 +140,7 @@ void preview_web_free(Preview *p)
 {
   if (p->webkit) { /* t-code quitting with the view still there */
     g_signal_handlers_disconnect_by_data(p->webkit, p);
+    gtk_widget_insert_action_group(p->webkit, "preview", NULL); /* "Open as Text" holds p */
     g_object_remove_weak_pointer(G_OBJECT(p->webkit), (gpointer *)&p->webkit);
   }
   if (views > 0 && --views == 0)
@@ -180,6 +190,7 @@ void preview_web_open(App *t, const char *path, gboolean new_tab)
   gtk_widget_add_css_class(p->webkit, "tcode-preview-tab"); /* Ctrl+W closes it (window/commands.c) */
   g_signal_connect(p->webkit, "decide-policy", G_CALLBACK(on_decide_policy), p);
   g_signal_connect(p->webkit, "load-changed", G_CALLBACK(on_load_changed), p);
+  g_signal_connect(p->webkit, "context-menu", G_CALLBACK(on_context_menu), preview_open_text_action(p, p->webkit));
   preview_web_zoom(p);
   p->tab = add_tab(t, TAB_PREVIEW, p->webkit, path);
   p->tab->preview = p;

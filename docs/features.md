@@ -648,7 +648,8 @@ show over links.
 
 **Opening:** `Ctrl+Shift+V`, **Open Preview** in the right-click menu of the file or its tab, or a
 middle click on the file in the Files panel (a Markdown, HTML or SVG file opens as its preview, not in an
-editor). A preview tab's right-click menu has **Open as Text**: the file in an editor.
+editor). **Open as Text**, in the right-click menu of a preview tab and of the preview itself, opens the
+file in an editor.
 
 **Markdown previews in one tab** in Settings (`preview-markdown-one-tab` in settings.ini, off by default,
 as a Markdown preview costs little) makes them share a tab the way HTML previews do: previewing another
@@ -777,6 +778,7 @@ key) and the results drop down from the bar.
 | editor      | `Ctrl+S` / `Ctrl+W`                    | save / close this tab                     |
 | preview     | `Ctrl+W`                               | close this preview tab                    |
 | preview tab | right click                            | Open as Text (the file in an editor), Close, Move, Split, Copy Path, ... |
+| preview     | right click                            | Copy, Select All (HTML: Back, Reload, ...), Open as Text |
 | editor      | `Ctrl+F` / `Ctrl+H`, `F3` / `Shift+F3` | find / replace, next / previous           |
 | editor      | `Ctrl+/`, `Shift+Alt+↓`, `Ctrl+Shift+K` | comment lines, duplicate, delete them    |
 | editor      | `Alt+C`                                | block comment (`/*  */` on a blank line)  |

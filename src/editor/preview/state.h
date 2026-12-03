@@ -124,6 +124,9 @@ struct Preview {
 
 /* preview.c: the file monitor follows p->path (again, when it changed): a save shows it again. */
 void preview_watch(Preview *p);
+/* preview.c: the "preview.open-text" action on widget (a preview tab's view): p's file in an editor, for its
+ * right-click menu; the widget holds it. */
+GAction *preview_open_text_action(Preview *p, GtkWidget *widget);
 /* preview.c: whether url may go to the default app: web pages and mail only. */
 gboolean preview_launchable(const char *url);
 

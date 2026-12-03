@@ -3139,6 +3139,10 @@ static void test_preview_html(void)
   g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
   g_assert_cmpstr(shared->path, ==, b);
   g_assert_cmpstr(own->path, ==, c);
+  select_tab(own); /* the page's right-click menu opens its file as text */
+  g_assert_true(gtk_widget_activate_action(own->preview->webkit, "preview.open-text", NULL));
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+  g_assert_cmpstr(current_tab(&app)->path, ==, c);
 
   set_preview_zoom_scale(&app, 1.5);
   g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.5);
@@ -3157,6 +3161,20 @@ static void test_preview_html(void)
   g_free(d);
 }
 #endif
+
+/* The status bar's "not installed" notice going while a tab is being added (its file's server is there) starts
+ * the servers for the open tabs: the new tab, not built yet, is left to open its document once loaded. */
+static void test_no_lsp_gone_while_opening(void)
+{
+  char *source = put(app.project.root, "notice.c", "int main(void) { return 0; }\n", 0644);
+
+  close_everything();
+  gtk_widget_set_visible(app.status.no_lsp, TRUE); /* left by a file whose server is missing */
+  open_file(&app, source);
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+  close_everything();
+  g_free(source);
+}
 
 static Preview *shown_preview; /* preview_shows()'s */
 
@@ -3208,12 +3226,24 @@ static void test_preview_one_tab(void)
   open_file(&app, first); /* shown in a preview of its own already: the shared tab stays */
   g_assert_cmpstr(shared->path, ==, third);
 
-  select_tab(shared); /* "Open as Text" */
+  select_tab(shared); /* "Open as Text", from the tab's menu */
   run_for(20);
   tab_menu(shared, shared->item, 1, 1);
   choose_menu_item(shared->item, "Open as Text");
   g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
   g_assert_cmpstr(current_tab(&app)->path, ==, third);
+
+  select_tab(own); /* and from the preview's own right-click menu */
+  run_for(20);
+  GMenuModel *extra = gtk_text_view_get_extra_menu(own->preview->view);
+  char *action = NULL;
+  g_assert_true(extra && g_menu_model_get_n_items(extra) == 1);
+  g_assert_true(g_menu_model_get_item_attribute(extra, 0, G_MENU_ATTRIBUTE_ACTION, "s", &action));
+  g_assert_cmpstr(action, ==, "preview.open-text");
+  g_free(action);
+  g_assert_true(gtk_widget_activate_action(GTK_WIDGET(own->preview->view), "preview.open-text", NULL));
+  g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
+  g_assert_cmpstr(current_tab(&app)->path, ==, first);
   app.settings.markdown_single = FALSE;
   close_everything();
 
@@ -7266,6 +7296,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-svg-text", test_preview_svg_text);
   g_test_add_func("/window/preview-close-key", test_preview_close_key);
   g_test_add_func("/window/preview-one-tab", test_preview_one_tab);
+  g_test_add_func("/window/no-lsp-gone-while-opening", test_no_lsp_gone_while_opening);
 #ifdef HAVE_WEBKIT
   g_test_add_func("/window/preview-html", test_preview_html);
 #endif

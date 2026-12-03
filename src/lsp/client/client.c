@@ -376,7 +376,8 @@ void lsp_open_installed(App *t)
   }
   for (int i = 0; i < n; i++) {
     Tab *tab = tab_nth(t, i);
-    if (tab->kind == TAB_EDITOR && !tab->view->loading && !doc_of(tab) && lsp_wants(tab))
+    /* a tab open_editor is still building has no view yet: it opens its document once loaded */
+    if (tab->kind == TAB_EDITOR && tab->view && !tab->view->loading && !doc_of(tab) && lsp_wants(tab))
       lsp_open(tab);
   }
   update_status(t);
