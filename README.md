@@ -246,6 +246,19 @@ three runs), clangd holds 533–564 MB resident (RSS), of which 313 MB is its ow
 `$/memoryUsage`. t-code restarts a quiet clangd when what it holds beyond its own data grows by
 150 MB.
 
+Other languages, 25 files shown one by one in each (`tools/measure-project.py`: t-code on Xvfb drawing
+with cairo, where the window is bigger than on Broadway above, so C is measured the same way; PSS, three
+runs, Fedora 45):
+
+| project | t-code window | language servers | **memory in all** |
+|---|---:|---|---:|
+| C (the reference's 25 files) | 120–122 MB | clangd 311–312 MB | **433–434 MB** |
+| Python (25 modules of its standard library) | 126 MB | pylsp 222–223 MB, its jedi helper 26 MB | **375–376 MB** |
+| mixed (this repository: C, Python, Go) | 118–119 MB | gopls 316–330 MB, clangd 306–309 MB, pylsp 73–74 MB | **833–848 MB** |
+
+Java goes through the Java plugin's jdtls (serial collector, 1 GB heap at most): 324–325 MB with a
+one-file Maven project once its workspace is built (851 MB on its first import).
+
 clangd gets a file only once its tab is shown, keeps at most five open, runs with one malloc arena
 and a 64 KB mmap threshold, and stops when its last file closes; idle, t-code uses no CPU. What
 keeps it small and how to measure it yourself: [docs/performance.md](docs/performance.md).
