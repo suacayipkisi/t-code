@@ -2061,6 +2061,15 @@ static char *menu_action(GtkWidget *widget, const char *label)
 }
 
 /* Whether widget holds no right-click menu any more (it went once it closed and its item ran). */
+static gboolean menu_shown(gconstpointer widget)
+{
+  for (GtkWidget *child = gtk_widget_get_first_child((GtkWidget *)widget); child;
+       child = gtk_widget_get_next_sibling(child))
+    if (GTK_IS_POPOVER_MENU(child) && gtk_widget_get_visible(child))
+      return TRUE;
+  return FALSE;
+}
+
 static gboolean menu_gone(gconstpointer widget)
 {
   for (GtkWidget *child = gtk_widget_get_first_child((GtkWidget *)widget); child;
@@ -2142,7 +2151,8 @@ static void test_context_menus(void)
   g_assert_cmpint(ran, ==, 1);
   g_assert_cmpint(menu_freed, ==, 1);
   context_menu(widget, 1, 1, items, G_N_ELEMENTS(items), &ran, count_free);
-  run_for(20); /* it shows in an idle, after GTK's lines between its sections */
+  run_until(menu_shown, widget); /* it shows in an idle, after GTK's lines between its sections */
+  g_assert_true(menu_shown(widget));
   for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
     if (GTK_IS_POPOVER_MENU(child))
       gtk_popover_popdown(GTK_POPOVER(child)); /* closed without a choice */
@@ -2162,6 +2172,19 @@ static void test_context_menus(void)
   g_assert_null(gtk_list_box_get_row_at_index(list, 0));
   gtk_popover_popdown(GTK_POPOVER(shown_menu(GTK_WIDGET(list))));
   run_until(menu_gone, list);
+
+  /* its widget left the window before the menu showed (a tab closed right after the click): the menu
+   * goes as if closed, never shown outside a window */
+  GtkWidget *label = g_object_ref(gtk_label_new("gone"));
+  gtk_window_set_child(GTK_WINDOW(window), label);
+  run_for(20);
+  context_menu(label, 1, 1, items, G_N_ELEMENTS(items), &ran, count_free);
+  menu_freed = 0; /* (the list's menu, if still waiting for its idle, went just now) */
+  gtk_window_set_child(GTK_WINDOW(window), NULL);
+  run_until(menu_gone, label);
+  g_assert_true(menu_gone(label));
+  g_assert_cmpint(menu_freed, ==, 1);
+  g_object_unref(label);
   gtk_window_destroy(GTK_WINDOW(window));
 
   tab_menu(tab_nth(&app, 0), widget, 1, 1);

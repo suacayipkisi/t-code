@@ -63,15 +63,16 @@ static void on_closed(GtkPopover *popover G_GNUC_UNUSED, Menu *menu)
     menu->finish_id = g_idle_add(finish, menu); /* an item's action comes in after closed */
 }
 
-/* Shows the menu unless it went meanwhile (another menu came first), or an item was chosen before it
- * showed (a script, a test): then it finishes as if closed. */
+/* Shows the menu unless it went meanwhile (another menu came first). It finishes as if closed when an
+ * item was chosen before it showed (a script, a test), or when its widget left the window meanwhile (a
+ * tab closed right after the click): a popover cannot show outside a window. */
 static gboolean popup_later(gpointer popover)
 {
   Menu *menu = active_menu;
 
   if (!menu || menu->popover != popover || !gtk_widget_get_parent(popover))
     return G_SOURCE_REMOVE;
-  if (menu->chosen >= 0)
+  if (menu->chosen >= 0 || !gtk_widget_get_root(popover))
     on_closed(GTK_POPOVER(popover), menu);
   else
     gtk_popover_popup(GTK_POPOVER(popover));
