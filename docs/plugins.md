@@ -130,7 +130,7 @@ same as `tapi_1_0`.
 
 A plugin can learn the version at run time in two ways:
 
-- `$TCODE_API` in its environment holds the newest version this t-code speaks (`tapi_1_1`).
+- `$TCODE_API` in its environment holds the newest version this t-code speaks (`tapi_1_2`).
 - The socket's `version` request answers the same, plus the t-code version.
 
 What came in which version:
@@ -139,6 +139,7 @@ What came in which version:
 |---|---|---|
 | `tapi_1` | 0.5.0 | Everything not listed below. |
 | `tapi_1_1` | 0.5.2 | Views: the `view-*` commands and the `view_*` events ([Views](#commands)); minor versions in `hello` and `api`; the manifest's `requires` (read only by 0.5.2 and newer, ignored by older ones). |
+| `tapi_1_2` | 0.5.3 | A language server's `hidden-stop` in the manifest (ignored by older t-codes, whose servers keep running), and `TCODE_SERVER_HIDDEN_SECONDS` in the environment of plugin commands and plugin servers. |
 
 ---
 
@@ -265,6 +266,7 @@ Each `lsp` entry:
 | `language-id` | string or object | no | The LSP `languageId` of its files. A string for all of them, or by file: `{ ".jsx": "javascriptreact", ".js": "javascript" }`. Defaults to GtkSourceView's id (`c`, `cpp`, `python`, `rust`), which is the LSP one for most languages. |
 | `options` | object | no | Sent as `initializationOptions`. |
 | `settings` | object | no | Sent with `workspace/didChangeConfiguration` after `initialize`, and when the server asks (`workspace/configuration`). |
+| `hidden-stop` | boolean or number | no | (tapi_1_2) Whether t-code stops the server while none of its files is shown, starting it again when one is: `true` (the default) follows the user's "Stop when hidden" setting (120 seconds unless changed), `false` keeps it running (a server that takes long to load its workspace), a number gives its own seconds (0 to 86400). The user's setting is in `$TCODE_SERVER_HIDDEN_SECONDS`. Never while the server reports work (`$/progress`). |
 | `uri-contents` | object | no | For places the server gives in a URI scheme other than `file`: the request that reads such a document's text, by scheme: `{ "jdt": "java/classFileContents" }`. The request gets `{"uri": …}` and answers a string. Go to Definition into such a place saves the text in `~/.cache/t-code/sources/` (with the asking file's extension) and opens it read-only; the server hears of that file by its own URI, so hover and Go to Definition work inside it too. A place at its very start (jdtls' for a class without source) goes to the declaration of the type the file is named after. |
 
 - **One server per file.** A built-in server that is on and installed wins; turn it off in Settings →
@@ -352,6 +354,7 @@ Its `<metadata>` can say more, each a `<property>` t-code reads and GtkSourceVie
    | `TCODE_COMMAND_ID` | The command's id (also `$1`). |
    | `TCODE_ACTIVE_FILE` | The active editor's file, or empty (also `$2`). |
    | `TCODE_PROJECT_ROOT` | The project's folder. |
+   | `TCODE_SERVER_HIDDEN_SECONDS` | (tapi_1_2) The user's "Stop when hidden" setting: seconds a language server runs on while none of its files is shown; `-1`: never stopped. Language servers a plugin declares get it too. |
    | `TCODE_TEST` | Only for `debug` run from the Testing panel: the test's id (`$2` is then its file). |
    | `TCODE_DEBUG_PORT` | With `TCODE_TEST`: the port where the test's JVM waits for a debugger. |
 

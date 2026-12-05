@@ -989,7 +989,7 @@ static void test_socket_tapi(void)
   g_assert_true(g_str_has_prefix(answer, "error unsupported-api "));
   g_free(answer);
   answer = tapi_ask(conn, input, "version\n"); /* answers before hello too: the newest version */
-  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_1 t-code "));
+  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_2 t-code "));
   g_free(answer);
   answer = tapi_ask(conn, input, "hello tapi_1_1\n");
   g_assert_true(g_str_has_prefix(answer, "ok tapi_1_1 t-code "));
@@ -1238,7 +1238,7 @@ static void test_socket_tapi_pick(void)
   g_assert_cmpstr(answer, ==, "ok 1 mega");
   g_free(answer);
   answer = read_socket_line(c.input); /* "version" was answered after the pick, not before */
-  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_1 t-code "));
+  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_2 t-code "));
   g_free(answer);
 
   g_assert_true(g_output_stream_write_all(out, "ask Branch name\n", 16, NULL, NULL, NULL));

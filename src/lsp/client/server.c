@@ -149,6 +149,7 @@ void lsp_server_stop(Lsp *l)
   g_clear_pointer(&l->err, err_tail_free); /* stopped on purpose: nothing to report */
   g_clear_handle_id(&l->init_timeout_id, g_source_remove);
   g_clear_handle_id(&l->trim_id, g_source_remove);
+  g_clear_handle_id(&l->hidden_id, g_source_remove);
   l->ready = FALSE;
   g_hash_table_remove_all(l->progress); /* its work ends with it */
   g_clear_pointer(&l->progress_last, g_free);
@@ -745,6 +746,43 @@ static gboolean trim_check(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
+/* Whether a tab of one of l's files is on screen. */
+static gboolean any_shown(Lsp *l)
+{
+  GHashTableIter iter;
+  gpointer value;
+
+  g_hash_table_iter_init(&iter, l->docs);
+  while (g_hash_table_iter_next(&iter, NULL, &value)) {
+    Tab *tab = ((Doc *)value)->tab;
+    if (tab->source && gtk_widget_get_mapped(GTK_WIDGET(tab->source)))
+      return TRUE;
+  }
+  return FALSE;
+}
+
+/* None of its files shown for server_hidden_seconds: the server stops, giving its memory back; showing one
+ * of them starts it again (on_view_mapped → lsp_touch). Not while it reports work ($/progress: indexing). */
+static gboolean hidden_check(gpointer data)
+{
+  Lsp *l = data;
+  int seconds = server_hidden_seconds(l->app, l->kind);
+  gint64 now = g_get_monotonic_time();
+  guint files = g_hash_table_size(l->docs);
+
+  if (seconds < 0 || !l->ready || files == 0 || g_hash_table_size(l->progress) > 0 || any_shown(l)) {
+    l->shown = now; /* without files the idle stop comes */
+    return G_SOURCE_CONTINUE;
+  }
+  if (now - l->shown < (gint64)seconds * G_USEC_PER_SEC)
+    return G_SOURCE_CONTINUE;
+  g_message("stopping %s: none of its %u files shown for %d s; it starts again when one is", server_name(l->kind),
+            files, seconds);
+  l->hidden_id = 0; /* this source ends here */
+  lsp_server_stop(l);
+  return G_SOURCE_REMOVE;
+}
+
 void lsp_server_start(Lsp *l)
 {
   gboolean refused = FALSE;
@@ -765,6 +803,11 @@ void lsp_server_start(Lsp *l)
   g_subprocess_launcher_set_cwd(launcher, l->workspace);
   if (l->kind == SERVER_CLANGD)
     set_clangd_env(launcher, l->app);
+  if (l->kind >= SERVER_PLUGIN) { /* the user's setting, whatever its manifest chose */
+    char *hidden = g_strdup_printf("%d", l->app->settings.server_hidden);
+    g_subprocess_launcher_setenv(launcher, "TCODE_SERVER_HIDDEN_SECONDS", hidden, TRUE);
+    g_free(hidden);
+  }
   l->process = g_subprocess_launcher_spawnv(launcher, (const char *const *)argv, &error);
   g_object_unref(launcher);
   if (l->process)
@@ -795,6 +838,8 @@ void lsp_server_start(Lsp *l)
   l->active = g_get_monotonic_time();
   if (server_restarts_cheaply(l->kind))
     l->trim_id = g_timeout_add_seconds(TRIM_CHECK_SECONDS, trim_check, l);
+  l->shown = l->active;
+  l->hidden_id = g_timeout_add_seconds(HIDDEN_CHECK_SECONDS, hidden_check, l);
 
   options = server_options(l->kind, l->app);
   options = with_tsserver(options, tsserver);

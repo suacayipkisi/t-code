@@ -182,6 +182,9 @@ static const Setting settings[] = {
   INT_SETTING("server-idle-seconds", server_idle, 30, -1, 86400,
               " -1 to 86400, seconds a language server keeps running after its last file closes (30 by default);"
               " -1: it never stops by itself"),
+  INT_SETTING("server-hidden-seconds", server_hidden, 120, -1, 86400,
+              " -1 to 86400, seconds a language server keeps running while no tab of its files is shown (120 by"
+              " default);\n it starts again when one is shown; -1: it keeps running"),
   INT_SETTING("server-open-files", server_open_files, 5, 1, 100,
               " 1 to 100, files open on a language server at once (5 by default); the other tabs are closed on it"
               " until shown, which keeps the server small"),

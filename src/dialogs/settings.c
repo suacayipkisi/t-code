@@ -714,6 +714,10 @@ void show_settings(App *t)
   add_row(GTK_GRID(grid), &row, "Extra flags", "More clangd flags, as in a shell; after t-code's, so they win", extra);
 
   grid = add_page(GTK_STACK(stack), "servers", "Language Servers", &row);
+  add_row(GTK_GRID(grid), &row, "Stop when hidden (s)",
+          "Seconds a server keeps running while no tab of its files is shown; it starts again when one is shown"
+          " (its memory goes back meanwhile). A plugin's server may choose its own. t-code: 120 · -1: keep it running",
+          setting_spin(&t->settings.server_hidden, -1, 86400, NULL));
   add_row(GTK_GRID(grid), &row, "Stop when unused (s)",
           "Seconds a server keeps running after the last tab of its files closes (an open tab keeps it running);"
           " 30 by default. Type -1 to keep it running",

@@ -178,6 +178,10 @@ settings.ini) trusts every folder and never asks.
 - Each server starts on first use and stops 30 seconds after the last file it serves closes
   ("Stop when unused" in Settings: Language Servers, `server-idle-seconds` in settings.ini; -1 keeps
   it running).
+- A server whose files are open but none of them shown stops after 120 seconds and gives its memory
+  back; showing one of its tabs starts it again ("Stop when hidden" in Settings: Language Servers,
+  `server-hidden-seconds` in settings.ini; -1 keeps it running). Not while it reports work (indexing).
+  A plugin's server follows the setting unless its manifest says otherwise (`hidden-stop`).
 - A server that grew while files were closed is restarted once it has been quiet for 30 seconds
   (resident memory 150 MB, or a quarter if that is more, above where it settled after starting; "Restart when
   grown by" in Settings: Language Servers, 0 turns it off); the open files

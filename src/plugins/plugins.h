@@ -52,6 +52,8 @@ typedef struct PluginCommand {
   Plugin *plugin;
 } PluginCommand;
 
+#define PLUGIN_HIDDEN_SETTING (-2) /* PluginServer.hidden_stop: settings.server_hidden */
+
 /* A language server a plugin declares ("lsp"): lsp/servers.c gives it a ServerKind of its own when
  * one of its files opens, and runs it like a built-in one. */
 typedef struct PluginServer {
@@ -63,6 +65,8 @@ typedef struct PluginServer {
   char **language_ids; /* or by file: pattern, id, pattern, id, ... (".jsx", "javascriptreact"); may be empty */
   char *options;       /* initializationOptions, JSON; NULL for none */
   char *settings;      /* workspace settings, JSON; NULL for none */
+  int hidden_stop;     /* "hidden-stop": seconds it runs on while none of its files is shown, -1 never stopped,
+                          PLUGIN_HIDDEN_SETTING (true, or none given) the user's setting */
   char **contents;     /* "uri-contents": scheme, request, scheme, request, ... ("jdt", "java/classFileContents"):
                           the request that reads the text of a document in that URI scheme; may be empty */
 } PluginServer;

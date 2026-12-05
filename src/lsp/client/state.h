@@ -34,6 +34,12 @@
 #define TRIM_QUIET_SECONDS 30
 #endif
 
+/* A server none of whose files is shown is stopped server_hidden_seconds after the last was (checked every
+ * HIDDEN_CHECK_SECONDS); showing one starts it again. */
+#ifndef HIDDEN_CHECK_SECONDS
+#define HIDDEN_CHECK_SECONDS 10
+#endif
+
 /* A compile database written (make, cmake) is told to the server this long after its last change. */
 #define DATABASE_MS 1500
 
@@ -80,6 +86,8 @@ struct Lsp {
   guint64 use;      /* next LRU stamp for docs */
   guint idle_id, restart_id;
   guint trim_id;      /* the periodic memory check (servers that start again cheaply) */
+  guint hidden_id;    /* the periodic check for files shown */
+  gint64 shown;       /* monotonic time one of its files was last seen shown (or it started) */
   gint64 active;      /* monotonic time of the last message either way */
   guint64 rss_base;   /* KB resident once it settled after its start; 0 until measured */
   gboolean closed;    /* a file was closed on this run since rss_base */

@@ -309,9 +309,11 @@ static void test_run_command(void)
                                  "echo \"API=$TCODE_API\" >> \"%s\"\n"
                                  "echo \"TOKEN=$TCODE_PLUGIN_TOKEN\" >> \"%s\"\n"
                                  "echo \"ROOT=$TCODE_PROJECT_ROOT\" >> \"%s\"\n"
+                                 "echo \"HIDDEN=$TCODE_SERVER_HIDDEN_SECONDS\" >> \"%s\"\n"
                                  "echo printed\n"
                                  "exit 0\n",
-                                 out_path, out_path, out_path, out_path, out_path, out_path);
+                                 out_path, out_path, out_path, out_path, out_path, out_path, out_path);
+  app.settings.server_hidden = 77;
 
   write_file("exec/runner/plugin.json",
              "{\"name\": \"Runner\", \"commands\": [{\"id\":\"go\",\"name\":\"Run Go\"}], \"executable\":\"run.sh\"}",
@@ -342,7 +344,8 @@ static void test_run_command(void)
   g_assert_nonnull(strstr(contents, "SOCKET=/tmp/test-tcode.sock"));
   g_assert_nonnull(strstr(contents, "PLUGIN=runner"));
   g_assert_nonnull(strstr(contents, "CMD=go"));
-  g_assert_nonnull(strstr(contents, "API=tapi_1_1"));
+  g_assert_nonnull(strstr(contents, "API=tapi_1_2"));
+  g_assert_nonnull(strstr(contents, "HIDDEN=77")); /* the user's setting, for a server that follows it */
   char *token = g_strdup_printf("TOKEN=%s", plugin_find(&app, "runner")->token);
   g_assert_nonnull(strstr(contents, token));
   g_free(token);
@@ -632,13 +635,17 @@ static void test_contributions(void)
       "  {\"argv\": [\"bin/matlab-ls\", \"--stdio\"], \"extensions\": [\".m\"], \"language-id\": \"matlab\",\n"
       "   \"options\": {\"a\": 1}, \"settings\": {\"b\": [true]}},\n"
       "  {\"name\": \"other\", \"argv\": [\"x\"], \"languages\": [\"octave\"],\n"
-      "   \"language-id\": {\".m\": \"octave\"}, \"uri-contents\": {\"jdt\": \"java/classFileContents\"}},\n"
+      "   \"language-id\": {\".m\": \"octave\"}, \"uri-contents\": {\"jdt\": \"java/classFileContents\"},\n"
+      "   \"hidden-stop\": false},\n"
+      "  {\"name\": \"own\", \"argv\": [\"w\"], \"extensions\": [\".mm\"], \"hidden-stop\": 300},\n"
+      "  {\"name\": \"follows\", \"argv\": [\"v\"], \"extensions\": [\".mx\"], \"hidden-stop\": true},\n"
       "  {\"name\": \"other\", \"argv\": [\"y\"], \"languages\": [\"octave\"]},\n"
       "  {\"name\": \"no-files\", \"argv\": [\"z\"]},\n"
       "  {\"name\": \"no-argv\", \"extensions\": [\".m\"]},\n"
       "  {\"name\": \"bad-options\", \"argv\": [\"z\"], \"extensions\": [\".m\"], \"options\": 3},\n"
       "  {\"name\": \"bad-id\", \"argv\": [\"z\"], \"extensions\": [\".m\"], \"language-id\": 3},\n"
       "  {\"name\": \"bad-contents\", \"argv\": [\"z\"], \"extensions\": [\".m\"], \"uri-contents\": {\"jdt\": 1}},\n"
+      "  {\"name\": \"bad-hidden\", \"argv\": [\"z\"], \"extensions\": [\".m\"], \"hidden-stop\": -5},\n"
       "  {\"name\": \"outside\", \"argv\": [\"../other/bin/ls\"], \"extensions\": [\".m\"]},\n"
       "  7\n"
       " ]}",
@@ -653,6 +660,7 @@ static void test_contributions(void)
   g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*\"options\" and \"settings\" are JSON objects*");
   g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*\"language-id\" is a string*");
   g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*\"uri-contents\" is an object of strings*");
+  g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*\"hidden-stop\" is true (the user's setting)*");
   g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*names a program outside the plugin's folder*");
   g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*a language server is not an object*");
   g_test_expect_message(G_LOG_DOMAIN, G_LOG_LEVEL_WARNING, "*\"run\" for '.mlx' does not name one of its commands*");
@@ -662,7 +670,7 @@ static void test_contributions(void)
 
   p = plugin_find(&app, "matlab");
   g_assert_nonnull(p);
-  g_assert_cmpuint(p->servers->len, ==, 2);
+  g_assert_cmpuint(p->servers->len, ==, 4);
   s = g_ptr_array_index(p->servers, 0);
   g_assert_cmpstr(s->name, ==, "matlab-ls"); /* argv[0]'s name */
   g_assert_cmpstr(s->argv[1], ==, "--stdio");
@@ -670,7 +678,11 @@ static void test_contributions(void)
   g_assert_cmpstr(s->options, ==, "{\"a\":1}");
   g_assert_cmpstr(s->settings, ==, "{\"b\":[true]}");
   g_assert_null(s->contents[0]);
+  g_assert_cmpint(s->hidden_stop, ==, PLUGIN_HIDDEN_SETTING); /* none given */
+  g_assert_cmpint(((PluginServer *)g_ptr_array_index(p->servers, 2))->hidden_stop, ==, 300);
+  g_assert_cmpint(((PluginServer *)g_ptr_array_index(p->servers, 3))->hidden_stop, ==, PLUGIN_HIDDEN_SETTING);
   s = g_ptr_array_index(p->servers, 1);
+  g_assert_cmpint(s->hidden_stop, ==, -1);
   g_assert_cmpstr(s->argv[0], ==, "x");
   g_assert_cmpstr(s->languages[0], ==, "octave");
   g_assert_null(s->extensions[0]);

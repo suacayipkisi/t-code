@@ -81,6 +81,7 @@ typedef struct {
   char *key; /* "<plugin id>/<server name>" */
   char *name, *dir, *language_id, *options, *settings;
   char **argv, **language_ids, **contents;
+  int hidden_stop; /* PluginServer.hidden_stop */
 } Declared;
 
 static GPtrArray *declared; /* Declared *; the one at i is kind SERVER_PLUGIN + i (never removed) */
@@ -123,6 +124,7 @@ static ServerKind declare(Plugin *p, PluginServer *s)
   d->language_ids = g_strdupv(s->language_ids);
   g_strfreev(d->contents);
   d->contents = g_strdupv(s->contents);
+  d->hidden_stop = s->hidden_stop;
   return SERVER_PLUGIN + i;
 }
 
@@ -172,6 +174,13 @@ static const char *const *server_command(ServerKind kind)
 gboolean server_restarts_cheaply(ServerKind kind)
 {
   return kind < SERVER_NONE && kind != SERVER_GO && kind != SERVER_RUST;
+}
+
+int server_hidden_seconds(App *t, ServerKind kind)
+{
+  Declared *d = declared_of(kind);
+
+  return d && d->hidden_stop != PLUGIN_HIDDEN_SETTING ? d->hidden_stop : t->settings.server_hidden;
 }
 
 const char *server_contents_request(ServerKind kind, const char *scheme)

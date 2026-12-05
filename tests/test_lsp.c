@@ -10,6 +10,7 @@
 
 #define TRIM_CHECK_SECONDS 1
 #define TRIM_QUIET_SECONDS 0
+#define HIDDEN_CHECK_SECONDS 1
 #define FLUSH_MS 2
 #define PULL_MS 2
 #define SERVER_ARGV "/proc/self/exe", "--fake-server",
@@ -965,6 +966,45 @@ static void test_memory_own(void)
   g_free(pid);
   lsp_stop(&app);
   g_unsetenv("FAKE_MEMORY_USAGE");
+}
+
+/* A server whose files stay open but none is shown stops after settings.server_hidden (1 s here), not
+ * while one is shown, and showing one starts it again with the file. */
+static gboolean tab_shown(gconstpointer tab)
+{
+  return gtk_widget_get_mapped(GTK_WIDGET(((const Tab *)tab)->source));
+}
+
+static void test_hidden_stop(void)
+{
+  GtkWidget *window = gtk_window_new();
+  Tab *tab = new_tab("/tmp/t-code-test/hidden.c", "x\n");
+  char *pid;
+
+  lsp_open(tab);
+  g_assert_true(server_agrees(tab));
+  app.settings.server_hidden = 1;
+  gtk_window_set_child(GTK_WINDOW(window), tab->page);
+  gtk_window_present(GTK_WINDOW(window));
+  run_until(tab_shown, tab);
+  pid = g_strdup(server_pid());
+  run_for(2500);
+  g_assert_cmpstr(server_pid(), ==, pid); /* shown: it keeps running */
+
+  gtk_window_set_child(GTK_WINDOW(window), NULL); /* the tab is hidden, still open */
+  for (gint64 until = g_get_monotonic_time() + 4 * G_USEC_PER_SEC; app.lsp->ch && g_get_monotonic_time() < until;)
+    g_main_context_iteration(NULL, FALSE);
+  g_assert_null(app.lsp->ch);
+  g_assert_false(lsp_has(tab));
+  g_assert_nonnull(doc_of(tab)); /* it knows the tab still */
+
+  lsp_touch(tab); /* shown again (on_view_mapped) */
+  g_assert_true(server_agrees(tab));
+  g_assert_cmpstr(server_pid(), !=, pid);
+  app.settings.server_hidden = -1;
+  free_tab(tab);
+  gtk_window_destroy(GTK_WINDOW(window));
+  g_free(pid);
 }
 
 /* server_idle -1: the server keeps running without files; set to 0 meanwhile, it stops. */
@@ -2722,6 +2762,7 @@ int main(int argc, char **argv)
   app.project.root = g_strdup("/tmp");
   app.settings.tab_size = 4;
   app.settings.server_idle = 1;
+  app.settings.server_hidden = -1; /* the tabs here are never shown */
   app.settings.server_restart_mb = 32;
   app.settings.font_scale = 1.0;
   app.paths.styles = g_canonicalize_filename("styles", NULL);
@@ -2746,6 +2787,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/close-waiting", test_close_waiting);
   g_test_add_func("/lsp/idle-stop", test_idle_stop);
   g_test_add_func("/lsp/idle-never", test_idle_never);
+  g_test_add_func("/lsp/hidden-stop", test_hidden_stop);
   g_test_add_func("/lsp/memory-restart", test_memory_restart);
   g_test_add_func("/lsp/memory-own", test_memory_own);
   g_test_add_func("/lsp/progress", test_progress);

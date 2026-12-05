@@ -298,6 +298,16 @@ static PluginServer *plugin_server(JsonObject *obj, const char *plugin, const ch
   s->contents = !contents                          ? g_new0(char *, 1)
                 : JSON_NODE_HOLDS_OBJECT(contents) ? string_pairs(json_node_get_object(contents))
                                                    : NULL;
+  JsonNode *hidden = json_object_get_member(obj, "hidden-stop");
+  GType hidden_type = hidden && JSON_NODE_HOLDS_VALUE(hidden) ? json_node_get_value_type(hidden) : G_TYPE_INVALID;
+  if (!hidden || (hidden_type == G_TYPE_BOOLEAN && json_node_get_boolean(hidden)))
+    s->hidden_stop = PLUGIN_HIDDEN_SETTING;
+  else if (hidden_type == G_TYPE_BOOLEAN)
+    s->hidden_stop = -1;
+  else if (hidden_type == G_TYPE_INT64 && json_node_get_int(hidden) >= 0 && json_node_get_int(hidden) <= 86400)
+    s->hidden_stop = (int)json_node_get_int(hidden);
+  else
+    s->hidden_stop = G_MININT;
   if (!s->argv || !s->argv[0])
     problem = "needs \"argv\", a list of strings starting with the program";
   else if (strchr(s->argv[0], '/') && !g_path_is_absolute(s->argv[0]) && !inside_plugin(plugin_dir, s->argv[0]))
@@ -313,6 +323,8 @@ static PluginServer *plugin_server(JsonObject *obj, const char *plugin, const ch
   else if (!s->contents)
     problem =
         "\"uri-contents\" is an object of strings, the request by URI scheme (\"jdt\": \"java/classFileContents\")";
+  else if (s->hidden_stop == G_MININT)
+    problem = "\"hidden-stop\" is true (the user's setting), false (never) or seconds from 0 to 86400";
   if (problem) {
     g_warning("Plugin %s: a language server %s; left out", plugin, problem);
     plugin_server_free(s);
@@ -1019,6 +1031,9 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   env = g_environ_setenv(env, "TCODE_COMMAND_ID", command_id, TRUE);
   env = g_environ_setenv(env, "TCODE_ACTIVE_FILE", active_file, TRUE);
   env = g_environ_setenv(env, "TCODE_PROJECT_ROOT", t->project.root ? t->project.root : "", TRUE);
+  char *hidden = g_strdup_printf("%d", t->settings.server_hidden);
+  env = g_environ_setenv(env, "TCODE_SERVER_HIDDEN_SECONDS", hidden, TRUE);
+  g_free(hidden);
   env = test ? g_environ_setenv(env, "TCODE_TEST", test, TRUE) : g_environ_unsetenv(env, "TCODE_TEST");
   char *port_text = port > 0 ? g_strdup_printf("%d", port) : NULL;
   env = port_text ? g_environ_setenv(env, "TCODE_DEBUG_PORT", port_text, TRUE)

@@ -208,6 +208,7 @@ struct App {
     int autosave_ms;        /* stores the value of the autosave after edit as ms(milisecons) */
     gboolean clang_tidy;    /* clangd also runs the project's .clang-tidy checks */
     int server_idle;        /* seconds a language server runs on after its last file closes; -1: it never stops */
+    int server_hidden;      /* seconds a server runs on while no tab of its files is shown; -1: it keeps running */
     int server_open_files;  /* files open on a server at once; the other tabs are closed on it until shown */
     int server_restart_mb;  /* a quiet server this far above where it settled starts again; 0: never */
     struct {                /* clangd's command line and allocator (lsp/servers.c); t-code's defaults are measured */
