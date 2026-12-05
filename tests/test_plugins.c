@@ -475,6 +475,16 @@ static gboolean allow_broken_exit(const char *domain G_GNUC_UNUSED, GLogLevelFla
   return TRUE;
 }
 
+static GLogFunc default_log; /* the handler quiet_broken_exit passes the rest on to */
+
+/* GLib's test handler prints "not ok" for a fatal message before the fatal handler is asked: this one
+ * takes the expected warning first, quietly. */
+static void quiet_broken_exit(const char *domain, GLogLevelFlags level, const char *message, gpointer data)
+{
+  if (g_strcmp0(message, "Plugin 'Broken' exited with status 3") != 0)
+    default_log(domain, level, message, data);
+}
+
 /* One that does not go on SIGTERM is killed STOP_MS later; one that exits with an error failed. */
 static void test_start_stubborn(void)
 {
@@ -492,10 +502,12 @@ static void test_start_stubborn(void)
   Plugin *deaf = plugin_find(&app, "deaf"), *broken = plugin_find(&app, "broken");
   gboolean saw_warning = FALSE;
   g_assert_true(deaf->starts); /* a plugin from before versions: "start" is not checked */
+  default_log = g_log_set_default_handler(quiet_broken_exit, NULL);
   g_test_log_set_fatal_handler(allow_broken_exit, &saw_warning);
   plugins_start_project(&app);
   g_assert_true(spin_until(not_running, broken, 3000));
   g_test_log_set_fatal_handler(NULL, NULL);
+  g_log_set_default_handler(default_log, NULL);
   g_assert_true(saw_warning);
   g_assert_cmpint(broken->state, ==, PLUGIN_FAILED);
   g_assert_true(printed(broken, "nope"));
