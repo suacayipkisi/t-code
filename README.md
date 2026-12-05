@@ -137,11 +137,15 @@ sudo apt install ./t-code-ide_0.5.2-1_amd64.deb              # Debian 13 (apt, n
 xbps-rindex -a t-code-ide-0.5.2_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
 flatpak install --user ./t-code-0.5.2-x86_64.flatpak         # Flatpak
 sudo snap install --dangerous ./t-code-ide_0.5.2_amd64.snap  # Snap (strict confinement)
+install -Dm755 t-code-0.5.2-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:
-the system's monospace font is used). An AUR recipe is in `packaging/aur/` (`makepkg -si`). The
-sandboxes' limits: [Flatpak](packaging/flatpak/README.md), [Snap](packaging/snap/README.md).
+the system's monospace font is used). The AppImage bundles its libraries and takes clangd, git and the
+compilers from the system; it has no HTML preview. Copied to `~/.local/bin/t-code` as above, it is the
+`t-code` command like the other packages' (`t-code .`, `t-code --send`, `t-code --preview`); `~/.local/bin`
+is on Ubuntu's `PATH` once it exists (log in again after creating it). To update, copy the new file over it.
+An AUR recipe is in `packaging/aur/` (`makepkg -si`). The sandboxes' limits: [Flatpak](packaging/flatpak/README.md), [Snap](packaging/snap/README.md).
 Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 
 ### From the source

@@ -11,6 +11,7 @@ builds require Linux even when native distribution packages can use containers.
 ```sh
 packaging/build.sh                 # all formats; requires the tools above
 packaging/build.sh aur             # AUR source package
+packaging/build.sh appimage        # AppImage (built on Debian 13, tested on Ubuntu 24.04)
 packaging/build.sh flatpak         # Flatpak bundle and repository
 packaging/build.sh snap            # strict Snap package (Linux amd64 + LXD)
 packaging/test.sh                  # all package smoke tests on a prepared Linux host
@@ -18,7 +19,7 @@ packaging/test.sh aur flatpak      # choose package tests
 ```
 
 Artifacts land in `packaging/packages/<format>/`; the release directory contains installable RPM,
-Arch, DEB, XBPS, Flatpak and Snap files, Snapcraft build/dependency provenance, and a
+Arch, DEB, XBPS, AppImage, Flatpak and Snap files, Snapcraft build/dependency provenance, and a
 combined `SHA256SUMS`. The AUR build artifact is validated but is not attached as a release package;
 publish the recipe separately to AUR after account/repository setup.
 On Fedora, the RPM is built directly with `rpmbuild`; install its build dependencies once with
@@ -27,7 +28,9 @@ On Fedora, the RPM is built directly with `rpmbuild`; install its build dependen
 `packaging/test.sh` installs each distribution package into a fresh container, resolves its
 dependencies, checks installed files and starts t-code under Xvfb with clangd, a project, preview,
 and socket interactions. Flatpak smoke installs the bundle in a temporary user installation and
-launches it in its real sandbox. Snap smoke requires a disposable Linux host with strict
+launches it in its real sandbox. The AppImage smoke test runs it in a fresh Ubuntu 24.04 as a
+user, with only the display, GL and font libraries every desktop has, and checks that libc, the
+graphics drivers and the font stack come from the host. Snap smoke requires a disposable Linux host with strict
 confinement and passwordless sudo; it installs the unsigned package and leaves it installed for
 inspection. The package build also runs tests that do not need a display.
 

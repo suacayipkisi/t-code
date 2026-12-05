@@ -5,7 +5,7 @@ PACKAGING="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$PACKAGING")"
 OUT="$PACKAGING/packages"
 VERSION="$(sed -n 's/^VERSION *:= *//p' "$ROOT/Makefile")"
-DISTROS=(fedora arch aur debian void void-musl flatpak snap)
+DISTROS=(fedora arch aur debian void void-musl appimage flatpak snap)
 
 # The images the packages are built and tested in.
 declare -A IMAGE=(
@@ -15,6 +15,10 @@ declare -A IMAGE=(
   ["void"]=ghcr.io/void-linux/void-glibc-full:latest
   ["void-musl"]=ghcr.io/void-linux/void-musl-full:latest
   ["aur"]=docker.io/library/archlinux:latest
+  # The AppImage is built on Debian 13 (GtkSourceView 5.16) and tested on the oldest Ubuntu its glibc
+  # (2.39) runs on.
+  ["appimage"]=docker.io/library/debian:trixie
+  ["appimage-test"]=docker.io/library/ubuntu:24.04
 )
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
