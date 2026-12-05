@@ -305,6 +305,11 @@ static Placing *placing_new(char *key)
   return pl;
 }
 
+gboolean compare_busy(void)
+{
+  return placings && placings->len > 0;
+}
+
 static void placing_free(Placing *pl)
 {
   if (!pl)

@@ -41,6 +41,8 @@ void compare_next_temporary(void);
 /* compare_next_temporary(), then compare_revisions(). */
 void compare_revisions_temporary(App *t, const char *old_rev, const char *old_rel, const char *new_rev,
                                  const char *new_rel);
+/* Whether a comparison asked for is still waiting for the repository's answer. */
+gboolean compare_busy(void);
 
 /* Ends the current tab's comparison: its tab of old versions closes. */
 void stop_comparing(App *t);

@@ -355,6 +355,12 @@ static gboolean compared_kept(gconstpointer path)
   return tab && !tab->temporary;
 }
 
+/* No comparison is waiting for the repository's answer (a fixed 300 ms was too short on a slow CI). */
+static gboolean compare_idle(gconstpointer data G_GNUC_UNUSED)
+{
+  return !compare_busy();
+}
+
 /* A commit's file opened from Commits goes into the temporary tab (in italics) and the next one takes
  * its place; asked for kept (a double or middle click) it stays, also when the temporary request for
  * it is still on its way (a double click's first click). */
@@ -396,7 +402,7 @@ static void test_comparison_temporary(void)
   compare_revisions_temporary(&app, "HEAD^", "a.txt", "HEAD", "a.txt"); /* a double click */
   compare_revisions(&app, "HEAD^", "a.txt", "HEAD", "a.txt");
   run_until(compared_kept, a);
-  run_for(300); /* both answers came */
+  run_until(compare_idle, NULL); /* both answers came */
   assert_tabs("a.txt");
   g_assert_false(comparison_of(a)->temporary);
   compare_revisions_temporary(&app, "HEAD^", "b.txt", "HEAD", "b.txt"); /* next to the kept one */
@@ -407,12 +413,12 @@ static void test_comparison_temporary(void)
 
   /* a click on a kept one's row again (or a double click's second activation) shows the kept tab */
   compare_revisions_temporary(&app, "HEAD^", "a.txt", "HEAD", "a.txt");
-  run_for(300);
+  run_until(compare_idle, NULL);
   assert_tabs("a.txt b.txt*");
   g_assert_false(comparison_of(a)->temporary);
   compare_revisions(&app, "HEAD^", "a.txt", "HEAD", "a.txt"); /* kept asked, then temporary: the kept one */
   compare_revisions_temporary(&app, "HEAD^", "a.txt", "HEAD", "a.txt");
-  run_for(300);
+  run_until(compare_idle, NULL);
   assert_tabs("b.txt* a.txt");
   g_assert_false(comparison_of(a)->temporary);
 
@@ -4646,6 +4652,17 @@ static gboolean menu_checked(const char *action)
   return on;
 }
 
+/* The Panels menu's checks follow in an idle: waited for (a fixed 50 ms was too short under ASan). */
+static gboolean action_on(gconstpointer action)
+{
+  return menu_checked(action);
+}
+
+static gboolean action_off(gconstpointer action)
+{
+  return !menu_checked(action);
+}
+
 /* A panel's View command: hides it when it shows, else brings it from wherever it is. */
 static void click_panel(const char *page)
 {
@@ -5547,7 +5564,7 @@ static void test_interface_off(void)
   g_assert_true(panel_shown(&app, "outline"));
 
   g_action_activate(panel_action("scm"), NULL);
-  run_for(50);
+  run_until(action_off, "panel-scm");
   g_assert_false(panel_enabled(&app, "scm"));
   g_assert_false(menu_checked("panel-scm"));
   g_assert_true(app.settings.panels_off & PANEL_SCM_OFF);
@@ -5574,7 +5591,7 @@ static void test_interface_off(void)
   set_panel_enabled(&app, "hierarchy", TRUE);
   set_panel_enabled(&app, "testing", TRUE);
   set_panel_enabled(&app, "scm", TRUE);
-  run_for(50);
+  run_until(action_on, "panel-scm");
   g_assert_true(gtk_widget_get_visible(scm));
   g_assert_true(panel_shown(&app, "scm"));
   g_assert_true(menu_checked("panel-scm"));
