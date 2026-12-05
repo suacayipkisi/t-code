@@ -3772,6 +3772,45 @@ static void test_preview_github(void)
   g_free(path);
 }
 
+#define LONG_CELL                                                                                                      \
+  "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega"
+
+/* The long cell is laid out over several lines (the table is wider than the view). */
+static gboolean long_cell_wrapped(gconstpointer buffer)
+{
+  GtkTextIter start;
+
+  gtk_text_buffer_get_start_iter((GtkTextBuffer *)buffer, &start);
+  return gtk_text_iter_forward_search(&start, "omega\n", 0, NULL, NULL, NULL) &&
+         !gtk_text_iter_forward_search(&start, LONG_CELL, 0, NULL, NULL, NULL);
+}
+
+/* A table's cells as lines: one that fits is one line, a <br> breaks one in two, and a cell wider than the
+ * view wraps over several (only then are its words measured). */
+static void test_preview_table_lines(void)
+{
+  char *path = g_build_filename(app.project.root, "table-lines.md", NULL);
+
+  g_assert_true(g_file_set_contents(path,
+                                    "| h1 | h2 |\n|---|---|\n| one<br>two | x |\n\n"
+                                    "| w |\n|---|\n| " LONG_CELL " |\n",
+                                    -1, NULL));
+  open_preview(&app, path);
+  Tab *tab = current_tab(&app);
+  g_assert_true(tab->kind == TAB_PREVIEW);
+  gtk_widget_set_size_request(tab->page, 300, -1);
+  GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(tab->page)));
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  run_until(long_cell_wrapped, buffer);
+  g_assert_true(long_cell_wrapped(buffer));
+  preview_find(buffer, "h1\th2\n");
+  preview_find(buffer, "one\tx\ntwo\t\n");
+  gtk_widget_set_size_request(tab->page, -1, -1);
+  remove_tab(tab);
+  g_unlink(path);
+  g_free(path);
+}
+
 /* How many times needle is in the preview's text. */
 static int count_text(GtkTextBuffer *buffer, const char *needle)
 {
@@ -7455,6 +7494,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-look", test_preview_look);
   g_test_add_func("/window/preview-math", test_preview_math);
   g_test_add_func("/window/preview-github", test_preview_github);
+  g_test_add_func("/window/preview-table-lines", test_preview_table_lines);
   g_test_add_func("/window/preview-big", test_preview_big);
   g_test_add_func("/window/preview-long-paragraph", test_preview_long_paragraph);
   g_test_add_func("/window/preview-html-scope", test_preview_html_scope);

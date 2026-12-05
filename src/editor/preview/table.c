@@ -511,12 +511,34 @@ static void emit_piece(Render *r, const TableCell *cell, int from, int to)
   }
 }
 
-/* The line breaks of a cell laid out in its column: pairs of byte offsets, one per line. */
-static GArray *cell_lines(Render *r, const TableCell *cell, int width)
+/* A cell's length in its layout's bytes (a picture or a formula is U+FFFC), or -1 when it holds a <br>. */
+static int cell_length(const TableCell *cell)
 {
-  PangoLayout *layout = cell_layout(r, cell);
-  GArray *lines = g_array_new(FALSE, FALSE, sizeof(int));
+  int length = 0;
 
+  for (guint i = 0; i < cell->runs->len; i++) {
+    const TableRun *run = &g_array_index(cell->runs, TableRun, i);
+    if (run->text && memchr(run->text->str, '\n', run->text->len))
+      return -1;
+    length += run->text ? (int)run->text->len : 3;
+  }
+  return length;
+}
+
+/* The line breaks of a cell laid out in its column: pairs of byte offsets, one per line. fits: its natural
+ * width is within the column, so it is one line unless a <br> breaks it (no layout needed then). */
+static GArray *cell_lines(Render *r, const TableCell *cell, int width, gboolean fits)
+{
+  GArray *lines = g_array_new(FALSE, FALSE, sizeof(int));
+  int length = fits ? cell_length(cell) : -1;
+
+  if (length >= 0) {
+    int from = 0;
+    g_array_append_val(lines, from);
+    g_array_append_val(lines, length);
+    return lines;
+  }
+  PangoLayout *layout = cell_layout(r, cell);
   pango_layout_set_width(layout, MAX(width, 1) * PANGO_SCALE);
   pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
   for (GSList *l = pango_layout_get_lines_readonly(layout); l; l = l->next) {
@@ -546,15 +568,16 @@ void preview_table_end(Render *r)
   }
   table->columns = columns;
   int *natural = g_new0(int, columns), *least = g_new0(int, columns), *widths = g_new0(int, columns);
+  int *cell_natural = g_new0(int, cells->len);
+  PangoLayout **layouts = g_new0(PangoLayout *, cells->len);
   MD_ALIGN *aligns = g_new0(MD_ALIGN, columns);
   for (guint i = 0; i < cells->len; i++) {
     const TableCell *cell = &g_array_index(cells, TableCell, i);
-    PangoLayout *layout = cell_layout(r, cell);
     int width;
-    pango_layout_get_pixel_size(layout, &width, NULL);
-    natural[cell->column] = MAX(natural[cell->column], width + 2 * CELL_PAD + 1);
-    least[cell->column] = MAX(least[cell->column], longest_word(layout) + 2 * CELL_PAD + 1);
-    g_object_unref(layout);
+    layouts[i] = cell_layout(r, cell);
+    pango_layout_get_pixel_size(layouts[i], &width, NULL);
+    cell_natural[i] = width + 2 * CELL_PAD + 1;
+    natural[cell->column] = MAX(natural[cell->column], cell_natural[i]);
     if (cell->row == 0)
       aligns[cell->column] = cell->align;
   }
@@ -562,6 +585,14 @@ void preview_table_end(Render *r)
   int room = table->content - table->level * INDENT - 1;
   for (int c = 0; c < columns; c++)
     table->natural += natural[c];
+  if (table->natural > room) /* the longest words matter only when the table does not fit */
+    for (guint i = 0; i < cells->len; i++) {
+      int column = g_array_index(cells, TableCell, i).column;
+      least[column] = MAX(least[column], longest_word(layouts[i]) + 2 * CELL_PAD + 1);
+    }
+  for (guint i = 0; i < cells->len; i++)
+    g_object_unref(layouts[i]);
+  g_free(layouts);
   for (int c = 0; c < columns; c++) /* a word longer than half the text breaks */
     least[c] = MIN(least[c], MAX(room / 2, 2 * CELL_PAD + 1));
   share_widths(natural, least, widths, (guint)columns, room);
@@ -580,7 +611,8 @@ void preview_table_end(Render *r)
     for (; i < (int)cells->len && g_array_index(cells, TableCell, i).row == row; i++) {
       const TableCell *cell = &g_array_index(cells, TableCell, i);
       in_row[cell->column] = cell;
-      lines[cell->column] = cell_lines(r, cell, widths[cell->column] - 2 * CELL_PAD);
+      lines[cell->column] =
+          cell_lines(r, cell, widths[cell->column] - 2 * CELL_PAD, cell_natural[i] <= widths[cell->column]);
       height = MAX(height, lines[cell->column]->len / 2);
     }
     int row_start = preview_end_offset(r);
@@ -615,6 +647,7 @@ void preview_table_end(Render *r)
   g_array_free(g_steal_pointer(&table->cells), TRUE);
   g_ptr_array_add(r->p->tables, table);
   g_free(aligns);
+  g_free(cell_natural);
   g_free(widths);
   g_free(least);
   g_free(natural);
