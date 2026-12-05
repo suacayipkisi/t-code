@@ -245,8 +245,9 @@ tcode=
 
 # Nothing went wrong on the way: besides this run's start and quit lines, the log holds only notes
 # ("MESSAGE": a server started, the login shell's PATH), no warning or worse (nor the further lines of
-# one, a server's last output).
-problems=$(grep -v -e '^===' -e '^[0-9:.]* [A-Za-z-]*MESSAGE: ' "$log" 2>/dev/null)
+# one, a server's last output). stderr goes to the log too: the graphics driver's own lines (Mesa on
+# Xvfb, which has no DRI3) are not t-code's.
+problems=$(grep -v -e '^===' -e '^[0-9:.]* [A-Za-z-]*MESSAGE: ' -e '^MESA' "$log" 2>/dev/null)
 if [[ -z "$problems" ]]; then
   ok "t-code logged no warning"
 else
