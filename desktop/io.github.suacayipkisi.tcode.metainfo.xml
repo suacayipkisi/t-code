@@ -36,6 +36,21 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.5.3" date="2026-12-05">
+      <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.3</url>
+      <description>
+        <p>HTML previews, a plain editor for files alone, and lower memory from idle language servers:</p>
+        <ul>
+          <li>HTML previews in WebKitGTK (one shared tab, Open in Browser), --preview on the command line, shared previews that follow the editor, and file icons on tabs</li>
+          <li>Files alone: opening only files gives a plain editor window named after the file, with an unsaved-changes mark and no autosave</li>
+          <li>Memory: a language server stops while none of its files is shown (Stop when hidden), clangd restarts when it holds far more than its own data, and the Process Monitor shows clangd's own data</li>
+          <li>Faster Problems and Testing panels and Markdown preview tables</li>
+          <li>Plugins: plugin API tapi_1_2 (selects and links in chat views, Copy on code blocks, hidden-stop for language servers) and the Claude Agent plugin 0.3.0</li>
+          <li>The AppImage is back in the release</li>
+          <li>Fixes: a streamed Markdown view keeps the place scrolled to, Search rows redrawn, and a clean terminal with one line on a crash</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.2" date="2026-12-01">
       <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.2</url>
       <description>

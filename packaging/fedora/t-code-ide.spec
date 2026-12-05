@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.2
+Version:        0.5.3
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -106,6 +106,15 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Sat Dec 05 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.3-1
+- HTML previews in WebKitGTK (one shared tab, Open in Browser), --preview on the command line, shared previews follow the editor, file icons on tabs
+- Files alone: opening only files gives a plain editor window named after the file, with an unsaved-changes mark and no autosave
+- Memory: a language server stops while none of its files is shown (Stop when hidden, 120 s), clangd restarts when it holds far more than its own data, and the Process Monitor shows clangd's own data
+- Faster Problems and Testing panels (GtkListView) and Markdown preview tables
+- Plugins: plugin API tapi_1_2 (selects and links in chat views, Copy on code blocks, hidden-stop for language servers), Claude Agent plugin 0.3.0
+- The AppImage is back in the release (Ubuntu 24.04, Debian 13 and newer)
+- Fixes: a streamed Markdown view keeps the place scrolled to, Search rows redrawn, a clean terminal with one line on a crash
+
 * Tue Dec 01 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.2-1
 - Performance and memory: tuned clangd malloc defaults, idle bloated server restarts, clangd settings, virtualized Source Control and Search lists, shared git status, and off-thread document symbols
 - Logging: per-module log domains, error and LSP/DAP logging, and unclean-end detection with coredumpctl hints
