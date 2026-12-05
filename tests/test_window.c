@@ -4211,6 +4211,15 @@ static void view_pixel(GtkWidget *view, int x, int y, guchar pixel[4])
   g_object_unref(paintable);
 }
 
+/* The view is shown with its size and the focus: view_pixel has something to render. */
+static gboolean view_drawn(gconstpointer view)
+{
+  GtkWidget *widget = (GtkWidget *)view;
+
+  return gtk_widget_get_mapped(widget) && gtk_widget_has_focus(widget) && gtk_widget_get_width(widget) > 0 &&
+         gtk_widget_get_height(widget) > 0;
+}
+
 static void assert_pixel_near(const guchar pixel[4], GdkRGBA want)
 {
   g_assert_cmpint(ABS(pixel[0] - (int)(want.red * 255 + .5)), <=, 3);
@@ -4241,6 +4250,7 @@ static void selection_pixel(guchar pixel[4], guchar background[4])
   gtk_text_buffer_select_range(buffer, &start, &end);
   gtk_widget_grab_focus(GTK_WIDGET(view));
   run_for(100);
+  run_until(view_drawn, view); /* a slow run (ASan) may need longer before there is anything to render */
   g_assert_true(gtk_widget_has_focus(GTK_WIDGET(view)));
   gtk_text_view_get_iter_location(view, &end, &at);
   gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, at.x / 2, at.y + 2, &at.x, &at.y);
@@ -6290,6 +6300,11 @@ static GtkWindow *question_of(const char *name)
   return found;
 }
 
+static gboolean window_open(gconstpointer title)
+{
+  return window_titled(title) != NULL;
+}
+
 /* Settings, Keyboard Shortcuts and the Process Monitor carry "tcode-dialog": an edge that shows on
  * black themes too. */
 static void test_dialog_edge(void)
@@ -6300,7 +6315,7 @@ static void test_dialog_edge(void)
 
   for (size_t i = 0; i < G_N_ELEMENTS(dialogs); i++) {
     run_command(&app, dialogs[i][0]);
-    run_for(50);
+    run_until(window_open, dialogs[i][1]); /* a slow run (ASan) may need longer than a fixed wait */
     GtkWindow *window = window_titled(dialogs[i][1]);
     g_assert_nonnull(window);
     g_assert_true(gtk_widget_has_css_class(GTK_WIDGET(window), "tcode-dialog"));
