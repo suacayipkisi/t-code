@@ -6368,6 +6368,54 @@ static void test_settings_clangd_presets(void)
   run_for(50);
 }
 
+/* The Process Monitor's End button on the row of pid (its grid's column 1), or NULL. */
+typedef struct {
+  GtkWidget *monitor;
+  char *pid;
+  GtkWidget *end;
+} MonitorEnd;
+
+static gboolean monitor_end_found(gconstpointer data)
+{
+  MonitorEnd *find = (MonitorEnd *)data;
+
+  find->end = NULL;
+  for (GtkWidget *grid = find_widget(find->monitor, GTK_TYPE_GRID, NULL, NULL); grid && !find->end;
+       grid = gtk_widget_get_next_sibling(grid)) {
+    if (!GTK_IS_GRID(grid))
+      continue;
+    for (GtkWidget *c = gtk_widget_get_first_child(grid); c && !find->end; c = gtk_widget_get_next_sibling(c)) {
+      int column, row;
+      gtk_grid_query_child(GTK_GRID(grid), c, &column, &row, NULL, NULL);
+      if (column == 1 && GTK_IS_LABEL(c) && strcmp(gtk_label_get_text(GTK_LABEL(c)), find->pid) == 0)
+        find->end = gtk_grid_get_child_at(GTK_GRID(grid), 7, row);
+    }
+  }
+  if (!GTK_IS_BUTTON(find->end))
+    find->end = NULL;
+  return find->end != NULL;
+}
+
+/* The pids in the Process Monitor's grids (column 1), for a failure's message; static, overwritten. */
+static const char *monitor_pids(GtkWidget *monitor)
+{
+  static char text[512];
+  GString *pids = g_string_new(NULL);
+
+  for (GtkWidget *grid = find_widget(monitor, GTK_TYPE_GRID, NULL, NULL); grid;
+       grid = gtk_widget_get_next_sibling(grid))
+    for (GtkWidget *c = GTK_IS_GRID(grid) ? gtk_widget_get_first_child(grid) : NULL; c;
+         c = gtk_widget_get_next_sibling(c)) {
+      int column, row;
+      gtk_grid_query_child(GTK_GRID(grid), c, &column, &row, NULL, NULL);
+      if (column == 1 && GTK_IS_LABEL(c))
+        g_string_append_printf(pids, "%s ", gtk_label_get_text(GTK_LABEL(c)));
+    }
+  g_strlcpy(text, pids->len ? pids->str : "(none)", sizeof text);
+  g_string_free(pids, TRUE);
+  return text;
+}
+
 /* Whether a label under root says text. */
 static gboolean says(GtkWidget *root, const char *text)
 {
@@ -6953,28 +7001,14 @@ static void test_example_plugins(void)
     g_assert_true(says(GTK_WIDGET(monitor), "Terminal: Terminal"));
     g_assert_true(says(GTK_WIDGET(monitor), "Memory (PSS)"));
     g_assert_true(says(GTK_WIDGET(monitor), "RSS"));
-    char *pid = g_strdup_printf("%d", word_count);
-    GtkWidget *grid = NULL, *end = NULL;
+    MonitorEnd find = { GTK_WIDGET(monitor), g_strdup_printf("%d", word_count), NULL };
     /* the rows are rebuilt when a later look finds other processes: wait for Word Count's End button */
-    for (int i = 0; i < 100 && !end; i++) {
-      for (GtkWidget *w = find_widget(GTK_WIDGET(monitor), GTK_TYPE_GRID, NULL, NULL); w && !end;
-           w = gtk_widget_get_next_sibling(w)) {
-        if (!GTK_IS_GRID(w))
-          continue;
-        grid = w;
-        for (GtkWidget *c = gtk_widget_get_first_child(grid); c && !end; c = gtk_widget_get_next_sibling(c)) {
-          int column, row;
-          gtk_grid_query_child(GTK_GRID(grid), c, &column, &row, NULL, NULL);
-          if (column == 1 && GTK_IS_LABEL(c) && strcmp(gtk_label_get_text(GTK_LABEL(c)), pid) == 0)
-            end = gtk_grid_get_child_at(GTK_GRID(grid), 7, row);
-        }
-      }
-      if (!GTK_IS_BUTTON(end)) {
-        end = NULL;
-        run_for(50);
-      }
-    }
-    g_free(pid);
+    run_until(monitor_end_found, &find);
+    GtkWidget *end = find.end;
+    if (!GTK_IS_BUTTON(end)) /* what the grid showed instead: for a failure seen only on slow runners */
+      g_printerr("Process Monitor: no End button for pid %s; the grid's pids: %s; Word Count: state %d\n", find.pid,
+                 monitor_pids(GTK_WIDGET(monitor)), plugin_find(&app, "word-count")->state);
+    g_free(find.pid);
     g_assert_true(GTK_IS_BUTTON(end));
     run_command(&app, "Help: Process Monitor"); /* the same window again */
     g_assert_true(window_titled("Process Monitor") == monitor);
