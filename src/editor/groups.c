@@ -6,6 +6,7 @@
 #include "editor/tabs.h"
 
 #include "editor/dropzone.h"
+#include "window/docks/docks.h"
 
 /* The groups, in order --------------------------------------------------------------------------- */
 
@@ -262,9 +263,22 @@ void update_editor_area(App *t)
 {
   GPtrArray *groups = window_groups(t, 0);
   gboolean tabs = groups->len > 1 || (groups->len && gtk_notebook_get_n_pages(g_ptr_array_index(groups, 0)) > 0);
+  /* Files alone and a single tab: no tab bar, its name in the middle of the title bar instead of the
+   * search, the way a terminal editor shows the one file it edits. A second file brings them back. */
+  Tab *single = t->project.files_only && groups->len == 1 && tab_count(t) == 1 ? tab_nth(t, 0) : NULL;
 
+  for (guint i = 0; i < groups->len; i++) {
+    GtkWidget *bar = g_object_get_data(G_OBJECT(g_ptr_array_index(groups, i)), "t-code-tab-bar");
+    if (bar)
+      gtk_widget_set_visible(bar, !single);
+  }
   g_ptr_array_unref(groups);
   gtk_stack_set_visible_child_name(t->editors.area, tabs ? "tabs" : "empty");
+  char *name = !single        ? NULL
+               : single->path ? g_path_get_basename(single->path)
+                              : g_strdup(gtk_label_get_text(single->label)); /* not saved yet */
+  title_bar_show_file(t, name);
+  g_free(name);
 }
 
 /* The editor area: a hint while nothing is open, otherwise the groups. */

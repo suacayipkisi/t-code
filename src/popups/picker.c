@@ -261,7 +261,8 @@ void picker_place(App *t)
 {
   Picker *p = t->picker;
   GtkWidget *bar = t->layout.search_bar;
-  gboolean in_bar = bar && t->settings.search_bar;
+  /* the bar, unless a single file's name stands in its place (title_bar_show_file) */
+  gboolean in_bar = bar && t->settings.search_bar && !gtk_widget_get_visible(t->layout.file_title);
 
   if (!p || in_bar == p->in_bar)
     return;

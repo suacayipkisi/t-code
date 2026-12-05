@@ -502,10 +502,18 @@ grouped by file with the matches marked.
 
 - For a second project next to the first, middle-click the dock icon (or pick "New Window" from its
   menu, or run `t-code --new-window`): a new window opens and asks for a folder.
+- Started from the app menu, t-code reopens the project closed last: with two windows open, the
+  one closed after the other comes back, whichever was opened first.
 - Switching remembers and closes the current project's tabs, shows the new folder in the Files
   panel, restarts the shell there, and brings back that folder's tabs from last time.
 - t-code also remembers the window size, pane sizes, hidden panes and text size (in
   `~/.config/t-code/session.ini`).
+- Files alone (`t-code main.c notes.md`, or a file manager's Open With) open without a project, like
+  a terminal editor: no side panels, no terminal (Settings > General turns it on), a window 30 lines
+  of the editor's font tall and a fifth narrower than 120 columns (resized, it keeps its own size),
+  and nothing goes into the project's session. With a single file there is no tab bar and no search
+  in the title bar: the file's name stands in its middle (a second file brings them back). `Ctrl+Q` on the last tab closes t-code. `t-code main.c --project` (or
+  `-project`) opens the files' folder as the project instead; Open Folder does too.
 
 ## The window
 
@@ -776,7 +784,8 @@ key) and the results drop down from the bar.
 | files       | `.` / `R`                              | hide / show dotfiles (shown by default) / read the tree again |
 | files       | right click                            | Open, Open to the Side, Open Preview (HTML, and Markdown with one preview tab: also in New Tab), Compare with HEAD, File History, New File/Folder, New File from Template, Open in Terminal, Cut/Copy/Paste, Copy (Relative) Path, Rename, Delete, Open Folder as Project |
 | editor      | `Ctrl+S` / `Ctrl+W`                    | save / close this tab                     |
-| preview     | `Ctrl+W`                               | close this preview tab                    |
+| editor      | `Ctrl+Q`                               | close this tab; with files alone (no folder) the last one closes t-code |
+| preview     | `Ctrl+W` / `Ctrl+Q`                    | close this preview tab                    |
 | preview tab | right click                            | Open as Text (the file in an editor), Close, Move, Split, Copy Path, ... |
 | preview     | right click                            | Copy, Select All (HTML: Back, Reload, ...), Open as Text |
 | editor      | `Ctrl+F` / `Ctrl+H`, `F3` / `Shift+F3` | find / replace, next / previous           |

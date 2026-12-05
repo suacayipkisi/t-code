@@ -252,6 +252,8 @@ static const Setting settings[] = {
                " F5 debugs C, C++ and Rust with lldb-dap instead of gdb (gdb when lldb-dap is not installed)"),
   BOOL_SETTING("reopen-last-project", reopen_last, TRUE,
                " When started from the app menu (not from a folder in a terminal)"),
+  BOOL_SETTING("files-only-terminal", files_terminal, FALSE,
+               " Started with files and no folder (t-code main.c): the terminal at the bottom shows too"),
   BOOL_SETTING("trust-all-folders", trust_all, FALSE,
                " Every project's own programs run without asking (its venv, node_modules TypeScript, Rust build"
                " scripts, test listing); off: only in the folders in ~/.config/t-code/trusted"),
@@ -473,16 +475,51 @@ void session_save_settings(App *t)
   g_free(path);
 }
 
+/* Started with files only: a window FILES_ONLY_ROWS lines of the editor's font tall and a fifth
+ * narrower than FILES_ONLY_COLUMNS of it, plus the title, tab, breadcrumb and status bars around it. */
+#define FILES_ONLY_COLUMNS 120
+#define FILES_ONLY_ROWS 30
+
+static void files_only_size(App *t, double scale, int *width, int *height)
+{
+  PangoContext *context = gtk_widget_create_pango_context(GTK_WIDGET(t->window));
+  PangoFontDescription *desc = pango_font_description_from_string(t->settings.font ? t->settings.font : "Monospace 11");
+  int size = pango_font_description_get_size(desc);
+
+  if (size <= 0)
+    size = 11 * PANGO_SCALE;
+  pango_font_description_set_size(desc, (int)(size * (scale > 0 ? scale : 1.0)));
+  PangoFontMetrics *metrics = pango_context_get_metrics(context, desc, NULL);
+  int column = MAX(pango_font_metrics_get_approximate_digit_width(metrics) / PANGO_SCALE, 6);
+  int row = pango_font_metrics_get_height(metrics) / PANGO_SCALE;
+  if (row <= 0)
+    row = (pango_font_metrics_get_ascent(metrics) + pango_font_metrics_get_descent(metrics)) / PANGO_SCALE;
+  row = MAX(row, 10);
+  /* the line numbers and the gutter's marks, the minimap and the scrollbar */
+  /* 20 % narrower than all that: a terminal editor's window, not a workspace */
+  *width = ((FILES_ONLY_COLUMNS + 8) * column + (t->settings.minimap ? 110 : 0) + 20) * 4 / 5;
+  *height = FILES_ONLY_ROWS * row + 46 + 34 + (t->settings.breadcrumbs ? 26 : 0) + (t->settings.status_bar ? 28 : 0);
+  pango_font_metrics_unref(metrics);
+  pango_font_description_free(desc);
+  g_object_unref(context);
+}
+
 void session_apply_window(App *t)
 {
   GKeyFile *kf = load();
   double scale = get_double(kf, "window", "font-scale", 1.0);
   double preview_scale = get_double(kf, "window", "preview-scale", 1.0);
 
-  gtk_window_set_default_size(t->window, get_int(kf, "window", "width", 1400), get_int(kf, "window", "height", 900));
+  if (t->project.files_only) { /* its own size (once resized), never maximized */
+    int width, height;
+    files_only_size(t, scale, &width, &height);
+    gtk_window_set_default_size(t->window, get_int(kf, "window", "files-only-width", width),
+                                get_int(kf, "window", "files-only-height", height));
+  } else
+    gtk_window_set_default_size(t->window, get_int(kf, "window", "width", 1400), get_int(kf, "window", "height", 900));
   scm_show_commits(get_bool(kf, "window", "scm-commits", TRUE));
   open_tabs_show(get_bool(kf, "window", "open-tabs", TRUE));
-  if (get_bool(kf, "window", "maximized", FALSE))
+  if (!t->project.files_only && get_bool(kf, "window", "maximized", FALSE))
     gtk_window_maximize(t->window);
   docks_restore(t, kf);
   gtk_paned_set_position(t->layout.hpaned, MAX(get_int(kf, "window", "files-width", 280), 80));
@@ -494,6 +531,11 @@ void session_apply_window(App *t)
     gtk_widget_set_visible(t->layout.right, get_bool(kf, "window", "right-visible", TRUE));
   if (gtk_widget_get_visible(t->layout.bottom))
     gtk_widget_set_visible(t->layout.bottom, get_bool(kf, "window", "shell-visible", TRUE));
+  if (t->project.files_only) { /* only the editors, like a terminal editor; the terminal if asked for */
+    gtk_widget_set_visible(t->layout.left, FALSE);
+    gtk_widget_set_visible(t->layout.right, FALSE);
+    gtk_widget_set_visible(t->layout.bottom, t->settings.files_terminal);
+  }
   char *page = g_key_file_get_string(kf, "window", "sidebar-page", NULL);
   if (!page || !*page)
     g_set_str(&page, "files"); /* the first run: the panels were moved in, the last one shows */
@@ -683,12 +725,45 @@ gboolean session_restore_tabs(App *t)
   return opened > 0;
 }
 
+/* root at the top of kf's recent folders. */
+static void put_recent(GKeyFile *kf, const char *root)
+{
+  char **old = g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL);
+  GPtrArray *list = g_ptr_array_new();
+
+  g_ptr_array_add(list, (char *)root);
+  for (int i = 0; old && old[i] && list->len < MAX_RECENT; i++)
+    if (strcmp(old[i], root) != 0)
+      g_ptr_array_add(list, old[i]);
+  g_key_file_set_string_list(kf, "recent", "folders", (const char *const *)list->pdata, list->len);
+  g_ptr_array_free(list, TRUE);
+  g_strfreev(old);
+}
+
 void session_save(App *t)
 {
   GKeyFile *kf = load();
-  char *group = project_group(t);
+  char *group;
   gboolean maximized = gtk_window_is_maximized(t->window);
 
+  if (t->project.files_only) { /* no project: only the window's own size, the panels' layout stays */
+    int width = gtk_widget_get_width(GTK_WIDGET(t->window)), height = gtk_widget_get_height(GTK_WIDGET(t->window));
+    int fit_width, fit_height;
+    files_only_size(t, t->settings.font_scale, &fit_width, &fit_height);
+    gboolean normal = !maximized && !gtk_window_is_fullscreen(t->window) && width > 0;
+    if (normal && (ABS(width - fit_width) > 8 || ABS(height - fit_height) > 8)) { /* resized: kept */
+      g_key_file_set_integer(kf, "window", "files-only-width", width);
+      g_key_file_set_integer(kf, "window", "files-only-height", height);
+      store(kf);
+    } else if (normal && g_key_file_has_key(kf, "window", "files-only-width", NULL)) { /* the font's size again */
+      g_key_file_remove_key(kf, "window", "files-only-width", NULL);
+      g_key_file_remove_key(kf, "window", "files-only-height", NULL);
+      store(kf);
+    }
+    g_key_file_free(kf);
+    return;
+  }
+  group = project_group(t);
   if (!maximized) {
     g_key_file_set_integer(kf, "window", "width", gtk_widget_get_width(GTK_WIDGET(t->window)));
     g_key_file_set_integer(kf, "window", "height", gtk_widget_get_height(GTK_WIDGET(t->window)));
@@ -710,6 +785,10 @@ void session_save(App *t)
   g_key_file_set_boolean(kf, "window", "open-tabs", open_tabs_shown());
 
   g_key_file_set_string(kf, group, "root", t->project.root);
+  /* Saved on its way out (closed, switched away from): with several windows open, the one closed last
+   * is the one the app menu opens next, not the one opened last. Home means no folder. */
+  if (strcmp(t->project.root, g_get_home_dir()) != 0)
+    put_recent(kf, t->project.root);
   if (git_chosen_kind() != VCS_NONE)
     g_key_file_set_string(kf, group, "vcs", vcs_program(git_chosen_kind()));
   else
@@ -812,17 +891,8 @@ char **session_recent(void)
 void session_add_recent(App *t)
 {
   GKeyFile *kf = load();
-  char **old = g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL);
-  GPtrArray *list = g_ptr_array_new();
 
-  g_ptr_array_add(list, t->project.root);
-  for (int i = 0; old && old[i] && list->len < MAX_RECENT; i++)
-    if (strcmp(old[i], t->project.root) != 0)
-      g_ptr_array_add(list, old[i]);
-  g_key_file_set_string_list(kf, "recent", "folders", (const char *const *)list->pdata, list->len);
+  put_recent(kf, t->project.root);
   store(kf);
-
-  g_ptr_array_free(list, TRUE);
-  g_strfreev(old);
   g_key_file_free(kf);
 }

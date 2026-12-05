@@ -12,11 +12,16 @@
 #define TCODE_VERSION "unknown"
 #endif
 
-static gboolean new_window;
+static gboolean new_window, project;
 
 gboolean cli_new_window(void)
 {
   return new_window;
+}
+
+gboolean cli_project(void)
+{
+  return project;
 }
 
 /* --send "<command> <arg>": one request to the t-code whose shell this runs in ($TCODE_SOCKET), ended
@@ -52,7 +57,17 @@ static int on_local_options(GApplication *app G_GNUC_UNUSED, GVariantDict *optio
   if (g_variant_dict_lookup(options, "send", "&s", &request))
     return send_request(request);
   new_window = g_variant_dict_contains(options, "new-window");
+  project = g_variant_dict_contains(options, "project");
   return -1;
+}
+
+char **cli_spelled(int argc, char **argv)
+{
+  char **spelled = g_new0(char *, argc + 1);
+
+  for (int i = 0; i < argc; i++)
+    spelled[i] = i > 0 && strcmp(argv[i], "-project") == 0 ? (char *)"--project" : argv[i];
+  return spelled;
 }
 
 void cli_add_options(GApplication *app)
@@ -61,6 +76,8 @@ void cli_add_options(GApplication *app)
                                 NULL);
   g_application_add_main_option(app, "new-window", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
                                 "Open an empty window that asks for a folder", NULL);
+  g_application_add_main_option(app, "project", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
+                                "With files only: their folder opens as the project (also -project)", NULL);
   g_application_add_main_option(app, "send", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_STRING,
                                 "Send a request to the t-code this runs in", "\"COMMAND ARG\"");
   g_signal_connect(app, "handle-local-options", G_CALLBACK(on_local_options), NULL);

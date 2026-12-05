@@ -26,8 +26,10 @@
 #include "project/trust.h"
 #include "search/search.h"
 #include "testing/testing.h"
+#include "window/docks/docks.h"
 #include "window/statusbar.h"
 #include "window/terminal.h"
+#include "window/window.h"
 
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -140,6 +142,11 @@ static void switch_project(App *t, const char *root)
 #endif
 
   g_set_str(&t->project.root, root);
+  if (t->project.files_only) { /* files alone became a project: its panels come out */
+    t->project.files_only = FALSE;
+    set_pane_visible(t, t->layout.left, side_has_pages(t, 0));
+    set_pane_visible(t, t->layout.bottom, side_has_pages(t, 1));
+  }
   g_message("Switched to the project %s", root); /* for the log: what came before a warning */
   restart_shell_pane(t); /* before session_load_project opens the terminals the new project kept */
   session_load_project(t);

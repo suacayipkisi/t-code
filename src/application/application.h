@@ -15,7 +15,7 @@ int application_run(int argc, char **argv);
  * keeps what start-up and loading files freed, 17-28 MB of the window's 60-90 MB, until then. */
 void application_trim_later(void);
 
-/* cli.c: adds t-code [dir] [file...]'s options (--version, --new-window, --send) to app. --version
+/* cli.c: adds t-code [dir] [file...]'s options (--version, --new-window, --project, --send) to app. --version
  * and --send are answered before GTK starts, so they work without a display. */
 void cli_add_options(GApplication *app);
 
@@ -23,3 +23,11 @@ void cli_add_options(GApplication *app);
  * dock): an empty window that asks for its folder, instead of the last project, which may be open in
  * another one. */
 gboolean cli_new_window(void);
+
+/* Whether --project (or -project) was given: t-code main.c --project opens main.c's folder as the
+ * project, where files alone open on their own (App.project.files_only). */
+gboolean cli_project(void);
+
+/* argv with a lone "-project" spelled "--project" (GOption reads "-project" as -p -r -o ...); the
+ * array is new, its strings argv's: g_free() it. */
+char **cli_spelled(int argc, char **argv);

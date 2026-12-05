@@ -118,13 +118,24 @@ static void on_activate(GApplication *app, App *t)
  * With no files, the tabs from the last session in that directory come back. */
 static void on_open(GApplication *app, GFile **files, int n, const char *hint G_GNUC_UNUSED, App *t)
 {
-  gboolean any_file = FALSE;
+  gboolean any_file = FALSE, any_folder = FALSE;
 
   for (int i = 0; i < n; i++)
     if (g_file_query_file_type(files[i], G_FILE_QUERY_INFO_NONE, NULL) == G_FILE_TYPE_DIRECTORY) {
       g_free(t->project.root);
       t->project.root = g_file_get_path(files[i]);
+      any_folder = TRUE;
     }
+  /* Files alone (a terminal, a file manager): they open on their own, in a small window without the
+   * side panels, the way a terminal editor would; their folder is still the language servers' and the
+   * shell's. With --project that folder is the project. */
+  GFile *parent = !any_folder && n > 0 ? g_file_get_parent(files[0]) : NULL;
+  if (parent) {
+    g_free(t->project.root);
+    t->project.root = g_file_get_path(parent);
+    t->project.files_only = !cli_project();
+    g_object_unref(parent);
+  }
   build_window(t, GTK_APPLICATION(app));
   for (int i = 0; i < n; i++)
     if (g_file_query_file_type(files[i], G_FILE_QUERY_INFO_NONE, NULL) != G_FILE_TYPE_DIRECTORY) {
@@ -325,7 +336,9 @@ int application_run(int argc, char **argv)
   g_signal_connect(app, "shutdown", G_CALLBACK(on_shutdown), &t);
   g_unix_signal_add(SIGTERM, on_signal, &t);
   g_unix_signal_add(SIGINT, on_signal, &t);
-  status = g_application_run(G_APPLICATION(app), argc, argv);
+  char **spelled = cli_spelled(argc, argv);
+  status = g_application_run(G_APPLICATION(app), argc, spelled);
+  g_free(spelled);
   g_object_unref(app);
   app_free(&t);
   log_stop();

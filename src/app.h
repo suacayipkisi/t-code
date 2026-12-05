@@ -90,6 +90,7 @@ struct App {
     GtkWidget *logo_menu; /* the icon as a button opening the same menus, while the menu bar is off */
     GtkWidget *side_buttons[3]; /* the title bar's buttons showing or hiding the left, bottom and right sides */
     GtkWidget *search_bar;      /* the title bar's search: opens Go to File, '#' for commands */
+    GtkWidget *file_title;      /* in its place, the one file's name: files alone, a single tab (groups.c) */
   } layout;
 
   /* dock */
@@ -144,10 +145,11 @@ struct App {
   /* project */
   struct {
     char *root;
-    char *repo_top;    /* the work tree root of root's repository; NULL outside one */
-    VcsKind repo_kind; /* and its kind (git, hg, svn; several may hold root: gitstatus.c chooses) */
-    char *scm_top;     /* the repository Source Control shows: repo_top or one nested in the project (gitstatus.c) */
-    VcsKind scm_kind;  /* and its kind */
+    gboolean files_only; /* started with files and no folder: no side panels, a small window, no session */
+    char *repo_top;      /* the work tree root of root's repository; NULL outside one */
+    VcsKind repo_kind;   /* and its kind (git, hg, svn; several may hold root: gitstatus.c chooses) */
+    char *scm_top;       /* the repository Source Control shows: repo_top or one nested in the project (gitstatus.c) */
+    VcsKind scm_kind;    /* and its kind */
     struct {
       gboolean tabs;
       int width; /* 0: none chosen */
@@ -188,11 +190,12 @@ struct App {
   /* settings */
   struct {
     gboolean minimap;
-    gboolean sticky_scroll; /* the heads of the blocks around the editor's top stay at its top */
-    gboolean reopen_last;   /* started from the app menu: open the last project */
-    gboolean check_updates; /* at start-up, the latest release on GitHub goes against t-code's */
-    gboolean trust_all;     /* every folder is trusted: its own programs run, nothing asks (project/trust.h) */
-    gboolean autosave;      /* a changed editor saves a second after its last change */
+    gboolean sticky_scroll;  /* the heads of the blocks around the editor's top stay at its top */
+    gboolean reopen_last;    /* started from the app menu: open the last project */
+    gboolean files_terminal; /* started with files only (project.files_only): the bottom terminal shows too */
+    gboolean check_updates;  /* at start-up, the latest release on GitHub goes against t-code's */
+    gboolean trust_all;      /* every folder is trusted: its own programs run, nothing asks (project/trust.h) */
+    gboolean autosave;       /* a changed editor saves a second after its last change */
     gboolean tabs_to_spaces;
     int tab_size;
     gboolean detect_indent; /* a file's own indentation overrides the two above */

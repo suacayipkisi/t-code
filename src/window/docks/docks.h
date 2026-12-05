@@ -110,6 +110,8 @@ void apply_panels(App *t);
 GtkWidget *title_bar(App *t);
 /* The menu bar or t-code's icon as its button, the side buttons, the Panels menu's checks. */
 void title_bar_apply(App *t);
+/* name in the middle of the title bar instead of the search bar; NULL: the search bar again. */
+void title_bar_show_file(App *t, const char *name);
 /* The Panels menu: a section turning t-code's panels on and off, one for the window's parts (win.
  * actions; also the docks' right-click menu). A new menu. */
 GMenu *panels_menu(void);

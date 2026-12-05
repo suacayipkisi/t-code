@@ -682,6 +682,7 @@ GtkNotebook *new_tab_group(App *t)
   gtk_widget_set_vexpand(GTK_WIDGET(group), TRUE);
   g_object_set_data(G_OBJECT(group), "t-code-app", t);
   g_object_set_data(G_OBJECT(group), "t-code-strip", strip);
+  g_object_set_data(G_OBJECT(group), "t-code-tab-bar", scrolled); /* hidden for a single file (groups.c) */
   g_signal_connect_object(strip, "destroy", G_CALLBACK(forget_strip), group, G_CONNECT_SWAPPED);
   g_object_set_data(G_OBJECT(group), "t-code-group", box);
   g_object_set_data(G_OBJECT(box), "t-code-notebook", group);

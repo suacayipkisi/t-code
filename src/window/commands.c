@@ -192,6 +192,16 @@ static void close_current(App *t)
     remove_tab(tab);
 }
 
+/* Ctrl+Q: Close Tab, except that with files alone open (no folder: App.project.files_only) closing the
+ * last tab closes t-code, the way a terminal editor quits (unsaved changes ask first). */
+static void close_or_quit(App *t)
+{
+  if (t->project.files_only && tab_count(t) <= 1)
+    gtk_window_close(t->window);
+  else
+    close_current(t);
+}
+
 /* The editing commands, on the current editor. */
 /* clang-format off */
 static void find(App *t) { Tab *tab = current_editor(t); if (tab) findbar_show(tab, FALSE); }
@@ -322,7 +332,8 @@ static void command_palette(App *t);
 
 static const Command commands[] = {
   { "Save", "<Control>s", "Ctrl+S", save, TRUE, FALSE, FALSE },
-  { "Close Tab", "<Control>w|<Control>q", "Ctrl+W", close_current, TRUE, FALSE, FALSE },
+  { "Close Tab", "<Control>w", "Ctrl+W", close_current, TRUE, FALSE, FALSE },
+  { "Close Tab or Quit", "<Control>q", "Ctrl+Q", close_or_quit, TRUE, FALSE, FALSE },
   { "Go to File…", "<Control>p", "Ctrl+P", quick_open_show, FALSE, FALSE, FALSE },
   { "Search in Files", "<Control><Shift>f", "Ctrl+Shift+F", show_search, FALSE, FALSE, FALSE },
   { "Command Palette…", "<Control><Shift>p|F1", "Ctrl+Shift+P, F1", command_palette, FALSE, FALSE, FALSE },
@@ -715,6 +726,15 @@ static gboolean in_editor(GtkWidget *focus)
   return FALSE;
 }
 
+/* Whether the keyboard is in a terminal (its keys stay its own). */
+static gboolean in_terminal(GtkWidget *focus)
+{
+  for (; focus; focus = gtk_widget_get_parent(focus))
+    if (g_type_is_a(G_OBJECT_TYPE(focus), g_type_from_name("VteTerminal")))
+      return TRUE;
+  return FALSE;
+}
+
 /* Whether the keyboard is in a preview tab's page (Markdown, HTML, an image): Close Tab works there too. */
 static gboolean in_preview_tab(GtkWidget *focus)
 {
@@ -730,7 +750,10 @@ static gboolean on_shortcut(GtkWidget *window, GVariant *args G_GNUC_UNUSED, gpo
   App *t = g_object_get_data(G_OBJECT(window), "t-code-app");
   GtkWidget *focus = gtk_root_get_focus(GTK_ROOT(window));
 
-  if (command->editor && !in_editor(focus) && !(command->run == close_current && in_preview_tab(focus)))
+  gboolean closes = command->run == close_current || command->run == close_or_quit;
+  /* with files alone, Ctrl+Q quits from anywhere but a terminal once the tabs are gone */
+  gboolean quits = command->run == close_or_quit && t->project.files_only && !tab_count(t) && !in_terminal(focus);
+  if (command->editor && !in_editor(focus) && !(closes && in_preview_tab(focus)) && !quits)
     return FALSE;
   if (command->debugging && !debug_active(t))
     return FALSE;

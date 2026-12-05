@@ -512,6 +512,10 @@ void show_settings(App *t)
   add_row(GTK_GRID(grid), &row, "Reopen the last project",
           "When started from the app menu (not from a folder in a terminal)",
           setting_switch(&t->settings.reopen_last, NULL));
+  add_row(GTK_GRID(grid), &row, "Terminal with files alone",
+          "Started with files and no folder (t-code main.c, a file manager's Open With): the terminal at the"
+          " bottom shows too. The side panels stay hidden; t-code main.c --project opens the folder",
+          setting_switch(&t->settings.files_terminal, NULL));
   add_row(GTK_GRID(grid), &row, "Check for updates",
           "Once at start-up, the latest release on GitHub goes against t-code; a newer one asks (also"
           " \"Check for Updates Now\")",

@@ -466,7 +466,15 @@ GtkWidget *title_bar(App *t)
   t->layout.side_buttons[1] = bottom_btn;
   t->layout.side_buttons[2] = right_btn;
   t->layout.search_bar = search_bar();
+  t->layout.file_title = gtk_label_new(NULL);
+  gtk_widget_add_css_class(t->layout.file_title, "title"); /* the theme's window title */
+  gtk_label_set_ellipsize(GTK_LABEL(t->layout.file_title), PANGO_ELLIPSIZE_MIDDLE);
+  gtk_widget_set_visible(t->layout.file_title, FALSE);
   gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), t->layout.search_bar);
+  /* the two take turns as the title widget (title_bar_show_file): the one out of it is kept here */
+  g_object_set_data_full(G_OBJECT(header), "t-code-search-bar", g_object_ref(t->layout.search_bar), g_object_unref);
+  g_object_set_data_full(G_OBJECT(header), "t-code-file-title", g_object_ref_sink(t->layout.file_title),
+                         g_object_unref);
 
   gtk_widget_set_tooltip_text(right_btn, "Toggle Right Sidebar");
   g_signal_connect_swapped(right_btn, "clicked", G_CALLBACK(on_toggle_right), t);
@@ -533,10 +541,25 @@ void title_bar_apply(App *t)
   for (int side = 0; side < 3; side++)
     gtk_widget_set_visible(t->layout.side_buttons[side], t->settings.side_buttons);
   picker_place(t);
-  gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar);
+  gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar && !gtk_widget_get_visible(t->layout.file_title));
   for (size_t i = 0; i < G_N_ELEMENTS(parts); i++) {
     GAction *action = g_action_map_lookup_action(G_ACTION_MAP(t->window), parts[i].action);
     if (action)
       g_simple_action_set_state(G_SIMPLE_ACTION(action), g_variant_new_boolean(*part_setting(t, i)));
   }
+}
+
+void title_bar_show_file(App *t, const char *name)
+{
+  if (!t->layout.file_title)
+    return;
+  gtk_label_set_text(GTK_LABEL(t->layout.file_title), name ? name : "");
+  gtk_widget_set_tooltip_text(t->layout.file_title, name);
+  gtk_widget_set_visible(t->layout.file_title, name != NULL);
+  picker_place(t); /* Ctrl+P opens over the editors while the bar is away */
+  gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar && !name);
+  GtkHeaderBar *header = GTK_HEADER_BAR(gtk_window_get_titlebar(t->window));
+  GtkWidget *middle = name ? t->layout.file_title : t->layout.search_bar;
+  if (header && gtk_header_bar_get_title_widget(header) != middle)
+    gtk_header_bar_set_title_widget(header, middle);
 }

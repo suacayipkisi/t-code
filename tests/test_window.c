@@ -3283,6 +3283,126 @@ static void test_preview_close_key(void)
   g_free(readme);
 }
 
+/* Two windows: A opened, then B. B closes first, A last: the app menu opens A next time, since every
+ * project's session save moves it to the top of the recent folders. Files alone stay out of it. */
+static void test_recent_last_closed(void)
+{
+  char *other = g_build_filename(app.project.root, "other-project", NULL);
+  GKeyFile *kf = g_key_file_new();
+  char *session = g_build_filename(g_get_user_config_dir(), "t-code", "session.ini", NULL);
+  const char *list[] = { other, app.project.root };
+
+  g_assert_true(g_key_file_load_from_file(kf, session, G_KEY_FILE_KEEP_COMMENTS, NULL));
+  g_key_file_set_string_list(kf, "recent", "folders", list, 2); /* B opened after A, closed already */
+  g_assert_true(g_key_file_save_to_file(kf, session, NULL));
+  app.project.files_only = TRUE;
+  session_save(&app);
+  char **recent = session_recent();
+  g_assert_cmpstr(recent[0], ==, other);
+  g_strfreev(recent);
+  app.project.files_only = FALSE;
+  session_save(&app); /* A closes */
+  recent = session_recent();
+  g_assert_cmpstr(recent[0], ==, app.project.root);
+  g_assert_cmpstr(recent[1], ==, other);
+  g_assert_null(recent[2]);
+  g_strfreev(recent);
+
+  g_key_file_free(kf);
+  g_free(session);
+  g_free(other);
+}
+
+/* Instead of the window's own close-request handler (it would close the shared test window). */
+static gboolean count_close(GtkWindow *window G_GNUC_UNUSED, int *closes)
+{
+  (*closes)++;
+  return TRUE;
+}
+
+/* Files alone (t-code main.c): no side panels, no terminal, never maximized; the session keeps only
+ * the window's size (the project's tabs and panels stay as they were); Ctrl+Q closes tabs, and on
+ * the last one the window. */
+static void test_files_only(void)
+{
+  char *one = put(app.project.root, "alone1.c", "int a;\n", 0644);
+  char *two = put(app.project.root, "alone2.c", "int b;\n", 0644);
+  char *session = g_build_filename(g_get_user_config_dir(), "t-code", "session.ini", NULL), *before = NULL;
+  char *after = NULL;
+  gboolean left = gtk_widget_get_visible(app.layout.left), bottom = gtk_widget_get_visible(app.layout.bottom);
+  gboolean right = gtk_widget_get_visible(app.layout.right);
+  int closes = 0;
+
+  session_save(&app);
+  g_assert_true(g_file_get_contents(session, &before, NULL, NULL));
+  app.project.files_only = TRUE;
+  session_apply_window(&app);
+  g_assert_false(gtk_widget_get_visible(app.layout.left));
+  g_assert_false(gtk_widget_get_visible(app.layout.right));
+  g_assert_false(gtk_widget_get_visible(app.layout.bottom));
+  g_assert_false(gtk_window_is_maximized(app.window));
+  app.settings.files_terminal = TRUE; /* Settings: the terminal shows too */
+  session_apply_window(&app);
+  g_assert_true(gtk_widget_get_visible(app.layout.bottom));
+  g_assert_false(gtk_widget_get_visible(app.layout.left));
+  app.settings.files_terminal = FALSE;
+
+  open_file(&app, one);
+  run_until(loaded, find_tab(&app, TAB_EDITOR, one));
+  GtkWidget *tab_bar = g_object_get_data(G_OBJECT(app.editors.active), "t-code-tab-bar");
+  g_assert_false(gtk_widget_get_visible(tab_bar)); /* one file: its name in the title bar, no tabs */
+  g_assert_false(gtk_widget_get_visible(app.layout.search_bar));
+  g_assert_true(gtk_widget_get_visible(app.layout.file_title));
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.file_title)), ==, "alone1.c");
+  open_file(&app, two);
+  run_until(loaded, find_tab(&app, TAB_EDITOR, two));
+  g_assert_true(gtk_widget_get_visible(tab_bar)); /* two: the tabs and the search come back */
+  g_assert_true(gtk_widget_get_visible(app.layout.search_bar));
+  g_assert_false(gtk_widget_get_visible(app.layout.file_title));
+  session_save(&app); /* no tabs, no panels: the project's session stays */
+  g_assert_true(g_file_get_contents(session, &after, NULL, NULL));
+  g_assert_null(strstr(after, "alone2.c"));
+  g_assert_null(strstr(after, "files-visible=false"));
+
+  gulong handler = g_signal_connect(app.window, "close-request", G_CALLBACK(count_close), &closes);
+  g_signal_handlers_block_matched(app.window, G_SIGNAL_MATCH_ID | G_SIGNAL_MATCH_DATA,
+                                  g_signal_lookup("close-request", GTK_TYPE_WINDOW), 0, NULL, NULL, &app);
+  gtk_widget_grab_focus(GTK_WIDGET(find_tab(&app, TAB_EDITOR, two)->source));
+  run_for(50);
+  g_assert_true(press_shortcut("<Control>q")); /* two tabs: the current one closes */
+  run_for(50);
+  g_assert_null(find_tab(&app, TAB_EDITOR, two));
+  g_assert_cmpint(closes, ==, 0);
+  gtk_widget_grab_focus(GTK_WIDGET(find_tab(&app, TAB_EDITOR, one)->source));
+  run_for(50);
+  g_assert_true(press_shortcut("<Control>q")); /* the last one: t-code closes */
+  run_for(50);
+  g_assert_cmpint(closes, ==, 1);
+  app.project.files_only = FALSE;
+  update_editor_area(&app); /* a project: the tab bar and the search even for one tab */
+  g_assert_true(gtk_widget_get_visible(tab_bar));
+  g_assert_false(gtk_widget_get_visible(app.layout.file_title));
+  g_assert_true(press_shortcut("<Control>q")); /* in a project: only the tab */
+  run_for(50);
+  g_assert_cmpint(closes, ==, 1);
+  g_assert_null(find_tab(&app, TAB_EDITOR, one));
+  g_signal_handlers_unblock_matched(app.window, G_SIGNAL_MATCH_ID | G_SIGNAL_MATCH_DATA,
+                                    g_signal_lookup("close-request", GTK_TYPE_WINDOW), 0, NULL, NULL, &app);
+  g_signal_handler_disconnect(app.window, handler);
+
+  g_assert_true(g_file_set_contents(session, before, -1, NULL));
+  session_apply_window(&app);
+  gtk_widget_set_visible(app.layout.left, left);
+  gtk_widget_set_visible(app.layout.right, right);
+  gtk_widget_set_visible(app.layout.bottom, bottom);
+  close_everything();
+  g_free(after);
+  g_free(before);
+  g_free(session);
+  g_free(two);
+  g_free(one);
+}
+
 /* The text in the preview's buffer from where needle starts. */
 static GtkTextIter preview_find(GtkTextBuffer *buffer, const char *needle)
 {
@@ -5854,7 +5974,7 @@ static void test_settings_pages(void)
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
-  g_assert_cmpint(switches, ==, 25 + SERVER_NONE + has_preview("index.html"));
+  g_assert_cmpint(switches, ==, 26 + SERVER_NONE + has_preview("index.html"));
   /* the editor's font: fixed width ones only; the Files panel's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);
@@ -7295,6 +7415,8 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-lists", test_preview_lists);
   g_test_add_func("/window/preview-svg-text", test_preview_svg_text);
   g_test_add_func("/window/preview-close-key", test_preview_close_key);
+  g_test_add_func("/window/files-only", test_files_only);
+  g_test_add_func("/window/recent-last-closed", test_recent_last_closed);
   g_test_add_func("/window/preview-one-tab", test_preview_one_tab);
   g_test_add_func("/window/no-lsp-gone-while-opening", test_no_lsp_gone_while_opening);
 #ifdef HAVE_WEBKIT
