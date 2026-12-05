@@ -44,7 +44,10 @@ typedef struct {
 static struct {
   App *app;
   GtkWidget *panel; /* NULL once the window is gone */
-  GtkListBox *list;
+  GtkListView *list;
+  GListStore *rows; /* TcodeTestRow: the rows shown (a closed group's tests are left out) */
+  gboolean filling; /* the rows are being put in: the selection they move is not the user's */
+  gint64 clicked;   /* when a row was last clicked: the list's activation a double click makes is that one */
   GtkLabel *summary, *note;
   GtkTextView *output;
   GtkWidget *run_all, *run_failed, *stop, *refresh;
@@ -229,63 +232,155 @@ static void on_row_run(GtkButton *button, gpointer data G_GNUC_UNUSED)
   run_keys(keys);
 }
 
-static GtkWidget *row_button(const char *key, const char *icon, const char *tooltip, GCallback clicked)
-{
-  GtkWidget *button = gtk_button_new_from_icon_name(icon);
+/* A row of the tree: a group, a test or a framework's error. */
+G_DECLARE_FINAL_TYPE(TcodeTestRow, tcode_test_row, TCODE, TEST_ROW, GObject)
 
-  gtk_widget_add_css_class(button, "run");
-  gtk_widget_add_css_class(button, "flat");
-  gtk_widget_set_tooltip_text(button, tooltip);
-  gtk_widget_set_sensitive(button, !testing_busy());
-  g_object_set_data_full(G_OBJECT(button), "key", g_strdup(key), g_free);
-  g_signal_connect(button, "clicked", clicked, NULL);
-  return button;
+struct _TcodeTestRow {
+  GObject parent;
+  char *key, *name, *dim; /* dim: the framework, when several are listed */
+  const char *arrow;      /* a group's ▾ or ▸, else NULL */
+  const char *kind;       /* the row's CSS class: "group", "error" or NULL */
+  TestState state;
+  gboolean runs, debugs;
+};
+
+G_DEFINE_FINAL_TYPE(TcodeTestRow, tcode_test_row, G_TYPE_OBJECT)
+
+static void tcode_test_row_finalize(GObject *object)
+{
+  TcodeTestRow *self = TCODE_TEST_ROW(object);
+
+  g_free(self->key);
+  g_free(self->name);
+  g_free(self->dim);
+  G_OBJECT_CLASS(tcode_test_row_parent_class)->finalize(object);
 }
 
-static GtkWidget *row_new(const char *key, const char *arrow, TestState state, const char *name, const char *dim,
-                          gboolean runs, gboolean debugs)
+static void tcode_test_row_class_init(TcodeTestRowClass *klass)
 {
-  GtkWidget *row = gtk_list_box_row_new(), *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget *mark = gtk_label_new(state_mark(state)), *label = gtk_label_new(name);
+  G_OBJECT_CLASS(klass)->finalize = tcode_test_row_finalize;
+}
 
-  if (arrow) {
-    GtkWidget *expander = gtk_label_new(arrow);
-    gtk_widget_add_css_class(expander, "arrow");
-    gtk_box_append(GTK_BOX(box), expander);
-    g_object_set_data(G_OBJECT(row), "arrow", expander);
-  } else if (key[0] == 't') {
-    gtk_widget_set_margin_start(box, INDENT_PX);
-  }
-  gtk_widget_add_css_class(mark, "mark");
-  gtk_widget_add_css_class(mark, state_class(state));
-  gtk_box_append(GTK_BOX(box), mark);
-  gtk_label_set_xalign(GTK_LABEL(label), 0);
-  gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_tooltip_text(label, name);
-  gtk_box_append(GTK_BOX(box), label);
-  if (dim) {
-    GtkWidget *extra = gtk_label_new(dim);
-    gtk_widget_add_css_class(extra, "dim");
-    gtk_label_set_ellipsize(GTK_LABEL(extra), PANGO_ELLIPSIZE_END);
-    gtk_box_append(GTK_BOX(box), extra);
-  }
-  gtk_widget_set_hexpand(label, TRUE);
-  if (debugs)
-    gtk_box_append(GTK_BOX(box), row_button(key, "tcode-debug-symbolic", "Debug Test", G_CALLBACK(on_row_debug)));
-  if (runs)
-    gtk_box_append(GTK_BOX(box), row_button(key, "tcode-run-symbolic", key[0] == 't' ? "Run Test" : "Run Tests",
-                                            G_CALLBACK(on_row_run)));
-  gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
-  g_object_set_data_full(G_OBJECT(row), "key", g_strdup(key), g_free);
+static void tcode_test_row_init(TcodeTestRow *self G_GNUC_UNUSED)
+{
+}
+
+static TcodeTestRow *row_new(const char *key, const char *arrow, TestState state, const char *name, const char *dim,
+                             gboolean runs, gboolean debugs)
+{
+  TcodeTestRow *row = g_object_new(tcode_test_row_get_type(), NULL);
+
+  row->key = g_strdup(key);
+  row->arrow = arrow;
+  row->state = state;
+  row->name = g_strdup(name);
+  row->dim = g_strdup(dim);
+  row->runs = runs;
+  row->debugs = debugs;
   return row;
 }
 
-/* A test row is hidden while its group is closed. */
-static gboolean row_shown(GtkListBoxRow *row, gpointer data G_GNUC_UNUSED)
+static TcodeTestRow *row_at(guint position)
 {
-  const char *group = g_object_get_data(G_OBJECT(row), "group");
+  TcodeTestRow *row = testing.rows ? g_list_model_get_item(G_LIST_MODEL(testing.rows), position) : NULL;
 
-  return !group || !g_hash_table_contains(testing.collapsed, group);
+  if (row)
+    g_object_unref(row); /* the model keeps it */
+  return row;
+}
+
+static void fill_rows(void);
+
+/* A click on a group opens or closes it; a double click on a test goes to its source. */
+static void on_row_released(GtkGestureClick *gesture, int presses, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED,
+                            GtkListItem *item)
+{
+  TcodeTestRow *row = gtk_list_item_get_item(item);
+
+  testing.clicked = g_get_monotonic_time();
+  if (!row)
+    return;
+  if (row->arrow && presses == 1) {
+    if (!g_hash_table_remove(testing.collapsed, row->key))
+      g_hash_table_add(testing.collapsed, g_strdup(row->key));
+    fill_rows();
+  } else if (row->key[0] == 't' && presses == 2) {
+    TestCase *test = find_test(row->key);
+    if (test)
+      testing_open_source(test->id);
+  }
+  (void)gesture;
+}
+
+/* A row's widgets, made once and used for whichever row scrolls into sight: the arrow, the state's
+ * mark, the name, the framework, and the debug and run buttons. */
+static void setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+  GtkWidget *arrow = gtk_label_new(NULL), *mark = gtk_label_new(NULL), *label = gtk_label_new(NULL);
+  GtkWidget *extra = gtk_label_new(NULL);
+  GtkWidget *debug = gtk_button_new_from_icon_name("tcode-debug-symbolic");
+  GtkWidget *run = gtk_button_new_from_icon_name("tcode-run-symbolic");
+  GtkGesture *click = gtk_gesture_click_new();
+
+  gtk_widget_add_css_class(arrow, "arrow");
+  gtk_widget_add_css_class(mark, "mark");
+  gtk_label_set_xalign(GTK_LABEL(label), 0);
+  gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
+  gtk_widget_set_hexpand(label, TRUE);
+  gtk_widget_add_css_class(extra, "dim");
+  gtk_label_set_ellipsize(GTK_LABEL(extra), PANGO_ELLIPSIZE_END);
+  gtk_widget_set_tooltip_text(debug, "Debug Test");
+  GtkWidget *buttons[] = { debug, run };
+  for (int i = 0; i < 2; i++) {
+    gtk_widget_add_css_class(buttons[i], "run");
+    gtk_widget_add_css_class(buttons[i], "flat");
+  }
+  g_signal_connect(debug, "clicked", G_CALLBACK(on_row_debug), NULL);
+  g_signal_connect(run, "clicked", G_CALLBACK(on_row_run), NULL);
+  gtk_box_append(GTK_BOX(box), arrow);
+  gtk_box_append(GTK_BOX(box), mark);
+  gtk_box_append(GTK_BOX(box), label);
+  gtk_box_append(GTK_BOX(box), extra);
+  gtk_box_append(GTK_BOX(box), debug);
+  gtk_box_append(GTK_BOX(box), run);
+  g_signal_connect(click, "released", G_CALLBACK(on_row_released), item);
+  gtk_widget_add_controller(box, GTK_EVENT_CONTROLLER(click));
+  gtk_list_item_set_child(item, box);
+}
+
+static void bind_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, gpointer data G_GNUC_UNUSED)
+{
+  static const TestState states[] = { TEST_UNKNOWN, TEST_RUNNING, TEST_PASSED, TEST_FAILED };
+  TcodeTestRow *row = gtk_list_item_get_item(item);
+  GtkWidget *box = gtk_list_item_get_child(item), *arrow = gtk_widget_get_first_child(box);
+  GtkWidget *mark = gtk_widget_get_next_sibling(arrow), *label = gtk_widget_get_next_sibling(mark);
+  GtkWidget *extra = gtk_widget_get_next_sibling(label), *debug = gtk_widget_get_next_sibling(extra);
+  GtkWidget *run = gtk_widget_get_next_sibling(debug);
+  gboolean busy = testing_busy();
+
+  gtk_widget_remove_css_class(box, "group");
+  gtk_widget_remove_css_class(box, "error");
+  if (row->kind)
+    gtk_widget_add_css_class(box, row->kind);
+  gtk_widget_set_margin_start(box, !row->arrow && row->key[0] == 't' ? INDENT_PX : 0);
+  gtk_widget_set_visible(arrow, row->arrow != NULL);
+  gtk_label_set_text(GTK_LABEL(arrow), row->arrow ? row->arrow : "");
+  gtk_label_set_text(GTK_LABEL(mark), state_mark(row->state));
+  for (gsize i = 0; i < G_N_ELEMENTS(states); i++)
+    gtk_widget_remove_css_class(mark, state_class(states[i]));
+  gtk_widget_add_css_class(mark, state_class(row->state));
+  gtk_label_set_text(GTK_LABEL(label), row->name);
+  gtk_widget_set_tooltip_text(label, row->name);
+  gtk_widget_set_visible(extra, row->dim != NULL);
+  gtk_label_set_text(GTK_LABEL(extra), row->dim ? row->dim : "");
+  gtk_widget_set_visible(debug, row->debugs);
+  gtk_widget_set_visible(run, row->runs);
+  gtk_widget_set_tooltip_text(run, row->key[0] == 't' ? "Run Test" : "Run Tests");
+  gtk_widget_set_sensitive(debug, !busy);
+  gtk_widget_set_sensitive(run, !busy);
+  g_object_set_data_full(G_OBJECT(debug), "key", g_strdup(row->key), g_free);
+  g_object_set_data_full(G_OBJECT(run), "key", g_strdup(row->key), g_free);
 }
 
 static void update_buttons(void)
@@ -327,41 +422,39 @@ static void update_summary(void)
   g_free(text);
 }
 
-/* Fills the tree again from testing.tests (after a listing or a run). */
-static void rebuild(void)
+/* Puts the rows in again from testing.tests: each group once with its tests together (pytest's order
+ * may part them), a closed group's tests left out, then the frameworks' errors; the selection stays. */
+static void fill_rows(void)
 {
-  GtkListBoxRow *selected = NULL;
   GHashTable *seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  GPtrArray *rows = g_ptr_array_new_with_free_func(g_object_unref);
   gboolean several = FALSE;
+  guint selected = GTK_INVALID_LIST_POSITION;
 
   if (!testing.list)
     return;
   for (guint i = 1; i < testing.tests->len; i++)
     several |= ((TestCase *)testing.tests->pdata[i])->kind != ((TestCase *)testing.tests->pdata[0])->kind;
-  gtk_list_box_remove_all(testing.list);
-  /* a group's tests may be apart in the list (pytest's order): each group once, its tests together */
   for (guint i = 0; i < testing.tests->len; i++) {
     TestCase *first = testing.tests->pdata[i];
     char *gkey = group_key(first->kind, first->group);
     if (!g_hash_table_add(seen, gkey))
       continue;
     gboolean closed = g_hash_table_contains(testing.collapsed, gkey);
-    GtkWidget *row = row_new(gkey, closed ? "▸" : "▾", group_state(first->kind, first->group), first->group,
-                             several ? test_kind_name(first->kind) : NULL, TRUE, FALSE);
-    gtk_widget_add_css_class(row, "group");
-    gtk_list_box_append(testing.list, row);
+    TcodeTestRow *row = row_new(gkey, closed ? "▸" : "▾", group_state(first->kind, first->group), first->group,
+                                several ? test_kind_name(first->kind) : NULL, TRUE, FALSE);
+    row->kind = "group";
     if (g_strcmp0(testing.selected, gkey) == 0)
-      selected = GTK_LIST_BOX_ROW(row);
-    for (guint j = i; j < testing.tests->len; j++) {
+      selected = rows->len;
+    g_ptr_array_add(rows, row);
+    for (guint j = i; j < testing.tests->len && !closed; j++) {
       TestCase *test = testing.tests->pdata[j];
       if (test->kind != first->kind || strcmp(test->group, first->group) != 0)
         continue;
       char *key = test_key(test);
-      GtkWidget *child = row_new(key, NULL, test->state, test->name, NULL, TRUE, testing_can_debug(test));
-      g_object_set_data_full(G_OBJECT(child), "group", g_strdup(gkey), g_free);
-      gtk_list_box_append(testing.list, child);
       if (g_strcmp0(testing.selected, key) == 0)
-        selected = GTK_LIST_BOX_ROW(child);
+        selected = rows->len;
+      g_ptr_array_add(rows, row_new(key, NULL, test->state, test->name, NULL, TRUE, testing_can_debug(test)));
       g_free(key);
     }
   }
@@ -370,18 +463,28 @@ static void rebuild(void)
       continue;
     char *key = g_strdup_printf("e%d", kind),
          *name = g_strdup_printf("%s: %s", test_kind_name(kind), testing.errors[kind]);
-    GtkWidget *row = row_new(key, NULL, TEST_UNKNOWN, name, NULL, FALSE, FALSE);
-    gtk_widget_add_css_class(row, "error");
-    gtk_list_box_append(testing.list, row);
+    TcodeTestRow *row = row_new(key, NULL, TEST_UNKNOWN, name, NULL, FALSE, FALSE);
+    row->kind = "error";
     if (g_strcmp0(testing.selected, key) == 0)
-      selected = GTK_LIST_BOX_ROW(row);
+      selected = rows->len;
+    g_ptr_array_add(rows, row);
     g_free(name);
     g_free(key);
   }
   g_hash_table_destroy(seen);
-  gtk_list_box_invalidate_filter(testing.list);
-  if (selected)
-    gtk_list_box_select_row(testing.list, selected);
+  testing.filling = TRUE;
+  g_list_store_splice(testing.rows, 0, g_list_model_get_n_items(G_LIST_MODEL(testing.rows)), rows->pdata, rows->len);
+  gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(gtk_list_view_get_model(testing.list)), selected);
+  testing.filling = FALSE;
+  g_ptr_array_unref(rows);
+}
+
+/* Fills the tree again from testing.tests (after a listing or a run). */
+static void rebuild(void)
+{
+  if (!testing.list)
+    return;
+  fill_rows();
   show_output();
 
   gboolean empty = testing.listed && !testing_busy() && !testing.tests->len;
@@ -407,37 +510,27 @@ GPtrArray *testing_list(void)
   return testing.panel ? testing.tests : NULL;
 }
 
-static void on_row_selected(GtkListBox *list G_GNUC_UNUSED, GtkListBoxRow *row, gpointer data G_GNUC_UNUSED)
+/* Enter on a group opens or closes it (a click did already, in on_row_released). */
+static void on_activate(GtkListView *list G_GNUC_UNUSED, guint position, gpointer data G_GNUC_UNUSED)
 {
-  if (!row)
+  TcodeTestRow *row = row_at(position);
+
+  if (!row || !row->arrow || g_get_monotonic_time() - testing.clicked < G_USEC_PER_SEC / 2)
     return;
-  g_set_str(&testing.selected, g_object_get_data(G_OBJECT(row), "key"));
+  if (!g_hash_table_remove(testing.collapsed, row->key))
+    g_hash_table_add(testing.collapsed, g_strdup(row->key));
+  fill_rows();
+}
+
+/* A row chosen (a click, the keys): its output below. */
+static void on_selected(GtkSingleSelection *selection, GParamSpec *spec G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  TcodeTestRow *row = gtk_single_selection_get_selected_item(selection);
+
+  if (testing.filling || !row)
+    return;
+  g_set_str(&testing.selected, row->key);
   show_output();
-}
-
-/* A double click on a test goes to its source. */
-static void on_list_pressed(GtkGestureClick *gesture G_GNUC_UNUSED, int presses, double x G_GNUC_UNUSED, double y,
-                            gpointer data G_GNUC_UNUSED)
-{
-  GtkListBoxRow *row = presses == 2 ? gtk_list_box_get_row_at_y(testing.list, (int)y) : NULL;
-  TestCase *test = row ? find_test(g_object_get_data(G_OBJECT(row), "key")) : NULL;
-
-  if (test)
-    testing_open_source(test->id);
-}
-
-/* A click on a group opens or closes it. */
-static void on_row_activated(GtkListBox *list, GtkListBoxRow *row, gpointer data G_GNUC_UNUSED)
-{
-  GtkLabel *arrow = g_object_get_data(G_OBJECT(row), "arrow");
-  const char *key = g_object_get_data(G_OBJECT(row), "key");
-
-  if (!arrow)
-    return;
-  if (!g_hash_table_remove(testing.collapsed, key))
-    g_hash_table_add(testing.collapsed, g_strdup(key));
-  gtk_label_set_text(arrow, g_hash_table_contains(testing.collapsed, key) ? "▸" : "▾");
-  gtk_list_box_invalidate_filter(list);
 }
 
 /* Running commands ----------------------------------------------------------------------------- */
@@ -1148,10 +1241,14 @@ gboolean testing_select(const char *id)
   if (!test || !testing.list)
     return FALSE;
   key = test_key(test);
-  for (GtkWidget *row = gtk_widget_get_first_child(GTK_WIDGET(testing.list)); row && !found;
-       row = gtk_widget_get_next_sibling(row))
-    if (GTK_IS_LIST_BOX_ROW(row) && g_strcmp0(g_object_get_data(G_OBJECT(row), "key"), key) == 0) {
-      gtk_list_box_select_row(testing.list, GTK_LIST_BOX_ROW(row));
+  char *gkey = group_key(test->kind, test->group);
+  if (g_hash_table_remove(testing.collapsed, gkey))
+    fill_rows(); /* its group opens */
+  g_free(gkey);
+  for (guint i = 0; !found && i < g_list_model_get_n_items(G_LIST_MODEL(testing.rows)); i++)
+    if (strcmp(row_at(i)->key, key) == 0) {
+      gtk_single_selection_set_selected(GTK_SINGLE_SELECTION(gtk_list_view_get_model(testing.list)), i);
+      gtk_list_view_scroll_to(testing.list, i, GTK_LIST_SCROLL_NONE, NULL);
       found = TRUE;
     }
   g_free(key);
@@ -1178,6 +1275,26 @@ char *testing_text(void)
     if (testing.errors[kind])
       g_string_append_printf(text, "! %s: %s\n", test_kind_name(kind), testing.errors[kind]);
   g_hash_table_destroy(seen);
+  return g_string_free(text, FALSE);
+}
+
+char *testing_rows_text(void)
+{
+  GString *text = g_string_new(NULL);
+  guint selected = testing.list
+                       ? gtk_single_selection_get_selected(GTK_SINGLE_SELECTION(gtk_list_view_get_model(testing.list)))
+                       : GTK_INVALID_LIST_POSITION;
+
+  for (guint i = 0; testing.rows && i < g_list_model_get_n_items(G_LIST_MODEL(testing.rows)); i++) {
+    TcodeTestRow *row = row_at(i);
+    if (row->arrow)
+      g_string_append_printf(text, "%s %s", row->arrow, row->name);
+    else if (row->key[0] == 't')
+      g_string_append_printf(text, "  %s %s", state_mark(row->state), row->name);
+    else
+      g_string_append_printf(text, "! %s", row->name);
+    g_string_append(text, i == selected ? " *\n" : "\n");
+  }
   return g_string_free(text, FALSE);
 }
 
@@ -1243,6 +1360,7 @@ static void on_destroy(GtkWidget *panel G_GNUC_UNUSED, gpointer data G_GNUC_UNUS
 {
   testing.panel = NULL;
   testing.list = NULL;
+  g_clear_object(&testing.rows);
   testing.output = NULL;
   forget();
   g_clear_pointer(&testing.tests, g_ptr_array_unref);
@@ -1286,7 +1404,7 @@ static GtkWidget *header_button(const char *icon, const char *tooltip, GCallback
 
 static const char *const testing_css =
     ".tcode-testing { background: var(--tc-panel); }"
-    ".tcode-testing list { background: transparent; }"
+    ".tcode-testing listview { background: transparent; }"
     ".tcode-testing .header { margin: 4px 6px 2px 10px; }"
     ".tcode-testing .header button { min-height: 22px; min-width: 22px; padding: 1px 2px; }"
     ".tcode-testing .summary { color: var(--tc-fg-dim); }"
@@ -1294,8 +1412,8 @@ static const char *const testing_css =
     ".tcode-testing row { padding: 0 4px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
     ".tcode-testing row:hover { background: var(--tc-hover); }"
     ".tcode-testing row:selected { background: var(--tc-selection); }"
-    ".tcode-testing row.group { color: var(--tc-fg-strong); }"
-    ".tcode-testing row.error { color: var(--tc-warning); }"
+    ".tcode-testing row .group { color: var(--tc-fg-strong); }"
+    ".tcode-testing row .error { color: var(--tc-warning); }"
     ".tcode-testing .arrow { color: var(--tc-fg-dim); min-width: 10px; }"
     ".tcode-testing .mark { min-width: 14px; }"
     ".tcode-testing .mark.passed { color: var(--tc-git-added); }"
@@ -1345,15 +1463,17 @@ GtkWidget *testing_panel(App *t)
   gtk_widget_set_visible(GTK_WIDGET(testing.note), FALSE);
   gtk_box_append(GTK_BOX(top), GTK_WIDGET(testing.note));
 
-  testing.list = GTK_LIST_BOX(gtk_list_box_new());
-  gtk_list_box_set_selection_mode(testing.list, GTK_SELECTION_SINGLE);
-  gtk_list_box_set_activate_on_single_click(testing.list, TRUE);
-  gtk_list_box_set_filter_func(testing.list, row_shown, NULL, NULL);
-  g_signal_connect(testing.list, "row-selected", G_CALLBACK(on_row_selected), NULL);
-  g_signal_connect(testing.list, "row-activated", G_CALLBACK(on_row_activated), NULL);
-  GtkGesture *click = gtk_gesture_click_new();
-  g_signal_connect(click, "pressed", G_CALLBACK(on_list_pressed), NULL);
-  gtk_widget_add_controller(GTK_WIDGET(testing.list), GTK_EVENT_CONTROLLER(click));
+  GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+  GtkSingleSelection *selection;
+  testing.rows = g_list_store_new(tcode_test_row_get_type());
+  selection = gtk_single_selection_new(G_LIST_MODEL(g_object_ref(testing.rows)));
+  gtk_single_selection_set_autoselect(selection, FALSE);
+  gtk_single_selection_set_can_unselect(selection, TRUE);
+  g_signal_connect(selection, "notify::selected", G_CALLBACK(on_selected), NULL);
+  g_signal_connect(factory, "setup", G_CALLBACK(setup_row), NULL);
+  g_signal_connect(factory, "bind", G_CALLBACK(bind_row), NULL);
+  testing.list = GTK_LIST_VIEW(gtk_list_view_new(GTK_SELECTION_MODEL(selection), factory));
+  g_signal_connect(testing.list, "activate", G_CALLBACK(on_activate), NULL);
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(list_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(list_scroll), GTK_WIDGET(testing.list));
   gtk_widget_set_vexpand(list_scroll, TRUE);

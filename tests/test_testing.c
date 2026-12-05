@@ -80,6 +80,7 @@ void open_file_at(App *t G_GNUC_UNUSED, const char *path, int line, int column G
 }
 
 static App app;
+static GtkWidget *testing_window; /* the panel's */
 static char *tmp, *project;
 static char *real_cmake, *real_ctest; /* the fakes run these in a build folder holding ".real" */
 
@@ -215,6 +216,38 @@ static void test_list_and_run(void)
   run_until(idle, NULL);
   assert_text("example.com/m\n  ✓ TestOk\n  ✗ TestBad\n  ✓ TestNew\n");
   touch("extra", FALSE);
+}
+
+static void assert_rows(const char *expected)
+{
+  char *text = testing_rows_text();
+
+  g_assert_cmpstr(text, ==, expected);
+  g_free(text);
+}
+
+/* The panel's rows: a group closes and opens with Enter, a test selected in a closed group opens it, and
+ * a run keeps the selection. */
+static void test_rows(void)
+{
+  GtkListView *list = GTK_LIST_VIEW(find_widget(testing_window, GTK_TYPE_LIST_VIEW, NULL, NULL));
+
+  switch_to(project);
+  run_until(idle, NULL);
+  assert_rows("▾ example.com/m\n  ○ TestOk\n  ○ TestBad\n");
+  g_signal_emit_by_name(list, "activate", 0); /* Enter on the group */
+  assert_rows("▸ example.com/m\n");
+  g_signal_emit_by_name(list, "activate", 0);
+  assert_rows("▾ example.com/m\n  ○ TestOk\n  ○ TestBad\n");
+  g_signal_emit_by_name(list, "activate", 0);
+  g_assert_true(testing_select("example.com/m\tTestBad")); /* its group opens */
+  assert_rows("▾ example.com/m\n  ○ TestOk\n  ○ TestBad *\n");
+  testing_run_all(&app);
+  run_until(idle, NULL);
+  assert_rows("▾ example.com/m\n  ✓ TestOk\n  ✗ TestBad *\n");
+  char *output = testing_output_text();
+  g_assert_nonnull(strstr(output, "TestBad says"));
+  g_free(output);
 }
 
 /* Stop ends the run (the script and its sleep): no result, no failure; one that ignores SIGTERM
@@ -588,7 +621,6 @@ static void test_gtest_cases(void)
 
 int main(int argc, char **argv)
 {
-  GtkWidget *window;
   int status;
 
   g_test_init(&argc, &argv, NULL);
@@ -621,12 +653,13 @@ int main(int argc, char **argv)
   }
 
   app.project.root = g_strdup(tmp); /* none: listed once the project is set */
-  window = gtk_window_new();
+  GtkWidget *window = testing_window = gtk_window_new();
   gtk_window_set_child(GTK_WINDOW(window), testing_panel(&app));
   gtk_window_present(GTK_WINDOW(window));
   run_until(idle, NULL);
 
   g_test_add_func("/testing/list-and-run", test_list_and_run);
+  g_test_add_func("/testing/rows", test_rows);
   g_test_add_func("/testing/stop", test_stop);
   g_test_add_func("/testing/switch", test_switch);
   g_test_add_func("/testing/untrusted", test_untrusted);

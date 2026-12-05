@@ -35,6 +35,10 @@ gboolean testing_busy(void);
  * those that listed nothing. */
 char *testing_text(void);
 
+/* The rows the panel shows, for the tests: one per line, a group's with its arrow (▾ open, ▸ closed),
+ * a test's indented two spaces with its mark, an error's with "! "; the selected one ends in " *". */
+char *testing_rows_text(void);
+
 /* The text the output view shows now. */
 char *testing_output_text(void);
 
