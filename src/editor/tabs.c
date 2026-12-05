@@ -276,7 +276,9 @@ void update_tab_label(Tab *tab)
   else
     gtk_widget_remove_css_class(GTK_WIDGET(tab->label), "temporary");
   gtk_widget_set_tooltip_text(gtk_widget_get_parent(GTK_WIDGET(tab->label)), tab->path);
-  open_tabs_changed(tab->app); /* "●", italics */
+  open_tabs_changed(tab->app);      /* "●", italics */
+  if (tab->app->project.files_only) /* the title bar shows a single file's tab text */
+    update_editor_area(tab->app);
   g_free(text);
   g_free(name);
 }

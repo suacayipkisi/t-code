@@ -275,11 +275,8 @@ void update_editor_area(App *t)
   }
   g_ptr_array_unref(groups);
   gtk_stack_set_visible_child_name(t->editors.area, tabs ? "tabs" : "empty");
-  char *name = !single        ? NULL
-               : single->path ? g_path_get_basename(single->path)
-                              : g_strdup(gtk_label_get_text(single->label)); /* not saved yet */
-  title_bar_show_file(t, name);
-  g_free(name);
+  /* its tab's text: the name, after "● " while it has unsaved changes (autosave is off then) */
+  title_bar_show_file(t, single ? gtk_label_get_text(single->label) : NULL);
   if (t->project.files_only)
     update_title(t);
 }

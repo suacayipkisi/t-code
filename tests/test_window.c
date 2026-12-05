@@ -3364,6 +3364,7 @@ static void test_files_only(void)
   gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(first->buffer), "int c;\n", -1);
   run_for(300);
   g_assert_true(first->modified);
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.file_title)), ==, "● alone1.c"); /* unsaved */
   char *disk = NULL;
   g_assert_true(g_file_get_contents(one, &disk, NULL, NULL));
   g_assert_cmpstr(disk, ==, "int a;\n");
@@ -3374,6 +3375,7 @@ static void test_files_only(void)
   run_for(50);
   g_assert_true(press_shortcut("<Control>s"));
   run_until(saved, first);
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.file_title)), ==, "alone1.c");
   g_assert_false(gtk_widget_get_visible(app.layout.menu_bar)); /* its menus from t-code's icon */
   g_assert_true(gtk_widget_get_visible(app.layout.logo_menu));
   apply_interface(&app); /* a setting changed meanwhile keeps it so */

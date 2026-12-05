@@ -514,9 +514,9 @@ grouped by file with the matches marked.
   window 30 lines of the editor's font tall and a fifth narrower than 120 columns (resized, it keeps
   its own size), and nothing goes into the project's session. With a single file there is no tab
   bar, no menu bar (the menus open from t-code's icon) and no search in the title bar: the file's
-  name stands in its middle (a second file brings them back). `Ctrl+Q` on the last tab closes
-  t-code. `t-code main.c --project` (or `-project`) opens the files' folder as the project instead;
-  Open Folder does too.
+  name stands in its middle, after `● ` while it has unsaved changes (a second file brings them
+  back). `Ctrl+Q` on the last tab closes t-code. `t-code main.c --project` (or `-project`) opens the
+  files' folder as the project instead; Open Folder does too.
 
 ## The window
 
