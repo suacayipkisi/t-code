@@ -1,10 +1,12 @@
-//! Claude Code for t-code, in Rust (the standard library only). It needs the claude command,
-//! installed and signed in: the plugin only puts it into t-code.
+//! Claude Agent for t-code, in Rust (the standard library only): it runs Claude Code, Anthropic's own
+//! claude command, which the user installs and signs in to themselves (their own Claude account or API
+//! key, in a terminal). The plugin never reads, keeps or passes on any sign-in: it only starts claude.
 //!
-//! - `chat`: shows the "Claude" panel on the right (its tab comes with the project): a
-//!   conversation in Markdown, a box to write in and the mode beside it (Ask: no tools; Read: reads
-//!   files; Edit: changes them). What claude wants to do that needs permission shows as a question
-//!   with Allow and Deny.
+//! - `chat`: shows the "Claude Agent" panel on the right (its tab comes with the project): a
+//!   conversation in Markdown, a box to write in and beside it the model, the effort and the mode (Ask:
+//!   no tools; Read: reads files; Plan: plans, changing nothing; Edit: changes files). What claude wants
+//!   to do that needs permission shows as a question with Allow (Always allow) and Deny.
+//! - `new`: a new conversation in the panel.
 //! - `send`: puts a reference to the selection ("@src/main.c#L5-10") into the chat's box.
 //! - `ask`: puts a reference to the active file into the chat's box.
 //! - `review`: has claude review the active buffer: its findings go to Problems (diagnostics) and
@@ -13,16 +15,19 @@
 //! - `clear`: takes the review's diagnostics and its view away.
 //! - `start` (with the project): adds the chat's tab, runs its conversations with claude, and
 //!   opens the place ("src/main.c:42") a line of the review's view names when the line is activated.
+//!
+//! Review and rewrite use the model and effort last picked in the panel.
 
 mod chat;
 mod claude;
 mod json;
 mod tcode;
 
-use chat::{Action, ChatStream};
+use chat::{Action, ChatStream, Choice};
 use claude::Range;
 use json::Json;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -66,11 +71,11 @@ impl Plugin {
     }
 
     fn say(&mut self, text: &str) {
-        let _ = self.request("say", &format!("Claude Code: {text}"));
+        let _ = self.request("say", &format!("Claude Agent: {text}"));
     }
 
     fn status(&mut self, text: &str) {
-        let _ = self.request("status-set", &format!("{STATUS} Claude: {text}"));
+        let _ = self.request("status-set", &format!("{STATUS} Claude Agent: {text}"));
     }
 
     fn status_clear(&mut self) {
@@ -96,7 +101,7 @@ impl Plugin {
     fn claude(&mut self) -> Option<PathBuf> {
         let found = claude::find_claude();
         if found.is_none() {
-            self.say("the claude command is not installed (see claude.com/claude-code)");
+            self.say("it runs Claude Code, which is not installed: the Plugins window shows how (Needs)");
         }
         found
     }
@@ -124,6 +129,7 @@ fn run_claude(claude: &Path, root: &str, prompt: &str, args: &[&str]) -> Result<
     let mut child = Command::new(claude)
         .args(["-p", "--output-format", "stream-json", "--verbose"])
         .args(args)
+        .args(saved_choice().model_arguments())
         .current_dir(root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -150,14 +156,14 @@ fn run_claude(claude: &Path, root: &str, prompt: &str, args: &[&str]) -> Result<
     let status = child.wait();
     let errors = errors.join().unwrap_or_default();
     match stream.outcome {
-        Some(outcome) if outcome.is_error => Err(format!("claude: {}", first_line(&outcome.text))),
+        Some(outcome) if outcome.is_error => Err(format!("Claude Code: {}", first_line(&outcome.text))),
         Some(outcome) => Ok(outcome),
         None => {
             let mut message = errors.trim().lines().last().unwrap_or("").to_string();
             if message.is_empty() {
                 message = format!("{:?}", status);
             }
-            Err(format!("claude gave no answer: {message}"))
+            Err(format!("Claude Code gave no answer: {message} (is it signed in? run claude in a terminal)"))
         }
     }
 }
@@ -194,8 +200,10 @@ fn review() -> io::Result<()> {
     p.request("diagnostics-set", &claude::diagnostics(&file, &issues))?;
     let mut lines = vec![format!("Review of {rel}: {} finding(s)", issues.len())];
     lines.extend(issues.iter().map(|i| format!("{rel}:{}: {}: {}", i.line, i.severity, i.message)));
-    let view =
-        format!(r#"{{"id":"review","title":"Claude Review","where":"bottom","text":{}}}"#, quote(&lines.join("\n")));
+    let view = format!(
+        r#"{{"id":"review","title":"Claude Agent Review","where":"bottom","text":{}}}"#,
+        quote(&lines.join("\n"))
+    );
     p.request("view-open", &view)?;
     p.say(&format!("{} finding(s) in Problems", issues.len()));
     Ok(())
@@ -263,14 +271,44 @@ fn clear() -> io::Result<()> {
 
 // The chat -------------------------------------------------------------------------------------
 
+/// Where the panel's last mode, model and effort are kept between runs.
+fn choice_file() -> PathBuf {
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env("HOME")).join(".local/state"));
+    state.join("t-code-claude-code").join("choice")
+}
+
+fn saved_choice() -> Choice {
+    Choice::parse(&std::fs::read_to_string(choice_file()).unwrap_or_default())
+}
+
+fn save_choice(choice: &Choice) {
+    let file = choice_file();
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(file, choice.write());
+}
+
+/// One menu of view-open's "selects": the labels of table, value picked.
+fn select(id: &str, label: &str, table: &[(&str, &str)], value: &str) -> String {
+    let items: Vec<String> = table.iter().map(|(l, _)| quote(l)).collect();
+    format!(r#"{{"id":{},"label":{},"items":[{}],"value":{}}}"#, quote(id), quote(label), items.join(","), quote(value))
+}
+
 /// The chat's panel with the welcome text, a new conversation's: its tab added beside the others, or
-/// also switched to (show).
+/// also switched to (show). Its menus start at the choice saved last.
 fn new_chat(p: &mut Plugin, show: bool) -> io::Result<()> {
+    let choice = saved_choice();
     let modes: Vec<String> = chat::MODES.iter().map(|m| quote(m)).collect();
     let view = format!(
-        r#"{{"id":"{CHAT}","title":"Claude","where":"right","icon":"tcode-chat-symbolic","markdown":true,"input":"Ask Claude…","modes":[{}],"mode":{},"text":{},"show":{show}}}"#,
+        r#"{{"id":"{CHAT}","title":"Claude Agent","where":"right","icon":"tcode-chat-symbolic","markdown":true,"input":"Ask Claude…","selects":[{},{}],"modes":[{}],"mode":{},"text":{},"show":{show}}}"#,
+        select("model", "Model", &chat::MODELS, &choice.model),
+        select("effort", "Effort", &chat::EFFORTS, &choice.effort),
         modes.join(","),
-        quote(chat::MODES[0]),
+        quote(&choice.mode),
         quote(chat::WELCOME)
     );
     p.request("view-open", &view).map(|_| ())
@@ -290,6 +328,24 @@ fn chat_command() -> io::Result<()> {
     open_chat(&mut p)
 }
 
+/// Where the start program listens for the commands that change its conversation (`new`).
+fn control_path() -> String {
+    format!("{}.claude-code", env("TCODE_SOCKET"))
+}
+
+/// New Chat: the start program, which holds the conversation, starts a new one.
+fn new_command() -> io::Result<()> {
+    let mut p = Plugin::new()?;
+    match UnixStream::connect(control_path()) {
+        Ok(mut stream) => stream.write_all(b"new"),
+        Err(_) => {
+            open_chat(&mut p)?;
+            p.say("the chat runs with a project: open a project folder first");
+            Ok(())
+        }
+    }
+}
+
 /// The chat's box gets a reference to the active file: its selected lines (selection) or the file.
 fn mention_in_chat(selection: bool) -> io::Result<()> {
     let mut p = Plugin::new()?;
@@ -300,23 +356,43 @@ fn mention_in_chat(selection: bool) -> io::Result<()> {
     p.request("view-input", &format!("{CHAT} {mention} ")).map(|_| ())
 }
 
-/// The chat's conversation with claude, shared by the event loop and the thread reading claude.
+/// One of claude's open permission questions.
+struct Ask {
+    request: String,
+    input: Json,
+    suggestions: Json,
+}
+
+/// The chat's conversation with claude, shared by the event loop and the threads reading claude.
 #[derive(Default)]
 struct Session {
     child: Option<Child>,
     stdin: Option<ChildStdin>,
-    mode: String,              // the mode claude runs in
-    id: Option<String>,        // claude's session, resumed when claude starts again
-    busy: bool,                // a turn runs
-    asks: Vec<(String, Json)>, // claude's open permission questions: request id, tool input
-    generation: u64,           // the claude run the reading thread belongs to
-    signed_in: bool,           // claude auth status said so
+    running: Option<Choice>, // what claude runs with
+    choice: Choice,          // the panel's menus, as last heard
+    id: Option<String>,      // claude's session, resumed when claude starts again
+    busy: bool,              // a turn runs
+    stopping: bool,          // Stop asked claude to end the turn
+    stops: u64,              // interrupt requests sent (their ids)
+    asks: Vec<Ask>,          // claude's open permission questions
+    generation: u64,         // the claude run the reading thread belongs to
+    signed_in: bool,         // claude auth status said so
+    answer: String,          // the running turn's answer, so far
+    answers: Vec<String>,    // the conversation's answers, for Copy answer
+    commands: Vec<String>,   // the slash commands claude named
 }
 
 type Shared = Arc<Mutex<Session>>;
 
 fn extend(t: &mut Tcode, text: &str) {
     let _ = t.request(&format!("view-extend {CHAT} {text}"));
+}
+
+/// Takes the questions in asks away from the panel.
+fn drop_prompts(t: &mut Tcode, asks: Vec<Ask>) {
+    for ask in asks {
+        let _ = t.request(&format!(r#"view-prompt {{"id":"{CHAT}","prompt":{},"choices":[]}}"#, quote(&ask.request)));
+    }
 }
 
 /// Whether claude is signed in (claude auth status); asked until it is. A claude without that
@@ -335,6 +411,14 @@ fn signed_in(shared: &Shared, claude: &Path) -> bool {
     yes
 }
 
+const NOT_INSTALLED: &str = "**Claude Code is not installed.** Claude Agent runs Claude Code, Anthropic's own \
+program: install it (the Plugins window shows how, under Needs), sign in to it in a terminal with your own Claude \
+account or Anthropic API key (run `claude`, then `/login`), and ask again.";
+
+const NOT_SIGNED_IN: &str = "**Claude Code is not signed in.** Claude Agent runs Claude Code, which you sign in to \
+yourself, with your own Claude account (Pro, Max, Team or Enterprise) or Anthropic API key: run `claude` in a \
+terminal and sign in (`/login`), or run `claude auth login`. Then ask again. t-code never sees your sign-in.";
+
 /// Where the user is: the active file and its cursor or selection, after the message.
 fn chat_context(p: &mut Plugin) -> String {
     let file = p.request("get-file", "").unwrap_or_default();
@@ -351,28 +435,55 @@ fn chat_context(p: &mut Plugin) -> String {
     }
 }
 
-/// The user sent text in mode: it goes to claude, started (again) in that mode when it does not run
-/// in it, resuming the conversation.
-fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, mode: &str) -> io::Result<()> {
-    let mode = if chat::MODES.contains(&mode) { mode } else { chat::MODES[0] };
+/// A new conversation: claude ends, the next message starts it without resuming, and the panel shows
+/// the welcome text again.
+fn new_conversation(t: &mut Tcode, shared: &Shared) {
+    kill_claude(Some(t), shared);
+    {
+        let mut s = shared.lock().unwrap();
+        s.id = None;
+        s.answers.clear();
+    }
+    let _ = t.request(&format!("view-set {CHAT} {}", chat::WELCOME));
+}
+
+/// The user sent text with choice: it goes to claude, started (again) with that choice when it does
+/// not run with it, resuming the conversation. /clear, /new and /help are the panel's own; other
+/// slash commands go to claude as they are.
+fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, choice: Choice) -> io::Result<()> {
+    save_choice(&choice);
+    shared.lock().unwrap().choice = choice.clone();
+    match text {
+        "/clear" | "/new" => {
+            new_conversation(&mut p.t, shared);
+            return Ok(());
+        }
+        "/help" => {
+            let help = chat::help(&shared.lock().unwrap().commands);
+            extend(&mut p.t, &help);
+            return Ok(());
+        }
+        _ => {}
+    }
     if shared.lock().unwrap().busy {
         extend(&mut p.t, "\n\n*Claude is still answering: wait for it, or press Stop.*\n\n");
         return Ok(());
     }
-    extend(&mut p.t, &chat::user_block(text, mode));
+    extend(&mut p.t, &chat::user_block(text, &choice));
     let Some(claude) = claude::find_claude() else {
-        extend(&mut p.t, "**Claude Code is not installed.** Install it (the Plugins window shows how, under Needs), sign in, and ask again.");
+        extend(&mut p.t, NOT_INSTALLED);
         return Ok(());
     };
     if !signed_in(shared, &claude) {
-        extend(&mut p.t, "**Claude Code is not signed in.** Run `claude auth login` in a terminal, then ask again.");
+        extend(&mut p.t, NOT_SIGNED_IN);
         return Ok(());
     }
-    let context = if mode == "Ask" { String::new() } else { chat_context(p) }; // Ask reads no files
+    // Ask reads no files; a slash command goes as it is
+    let context = if text.starts_with('/') || choice.mode == "Ask" { String::new() } else { chat_context(p) };
     let message = chat::user_message(&format!("{text}{context}"));
     let mut s = shared.lock().unwrap();
     let alive = s.child.as_mut().is_some_and(|c| c.try_wait().ok().flatten().is_none());
-    if !alive || s.mode != mode {
+    if !alive || s.running.as_ref() != Some(&choice) {
         if let Some(mut child) = s.child.take() {
             let _ = child.kill();
             let _ = child.wait();
@@ -380,7 +491,7 @@ fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, mode: &str) -> io::Re
         s.stdin = None;
         s.generation += 1;
         let spawned = Command::new(&claude)
-            .args(chat::arguments(mode, s.id.as_deref()))
+            .args(chat::arguments(&choice, s.id.as_deref()))
             .current_dir(&p.root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -390,14 +501,14 @@ fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, mode: &str) -> io::Re
             Ok(child) => child,
             Err(e) => {
                 drop(s);
-                extend(&mut p.t, &format!("**claude did not start:** {e}"));
+                extend(&mut p.t, &format!("**Claude Code did not start:** {e}"));
                 return Ok(());
             }
         };
         let (stdout, stderr) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
         s.stdin = child.stdin.take();
         s.child = Some(child);
-        s.mode = mode.to_string();
+        s.running = Some(choice);
         let (reader, generation, root) = (shared.clone(), s.generation, p.root.clone());
         std::thread::spawn(move || read_claude(reader, generation, root, stdout, stderr));
     }
@@ -406,14 +517,39 @@ fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, mode: &str) -> io::Re
         None => Err(io::Error::other("claude's input is closed")),
     };
     s.busy = written.is_ok();
+    s.stopping = false;
+    s.answer.clear();
     drop(s);
     match written {
         Ok(()) => p.request("view-busy", &format!("{CHAT} Claude is working…")).map(|_| ()),
         Err(e) => {
-            extend(&mut p.t, &format!("**claude did not take the message:** {e}"));
+            extend(&mut p.t, &format!("**Claude Code did not take the message:** {e}"));
             Ok(())
         }
     }
+}
+
+/// The end of a turn in the transcript: stopped or claude's error, then its time, tokens and price
+/// and a link that copies the answer (answer: its number, None without text).
+fn turn_end(stopped: bool, error: Option<String>, info: &str, answer: Option<usize>) -> String {
+    let mut out = String::from("\n\n");
+    if stopped {
+        out += "*Stopped.*\n\n";
+    } else if let Some(error) = error {
+        out += &format!("**Claude Code:** {error}\n\n");
+    }
+    let mut line = Vec::new();
+    if !info.is_empty() {
+        line.push(format!("*{info}*"));
+    }
+    if let Some(n) = answer {
+        line.push(format!("[Copy answer](view:copy/{n} \"Copy this answer as Markdown\")"));
+    }
+    if !line.is_empty() {
+        out += &line.join(" · ");
+        out += "\n\n";
+    }
+    out
 }
 
 /// Reads one claude run's output into the panel until it ends (a connection of its own).
@@ -431,27 +567,52 @@ fn read_claude(
     });
     let Ok(mut t) = connect() else { return };
     let mut stream = ChatStream::new(&root);
+    let mut busy_text = String::new();
     for raw in BufReader::new(stdout).lines() {
         let Ok(raw) = raw else { break };
         for action in stream.feed(&raw) {
             match action {
-                Action::Text(text) => extend(&mut t, &text),
+                Action::Text(text) => {
+                    shared.lock().unwrap().answer.push_str(&text);
+                    extend(&mut t, &text);
+                }
+                Action::Note(text) => extend(&mut t, &text),
+                Action::Busy(text) => {
+                    let s = shared.lock().unwrap();
+                    if s.busy && !s.stopping && text != busy_text {
+                        drop(s);
+                        let _ = t.request(&format!("view-busy {CHAT} {text}"));
+                        busy_text = text;
+                    }
+                }
                 Action::Session(id) => shared.lock().unwrap().id = Some(id),
-                Action::Ask { request, tool, input } => {
-                    let question = chat::question(&tool, &input);
-                    shared.lock().unwrap().asks.push((request.clone(), input));
+                Action::Commands(commands) => shared.lock().unwrap().commands = commands,
+                Action::Ask { request, tool, input, suggestions } => {
+                    let question = chat::question(&tool, &input, &suggestions);
+                    let choices: Vec<String> = chat::choices(&suggestions).iter().map(|c| quote(c)).collect();
+                    shared.lock().unwrap().asks.push(Ask { request: request.clone(), input, suggestions });
                     let _ = t.request(&format!(
-                        r#"view-prompt {{"id":"{CHAT}","prompt":{},"text":{},"choices":["Allow","Deny"]}}"#,
+                        r#"view-prompt {{"id":"{CHAT}","prompt":{},"text":{},"choices":[{}]}}"#,
                         quote(&request),
-                        quote(&question)
+                        quote(&question),
+                        choices.join(",")
                     ));
                 }
-                Action::Done(error) => {
-                    shared.lock().unwrap().busy = false;
+                Action::Done { error, info } => {
+                    let mut s = shared.lock().unwrap();
+                    s.busy = false;
+                    let stopped = std::mem::take(&mut s.stopping);
+                    let asks = std::mem::take(&mut s.asks);
+                    let answer = std::mem::take(&mut s.answer).trim().to_string();
+                    let number = (!answer.is_empty()).then(|| {
+                        s.answers.push(answer);
+                        s.answers.len()
+                    });
+                    drop(s);
+                    busy_text.clear();
+                    drop_prompts(&mut t, asks);
                     let _ = t.request(&format!("view-busy {CHAT}"));
-                    if let Some(error) = error {
-                        extend(&mut t, &format!("\n\n**Claude Code:** {error}\n\n"));
-                    }
+                    extend(&mut t, &turn_end(stopped, error, &info, number));
                 }
             }
         }
@@ -459,18 +620,17 @@ fn read_claude(
     let errors = errors.join().unwrap_or_default();
     let mut s = shared.lock().unwrap();
     if s.generation != generation {
-        return; // stopped, or started again in another mode
+        return; // stopped, or started again with another choice
     }
     let was_busy = std::mem::take(&mut s.busy);
     let asks = std::mem::take(&mut s.asks);
     s.stdin = None;
+    s.running = None;
     if let Some(mut child) = s.child.take() {
         let _ = child.wait();
     }
     drop(s);
-    for (request, _) in asks {
-        let _ = t.request(&format!(r#"view-prompt {{"id":"{CHAT}","prompt":{},"choices":[]}}"#, quote(&request)));
-    }
+    drop_prompts(&mut t, asks);
     if was_busy {
         let _ = t.request(&format!("view-busy {CHAT}"));
         let why = errors.trim().lines().last().unwrap_or("it ended without an answer").to_string();
@@ -481,16 +641,17 @@ fn read_claude(
 /// One of claude's permission questions was answered.
 fn chat_choice(shared: &Shared, prompt: &str, choice: &str) {
     let mut s = shared.lock().unwrap();
-    let Some(at) = s.asks.iter().position(|(request, _)| request == prompt) else { return };
-    let (request, input) = s.asks.remove(at);
-    let line = chat::permission(&request, choice == "Allow", &input);
+    let Some(at) = s.asks.iter().position(|ask| ask.request == prompt) else { return };
+    let ask = s.asks.remove(at);
+    let line = chat::permission(&ask.request, chat::answer(choice), &ask.input, &ask.suggestions);
     if let Some(w) = s.stdin.as_mut() {
         let _ = writeln!(w, "{line}").and_then(|_| w.flush());
     }
 }
 
-/// Stop: claude ends; the next message starts it again, resuming the conversation.
-fn chat_stop(t: Option<&mut Tcode>, shared: &Shared) {
+/// claude ends now (t-code closes, a new conversation, or it did not stop when asked); the next
+/// message starts it again, resuming the conversation.
+fn kill_claude(t: Option<&mut Tcode>, shared: &Shared) {
     let mut s = shared.lock().unwrap();
     s.generation += 1;
     if let Some(mut child) = s.child.take() {
@@ -498,17 +659,117 @@ fn chat_stop(t: Option<&mut Tcode>, shared: &Shared) {
         let _ = child.wait();
     }
     s.stdin = None;
+    s.running = None;
+    s.stopping = false;
+    s.answer.clear();
     let was_busy = std::mem::take(&mut s.busy);
     let asks = std::mem::take(&mut s.asks);
     drop(s);
     let Some(t) = t else { return };
-    for (request, _) in asks {
-        let _ = t.request(&format!(r#"view-prompt {{"id":"{CHAT}","prompt":{},"choices":[]}}"#, quote(&request)));
-    }
+    drop_prompts(t, asks);
     let _ = t.request(&format!("view-busy {CHAT}"));
     if was_busy {
         extend(t, "\n\n*Stopped.*\n\n");
     }
+}
+
+/// Stop: claude is asked to end the turn (it stays, with the conversation); when it has not within
+/// 5 seconds, it is ended.
+fn chat_stop(t: &mut Tcode, shared: &Shared) {
+    let mut s = shared.lock().unwrap();
+    if !s.busy {
+        drop(s);
+        let _ = t.request(&format!("view-busy {CHAT}"));
+        return;
+    }
+    s.stops += 1;
+    let line = chat::interrupt(&format!("stop-{}", s.stops));
+    s.stopping = true;
+    let written = s.stdin.as_mut().is_some_and(|w| writeln!(w, "{line}").and_then(|_| w.flush()).is_ok());
+    let generation = s.generation;
+    drop(s);
+    if !written {
+        kill_claude(Some(t), shared);
+        return;
+    }
+    let _ = t.request(&format!("view-busy {CHAT} Stopping…"));
+    let shared = shared.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        let stuck = {
+            let s = shared.lock().unwrap();
+            s.generation == generation && s.busy && s.stopping
+        };
+        if stuck {
+            let mut t = connect().ok();
+            kill_claude(t.as_mut(), &shared);
+        }
+    });
+}
+
+/// A "view:" link in the chat: copy/<n> copies that answer, new starts a new conversation.
+fn chat_link(p: &mut Plugin, shared: &Shared, link: &str) -> io::Result<()> {
+    if link == "new" {
+        new_conversation(&mut p.t, shared);
+        return Ok(());
+    }
+    let Some(n) = link.strip_prefix("copy/").and_then(|n| n.parse::<usize>().ok()) else { return Ok(()) };
+    let answer = shared.lock().unwrap().answers.get(n.wrapping_sub(1)).cloned();
+    if let Some(answer) = answer {
+        p.request("copy", &answer)?;
+        p.say("copied the answer");
+    }
+    Ok(())
+}
+
+/// A menu beside the box changed: it is kept for the next message, and for the next start.
+fn chat_select(shared: &Shared, select: &str, value: &str) {
+    let mut s = shared.lock().unwrap();
+    match select {
+        "model" if chat::MODELS.iter().any(|(l, _)| *l == value) => s.choice.model = value.into(),
+        "effort" if chat::EFFORTS.iter().any(|(l, _)| *l == value) => s.choice.effort = value.into(),
+        _ => return,
+    }
+    save_choice(&s.choice);
+}
+
+/// The choice a view_input event carries: its mode and its selects, what is missing from the panel's
+/// last known choice.
+fn input_choice(event: &Json, known: &Choice) -> Choice {
+    let mut choice = known.clone();
+    let pick = |value: Option<&str>, ok: &dyn Fn(&str) -> bool| value.filter(|v| ok(v)).map(str::to_string);
+    if let Some(mode) = pick(event.get("mode").str(), &|v| chat::MODES.contains(&v)) {
+        choice.mode = mode;
+    }
+    let selects = event.get("selects");
+    if let Some(model) = pick(selects.get("model").str(), &|v| chat::MODELS.iter().any(|(l, _)| *l == v)) {
+        choice.model = model;
+    }
+    if let Some(effort) = pick(selects.get("effort").str(), &|v| chat::EFFORTS.iter().any(|(l, _)| *l == v)) {
+        choice.effort = effort;
+    }
+    choice
+}
+
+/// Takes the start program's commands (`new`) from the plugin's own commands, on a socket beside
+/// t-code's.
+fn listen(shared: Shared) {
+    let path = control_path();
+    let _ = std::fs::remove_file(&path); // the last project's
+    let Ok(listener) = UnixListener::bind(&path) else { return };
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { continue };
+            let mut word = String::new();
+            let _ = stream.take(16).read_to_string(&mut word);
+            if word.trim() == "new" {
+                if let Ok(mut t) = connect() {
+                    let _ = t.request(&format!("view-show {CHAT}"));
+                    new_conversation(&mut t, &shared);
+                }
+            }
+        }
+    });
 }
 
 /// Runs the chat's conversations and opens the places the review's lines name when they are
@@ -520,7 +781,9 @@ fn start() -> io::Result<()> {
     events.request("subscribe")?;
     let me = env("TCODE_PLUGIN_ID");
     let shared: Shared = Arc::default();
-    new_chat(&mut p, false)?; // the Claude tab is there with the project, a new conversation
+    shared.lock().unwrap().choice = saved_choice();
+    new_chat(&mut p, false)?; // the chat's tab is there with the project, a new conversation
+    listen(shared.clone());
     let exists = |path: &Path| path.is_file();
     while let Some(line) = events.line()? {
         if tcode::member(&line, "plugin") != me {
@@ -534,16 +797,22 @@ fn start() -> io::Result<()> {
                 }
             }
             "view_input" if chat => {
-                chat_input(&mut p, &shared, &tcode::member(&line, "text"), &tcode::member(&line, "mode"))?
+                let event = json::parse(&line).unwrap_or_default();
+                let choice = input_choice(&event, &shared.lock().unwrap().choice);
+                chat_input(&mut p, &shared, event.get("text").str().unwrap_or(""), choice)?
             }
+            "view_select" if chat => {
+                chat_select(&shared, &tcode::member(&line, "select"), &tcode::member(&line, "value"))
+            }
+            "view_link" if chat => chat_link(&mut p, &shared, &tcode::member(&line, "link"))?,
             "view_choice" if chat => {
                 chat_choice(&shared, &tcode::member(&line, "prompt"), &tcode::member(&line, "choice"))
             }
-            "view_stop" if chat => chat_stop(Some(&mut p.t), &shared),
+            "view_stop" if chat => chat_stop(&mut p.t, &shared),
             _ => {}
         }
     }
-    chat_stop(None, &shared);
+    kill_claude(None, &shared);
     Ok(())
 }
 
@@ -551,6 +820,7 @@ fn main() {
     let command = std::env::args().nth(1).unwrap_or_default();
     let result = match command.as_str() {
         "chat" => chat_command(),
+        "new" => new_command(),
         "send" => mention_in_chat(true),
         "ask" => mention_in_chat(false),
         "review" => review(),
@@ -565,5 +835,33 @@ fn main() {
     if let Err(e) = result {
         eprintln!("claude-code: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turn_ends() {
+        assert_eq!(
+            turn_end(false, None, "1.0 s", Some(2)),
+            "\n\n*1.0 s* · [Copy answer](view:copy/2 \"Copy this answer as Markdown\")\n\n"
+        );
+        assert_eq!(turn_end(true, Some("x".into()), "", None), "\n\n*Stopped.*\n\n");
+        assert_eq!(turn_end(false, Some("bad".into()), "", None), "\n\n**Claude Code:** bad\n\n");
+    }
+
+    #[test]
+    fn input_choices() {
+        let known = Choice { mode: "Read".into(), model: "Opus".into(), effort: "High".into() };
+        let event = json::parse(
+            r#"{"event":"view_input","text":"hi","mode":"Plan","selects":{"model":"Haiku","effort":"odd"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            input_choice(&event, &known),
+            Choice { mode: "Plan".into(), model: "Haiku".into(), effort: "High".into() }
+        );
     }
 }
