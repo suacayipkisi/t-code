@@ -1544,7 +1544,7 @@ static void test_choice(void)
 static void test_commits_height(void)
 {
   GtkWidget *window = gtk_window_new(), *scroll;
-  int height;
+  int height, max = 0, wanted;
 
   open_project_at(with_commits);
   wait_for(2, commits);
@@ -1563,17 +1563,20 @@ static void test_commits_height(void)
   scm_show_commits(TRUE);
   run_for(200);
   g_assert_cmpint(gtk_widget_get_height(scroll), ==, height);
-  /* A height from the session moves the divider; folded, the height stays what it was. */
-  scm_set_commits_height(400);
+  /* A height from the session moves the divider (a share of the panel: xvfb-run's screen is 480 px
+   * high); folded, the height stays what it was. */
+  g_object_get(scm.split, "max-position", &max, NULL);
+  wanted = max * 2 / 3; /* more than the first place's half, less than the three quarters allowed */
+  scm_set_commits_height(wanted);
   run_for(200);
-  g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - 400), <=, 2);
-  g_assert_cmpint(ABS(scm_commits_height() - 400), <=, 2);
+  g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - wanted), <=, 2);
+  g_assert_cmpint(ABS(scm_commits_height() - wanted), <=, 2);
   scm_show_commits(FALSE);
   run_for(200);
-  g_assert_cmpint(ABS(scm_commits_height() - 400), <=, 2);
+  g_assert_cmpint(ABS(scm_commits_height() - wanted), <=, 2);
   scm_show_commits(TRUE);
   run_for(200);
-  g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - 400), <=, 2);
+  g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - wanted), <=, 2);
   gtk_window_set_child(GTK_WINDOW(window), NULL); /* the stack stays the app's */
   gtk_window_destroy(GTK_WINDOW(window));
 }
