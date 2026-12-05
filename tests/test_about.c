@@ -50,6 +50,8 @@ static void test_contents(void)
     g_string_append_printf(pages, "%s ",
                            gtk_stack_get_page(stack, c) ? gtk_stack_page_get_name(gtk_stack_get_page(stack, c)) : "?");
   g_assert_nonnull(strstr(pages->str, "license telemetry system "));
+  GtkWidget *telemetry = gtk_widget_get_first_child(gtk_stack_get_child_by_name(stack, "telemetry"));
+  g_assert_nonnull(strstr(gtk_label_get_text(GTK_LABEL(telemetry)), "contact GitHub"));
   g_string_free(pages, TRUE);
 
   /* Shown again while open: the same window. */

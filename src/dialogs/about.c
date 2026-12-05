@@ -173,7 +173,9 @@ static void add_telemetry_tab(GtkWidget *dialog)
   gtk_widget_set_margin_end(box, 24);
   gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
   label = gtk_label_new("Telemetry? Never heard of such a thing. This app is just a tool. "
-                        "We do not collect any information under any circumstances.");
+                        "We do not collect any information under any circumstances. Only the update check (it can be "
+                        "turned off in Settings) and the plugin registry (when you browse it) contact GitHub, and "
+                        "they send nothing about you.");
   gtk_label_set_wrap(GTK_LABEL(label), TRUE);
   gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER);
   gtk_box_append(GTK_BOX(box), label);
