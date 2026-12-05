@@ -630,12 +630,19 @@ static void on_text_destroy(GtkWidget *widget G_GNUC_UNUSED, Preview *p)
   preview_free(p);
 }
 
-/* A text's view got longer (laid out after it was shown again): its end stays in view when it followed. */
+/* A text's view got longer (laid out after it was shown again): its end stays in view when it followed, else
+ * the place the user scrolled to comes back as soon as the layout reaches it. */
 static void on_text_grown(GtkAdjustment *adjustment, Preview *p)
 {
-  if (p->follow)
-    gtk_adjustment_set_value(adjustment,
-                             gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
+  double bottom = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment);
+
+  if (p->follow) {
+    gtk_adjustment_set_value(adjustment, bottom);
+  } else if (p->keep_value >= 0) {
+    gtk_adjustment_set_value(adjustment, MIN(p->keep_value, bottom));
+    if (bottom >= p->keep_value)
+      p->keep_value = -1;
+  }
 }
 
 Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget)
@@ -649,6 +656,7 @@ Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget)
   gtk_text_view_set_bottom_margin(p->view, 12);
   g_signal_connect(*widget, "destroy", G_CALLBACK(on_text_destroy), p);
   p->follow = TRUE;
+  p->keep_value = -1;
   g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(*widget)), "changed",
                    G_CALLBACK(on_text_grown), p);
   if (!texts)
@@ -670,8 +678,12 @@ static gboolean at_end(Preview *p)
 static gboolean show_text_now(gpointer data)
 {
   Preview *p = data;
+  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(p->view));
 
-  p->follow = at_end(p);
+  /* while a place is still to come back, the layout is short of it: not the end */
+  p->follow = p->keep_value < 0 && at_end(p);
+  if (!p->follow && p->keep_value < 0 && adjustment) /* the user scrolled up: emptying the buffer would lose it */
+    p->keep_value = gtk_adjustment_get_value(adjustment);
   p->reload_id = 0;
   g_ptr_array_set_size(p->tables, 0);
   g_ptr_array_set_size(p->pictures, 0);
@@ -693,6 +705,8 @@ void preview_text_set(Preview *p, const char *markdown, gboolean append)
 
   g_free(p->text);
   p->text = text;
+  if (!append) /* another text: no place in the old one to go back to */
+    p->keep_value = -1;
   if (p->render_pending)
     return;          /* rendered once it has its width (preview_sized) */
   if (!p->reload_id) /* a burst of appends (streamed text): shown once per 80 ms */
@@ -702,6 +716,17 @@ void preview_text_set(Preview *p, const char *markdown, gboolean append)
 const char *preview_text(Preview *p)
 {
   return p->text;
+}
+
+void preview_text_follow(Preview *p)
+{
+  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(p->view));
+
+  p->follow = TRUE;
+  p->keep_value = -1;
+  if (adjustment)
+    gtk_adjustment_set_value(adjustment,
+                             gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
 }
 
 void preview_text_on_link(Preview *p, PreviewLinkFunc func, gpointer data)

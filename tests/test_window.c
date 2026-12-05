@@ -4971,6 +4971,65 @@ static void test_socket_tapi_view_selects(void)
   close_everything();
 }
 
+/* A Markdown view's text streamed in (shown again each time) keeps the place the user scrolled up to; at
+ * its end, it keeps following the end; a message sent goes back to the end. */
+static void test_socket_tapi_view_scroll(void)
+{
+  TapiConn c = tapi_connect("hello tapi_1");
+  const char *name = "view:socket/chat";
+  GString *long_text =
+      g_string_new("{\"id\":\"chat\",\"where\":\"right\",\"markdown\":true,\"input\":\"Ask…\",\"text\":\"");
+  GtkAdjustment *adjustment;
+  GtkWidget *page;
+  double kept;
+
+  for (int i = 1; i <= 120; i++)
+    g_string_append_printf(long_text, "Paragraph %d of the answer.\\n\\n", i);
+  g_string_append(long_text, "\"}");
+  char *request = g_strconcat("view-open ", long_text->str, NULL);
+  tapi_expect(&c, request, "ok");
+  g_free(request);
+  g_string_free(long_text, TRUE);
+  page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
+  chat_want = "Paragraph 120";
+  run_until(chat_shows, page);
+  run_for(300);
+  adjustment =
+      gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview")));
+  g_assert_cmpfloat(gtk_adjustment_get_upper(adjustment), >, 3 * gtk_adjustment_get_page_size(adjustment));
+
+  /* scrolled up: streamed text leaves it there */
+  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) / 3);
+  kept = gtk_adjustment_get_value(adjustment);
+  for (int i = 0; i < 5; i++) {
+    tapi_expect(&c, "view-extend chat  more", "ok");
+    run_for(150); /* shown again (every 80 ms) and laid out */
+  }
+  g_assert_cmpfloat(ABS(gtk_adjustment_get_value(adjustment) - kept), <, 2);
+
+  /* a message sent while scrolled up: back to the end, where its answer comes */
+  GtkWidget *input =
+      find_widget(find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input"), GTK_TYPE_TEXT_VIEW, NULL, NULL);
+  gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(input)), "and then?", -1);
+  g_assert_true(press_enter(input));
+  tapi_expect(&c, "view-extend chat  more", "ok");
+  run_for(300);
+  g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
+                    gtk_adjustment_get_upper(adjustment) - 8);
+  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) / 3);
+
+  /* at the end: it follows the end */
+  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
+  tapi_expect(&c, "view-append chat The last line.", "ok");
+  run_for(300);
+  g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
+                    gtk_adjustment_get_upper(adjustment) - 8);
+
+  tapi_expect(&c, "view-close chat", "ok");
+  tapi_close(&c);
+  close_everything();
+}
+
 /* How many docks a side has. */
 static int dock_count(int side)
 {
@@ -7609,6 +7668,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-tapi-views", test_socket_tapi_views);
   g_test_add_func("/window/socket-tapi-view-chat", test_socket_tapi_view_chat);
   g_test_add_func("/window/socket-tapi-view-selects", test_socket_tapi_view_selects);
+  g_test_add_func("/window/socket-tapi-view-scroll", test_socket_tapi_view_scroll);
   g_test_add_func("/window/end-programs", test_end_programs);
   g_test_add_func("/window/socket-events", test_socket_events);
   g_test_add_func("/window/socket-stalled-subscriber", test_socket_stalled_subscriber);

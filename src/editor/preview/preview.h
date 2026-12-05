@@ -50,6 +50,8 @@ Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget);
  * end kept in view when it was; the text it shows. */
 void preview_text_set(Preview *p, const char *markdown, gboolean append);
 const char *preview_text(Preview *p);
+/* The text's view goes to its end and follows it again (the user sent a message: the answer comes there). */
+void preview_text_follow(Preview *p);
 /* A link clicked in a text's preview goes to func first; it answers TRUE when it took the link (not followed
  * then). */
 typedef gboolean (*PreviewLinkFunc)(const char *url, gpointer data);

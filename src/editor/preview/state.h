@@ -115,6 +115,8 @@ struct Preview {
   guint reload_id;
   gboolean render_pending; /* the first rendering waits for the view's width: its tables are laid out for it */
   gboolean follow;         /* a text's: its end stays in view as it grows (it showed its end) */
+  double keep_value;       /* a text's scroll position before it was shown again, put back once the new layout
+                            * is that tall (-1: none) */
   GtkWidget *webkit;       /* an HTML file's preview (web.c): its WebKitWebView, the tab's page; the text's fields
                             * above stay empty */
   gboolean own_tab;        /* an HTML or Markdown preview opened in a tab of its own ("Open Preview in New Tab"):

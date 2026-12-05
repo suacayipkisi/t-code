@@ -195,6 +195,8 @@ static void send_input(View *view)
     const char **selects = picked_selects(view);
     socket_view_input(view->t, view->owner, view->id, text, picked(view->modes), selects);
     g_free(selects);
+    if (view->markdown) /* what comes next is the answer to it: shown from the end */
+      preview_text_follow(view->markdown);
     gtk_text_buffer_set_text(buffer, "", 0);
   }
   g_free(text);
