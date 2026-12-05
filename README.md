@@ -240,6 +240,12 @@ repository open, each tab shown in turn (`tools/measure.sh`; PSS, so the numbers
 
 RSS, which counts shared libraries in full, for 0.5.2: window 113–114 MB, clangd 321–322 MB.
 
+C++ costs clangd more: on a CMake project of 139 C++ translation units, with 25 of its files opened one
+by one and at most five open as in t-code (`tools/clangd-mem.py --project <dir> --open 5`, clangd 23,
+three runs), clangd holds 533–564 MB resident (RSS), of which 313 MB is its own data by its
+`$/memoryUsage`. t-code restarts a quiet clangd when what it holds beyond its own data grows by
+150 MB.
+
 clangd gets a file only once its tab is shown, keeps at most five open, runs with one malloc arena
 and a 64 KB mmap threshold, and stops when its last file closes; idle, t-code uses no CPU. What
 keeps it small and how to measure it yourself: [docs/performance.md](docs/performance.md).
