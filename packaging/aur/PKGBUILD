@@ -21,7 +21,7 @@ optdepends=('ripgrep: faster Search panel (falls back to grep)'
             'mercurial: Source Control in Mercurial repositories'
             'subversion: Source Control in Subversion working copies')
 source=("t-code-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('47b4c0aeea255d5510c5656b9c7c68910fa3ed787f48d464f43c28d711b21ea2')
+sha256sums=('a942c506d026e2a1cecb66df98e018ed40f0a362c39a793342143f86e6831ae4')
 
 build() {
   cd "t-code-$pkgver"
