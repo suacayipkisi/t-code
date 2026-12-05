@@ -924,6 +924,49 @@ static void test_memory_restart(void)
   g_free(pid);
 }
 
+static gboolean gap_measured(gconstpointer data G_GNUC_UNUSED)
+{
+  return app.lsp && app.lsp->gap_base && app.lsp->rss_base;
+}
+
+/* clangd says what it uses itself: grown with its own data it stays; grown with memory beyond that (what
+ * it freed but keeps resident) it starts again once quiet, though no file was closed, and gets the open
+ * files again. */
+static void test_memory_own(void)
+{
+  lsp_stop(&app);
+  g_setenv("FAKE_MEMORY_USAGE", "1", TRUE);
+  Tab *tab = new_tab("/tmp/t-code-test/stay.c", "x\n"), *own, *grow;
+  char *pid;
+
+  lsp_open(tab);
+  g_assert_true(server_agrees(tab));
+  run_until(gap_measured, NULL);
+  g_assert_true(gap_measured(NULL));
+  pid = g_strdup(server_pid());
+
+  own = new_tab("/tmp/t-code-test/own.c", "OWN\n");
+  lsp_open(own);
+  g_assert_true(server_agrees(own));
+  wait_for_other_pid(pid, 3500);
+  g_assert_cmpstr(server_pid(), ==, pid);
+  g_assert_cmpuint(app.lsp->own_kb, >=, 128 * 1024);
+
+  grow = new_tab("/tmp/t-code-test/grow.c", "GROW\n");
+  lsp_open(grow);
+  g_assert_true(server_agrees(grow));
+  wait_for_other_pid(pid, 5000);
+  g_assert_nonnull(server_pid());
+  g_assert_cmpstr(server_pid(), !=, pid);
+  g_assert_true(server_agrees(tab));
+  free_tab(grow);
+  free_tab(own);
+  free_tab(tab);
+  g_free(pid);
+  lsp_stop(&app);
+  g_unsetenv("FAKE_MEMORY_USAGE");
+}
+
 /* server_idle -1: the server keeps running without files; set to 0 meanwhile, it stops. */
 static void test_idle_never(void)
 {
@@ -2704,6 +2747,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/idle-stop", test_idle_stop);
   g_test_add_func("/lsp/idle-never", test_idle_never);
   g_test_add_func("/lsp/memory-restart", test_memory_restart);
+  g_test_add_func("/lsp/memory-own", test_memory_own);
   g_test_add_func("/lsp/progress", test_progress);
   g_test_add_func("/lsp/pull-diagnostics", test_pull_diagnostics);
   g_test_add_func("/lsp/show-document", test_show_document);

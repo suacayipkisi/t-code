@@ -15,6 +15,7 @@
 
 static gboolean fake_utf16;
 static GHashTable *fake_docs; /* uri -> GString */
+static int fake_own_mb;       /* what $/memoryUsage says it uses beyond 8 MB */
 
 /* One message from stdin, or NULL at EOF. */
 static char *fake_read(void)
@@ -225,6 +226,12 @@ static int fake_server(void)
       GString *text = g_string_new(json_string_at(message, "params.textDocument.text"));
       g_hash_table_insert(fake_docs, g_strdup(uri), text);
       fake_publish(uri, text);
+      if (strstr(text->str, "OWN")) { /* memory it says is its own data ($/memoryUsage) */
+        char *kept = g_malloc(128 << 20);
+        memset(kept, 1, 128 << 20);
+        fake_own_mb += 128;
+        (void)kept;
+      }
       if (strstr(text->str, "GROW")) { /* memory it keeps after the file closes (the restart test) */
         char *kept = g_malloc(128 << 20);
         memset(kept, 1, 128 << 20);
@@ -475,6 +482,12 @@ static int fake_server(void)
                                     "\"range\":{\"start\":{\"line\":1,\"character\":6},"
                                     "\"end\":{\"line\":1,\"character\":9}}}]}",
                                     json_int_at(message, "id", 0));
+      fake_send(reply);
+      g_free(reply);
+    } else if (g_strcmp0(method, "$/memoryUsage") == 0 && g_getenv("FAKE_MEMORY_USAGE")) { /* clangd's */
+      char *reply = g_strdup_printf("{\"jsonrpc\":\"2.0\",\"id\":%" G_GINT64_FORMAT ",\"result\":{\"_self\":0,"
+                                    "\"_total\":%" G_GUINT64_FORMAT "}}",
+                                    json_int_at(message, "id", 0), (guint64)(8 + fake_own_mb) << 20);
       fake_send(reply);
       g_free(reply);
     } else if (g_strcmp0(method, "fake/contents") == 0 &&

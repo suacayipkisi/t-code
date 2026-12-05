@@ -181,8 +181,9 @@ settings.ini) trusts every folder and never asks.
 - A server that grew while files were closed is restarted once it has been quiet for 30 seconds
   (resident memory 150 MB, or a quarter if that is more, above where it settled after starting; "Restart when
   grown by" in Settings: Language Servers, 0 turns it off); the open files
-  go to the new one. Not gopls, rust-analyzer or plugin servers, which would load the whole
-  workspace again.
+  go to the new one. clangd is also asked what it uses itself (`$/memoryUsage`) and restarted the
+  same way, files closed or not, when what it holds beyond that (memory it freed but keeps) grew as
+  far. Not gopls, rust-analyzer or plugin servers, which would load the whole workspace again.
 - Files are sent only once their tab is shown, so restored sessions cost the servers little.
 - "Restart Language Servers" in the command palette restarts active servers (including one that
   gave up after crashes).
@@ -735,6 +736,8 @@ gdb, each terminal tab's shell and what runs in it, and short-lived helpers (git
 - Each has its **CPU** (percent of one core), **memory** (PSS: a shared library counts once, split
   between its users), **RSS** (shared pages counted in full for each process, as most system
   monitors show it, so it is bigger and its sum is more than is really used) and **threads**.
+- For clangd, the summary line and its memory's tooltip add what clangd says it uses itself
+  (`$/memoryUsage`); the rest of its memory is its code, caches and memory it freed but still holds.
 - The top totals them by owner, the biggest first, so a slow machine can be told apart: t-code
   itself, or one of its programs.
 - **End** asks a process to quit (SIGTERM; a plugin's program stops the way Stop does).

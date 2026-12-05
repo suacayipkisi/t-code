@@ -25,7 +25,8 @@
 /* A server that grew while files were closed is started again once it is quiet (memory a server
  * frees stays resident, fragmented): checked every TRIM_CHECK_SECONDS, after TRIM_QUIET_SECONDS
  * without traffic, when resident is settings.server_restart_mb (or a quarter, if more) above where it
- * settled after its start. */
+ * settled after its start. clangd is asked what it uses itself ($/memoryUsage) and starts again, files
+ * closed or not, when what it holds beyond that grew as far. */
 #ifndef TRIM_CHECK_SECONDS
 #define TRIM_CHECK_SECONDS 60
 #endif
@@ -78,10 +79,14 @@ struct Lsp {
   GHashTable *docs; /* Tab -> Doc */
   guint64 use;      /* next LRU stamp for docs */
   guint idle_id, restart_id;
-  guint trim_id;    /* the periodic memory check (servers that start again cheaply) */
-  gint64 active;    /* monotonic time of the last message either way */
-  guint64 rss_base; /* KB resident once it settled after its start; 0 until measured */
-  gboolean closed;  /* a file was closed on this run since rss_base */
+  guint trim_id;      /* the periodic memory check (servers that start again cheaply) */
+  gint64 active;      /* monotonic time of the last message either way */
+  guint64 rss_base;   /* KB resident once it settled after its start; 0 until measured */
+  gboolean closed;    /* a file was closed on this run since rss_base */
+  guint64 own_kb;     /* clangd: what it said it uses itself ($/memoryUsage), in KB; 0 unknown */
+  guint64 gap_base;   /* clangd: KB resident beyond own_kb once it settled; 0 until measured */
+  gint64 own_asked;   /* when $/memoryUsage was last asked */
+  gboolean own_check; /* ... by the quiet check: its answer may restart it */
   int crashes;
   gboolean missing;        /* the server is not installed: not tried again */
   char *failure;           /* why it did not start, or stopped for good: not tried again until a restart */

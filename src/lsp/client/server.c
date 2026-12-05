@@ -664,6 +664,62 @@ static guint64 resident_kb(Lsp *l)
   return kb;
 }
 
+static void restart_for_memory(Lsp *l, guint64 rss_kb, guint64 base_kb, const char *what)
+{
+  g_message("restarting %s to give back memory: %" G_GUINT64_FORMAT " MB resident, %" G_GUINT64_FORMAT " MB %s",
+            server_name(l->kind), rss_kb / 1024, base_kb / 1024, what);
+  lsp_server_stop(l);
+  lsp_server_start(l); /* the open files go again once it has answered initialize */
+}
+
+static gboolean restart_later(gpointer data)
+{
+  Lsp *l = data;
+
+  if (l->process && !l->stopping)
+    restart_for_memory(l, resident_kb(l), l->own_kb + l->gap_base, "for its own data and where it settled");
+  return G_SOURCE_REMOVE;
+}
+
+/* clangd's answer to $/memoryUsage: what it uses itself. What it holds beyond that (code, caches, memory
+ * it freed but keeps resident) is noted once it settled; grown far above that, it starts again. Only the
+ * quiet check's question decides (l->own_check): the Process Monitor's only reads the number. */
+static void on_memory_usage(JsonNode *result, gpointer data)
+{
+  Lsp *l = data;
+  JsonObject *usage = result && JSON_NODE_HOLDS_OBJECT(result) ? json_node_get_object(result) : NULL;
+  gboolean check = l->own_check, restart = FALSE;
+  guint64 rss, gap, growth_kb;
+
+  l->own_check = FALSE;
+  if (usage && json_object_has_member(usage, "_total") && l->process && !l->stopping && (rss = resident_kb(l))) {
+    l->own_kb = (guint64)json_object_get_int_member(usage, "_total") / 1024;
+    gap = rss > l->own_kb ? rss - l->own_kb : 0;
+    growth_kb = (guint64)l->app->settings.server_restart_mb * 1024;
+    if (check && (!l->gap_base || gap < l->gap_base))
+      l->gap_base = MAX(gap, 1);
+    else if (check)
+      restart = growth_kb && l->trim_id && gap > l->gap_base + MAX(growth_kb, l->rss_base / 4);
+  }
+  if (restart)
+    g_idle_add_full(G_PRIORITY_DEFAULT, restart_later, l, (GDestroyNotify)lsp_unref); /* takes the reference */
+  else
+    lsp_unref(l);
+}
+
+/* Asks clangd what it uses itself: for the quiet check (check), whose answer may restart it, or for the
+ * Process Monitor, not more often than every few seconds. */
+static void ask_memory_usage(Lsp *l, gboolean check)
+{
+  if (l->kind != SERVER_CLANGD || !l->ready || !l->ch ||
+      (!check && g_get_monotonic_time() - l->own_asked < 3 * G_USEC_PER_SEC))
+    return;
+  l->own_asked = g_get_monotonic_time();
+  l->own_check = check;
+  lsp_ref(l);
+  lsp_send(l, NULL, "$/memoryUsage", "{}", NULL, on_memory_usage, l);
+}
+
 /* Every TRIM_CHECK_SECONDS: once the server is quiet, where it settled after its start is noted;
  * later, if files were closed and it is far above that, it starts again with the open files (what
  * it freed stays resident, fragmented, until it exits). */
@@ -676,6 +732,7 @@ static gboolean trim_check(gpointer data)
   if (!l->ready || g_hash_table_size(l->progress) > 0 || g_hash_table_size(l->docs) == 0 ||
       g_get_monotonic_time() - l->active < TRIM_QUIET_SECONDS * G_USEC_PER_SEC || !(rss = resident_kb(l)))
     return G_SOURCE_CONTINUE; /* busy, or without files: the idle stop comes */
+  ask_memory_usage(l, TRUE);  /* clangd: what it holds beyond its own data decides too */
   if (!l->rss_base || rss < l->rss_base) {
     l->rss_base = rss;
     return G_SOURCE_CONTINUE;
@@ -683,12 +740,8 @@ static gboolean trim_check(gpointer data)
   growth_kb = (guint64)l->app->settings.server_restart_mb * 1024;
   if (!l->closed || !growth_kb || rss < l->rss_base + MAX(growth_kb, l->rss_base / 4))
     return G_SOURCE_CONTINUE;
-  g_message("restarting %s to give back memory: %" G_GUINT64_FORMAT " MB resident, %" G_GUINT64_FORMAT
-            " MB after its start",
-            server_name(l->kind), rss / 1024, l->rss_base / 1024);
   l->trim_id = 0; /* this source ends here */
-  lsp_server_stop(l);
-  lsp_server_start(l); /* the open files go again once it has answered initialize */
+  restart_for_memory(l, rss, l->rss_base, "after its start");
   return G_SOURCE_REMOVE;
 }
 
@@ -737,6 +790,7 @@ void lsp_server_start(Lsp *l)
   l->ch->on_closed = on_server_closed;
   channel_read(l->ch);
   l->rss_base = 0;
+  l->own_kb = l->gap_base = 0;
   l->closed = FALSE;
   l->active = g_get_monotonic_time();
   if (server_restarts_cheaply(l->kind))
@@ -795,6 +849,19 @@ gboolean lsp_idle_stop(gpointer data)
   if (g_hash_table_size(l->docs) == 0)
     lsp_server_stop(l);
   return G_SOURCE_REMOVE;
+}
+
+guint64 lsp_own_memory(App *t, int pid)
+{
+  for (guint i = 0; t->lsps && i < t->lsps->len; i++) {
+    Lsp *l = g_ptr_array_index(t->lsps, i);
+    const char *id = l->process ? g_subprocess_get_identifier(l->process) : NULL;
+    if (id && atoi(id) == pid && l->kind == SERVER_CLANGD) {
+      ask_memory_usage(l, FALSE);
+      return l->own_kb * 1024;
+    }
+  }
+  return 0;
 }
 
 void lsp_own_processes(App *t, GHashTable *owners)

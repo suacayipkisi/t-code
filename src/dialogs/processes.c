@@ -300,17 +300,36 @@ static void show_look(GPtrArray *procs, GHashTable *owners)
     monitor->shape = shape;
   } else
     g_free(shape);
+  guint64 own_total = 0;
   for (guint i = 0; i < procs->len && i < monitor->rows->len; i++) {
     Proc *p = g_ptr_array_index(procs, i);
     Row *row = &g_array_index(monitor->rows, Row, i);
     char *threads = g_strdup_printf("%d", p->threads);
     set_cpu(row->cpu, p->cpu);
     set_memory(row->memory, p->memory);
+    guint64 own = row->kind == PROC_SERVER ? lsp_own_memory(monitor->app, p->pid) : 0;
+    own_total += own;
+    if (own) {
+      char *mb = procs_format_memory(own), *tip = g_strdup_printf("clangd's own data: %s (it says, $/memoryUsage); the "
+                                                                  "rest is its code, caches and memory it freed but "
+                                                                  "still holds",
+                                                                  mb);
+      gtk_widget_set_tooltip_text(row->memory, tip);
+      g_free(tip);
+      g_free(mb);
+    }
     set_memory(row->rss, p->rss);
     gtk_label_set_text(GTK_LABEL(row->threads), threads);
     g_free(threads);
   }
   show_totals(procs);
+  if (own_total) { /* what clangd says it uses, next to what the system says it holds */
+    char *mb = procs_format_memory(own_total);
+    char *text = g_strdup_printf("%s · clangd's own data %s", gtk_label_get_text(GTK_LABEL(monitor->summary)), mb);
+    gtk_label_set_text(GTK_LABEL(monitor->summary), text);
+    g_free(text);
+    g_free(mb);
+  }
   monitor->measured = TRUE;
   g_ptr_array_unref(procs); /* before owners: each Proc points into it */
   g_hash_table_unref(owners);

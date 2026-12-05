@@ -128,3 +128,7 @@ gboolean lsp_request_contents(Tab *tab, const char *uri, LspReply reply, gpointe
 /* Every running language server's pid goes into owners (application/processes.h) as
  * "Language server: clangd". */
 void lsp_own_processes(App *t, GHashTable *owners);
+
+/* What the clangd running as pid says it uses itself ($/memoryUsage), in bytes, as last answered (0 when
+ * unknown or another program); asks it again, not more often than every few seconds. */
+guint64 lsp_own_memory(App *t, int pid);
