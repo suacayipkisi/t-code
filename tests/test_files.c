@@ -39,6 +39,7 @@ void open_to_side(App *t G_GNUC_UNUSED, const char *path)
 /* clang-format off */
 void open_preview(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("preview ", path, NULL); }
 void open_preview_in_new_tab(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("preview-tab ", path, NULL); }
+void open_in_browser(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("browser ", path, NULL); }
 gboolean is_html(const char *path) { return g_str_has_suffix(path, ".html"); }
 void open_in_new_window(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 GtkWidget *open_tabs_new(App *t G_GNUC_UNUSED) { return gtk_box_new(GTK_ORIENTATION_VERTICAL, 0); }
@@ -451,7 +452,7 @@ static gboolean menu_has(GMenuModel *menu, const char *action)
 }
 
 /* The right-click menu of an HTML file offers its preview in a tab of its own (the HTML preview tab is shared
- * otherwise); a Markdown file's only Open Preview. */
+ * otherwise) and the browser; a Markdown file's only Open Preview. */
 static void test_menu_preview(void)
 {
   char *html, *readme;
@@ -468,11 +469,17 @@ static void test_menu_preview(void)
   char *want = g_strconcat("preview-tab ", html, NULL);
   g_assert_cmpstr(opened, ==, want);
   g_free(want);
+  g_assert_true(menu_has(menu, "files.browser"));
+  gtk_widget_activate_action(files.panel, "files.browser", NULL);
+  want = g_strconcat("browser ", html, NULL);
+  g_assert_cmpstr(opened, ==, want);
+  g_free(want);
   gtk_popover_popdown(files.menu);
 
   files_show_menu(readme, 1, 1);
   menu = gtk_popover_menu_get_menu_model(GTK_POPOVER_MENU(files.menu));
   g_assert_true(menu_has(menu, "files.preview") && !menu_has(menu, "files.preview-tab"));
+  g_assert_false(menu_has(menu, "files.browser"));
   gtk_popover_popdown(files.menu);
 
   g_free(readme);

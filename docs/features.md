@@ -701,6 +701,9 @@ its own tab. Closing the last HTML preview ends the engine's processes.
 mail links in the browser or mail app. Pages load in a private session: nothing (cookies, cache) is
 written to disk.
 
+**Open in Browser** (the right-click menu of an HTML file, its editor tab or its preview tab) opens the
+file in the system's web browser, also in builds without WebKitGTK.
+
 ### Images and other files
 
 - **Images** (`.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.ico`, `.tiff`, `.avif`) open in a tab that

@@ -338,6 +338,8 @@ static void on_menu_action(GSimpleAction *action, GVariant *param G_GNUC_UNUSED,
     open_preview(t, path);
   } else if (strcmp(name, "preview-tab") == 0) {
     open_preview_in_new_tab(t, path);
+  } else if (strcmp(name, "browser") == 0) {
+    open_in_browser(t, path);
   } else if (strcmp(name, "project") == 0) {
     open_project(t, path);
   } else if (strcmp(name, "compare") == 0) {
@@ -408,6 +410,8 @@ void files_show_menu(const char *path, double x, double y)
     else
       add_section(menu, (const char *const[]){ "Open", "open", "Open to the Side", "open-side", "Open in New Window",
                                                "open-window", NULL });
+    if (is_html(path))
+      add_section(menu, (const char *const[]){ "Open in Browser", "browser", NULL });
     if (files.app->project.repo_top)
       add_section(menu, (const char *const[]){ "Compare with HEAD", "compare", "File History…", "history", NULL });
   }
@@ -516,9 +520,9 @@ GtkPopover *files_ask_new(void)
 void files_add_actions(void)
 {
   static const char *const names[] = {
-    "open",      "open-side",         "open-window", "preview",  "project",    "compare", "history",
-    "new-file",  "new-from-template", "new-folder",  "terminal", "cut",        "copy",    "paste",
-    "copy-path", "copy-relative",     "rename",      "delete",   "preview-tab"
+    "open",      "open-side",         "open-window", "preview",  "project",     "compare", "history",
+    "new-file",  "new-from-template", "new-folder",  "terminal", "cut",         "copy",    "paste",
+    "copy-path", "copy-relative",     "rename",      "delete",   "preview-tab", "browser"
   };
   GSimpleActionGroup *group = g_simple_action_group_new();
 

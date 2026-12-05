@@ -14,6 +14,10 @@ gboolean is_markdown(const char *path);
  * tab for them all unless asked for more; it opens in an editor like any text file. */
 gboolean is_html(const char *path);
 
+/* Opens path in the system's default program for it (the web browser, for an HTML file); a failure says so in
+ * the status bar. Works without WebKitGTK. */
+void open_in_browser(App *t, const char *path);
+
 /* Whether path is an image t-code shows instead of editing (.png, .jpg, .gif, .webp, ...; not .svg, which
  * is text: it opens in an editor and has a preview). */
 gboolean is_image(const char *path);

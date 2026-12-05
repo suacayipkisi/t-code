@@ -2194,6 +2194,29 @@ static void test_context_menus(void)
   g_assert_true(g_str_has_suffix(current_tab(&app)->path, "notes.md"));
   close_everything();
 
+  /* "Open in Browser" on an HTML file's tab only (not chosen here: it would start the browser) */
+  char *page = file("page.html");
+  g_assert_true(g_file_set_contents(page, "<p>page</p>\n", -1, NULL));
+  open_kept("m1.txt");
+  open_kept("page.html");
+  run_for(20);
+  widget = tab_nth(&app, 0)->item;
+  tab_menu(tab_nth(&app, 0), widget, 1, 1);
+  none = menu_action(widget, "Open in Browser");
+  g_assert_null(none);
+  gtk_popover_popdown(GTK_POPOVER(shown_menu(widget)));
+  run_for(20);
+  widget = tab_nth(&app, 1)->item;
+  tab_menu(tab_nth(&app, 1), widget, 1, 1);
+  char *browser = menu_action(widget, "Open in Browser");
+  g_assert_nonnull(browser);
+  g_free(browser);
+  gtk_popover_popdown(GTK_POPOVER(shown_menu(widget)));
+  run_for(20);
+  close_everything();
+  g_unlink(page);
+  g_free(page);
+
   /* "Copy Relative Path": from the project's folder; the whole path when no project is open */
   open_kept("m1.txt");
   run_for(20);

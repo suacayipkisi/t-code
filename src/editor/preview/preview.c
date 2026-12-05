@@ -57,6 +57,35 @@ gboolean is_html(const char *path)
   return has_extension(path, extensions);
 }
 
+/* The browser answered: a failure says so in the status bar. */
+static void on_browser_opened(GObject *launcher, GAsyncResult *result, gpointer data)
+{
+  GError *error = NULL;
+
+  if (!gtk_file_launcher_launch_finish(GTK_FILE_LAUNCHER(launcher), result, &error) &&
+      !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED)) {
+    char *said = g_strdup_printf("No browser opened the file: %s", error->message);
+    g_warning("%s", said);
+    status_say(data, said);
+    g_free(said);
+  }
+  g_clear_error(&error);
+}
+
+void open_in_browser(App *t, const char *path)
+{
+  GFile *file;
+  GtkFileLauncher *launcher;
+
+  if (!path || !g_file_test(path, G_FILE_TEST_IS_REGULAR))
+    return;
+  file = g_file_new_for_path(path);
+  launcher = gtk_file_launcher_new(file);
+  gtk_file_launcher_launch(launcher, t->window, NULL, on_browser_opened, t);
+  g_object_unref(launcher);
+  g_object_unref(file);
+}
+
 gboolean has_preview(const char *path)
 {
   static const char *const svg[] = { ".svg", NULL };
