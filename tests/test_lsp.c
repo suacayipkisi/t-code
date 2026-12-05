@@ -2006,20 +2006,29 @@ static void flush_problems(void)
     g_main_context_iteration(NULL, TRUE);
 }
 
+static gboolean widget_mapped(gconstpointer widget)
+{
+  return gtk_widget_get_mapped((GtkWidget *)widget);
+}
+
 /* The Problems panel lists every editor's diagnostics with their counts, a row opens its place, the
- * same list again keeps its rows, and rebuilding the list again and again leaves nothing behind. */
+ * same list again keeps its rows, a hidden panel is rebuilt only when it shows, and rebuilding the list
+ * again and again leaves nothing behind. */
 static void test_problems_panel(void)
 {
-  GtkWidget *panel;
+  GtkWidget *panel, *window = gtk_window_new();
   Tab *tab = new_tab("/tmp/t-code-test/problems.c", "int a\nint b;\n");
   JsonNode *list = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,"
                            "\"character\":5}},\"severity\":1,\"message\":\"expected ';'\"},"
                            "{\"range\":{\"start\":{\"line\":1,\"character\":4},\"end\":{\"line\":1,"
                            "\"character\":5}},\"severity\":2,\"message\":\"unused b\"}]");
-  GtkListBoxRow *row;
+  GObject *row;
   size_t before = 0;
 
   panel = g_object_ref_sink(problems_panel(&app));
+  gtk_window_set_child(GTK_WINDOW(window), panel);
+  gtk_window_present(GTK_WINDOW(window));
+  run_until(widget_mapped, panel);
   page_test_tabs[0] = tab;
   page_test_tab_count = 1;
   diagnostics_show(tab, list);
@@ -2030,22 +2039,36 @@ static void test_problems_panel(void)
   g_assert_cmpstr(gtk_label_get_text(pv.err_label), ==, "1 Errors");
   g_assert_cmpstr(gtk_label_get_text(pv.warn_label), ==, "1 Warnings");
   g_assert_cmpstr(gtk_label_get_text(pv.info_label), ==, "0 Notes");
-  g_assert_nonnull(gtk_list_box_get_row_at_index(GTK_LIST_BOX(pv.list), 1));
-  g_assert_null(gtk_list_box_get_row_at_index(GTK_LIST_BOX(pv.list), 2));
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 2);
   g_assert_false(gtk_widget_get_visible(pv.empty_label));
 
   picker_test_reset();
-  row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(pv.list), 1);
-  g_signal_emit_by_name(pv.list, "row-activated", row);
+  g_signal_emit_by_name(pv.list, "activate", 1);
   g_assert_cmpstr(opened_path, ==, "/tmp/t-code-test/problems.c");
   g_assert_cmpint(opened_line, ==, 2);
   g_assert_cmpint(opened_column, ==, 5);
 
   /* the same list again (the server sends it after each change): the rows stay */
-  row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(pv.list), 0);
+  row = g_list_model_get_item(G_LIST_MODEL(pv.model), 0);
   diagnostics_show(tab, list);
   flush_problems();
-  g_assert_true(gtk_list_box_get_row_at_index(GTK_LIST_BOX(pv.list), 0) == row);
+  GObject *again = g_list_model_get_item(G_LIST_MODEL(pv.model), 0);
+  g_assert_true(again == row);
+  g_object_unref(again);
+  g_object_unref(row);
+
+  /* hidden, it waits: the rows change when it shows again */
+  gtk_widget_set_visible(window, FALSE);
+  diagnostics_clear(tab);
+  flush_problems();
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 2);
+  gtk_window_present(GTK_WINDOW(window));
+  run_until(widget_mapped, panel);
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 0);
+  g_assert_false(pv.stale);
+  diagnostics_show(tab, list);
+  flush_problems();
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 2);
 
   for (int round = 0; round < 2; round++) {
     if (round == 1) {
@@ -2056,6 +2079,9 @@ static void test_problems_panel(void)
       g_clear_pointer(&pv.shown, g_free); /* built again each time */
       problems_update(&app);
       flush_problems();
+      /* laid out as at the next frame: GtkListView lets go of the rows removed then */
+      gtk_widget_measure(panel, GTK_ORIENTATION_VERTICAL, 300, NULL, NULL, NULL, NULL);
+      gtk_widget_allocate(panel, 300, 200, -1, NULL);
     }
   }
   malloc_trim(0);
@@ -2065,12 +2091,14 @@ static void test_problems_panel(void)
   diagnostics_clear(tab);
   flush_problems();
   g_assert_cmpstr(gtk_label_get_text(pv.err_label), ==, "0 Errors");
-  g_assert_null(gtk_list_box_get_row_at_index(GTK_LIST_BOX(pv.list), 0));
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 0);
   g_assert_true(gtk_widget_get_visible(pv.empty_label));
 
   /* The window goes with a rebuild still waiting: it must not run on the freed widgets. */
   problems_update(&app);
   g_assert_cmpuint(pv.update_id, !=, 0);
+  gtk_window_set_child(GTK_WINDOW(window), NULL);
+  gtk_window_destroy(GTK_WINDOW(window));
   g_object_unref(panel);
   g_assert_cmpuint(pv.update_id, ==, 0);
   g_assert_null(pv.list);
