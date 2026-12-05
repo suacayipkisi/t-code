@@ -3354,11 +3354,17 @@ static void test_files_only(void)
   g_assert_false(gtk_widget_get_visible(app.layout.search_bar));
   g_assert_true(gtk_widget_get_visible(app.layout.file_title));
   g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.file_title)), ==, "alone1.c");
+  g_assert_false(gtk_widget_get_visible(app.layout.menu_bar)); /* its menus from t-code's icon */
+  g_assert_true(gtk_widget_get_visible(app.layout.logo_menu));
+  apply_interface(&app); /* a setting changed meanwhile keeps it so */
+  g_assert_false(gtk_widget_get_visible(app.layout.menu_bar));
   open_file(&app, two);
   run_until(loaded, find_tab(&app, TAB_EDITOR, two));
   g_assert_true(gtk_widget_get_visible(tab_bar)); /* two: the tabs and the search come back */
   g_assert_true(gtk_widget_get_visible(app.layout.search_bar));
   g_assert_false(gtk_widget_get_visible(app.layout.file_title));
+  g_assert_true(gtk_widget_get_visible(app.layout.menu_bar));
+  g_assert_false(gtk_widget_get_visible(app.layout.logo_menu));
   session_save(&app); /* no tabs, no panels: the project's session stays */
   g_assert_true(g_file_get_contents(session, &after, NULL, NULL));
   g_assert_null(strstr(after, "alone2.c"));

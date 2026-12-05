@@ -511,8 +511,9 @@ grouped by file with the matches marked.
 - Files alone (`t-code main.c notes.md`, or a file manager's Open With) open without a project, like
   a terminal editor: no side panels, no terminal (Settings > General turns it on), a window 30 lines
   of the editor's font tall and a fifth narrower than 120 columns (resized, it keeps its own size),
-  and nothing goes into the project's session. With a single file there is no tab bar and no search
-  in the title bar: the file's name stands in its middle (a second file brings them back). `Ctrl+Q` on the last tab closes t-code. `t-code main.c --project` (or
+  and nothing goes into the project's session. With a single file there is no tab bar, no menu bar
+  (the menus open from t-code's icon) and no search in the title bar: the file's name stands in its
+  middle (a second file brings them back). `Ctrl+Q` on the last tab closes t-code. `t-code main.c --project` (or
   `-project`) opens the files' folder as the project instead; Open Folder does too.
 
 ## The window
@@ -708,7 +709,10 @@ written to disk.
 - A line for each start (the date, the version and the process id) and for each clean quit
   (`=== quit`, with the same process id), so a run without one crashed or was killed. The next start
   notes such a run when its process is gone.
-- t-code's and GTK's warnings in between, each with its time.
+- t-code's and GTK's warnings in between, each with its time. They go only here: a terminal t-code
+  was started from stays clean (anything else written to stderr, such as the graphics drivers' notes,
+  lands in the log too). A crash or a fatal error leaves one line in the terminal naming the log, and
+  `=== crashed (signal N)` in it. With `G_MESSAGES_DEBUG` set the messages show in the terminal too.
 - Notes say which language server and debugger started from which file and what the login shell
   added to `PATH`.
 - A server or debugger that did not start or stopped by itself is a warning with the reason and the

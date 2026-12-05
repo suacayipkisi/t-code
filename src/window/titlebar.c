@@ -530,7 +530,9 @@ static void apply_menu_titles(App *t)
 
 void title_bar_apply(App *t)
 {
-  gboolean bar = t->settings.menu_bar;
+  /* a single file alone (title_bar_show_file): its menus open from t-code's icon, as with the bar off */
+  gboolean single = t->layout.file_title && gtk_widget_get_visible(t->layout.file_title);
+  gboolean bar = t->settings.menu_bar && !single;
 
   if (!t->layout.menu_bar)
     return;
@@ -541,7 +543,7 @@ void title_bar_apply(App *t)
   for (int side = 0; side < 3; side++)
     gtk_widget_set_visible(t->layout.side_buttons[side], t->settings.side_buttons);
   picker_place(t);
-  gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar && !gtk_widget_get_visible(t->layout.file_title));
+  gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar && !single);
   for (size_t i = 0; i < G_N_ELEMENTS(parts); i++) {
     GAction *action = g_action_map_lookup_action(G_ACTION_MAP(t->window), parts[i].action);
     if (action)
@@ -555,9 +557,16 @@ void title_bar_show_file(App *t, const char *name)
     return;
   gtk_label_set_text(GTK_LABEL(t->layout.file_title), name ? name : "");
   gtk_widget_set_tooltip_text(t->layout.file_title, name);
+  gboolean was = gtk_widget_get_visible(t->layout.file_title);
   gtk_widget_set_visible(t->layout.file_title, name != NULL);
   picker_place(t); /* Ctrl+P opens over the editors while the bar is away */
   gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar && !name);
+  if (was != (name != NULL)) { /* the menu bar too */
+    gboolean bar = t->settings.menu_bar && !name;
+    gtk_widget_set_visible(t->layout.menu_bar, bar);
+    gtk_widget_set_visible(t->layout.logo, bar);
+    gtk_widget_set_visible(t->layout.logo_menu, !bar);
+  }
   GtkHeaderBar *header = GTK_HEADER_BAR(gtk_window_get_titlebar(t->window));
   GtkWidget *middle = name ? t->layout.file_title : t->layout.search_bar;
   if (header && gtk_header_bar_get_title_widget(header) != middle)

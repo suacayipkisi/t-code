@@ -26,6 +26,13 @@ static FILE *file;  /* from log_start() to log_stop() */
 static GMutex lock; /* messages come from any thread */
 static LogHook hook;
 static thread_local gboolean in_hook; /* the hook's own warnings do not call it again */
+static int file_fd = -1;              /* file's descriptor, for the crash handler */
+static int terminal_fd = -1;          /* the stderr t-code started with, once stderr goes to the file */
+static char crash_note[1024];         /* "t-code crashed (signal ", then crash_tail */
+static char crash_tail[1024];         /* "), its log: <path>\n" */
+static volatile sig_atomic_t told;    /* the terminal heard about the end already */
+static struct sigaction crash_old[NSIG];
+static const int crash_signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT };
 
 char *log_default_path(void)
 {
@@ -137,9 +144,53 @@ static int drop_old_runs(void)
   return unclean ? last_pid : 0;
 }
 
+/* Whether GLib aborts after this message: an error, or a level made fatal (g_log_set_always_fatal). */
+static gboolean is_fatal(GLogLevelFlags level)
+{
+  if (level & (G_LOG_LEVEL_ERROR | G_LOG_FLAG_FATAL))
+    return TRUE;
+  if (!(level & (G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING)))
+    return FALSE;
+  GLogLevelFlags always = g_log_set_always_fatal(G_LOG_FATAL_MASK); /* read by setting it */
+  g_log_set_always_fatal(always);
+  return (level & always & G_LOG_LEVEL_MASK) != 0;
+}
+
+/* A fatal signal (a crash, an abort): one line in the terminal and one in the log, then the signal's
+ * own handling (a core dump). Only async-signal-safe calls. */
+static void on_crash(int sig)
+{
+  char number[12];
+  int len = 0;
+
+  for (int v = sig; len == 0 || v > 0; v /= 10)
+    number[len++] = (char)('0' + v % 10);
+  for (int i = 0; i < len / 2; i++) {
+    char c = number[i];
+    number[i] = number[len - 1 - i];
+    number[len - 1 - i] = c;
+  }
+  if (file_fd >= 0) {
+    static const char mark[] = "=== crashed (signal ";
+    gboolean ok = write(file_fd, mark, sizeof mark - 1) > 0 && write(file_fd, number, len) > 0;
+    ok = ok && write(file_fd, ")\n", 2) > 0;
+    (void)ok; /* nothing else to try */
+  }
+  if (!told) {
+    told = 1;
+    int out = terminal_fd >= 0 ? terminal_fd : STDERR_FILENO;
+    gboolean ok = write(out, crash_note, strlen(crash_note)) > 0 && write(out, number, len) > 0;
+    ok = ok && write(out, crash_tail, strlen(crash_tail)) > 0;
+    (void)ok;
+  }
+  sigaction(sig, &crash_old[sig], NULL);
+  raise(sig);
+}
+
 static GLogWriterOutput write_log(GLogLevelFlags level, const GLogField *fields, gsize n, gpointer data G_GNUC_UNUSED)
 {
   const char *domain = NULL, *message = NULL;
+  gboolean logging; /* the file is open */
 
   for (gsize i = 0; i < n; i++)
     if (g_strcmp0(fields[i].key, "GLIB_DOMAIN") == 0)
@@ -155,6 +206,9 @@ static GLogWriterOutput write_log(GLogLevelFlags level, const GLogField *fields,
   if (message && g_strcmp0(domain, "Gtk") == 0 && strstr(message, "gtk_text_view_paint") &&
       strstr(message, "onscreen_validated"))
     return G_LOG_WRITER_HANDLED;
+  g_mutex_lock(&lock);
+  logging = file != NULL;
+  g_mutex_unlock(&lock);
   if (message && ((level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING)) ||
                   !g_log_writer_default_would_drop(level, domain))) {
     g_mutex_lock(&lock);
@@ -176,7 +230,16 @@ static GLogWriterOutput write_log(GLogLevelFlags level, const GLogField *fields,
     hook(domain, message);
     in_hook = FALSE;
   }
-  return g_log_writer_default(level, fields, n, NULL); /* stderr or the journal, and fatal levels */
+  /* The log file has them: the terminal t-code was started from stays clean, unless the user asked for
+   * the messages there (G_MESSAGES_DEBUG) or there is no file. Fatal ones: one line, GLib aborts next. */
+  if (!logging || g_getenv("G_MESSAGES_DEBUG"))
+    return g_log_writer_default(level, fields, n, NULL); /* stderr or the journal, and fatal levels */
+  if (is_fatal(level) && !told) {
+    told = 1;
+    dprintf(terminal_fd >= 0 ? terminal_fd : STDERR_FILENO, "t-code stopped: %s%s%s (its log: %s)\n",
+            domain ? domain : "", domain ? ": " : "", message ? message : "a fatal error", file_path);
+  }
+  return G_LOG_WRITER_HANDLED;
 }
 
 void log_set_hook(LogHook new_hook)
@@ -210,19 +273,47 @@ void log_start(const char *path)
       flock(fileno(file), LOCK_UN);
     }
   }
+  file_fd = file ? fileno(file) : -1;
+  g_snprintf(crash_note, sizeof crash_note, "t-code crashed (signal ");
+  g_snprintf(crash_tail, sizeof crash_tail, "), its log: %s\n", file_path);
   if (!writer_set) {
     g_log_set_writer_func(write_log, NULL, NULL);
+    struct sigaction crash = { .sa_handler = on_crash, .sa_flags = SA_NODEFER };
+    sigemptyset(&crash.sa_mask);
+    for (size_t i = 0; i < G_N_ELEMENTS(crash_signals); i++)
+      sigaction(crash_signals[i], &crash, &crash_old[crash_signals[i]]);
     writer_set = TRUE;
   }
+}
+
+void log_capture_stderr(void)
+{
+  g_mutex_lock(&lock);
+  if (file && terminal_fd < 0 && !g_getenv("G_MESSAGES_DEBUG")) {
+    fflush(stderr);
+    terminal_fd = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
+    if (terminal_fd >= 0 && dup2(fileno(file), STDERR_FILENO) < 0) { /* the file is O_APPEND: lines stay whole */
+      close(terminal_fd);
+      terminal_fd = -1;
+    }
+  }
+  g_mutex_unlock(&lock);
 }
 
 void log_stop(void)
 {
   g_mutex_lock(&lock);
+  if (terminal_fd >= 0) { /* stderr is the terminal's again */
+    fflush(stderr);
+    dup2(terminal_fd, STDERR_FILENO);
+    close(terminal_fd);
+    terminal_fd = -1;
+  }
   if (file) {
     char *format = g_strdup_printf("quit %%H:%%M:%%S, pid %d", (int)getpid());
     write_mark(format);
     g_free(format);
+    file_fd = -1;
     fclose(file);
     file = NULL;
   }

@@ -206,6 +206,7 @@ static void on_log_warning(const char *domain, const char *message)
 static int start_log(void)
 {
   log_start(NULL);
+  log_capture_stderr(); /* a terminal t-code was started from stays clean */
   log_set_hook(on_log_warning);
   return -1; /* go on */
 }

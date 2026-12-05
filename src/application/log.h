@@ -5,7 +5,8 @@
  * language server started, the login shell's PATH), in between, each with its time (debug and info
  * lines only with G_MESSAGES_DEBUG). For a t-code started from the desktop's menu, where no terminal shows
  * them, and for problems noticed only later. The last LOG_RUNS starts are kept, and fewer when they
- * hold over LOG_MAX_BYTES. GLib-only.
+ * hold over LOG_MAX_BYTES. Fatal signals (SIGSEGV, SIGABRT, ...) get a line in the file and one in the
+ * terminal, then their usual handling. GLib-only.
  */
 #pragma once
 
@@ -17,9 +18,15 @@
 /* ~/.local/state/t-code/t-code.log (free it). */
 char *log_default_path(void);
 
-/* Drops the runs over the limits, writes this run's line, and from now on messages also go to path
- * (the default one when NULL); they still go to stderr or the journal as before. */
+/* Drops the runs over the limits, writes this run's line, and from now on messages go to path (the
+ * default one when NULL) instead of stderr or the journal (G_MESSAGES_DEBUG: to both). */
 void log_start(const char *path);
+
+/* Messages go to the file only from log_start() on (G_MESSAGES_DEBUG: also to stderr, as GLib's
+ * default does); this also sends whatever else writes to stderr (the graphics drivers, programs t-code
+ * starts) there, so the terminal t-code was started from stays clean. A fatal error or a crash says one
+ * line in the terminal, naming the log. log_stop() gives stderr back. */
+void log_capture_stderr(void);
 
 /* The clean quit's line; the file is closed. */
 void log_stop(void);

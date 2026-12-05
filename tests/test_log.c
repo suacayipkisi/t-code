@@ -7,6 +7,8 @@
 #include "application/log.c"
 #include "util.h"
 
+#include <sys/stat.h>
+
 static char *dir, *path;
 
 static int count_of(const char *text, const char *line_start)
@@ -234,6 +236,30 @@ static void test_log_unclean_end(void)
   file_path = saved;
 }
 
+/* With stderr captured, what other code writes there lands in the file; log_stop() gives stderr back. */
+static void test_log_stderr(void)
+{
+  char *p = write_at(dir, "stderr.log", "", 0, 0), *text = NULL, *saved = g_strdup(file_path);
+  struct stat before, during, after;
+
+  g_assert_cmpint(fstat(STDERR_FILENO, &before), ==, 0);
+  log_start(p);
+  log_capture_stderr();
+  g_assert_cmpint(fstat(STDERR_FILENO, &during), ==, 0);
+  fprintf(stderr, "a driver's note\n");
+  fflush(stderr);
+  log_stop();
+  g_assert_cmpint(fstat(STDERR_FILENO, &after), ==, 0);
+  g_assert_true(during.st_ino != before.st_ino || during.st_dev != before.st_dev);
+  g_assert_true(after.st_ino == before.st_ino && after.st_dev == before.st_dev);
+  g_assert_true(g_file_get_contents(p, &text, NULL, NULL));
+  g_assert_nonnull(strstr(text, "\na driver's note\n"));
+  g_free(text);
+  g_free(p);
+  g_free(file_path);
+  file_path = saved;
+}
+
 int main(int argc, char **argv)
 {
   GString *old = g_string_new(NULL);
@@ -257,6 +283,7 @@ int main(int argc, char **argv)
   g_test_add_func("/log/hook", test_log_hook);
   g_test_add_func("/log/domains-filter", test_log_domains_filter);
   g_test_add_func("/log/unclean-end", test_log_unclean_end);
+  g_test_add_func("/log/stderr", test_log_stderr);
   status = g_test_run();
   char *rm[] = { "rm", "-rf", dir, NULL };
   g_spawn_sync(NULL, rm, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);
