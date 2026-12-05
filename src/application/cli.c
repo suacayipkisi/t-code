@@ -12,7 +12,7 @@
 #define TCODE_VERSION "unknown"
 #endif
 
-static gboolean new_window, project;
+static gboolean new_window, project, preview;
 
 gboolean cli_new_window(void)
 {
@@ -22,6 +22,11 @@ gboolean cli_new_window(void)
 gboolean cli_project(void)
 {
   return project;
+}
+
+gboolean cli_preview(void)
+{
+  return preview;
 }
 
 /* --send "<command> <arg>": one request to the t-code whose shell this runs in ($TCODE_SOCKET), ended
@@ -58,6 +63,7 @@ static int on_local_options(GApplication *app G_GNUC_UNUSED, GVariantDict *optio
     return send_request(request);
   new_window = g_variant_dict_contains(options, "new-window");
   project = g_variant_dict_contains(options, "project");
+  preview = g_variant_dict_contains(options, "preview");
   return -1;
 }
 
@@ -66,7 +72,10 @@ char **cli_spelled(int argc, char **argv)
   char **spelled = g_new0(char *, argc + 1);
 
   for (int i = 0; i < argc; i++)
-    spelled[i] = i > 0 && strcmp(argv[i], "-project") == 0 ? (char *)"--project" : argv[i];
+    spelled[i] = i == 0                             ? argv[i]
+                 : strcmp(argv[i], "-project") == 0 ? (char *)"--project"
+                 : strcmp(argv[i], "-preview") == 0 ? (char *)"--preview"
+                                                    : argv[i];
   return spelled;
 }
 
@@ -78,6 +87,8 @@ void cli_add_options(GApplication *app)
                                 "Open an empty window that asks for a folder", NULL);
   g_application_add_main_option(app, "project", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
                                 "With files only: their folder opens as the project (also -project)", NULL);
+  g_application_add_main_option(app, "preview", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
+                                "Markdown, HTML and SVG files open as their previews (also -preview)", NULL);
   g_application_add_main_option(app, "send", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_STRING,
                                 "Send a request to the t-code this runs in", "\"COMMAND ARG\"");
   g_signal_connect(app, "handle-local-options", G_CALLBACK(on_local_options), NULL);

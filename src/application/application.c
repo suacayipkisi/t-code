@@ -11,6 +11,7 @@
 #include "debug/debugger.h"
 #include "dialogs/welcome.h"
 #include "editor/editor.h"
+#include "editor/preview/preview.h"
 #include "files/files.h"
 #include "git/compare.h"
 #include "ipc/socket.h"
@@ -140,7 +141,10 @@ static void on_open(GApplication *app, GFile **files, int n, const char *hint G_
   for (int i = 0; i < n; i++)
     if (g_file_query_file_type(files[i], G_FILE_QUERY_INFO_NONE, NULL) != G_FILE_TYPE_DIRECTORY) {
       char *path = g_file_get_path(files[i]);
-      open_file(t, path);
+      if (cli_preview() && has_preview(path)) /* t-code README.md --preview */
+        open_preview_in_new_tab(t, path);
+      else
+        open_file(t, path);
       g_free(path);
       any_file = TRUE;
     }

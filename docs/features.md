@@ -516,7 +516,9 @@ grouped by file with the matches marked.
   bar, no menu bar (the menus open from t-code's icon) and no search in the title bar: the file's
   name stands in its middle, after `● ` while it has unsaved changes (a second file brings them
   back). `Ctrl+Q` on the last tab closes t-code. `t-code main.c --project` (or `-project`) opens the
-  files' folder as the project instead; Open Folder does too.
+  files' folder as the project instead; Open Folder does too. `--preview` (or `-preview`) opens
+  Markdown, HTML and SVG files as their previews instead of in editors (`t-code README.md
+  -preview`).
 
 ## The window
 

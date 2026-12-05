@@ -15,8 +15,8 @@ int application_run(int argc, char **argv);
  * keeps what start-up and loading files freed, 17-28 MB of the window's 60-90 MB, until then. */
 void application_trim_later(void);
 
-/* cli.c: adds t-code [dir] [file...]'s options (--version, --new-window, --project, --send) to app. --version
- * and --send are answered before GTK starts, so they work without a display. */
+/* cli.c: adds t-code [dir] [file...]'s options (--version, --new-window, --project, --preview, --send)
+ * to app. --version and --send are answered before GTK starts, so they work without a display. */
 void cli_add_options(GApplication *app);
 
 /* Whether --new-window was given (the desktop file's "New Window" action, e.g. a middle click on the
@@ -28,6 +28,10 @@ gboolean cli_new_window(void);
  * project, where files alone open on their own (App.project.files_only). */
 gboolean cli_project(void);
 
-/* argv with a lone "-project" spelled "--project" (GOption reads "-project" as -p -r -o ...); the
- * array is new, its strings argv's: g_free() it. */
+/* Whether --preview (or -preview) was given: t-code README.md --preview opens the files that have a
+ * preview (Markdown, HTML, SVG) as previews instead of in editors. */
+gboolean cli_preview(void);
+
+/* argv with a lone "-project" or "-preview" spelled with two dashes (GOption reads "-project" as -p
+ * -r -o ...); the array is new, its strings argv's: g_free() it. */
 char **cli_spelled(int argc, char **argv);
