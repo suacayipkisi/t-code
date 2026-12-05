@@ -41,6 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      discussions: write # the release's discussion in Announcements
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -51,3 +52,4 @@ jobs:
         with:
           files: packaging/packages/release/*
           generate_release_notes: true
+          discussion_category_name: Announcements
