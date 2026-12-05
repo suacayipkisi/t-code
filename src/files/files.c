@@ -399,9 +399,11 @@ static GSubprocess *spawn_vcs(VcsKind kind, const char *const *args)
 static gboolean read_git(gpointer data G_GNUC_UNUSED)
 {
   App *t = files.app;
-  const char *argv[] = {
-    "git", "-C", t->project.root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching", NULL
-  };
+  /* never the index's lock: a status in the background would make the user's own git fail */
+  /* clang-format off */
+  const char *argv[] = { "git", "--no-optional-locks", "-C", t->project.root, "status", "--porcelain=v1", "-z",
+                         "--untracked-files=all", "--ignored=matching", NULL };
+  /* clang-format on */
   GSubprocess *git;
 
   files.git_timer = 0;

@@ -314,6 +314,20 @@ static void test_same_status(void)
   wait_for(1, 2);
 }
 
+/* The status that runs in the background never takes the index's lock (a git add meanwhile, the user's
+ * or Source Control's staging, would fail on .git/index.lock): every git status has --no-optional-locks. */
+static void test_status_no_locks(void)
+{
+  git_calls_start(tmp);
+  open_with_commits();
+  poll_branch(&app);
+  for (gint64 until = g_get_monotonic_time() + 5 * G_USEC_PER_SEC; branch_busy && g_get_monotonic_time() < until;)
+    g_main_context_iteration(NULL, FALSE);
+  char *calls = git_calls_end(tmp);
+  assert_status_without_locks(calls);
+  g_free(calls);
+}
+
 /* A git log asked for in the last project answers after the switch: it is not shown. */
 static void test_late_log(void)
 {
@@ -1623,6 +1637,7 @@ int main(int argc, char **argv)
   g_test_add_func("/scm/no-git", test_no_git);
   g_test_add_func("/scm/no-commits", test_no_commits);
   g_test_add_func("/scm/same-status", test_same_status);
+  g_test_add_func("/scm/status-no-locks", test_status_no_locks);
   g_test_add_func("/scm/late-log", test_late_log);
   g_test_add_func("/scm/late-status", test_late_status);
   g_test_add_func("/scm/head-moves", test_head_moves);

@@ -616,10 +616,11 @@ static gboolean poll_branch(gpointer data)
       continue;
     }
     GSubprocess *proc;
+    /* never the index's lock (--no-optional-locks): the user's own git, or Source Control's staging, would fail */
     if (r->kind == VCS_GIT)
-      proc = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "git", "-C",
-                              r->top, "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all",
-                              "--ignored=matching", NULL);
+      proc = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "git",
+                              "--no-optional-locks", "-C", r->top, "status", "--porcelain=v2", "--branch", "-z",
+                              "--untracked-files=all", "--ignored=matching", NULL);
     else
       proc = spawn_in(r->top, r->kind, vcs_head_args(r->kind));
     if (proc) {

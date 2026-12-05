@@ -534,7 +534,8 @@ static gboolean marks_read(void)
   return files.marks != NULL && files.git_cancel == NULL;
 }
 
-/* git status in a repository: untracked files and their folders, ignored build output. */
+/* git status in a repository: untracked files and their folders, ignored build output; it never takes the
+ * index's lock (the user's own git would fail meanwhile). */
 static void test_git(void)
 {
   char *argv[] = { "git", "init", "-q", NULL }, *path;
@@ -551,8 +552,12 @@ static void test_git(void)
     return;
   }
   app.project.repo_top = g_canonicalize_filename(app.project.root, NULL);
+  git_calls_start(app.project.root);
   files_git_changed(&app);
   g_assert_true(wait_for(marks_read));
+  char *calls = git_calls_end(app.project.root);
+  assert_status_without_locks(calls);
+  g_free(calls);
   path = g_build_filename(app.project.repo_top, "src", NULL);
   g_assert_cmpint(git_marks_state(files.marks, path), ==, 'U');
   g_free(path);
