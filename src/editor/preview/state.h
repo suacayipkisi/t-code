@@ -117,6 +117,7 @@ struct Preview {
   gboolean follow;         /* a text's: its end stays in view as it grows (it showed its end) */
   double keep_value;       /* a text's scroll position before it was shown again, put back once the new layout
                             * is that tall (-1: none) */
+  guint keep_id;           /* forgets keep_value once the layout has not grown for a while */
   GtkWidget *webkit;       /* an HTML file's preview (web.c): its WebKitWebView, the tab's page; the text's fields
                             * above stay empty */
   gboolean own_tab;        /* an HTML or Markdown preview opened in a tab of its own ("Open Preview in New Tab"):

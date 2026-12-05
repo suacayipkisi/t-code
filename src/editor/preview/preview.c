@@ -367,6 +367,7 @@ static gboolean on_query_tooltip(GtkWidget *view G_GNUC_UNUSED, int x, int y, gb
 void preview_free(Preview *p)
 {
   g_clear_handle_id(&p->reload_id, g_source_remove);
+  g_clear_handle_id(&p->keep_id, g_source_remove);
   if (p->monitor) {
     g_file_monitor_cancel(p->monitor);
     g_object_unref(p->monitor);
@@ -630,8 +631,19 @@ static void on_text_destroy(GtkWidget *widget G_GNUC_UNUSED, Preview *p)
   preview_free(p);
 }
 
+/* The text's layout stopped growing: the place it was scrolled to is back for good. */
+static gboolean keep_settled(gpointer data)
+{
+  Preview *p = data;
+
+  p->keep_id = 0;
+  p->keep_value = -1;
+  return G_SOURCE_REMOVE;
+}
+
 /* A text's view got longer (laid out after it was shown again): its end stays in view when it followed, else
- * the place the user scrolled to comes back as soon as the layout reaches it. */
+ * the place the user scrolled to comes back as soon as the layout reaches it, and again each time it grows
+ * until it settles (GTK may move the view while it lays out the lines above). */
 static void on_text_grown(GtkAdjustment *adjustment, Preview *p)
 {
   double bottom = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment);
@@ -640,8 +652,9 @@ static void on_text_grown(GtkAdjustment *adjustment, Preview *p)
     gtk_adjustment_set_value(adjustment, bottom);
   } else if (p->keep_value >= 0) {
     gtk_adjustment_set_value(adjustment, MIN(p->keep_value, bottom));
+    g_clear_handle_id(&p->keep_id, g_source_remove);
     if (bottom >= p->keep_value)
-      p->keep_value = -1;
+      p->keep_id = g_timeout_add(250, keep_settled, p);
   }
 }
 
@@ -684,6 +697,7 @@ static gboolean show_text_now(gpointer data)
   p->follow = p->keep_value < 0 && at_end(p);
   if (!p->follow && p->keep_value < 0 && adjustment) /* the user scrolled up: emptying the buffer would lose it */
     p->keep_value = gtk_adjustment_get_value(adjustment);
+  g_clear_handle_id(&p->keep_id, g_source_remove); /* this layout puts it back until it settles */
   p->reload_id = 0;
   g_ptr_array_set_size(p->tables, 0);
   g_ptr_array_set_size(p->pictures, 0);
@@ -705,8 +719,10 @@ void preview_text_set(Preview *p, const char *markdown, gboolean append)
 
   g_free(p->text);
   p->text = text;
-  if (!append) /* another text: no place in the old one to go back to */
+  if (!append) { /* another text: no place in the old one to go back to */
     p->keep_value = -1;
+    g_clear_handle_id(&p->keep_id, g_source_remove);
+  }
   if (p->render_pending)
     return;          /* rendered once it has its width (preview_sized) */
   if (!p->reload_id) /* a burst of appends (streamed text): shown once per 80 ms */
@@ -724,6 +740,7 @@ void preview_text_follow(Preview *p)
 
   p->follow = TRUE;
   p->keep_value = -1;
+  g_clear_handle_id(&p->keep_id, g_source_remove);
   if (adjustment)
     gtk_adjustment_set_value(adjustment,
                              gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
