@@ -32,6 +32,11 @@ void scm_init_repository(VcsKind kind, const char *url);
 gboolean scm_commits_shown(void);
 void scm_show_commits(gboolean shown);
 
+/* Commits' height below the divider in pixels (kept while it is folded; 0 before the panel has a height
+ * and none was given), and giving it one (the session keeps it). */
+int scm_commits_height(void);
+void scm_set_commits_height(int px);
+
 /* Empties the panel at once (another project was opened); the next git status fills it again. The
  * commit message stays: session_load_project() puts the new project's draft in it. */
 void scm_reset(void);

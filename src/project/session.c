@@ -517,6 +517,7 @@ void session_apply_window(App *t)
                                 get_int(kf, "window", "files-only-height", height));
   } else
     gtk_window_set_default_size(t->window, get_int(kf, "window", "width", 1400), get_int(kf, "window", "height", 900));
+  scm_set_commits_height(CLAMP(get_int(kf, "window", "scm-commits-height", 0), 0, 4000));
   scm_show_commits(get_bool(kf, "window", "scm-commits", TRUE));
   open_tabs_show(get_bool(kf, "window", "open-tabs", TRUE));
   if (!t->project.files_only && get_bool(kf, "window", "maximized", FALSE))
@@ -782,6 +783,8 @@ void session_save(App *t)
   g_key_file_set_double(kf, "window", "font-scale", t->settings.font_scale);
   g_key_file_set_double(kf, "window", "preview-scale", t->settings.preview_scale);
   g_key_file_set_boolean(kf, "window", "scm-commits", scm_commits_shown());
+  if (scm_commits_height() > 0)
+    g_key_file_set_integer(kf, "window", "scm-commits-height", scm_commits_height());
   g_key_file_set_boolean(kf, "window", "open-tabs", open_tabs_shown());
 
   g_key_file_set_string(kf, group, "root", t->project.root);

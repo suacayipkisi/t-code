@@ -580,8 +580,9 @@ void scm_attach_keep(GtkListBox *list, void (*kept)(GtkListBox *list, GtkListBox
 
 #define COMMITS_PX 260 /* Commits' first height: its header and about ten commits */
 
-/* The divider's first place, once the panel has its height: Commits gets COMMITS_PX (at most half),
- * or its header only while it is folded (opening it gives it that height). */
+/* The divider's first place, once the panel has its height: Commits gets its height from the session
+ * (at most three quarters) or COMMITS_PX (at most half), or its header only while it is folded (opening
+ * it gives it that height). */
 static void place_split(gpointer data G_GNUC_UNUSED)
 {
   GtkWidget *list;
@@ -593,7 +594,7 @@ static void place_split(gpointer data G_GNUC_UNUSED)
   max = 0;
   g_object_get(scm.split, "max-position", &max, NULL);
   list = gtk_widget_get_next_sibling(gtk_widget_get_first_child(scm.commits_box));
-  scm.split_pos = MAX(max - COMMITS_PX, max / 2);
+  scm.split_pos = scm.commits_px > 0 ? MAX(max - scm.commits_px, max / 4) : MAX(max - COMMITS_PX, max / 2);
   gtk_paned_set_position(scm.split, gtk_widget_get_visible(list) ? scm.split_pos : 100000);
 }
 
@@ -607,6 +608,24 @@ static void on_split_max(GObject *split, GParamSpec *spec G_GNUC_UNUSED, gpointe
   scm.split_placed = TRUE; /* the user's own place from here on */
   g_signal_handlers_disconnect_by_func(split, on_split_max, NULL);
   scm.split_idle = g_idle_add_once(place_split, NULL); /* not while GTK allocates */
+}
+
+int scm_commits_height(void)
+{
+  int max = 0, pos;
+
+  if (!scm.split || !scm.split_placed || scm.split_idle)
+    return scm.commits_px;
+  g_object_get(scm.split, "max-position", &max, NULL);
+  pos = scm_commits_shown() ? gtk_paned_get_position(scm.split) : scm.split_pos;
+  return pos > 0 && pos < max ? max - pos : scm.commits_px;
+}
+
+void scm_set_commits_height(int px)
+{
+  scm.commits_px = MAX(px, 0);
+  if (scm.split && scm.split_placed && !scm.split_idle)
+    place_split(NULL); /* the panel has its height already */
 }
 
 /* A section opens or folds; Commits lists what it missed while folded. */

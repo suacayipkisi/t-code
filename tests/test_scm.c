@@ -1563,6 +1563,17 @@ static void test_commits_height(void)
   scm_show_commits(TRUE);
   run_for(200);
   g_assert_cmpint(gtk_widget_get_height(scroll), ==, height);
+  /* A height from the session moves the divider; folded, the height stays what it was. */
+  scm_set_commits_height(400);
+  run_for(200);
+  g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - 400), <=, 2);
+  g_assert_cmpint(ABS(scm_commits_height() - 400), <=, 2);
+  scm_show_commits(FALSE);
+  run_for(200);
+  g_assert_cmpint(ABS(scm_commits_height() - 400), <=, 2);
+  scm_show_commits(TRUE);
+  run_for(200);
+  g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - 400), <=, 2);
   gtk_window_set_child(GTK_WINDOW(window), NULL); /* the stack stays the app's */
   gtk_window_destroy(GTK_WINDOW(window));
 }
