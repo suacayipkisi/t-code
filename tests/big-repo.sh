@@ -7,7 +7,9 @@
 #   tests/big-repo.sh                 a generated repository (BIG_FILES files, 20000 by default)
 #   tests/big-repo.sh <repo>          an existing one instead, only read (no file in it is changed)
 # A step fails when the window stopped for longer than BIG_LIMIT_MS (1000 by default). Xvfb draws in
-# software: times are higher than on a desktop, compare runs on the same machine.
+# software: times are higher than on a desktop, compare runs on the same machine. GTK draws with cairo
+# here (BIG_RENDERER=<renderer>: another): with GL on Xvfb, Mesa's llvmpipe compiles each new shader
+# on the main thread, a few hundred ms that land on whichever step first draws something new.
 # Everything runs in a temporary HOME: the user's settings, session and log are never touched.
 set -uo pipefail
 
@@ -138,6 +140,7 @@ step() {
 
 step "the project opens"
 (cd "$project" && GDK_BACKEND=x11 GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GTK_A11Y=none \
+  GSK_RENDERER="${BIG_RENDERER:-cairo}" \
   exec dbus-run-session --config-file="$work/session.conf" -- "$root/build/t-code" "$project") \
   > "$work/stderr.log" 2>&1 &
 for _ in $(seq 300); do
