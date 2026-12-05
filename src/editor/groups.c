@@ -6,6 +6,7 @@
 #include "editor/tabs.h"
 
 #include "editor/dropzone.h"
+#include "project/project.h"
 #include "window/docks/docks.h"
 
 /* The groups, in order --------------------------------------------------------------------------- */
@@ -279,6 +280,8 @@ void update_editor_area(App *t)
                               : g_strdup(gtk_label_get_text(single->label)); /* not saved yet */
   title_bar_show_file(t, name);
   g_free(name);
+  if (t->project.files_only)
+    update_title(t);
 }
 
 /* The editor area: a hint while nothing is open, otherwise the groups. */

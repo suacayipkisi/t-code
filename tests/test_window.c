@@ -3354,6 +3354,26 @@ static void test_files_only(void)
   g_assert_false(gtk_widget_get_visible(app.layout.search_bar));
   g_assert_true(gtk_widget_get_visible(app.layout.file_title));
   g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.file_title)), ==, "alone1.c");
+  g_assert_cmpstr(gtk_window_get_title(app.window), ==, "alone1.c"); /* the window is named after it */
+  /* no autosave: saved when asked, as a terminal editor does */
+  gboolean autosave = app.settings.autosave;
+  int autosave_ms = app.settings.autosave_ms;
+  app.settings.autosave = TRUE;
+  app.settings.autosave_ms = 50;
+  Tab *first = find_tab(&app, TAB_EDITOR, one);
+  gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(first->buffer), "int c;\n", -1);
+  run_for(300);
+  g_assert_true(first->modified);
+  char *disk = NULL;
+  g_assert_true(g_file_get_contents(one, &disk, NULL, NULL));
+  g_assert_cmpstr(disk, ==, "int a;\n");
+  g_free(disk);
+  app.settings.autosave = autosave;
+  app.settings.autosave_ms = autosave_ms;
+  gtk_widget_grab_focus(GTK_WIDGET(first->source));
+  run_for(50);
+  g_assert_true(press_shortcut("<Control>s"));
+  run_until(saved, first);
   g_assert_false(gtk_widget_get_visible(app.layout.menu_bar)); /* its menus from t-code's icon */
   g_assert_true(gtk_widget_get_visible(app.layout.logo_menu));
   apply_interface(&app); /* a setting changed meanwhile keeps it so */
@@ -3365,6 +3385,7 @@ static void test_files_only(void)
   g_assert_false(gtk_widget_get_visible(app.layout.file_title));
   g_assert_true(gtk_widget_get_visible(app.layout.menu_bar));
   g_assert_false(gtk_widget_get_visible(app.layout.logo_menu));
+  g_assert_cmpstr(gtk_window_get_title(app.window), ==, "alone2.c");
   session_save(&app); /* no tabs, no panels: the project's session stays */
   g_assert_true(g_file_get_contents(session, &after, NULL, NULL));
   g_assert_null(strstr(after, "alone2.c"));
@@ -3386,6 +3407,8 @@ static void test_files_only(void)
   g_assert_cmpint(closes, ==, 1);
   app.project.files_only = FALSE;
   update_editor_area(&app); /* a project: the tab bar and the search even for one tab */
+  update_title(&app);
+  g_assert_cmpstr(gtk_window_get_title(app.window), ==, "project"); /* the folder's name */
   g_assert_true(gtk_widget_get_visible(tab_bar));
   g_assert_false(gtk_widget_get_visible(app.layout.file_title));
   g_assert_true(press_shortcut("<Control>q")); /* in a project: only the tab */

@@ -86,7 +86,10 @@ void unless_unsaved(App *t, const char *question, const char *button, ConfirmedF
 /* The folder's name. */
 void update_title(App *t)
 {
-  char *name = g_path_get_basename(t->project.root);
+  Tab *tab = t->project.files_only ? current_tab(t) : NULL; /* files alone: the current file's name */
+  char *name = !tab        ? g_path_get_basename(t->project.root)
+               : tab->path ? g_path_get_basename(tab->path)
+                           : g_strdup(gtk_label_get_text(tab->label)); /* not saved yet */
 
   gtk_window_set_title(t->window, name);
   g_free(name);

@@ -509,12 +509,14 @@ grouped by file with the matches marked.
 - t-code also remembers the window size, pane sizes, hidden panes and text size (in
   `~/.config/t-code/session.ini`).
 - Files alone (`t-code main.c notes.md`, or a file manager's Open With) open without a project, like
-  a terminal editor: no side panels, no terminal (Settings > General turns it on), a window 30 lines
-  of the editor's font tall and a fifth narrower than 120 columns (resized, it keeps its own size),
-  and nothing goes into the project's session. With a single file there is no tab bar, no menu bar
-  (the menus open from t-code's icon) and no search in the title bar: the file's name stands in its
-  middle (a second file brings them back). `Ctrl+Q` on the last tab closes t-code. `t-code main.c --project` (or
-  `-project`) opens the files' folder as the project instead; Open Folder does too.
+  a terminal editor: no side panels, no terminal (Settings > General turns it on), no autosave
+  (`Ctrl+S` saves; closing asks about unsaved changes), the window named after the current file, a
+  window 30 lines of the editor's font tall and a fifth narrower than 120 columns (resized, it keeps
+  its own size), and nothing goes into the project's session. With a single file there is no tab
+  bar, no menu bar (the menus open from t-code's icon) and no search in the title bar: the file's
+  name stands in its middle (a second file brings them back). `Ctrl+Q` on the last tab closes
+  t-code. `t-code main.c --project` (or `-project`) opens the files' folder as the project instead;
+  Open Folder does too.
 
 ## The window
 

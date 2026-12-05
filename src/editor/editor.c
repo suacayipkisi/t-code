@@ -22,6 +22,7 @@
 #include "lsp/inline/completion.h"
 #include "lsp/inline/diagnostics.h"
 #include "lsp/symbols/outline.h"
+#include "project/project.h"
 #include "project/session.h"
 #include "window/statusbar.h"
 #include "ipc/socket.h"
@@ -175,8 +176,9 @@ static void on_changed(GtkTextBuffer *buffer G_GNUC_UNUSED, Tab *tab)
   socket_did_change(tab->app, tab->path);
   if (!v->readonly && !editor_in_conflict(tab))
     recovery_schedule_snapshot(tab);
-  if (!tab->app->settings.autosave || v->readonly || editor_in_conflict(tab)) /* the user decides first */
-    return;
+  /* files alone (no project) save only when asked, as a terminal editor does */
+  if (!tab->app->settings.autosave || tab->app->project.files_only || v->readonly || editor_in_conflict(tab))
+    return; /* the user decides first */
   g_clear_handle_id(&v->autosave_id, g_source_remove);
   guint delay = tab->app->settings.autosave_ms > 0 ? (guint)tab->app->settings.autosave_ms : 1000;
   v->autosave_id = g_timeout_add(delay, autosave_now, tab);
@@ -660,6 +662,7 @@ Tab *open_editor(App *t, const char *path, int line, int column, gboolean readon
   load(tab, line, column);
   if (tab == current_tab(t)) { /* its switch-page came before it had a view: see on_tab_switched */
     update_status(t);
+    update_title(t);
     outline_show_tab(t);
     socket_active_changed(t, tab->path);
     preview_follow_editor(t, tab);

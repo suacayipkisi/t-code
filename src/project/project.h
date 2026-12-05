@@ -18,7 +18,7 @@ void open_project(App *t, const char *root);
 /* The Open Folder dialog (Ctrl+Shift+O). */
 void choose_folder(App *t);
 
-/* The window title: the folder's name, then "t-code". */
+/* The window title: the folder's name; with files alone (App.project.files_only), the current file's. */
 void update_title(App *t);
 
 /* The window actions the title bar's buttons and menus use (win.open-folder, win.open-recent,

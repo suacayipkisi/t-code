@@ -16,6 +16,7 @@
 #include "git/compare.h"
 #include "ipc/socket.h"
 #include "popups/contextmenu.h"
+#include "project/project.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
 #include "lsp/problems.h"
@@ -500,6 +501,7 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
   if (tab && tab->kind == TAB_EDITOR && !tab->view)
     return; /* open_editor is still building it (add_tab shows it first): it tells them once done */
   update_status(t);
+  update_title(t); /* files alone: the window is named after the current file */
   outline_show_tab(t);
   tell_active(t, tab);
 }
