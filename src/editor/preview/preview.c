@@ -18,7 +18,9 @@
 static const char *const css =
     ".tcode-preview, .tcode-preview text { background: var(--tc-panel); color: var(--tc-fg); }"
     /* the selection is drawn below the text (view.c's draw_selection), as one band across the column */
-    ".tcode-preview text selection { background: transparent; color: inherit; }";
+    ".tcode-preview text selection { background: transparent; color: inherit; }"
+    ".tcode-preview .tcode-copy-code { min-width: 24px; min-height: 24px; padding: 2px; border-radius: 6px;"
+    "  background: var(--tc-raised); border: 1px solid var(--tc-border); }";
 
 gboolean is_markdown(const char *path)
 {
@@ -253,6 +255,8 @@ gboolean preview_launchable(const char *url)
  * editor, web pages and mail addresses in the default app; other links are not followed. */
 void preview_follow(Preview *p, const char *url)
 {
+  if (p->on_link && p->on_link(url, p->link_data))
+    return;
   char *path = preview_local_path(p->dir, url);
 
   if (url[0] == '#') {
@@ -337,11 +341,13 @@ static void on_motion(GtkEventControllerMotion *motion G_GNUC_UNUSED, double x, 
     p->over_link = over;
     gtk_widget_set_cursor_from_name(GTK_WIDGET(p->view), over ? "pointer" : "text");
   }
+  preview_hover_code(p, x, y);
 }
 
 static void on_leave(GtkEventControllerMotion *motion G_GNUC_UNUSED, Preview *p)
 {
   hover_link(p, -1);
+  preview_hover_code(p, -1, -1);
 }
 
 /* Over a link: its title, else where it goes. */
@@ -696,6 +702,12 @@ void preview_text_set(Preview *p, const char *markdown, gboolean append)
 const char *preview_text(Preview *p)
 {
   return p->text;
+}
+
+void preview_text_on_link(Preview *p, PreviewLinkFunc func, gpointer data)
+{
+  p->on_link = func;
+  p->link_data = data;
 }
 
 void preview_restyle_texts(void)

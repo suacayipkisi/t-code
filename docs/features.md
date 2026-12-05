@@ -651,7 +651,8 @@ The **Markdown preview** opens as a tab and follows the file as you type. It is 
 
 - all of GitHub Flavored Markdown: headings, lists, task lists, quotes, tables whose cells wrap,
   strikethrough, autolinks, every HTML5 entity;
-- code blocks colored like the editor;
+- code blocks colored like the editor, with a Copy button over the one under the pointer (it copies
+  the block's code);
 - GitHub's alerts (`> [!NOTE]`, `> [!WARNING]`, ...), footnotes (`[^1]`), `:emoji:` shortcodes;
 - the HTML READMEs use: `<b>`, `<i>`, `<ins>`, `<del>`, `<sub>`, `<sup>`, `<kbd>`, `<mark>`,
   `<a href>` and `<a name>` anchors, `<img>` with `width`, `<picture>` (its image for the light or

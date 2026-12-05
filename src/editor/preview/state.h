@@ -120,7 +120,15 @@ struct Preview {
   gboolean own_tab;        /* an HTML or Markdown preview opened in a tab of its own ("Open Preview in New Tab"):
                             * another file's preview never takes it */
   gboolean from_top;       /* a Markdown preview taken over by another file: shown from its top, not where it was */
+  GtkWidget *copy_button;  /* the Copy button over the code block under the pointer (made when first needed) */
+  int copy_x, copy_y;      /* where it is, in buffer coordinates */
+  PreviewLinkFunc on_link; /* a text's: offered each link clicked first (preview_text_on_link), or NULL */
+  gpointer link_data;
 };
+
+/* view.c: the Copy button shows over the code block at the view's point x, y (x < 0, or no block there: it
+ * hides). */
+void preview_hover_code(Preview *p, double x, double y);
 
 /* preview.c: the file monitor follows p->path (again, when it changed): a save shows it again. */
 void preview_watch(Preview *p);

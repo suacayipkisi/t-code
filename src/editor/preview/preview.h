@@ -50,6 +50,10 @@ Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget);
  * end kept in view when it was; the text it shows. */
 void preview_text_set(Preview *p, const char *markdown, gboolean append);
 const char *preview_text(Preview *p);
+/* A link clicked in a text's preview goes to func first; it answers TRUE when it took the link (not followed
+ * then). */
+typedef gboolean (*PreviewLinkFunc)(const char *url, gpointer data);
+void preview_text_on_link(Preview *p, PreviewLinkFunc func, gpointer data);
 /* The color theme changed: the texts' previews take its colors. */
 void preview_restyle_texts(void);
 

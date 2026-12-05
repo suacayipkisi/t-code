@@ -4851,6 +4851,126 @@ static void test_socket_tapi_view_chat(void)
   close_everything();
 }
 
+/* The first event controller of type on widget, or NULL. */
+static GtkEventController *controller_of(GtkWidget *widget, GType type)
+{
+  GListModel *controllers = gtk_widget_observe_controllers(widget);
+  GtkEventController *found = NULL;
+
+  for (guint i = 0; i < g_list_model_get_n_items(controllers) && !found; i++) {
+    GObject *controller = g_list_model_get_item(controllers, i);
+    if (G_TYPE_CHECK_INSTANCE_TYPE(controller, type))
+      found = GTK_EVENT_CONTROLLER(controller);
+    g_object_unref(controller); /* the widget keeps it */
+  }
+  g_object_unref(controllers);
+  return found;
+}
+
+/* Where the first text in a text view is, in the view's coordinates (its middle). */
+static void text_point(GtkTextView *view, const char *text, double *x, double *y)
+{
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  GtkTextIter start, end, found;
+  GdkRectangle rect;
+  int wx, wy;
+
+  gtk_text_buffer_get_bounds(buffer, &start, &end);
+  g_assert_true(gtk_text_iter_forward_search(&start, text, 0, &found, NULL, NULL));
+  gtk_text_view_get_iter_location(view, &found, &rect);
+  gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, rect.x + rect.width / 2, rect.y + rect.height / 2,
+                                        &wx, &wy);
+  *x = wx;
+  *y = wy;
+}
+
+/* A chat view's selects: their values go with view_input, a change sends view_select; a "view:" link
+ * clicked sends view_link; a code block's Copy button puts its code on the clipboard. */
+static void test_socket_tapi_view_selects(void)
+{
+  TapiConn c = tapi_connect("hello tapi_1"), events = tapi_connect("hello tapi_1");
+  const char *name = "view:socket/chat";
+  GtkWidget *page, *input, *button;
+  GtkTextView *text;
+  GtkDropDown *model;
+  double x, y;
+  char *message;
+
+  tapi_expect(&events, "subscribe", "ok");
+  tapi_expect(&c, "view-open {\"id\":\"chat\",\"where\":\"right\",\"input\":\"Ask…\",\"selects\":[{\"id\":\"x\"}]}",
+              "error bad-argument \"selects\" is a list of {\"id\":\"…\",\"items\":[\"…\", …]}");
+  tapi_expect(&c,
+              "view-open {\"id\":\"chat\",\"where\":\"right\",\"markdown\":true,\"input\":\"Ask…\","
+              "\"selects\":[{\"id\":\"model\",\"label\":\"Model\",\"items\":[\"Default\",\"opus\",\"sonnet\"],"
+              "\"value\":\"sonnet\"},{\"id\":\"effort\",\"items\":[\"low\",\"high\"]}],"
+              "\"modes\":[\"Ask\",\"Edit\"]}",
+              "ok");
+  run_for(50);
+  page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
+  input = find_widget(find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input"), GTK_TYPE_TEXT_VIEW, NULL, NULL);
+  model = GTK_DROP_DOWN(find_widget(page, GTK_TYPE_DROP_DOWN, "Model", NULL));
+  g_assert_nonnull(model);
+  g_assert_cmpuint(gtk_drop_down_get_selected(model), ==, 2);
+
+  /* the selects' values go with the input */
+  gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(input)), "hi", -1);
+  g_assert_true(press_enter(input));
+  message = next_event(events.input, "view_input");
+  g_assert_cmpstr(message, ==,
+                  "{\"event\":\"view_input\",\"plugin\":\"socket\",\"id\":\"chat\",\"text\":\"hi\",\"mode\":\"Ask\","
+                  "\"selects\":{\"model\":\"sonnet\",\"effort\":\"low\"}}");
+  g_free(message);
+
+  /* a change says so at once */
+  gtk_drop_down_set_selected(model, 1);
+  message = next_event(events.input, "view_select");
+  g_assert_cmpstr(
+      message, ==,
+      "{\"event\":\"view_select\",\"plugin\":\"socket\",\"id\":\"chat\",\"select\":\"model\",\"value\":\"opus\"}");
+  g_free(message);
+
+  /* a view: link goes to the plugin */
+  tapi_expect(&c,
+              "view-open {\"id\":\"chat\",\"where\":\"right\","
+              "\"text\":\"Answer. [Copy answer](view:copy/1)\\n\\n```\\nint x;\\nint y;\\n```\\n\\nEnd.\"}",
+              "ok");
+  chat_want = "Copy answer";
+  run_until(chat_shows, page);
+  run_for(100);
+  text = GTK_TEXT_VIEW(find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview"));
+  g_assert_nonnull(text);
+  text_point(text, "Copy answer", &x, &y);
+  g_signal_emit_by_name(controller_of(GTK_WIDGET(text), GTK_TYPE_GESTURE_CLICK), "released", 1, x, y);
+  message = next_event(events.input, "view_link");
+  g_assert_cmpstr(message, ==, "{\"event\":\"view_link\",\"plugin\":\"socket\",\"id\":\"chat\",\"link\":\"copy/1\"}");
+  g_free(message);
+
+  /* over a code block: its Copy button, which copies the code */
+  text_point(text, "int x;", &x, &y);
+  g_signal_emit_by_name(controller_of(GTK_WIDGET(text), GTK_TYPE_EVENT_CONTROLLER_MOTION), "motion", x, y);
+  button = find_widget(GTK_WIDGET(text), GTK_TYPE_BUTTON, "Copy", "tcode-copy-code");
+  g_assert_nonnull(button);
+  g_assert_true(gtk_widget_get_visible(button));
+  g_signal_emit_by_name(button, "clicked");
+  {
+    GdkContentProvider *content = gdk_clipboard_get_content(gtk_widget_get_clipboard(button));
+    GValue value = G_VALUE_INIT;
+    g_value_init(&value, G_TYPE_STRING);
+    g_assert_true(gdk_content_provider_get_value(content, &value, NULL));
+    g_assert_cmpstr(g_value_get_string(&value), ==, "int x;\nint y;");
+    g_value_unset(&value);
+  }
+  /* away from it: the button hides */
+  text_point(text, "End.", &x, &y);
+  g_signal_emit_by_name(controller_of(GTK_WIDGET(text), GTK_TYPE_EVENT_CONTROLLER_MOTION), "motion", x, y);
+  g_assert_false(gtk_widget_get_visible(button));
+
+  tapi_expect(&c, "view-close chat", "ok");
+  tapi_close(&c);
+  tapi_close(&events);
+  close_everything();
+}
+
 /* How many docks a side has. */
 static int dock_count(int side)
 {
@@ -7488,6 +7608,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-tapi-terminals", test_socket_tapi_terminals);
   g_test_add_func("/window/socket-tapi-views", test_socket_tapi_views);
   g_test_add_func("/window/socket-tapi-view-chat", test_socket_tapi_view_chat);
+  g_test_add_func("/window/socket-tapi-view-selects", test_socket_tapi_view_selects);
   g_test_add_func("/window/end-programs", test_end_programs);
   g_test_add_func("/window/socket-events", test_socket_events);
   g_test_add_func("/window/socket-stalled-subscriber", test_socket_stalled_subscriber);

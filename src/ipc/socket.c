@@ -220,9 +220,10 @@ void socket_project_changed(App *t)
 }
 
 /* {"event":<event>,"plugin":<owner>,"id":<id>, ...} to every subscriber; line < 1: no line and text.
- * extra: more string members, name, value, ..., NULL (NULL: none; a NULL value leaves its member out). */
+ * extra: more string members, name, value, ..., NULL (NULL: none; a NULL value leaves its member out).
+ * selects: the members of a "selects" object the same way (NULL: no such object). */
 static void broadcast_view(App *t, const char *event, const char *owner, const char *id, int line, const char *text,
-                           const char *const *extra)
+                           const char *const *extra, const char *const *selects)
 {
   if (!t->socket_events || t->socket_events->len == 0)
     return;
@@ -245,6 +246,16 @@ static void broadcast_view(App *t, const char *event, const char *owner, const c
       json_builder_set_member_name(b, extra[i]);
       json_builder_add_string_value(b, extra[i + 1]);
     }
+  if (selects) {
+    json_builder_set_member_name(b, "selects");
+    json_builder_begin_object(b);
+    for (int i = 0; selects[i]; i += 2)
+      if (selects[i + 1]) {
+        json_builder_set_member_name(b, selects[i]);
+        json_builder_add_string_value(b, selects[i + 1]);
+      }
+    json_builder_end_object(b);
+  }
   json_builder_end_object(b);
   JsonNode *root = json_builder_get_root(b);
   char *json = json_to_string(root, FALSE), *message = g_strconcat(json, "\n", NULL);
@@ -262,31 +273,46 @@ static void broadcast_view(App *t, const char *event, const char *owner, const c
 
 void socket_view_activated(App *t, const char *owner, const char *id, int line, const char *text)
 {
-  broadcast_view(t, "view_activated", owner, id, line, text, NULL);
+  broadcast_view(t, "view_activated", owner, id, line, text, NULL, NULL);
 }
 
 void socket_view_closed(App *t, const char *owner, const char *id)
 {
-  broadcast_view(t, "view_closed", owner, id, 0, NULL, NULL);
+  broadcast_view(t, "view_closed", owner, id, 0, NULL, NULL, NULL);
 }
 
-void socket_view_input(App *t, const char *owner, const char *id, const char *text, const char *mode)
+void socket_view_input(App *t, const char *owner, const char *id, const char *text, const char *mode,
+                       const char *const *selects)
 {
   const char *const extra[] = { "text", text, "mode", mode, NULL };
 
-  broadcast_view(t, "view_input", owner, id, 0, NULL, extra);
+  broadcast_view(t, "view_input", owner, id, 0, NULL, extra, selects);
+}
+
+void socket_view_select(App *t, const char *owner, const char *id, const char *select, const char *value)
+{
+  const char *const extra[] = { "select", select, "value", value, NULL };
+
+  broadcast_view(t, "view_select", owner, id, 0, NULL, extra, NULL);
+}
+
+void socket_view_link(App *t, const char *owner, const char *id, const char *link)
+{
+  const char *const extra[] = { "link", link, NULL };
+
+  broadcast_view(t, "view_link", owner, id, 0, NULL, extra, NULL);
 }
 
 void socket_view_choice(App *t, const char *owner, const char *id, const char *prompt, const char *choice)
 {
   const char *const extra[] = { "prompt", prompt, "choice", choice, NULL };
 
-  broadcast_view(t, "view_choice", owner, id, 0, NULL, extra);
+  broadcast_view(t, "view_choice", owner, id, 0, NULL, extra, NULL);
 }
 
 void socket_view_stop(App *t, const char *owner, const char *id)
 {
-  broadcast_view(t, "view_stop", owner, id, 0, NULL, NULL);
+  broadcast_view(t, "view_stop", owner, id, 0, NULL, NULL, NULL);
 }
 
 void client_subscribe(Client *c)

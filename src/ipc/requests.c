@@ -448,27 +448,63 @@ static char **member_list(JsonObject *object, const char *name, gboolean *bad)
   return list;
 }
 
+/* view-open's "selects": [{"id":"…","label":"…","items":["…"],"value":"…"}, …] into an array of ViewSelect (their
+ * items in *lists, freed with it); FALSE when it is there and not such a list. */
+static gboolean view_selects(JsonObject *object, GArray *selects, GPtrArray *lists)
+{
+  JsonNode *node = json_object_get_member(object, "selects");
+  JsonArray *array = node && JSON_NODE_HOLDS_ARRAY(node) ? json_node_get_array(node) : NULL;
+
+  if (!node)
+    return TRUE;
+  if (!array)
+    return FALSE;
+  for (guint i = 0; i < json_array_get_length(array); i++) {
+    JsonNode *item = json_array_get_element(array, i);
+    JsonObject *one = JSON_NODE_HOLDS_OBJECT(item) ? json_node_get_object(item) : NULL;
+    const char *id = one ? json_object_get_string_member_with_default(one, "id", NULL) : NULL;
+    char **items = one ? string_list(json_object_get_member(one, "items")) : NULL;
+    if (!id || !*id || !items || !items[0]) {
+      g_strfreev(items);
+      return FALSE;
+    }
+    g_ptr_array_add(lists, items);
+    ViewSelect select = { id, json_object_get_string_member_with_default(one, "label", NULL), items,
+                          json_object_get_string_member_with_default(one, "value", NULL) };
+    g_array_append_val(selects, select);
+  }
+  return TRUE;
+}
+
 /* view-open {"id":"…","title":"…","where":"left|bottom|right|editor|side","icon":"…","text":"…",
- * "markdown":true,"input":"placeholder","modes":["…"],"mode":"…","show":false}. */
+ * "markdown":true,"input":"placeholder","modes":["…"],"mode":"…","selects":[…],"show":false}. */
 static gboolean do_view_open(Client *c, const char *arg)
 {
   JsonNode *root = parse_json(c, arg);
   JsonObject *object = root && JSON_NODE_HOLDS_OBJECT(root) ? json_node_get_object(root) : NULL;
   const char *id = object ? json_object_get_string_member_with_default(object, "id", NULL) : NULL;
   const char *where = object ? json_object_get_string_member_with_default(object, "where", "bottom") : NULL;
-  gboolean bad = FALSE;
+  gboolean bad = FALSE, good_selects = TRUE;
   char **modes = object ? member_list(object, "modes", &bad) : NULL;
+  GArray *selects = g_array_new(FALSE, FALSE, sizeof(ViewSelect));
+  GPtrArray *lists = g_ptr_array_new_with_free_func((GDestroyNotify)g_strfreev);
   ViewOptions options = { 0 };
   ViewPlace place;
 
-  if (!root)
+  if (!root) {
+    g_array_free(selects, TRUE);
+    g_ptr_array_free(lists, TRUE);
     return TRUE; /* parse_json answered */
+  }
   if (object) {
     options.markdown = json_object_get_boolean_member_with_default(object, "markdown", FALSE);
     options.input = json_object_get_string_member_with_default(object, "input", NULL);
     options.modes = modes;
     options.mode = json_object_get_string_member_with_default(object, "mode", NULL);
     options.hidden = !json_object_get_boolean_member_with_default(object, "show", TRUE);
+    good_selects = view_selects(object, selects, lists);
+    options.selects = (const ViewSelect *)(void *)selects->data;
+    options.n_selects = selects->len;
   }
   if (!object || !good_view_id(id))
     answer_error(c, "bad-argument", "a view needs an \"id\": one word without slashes");
@@ -476,6 +512,8 @@ static gboolean do_view_open(Client *c, const char *arg)
     answer_error(c, "bad-argument", "\"where\" is left, bottom, right, editor or side");
   else if (bad)
     answer_error(c, "bad-argument", "\"modes\" is a list of strings");
+  else if (!good_selects)
+    answer_error(c, "bad-argument", "\"selects\" is a list of {\"id\":\"…\",\"items\":[\"…\", …]}");
   else {
     view_open(c->app, owner_of(c), id, json_object_get_string_member_with_default(object, "title", NULL), place,
               json_object_get_string_member_with_default(object, "icon", NULL),
@@ -483,6 +521,8 @@ static gboolean do_view_open(Client *c, const char *arg)
     answer_ok(c, NULL);
   }
   g_strfreev(modes);
+  g_array_free(selects, TRUE);
+  g_ptr_array_free(lists, TRUE);
   json_node_unref(root);
   return TRUE;
 }

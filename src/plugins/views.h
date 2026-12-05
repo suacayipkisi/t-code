@@ -4,8 +4,9 @@
  * group. Each is the plugin's own, by an id it chooses; a double click or Enter on a line sends the
  * view_activated event, and a view tab the user closes sends view_closed.
  *
- * A view may show its text as Markdown, and may have an input box under it (Enter sends view_input,
- * with the mode picked beside it), prompts with choices (view_choice) and a busy line with Stop
+ * A view may show its text as Markdown (a "view:" link clicked in it sends view_link), and may have an
+ * input box under it (Enter sends view_input, with the mode and the selects' values picked beside it;
+ * a select changed sends view_select), prompts with choices (view_choice) and a busy line with Stop
  * (view_stop): what a chat with a program needs.
  */
 #pragma once
@@ -19,13 +20,23 @@ typedef enum { VIEW_LEFT, VIEW_BOTTOM, VIEW_RIGHT, VIEW_EDITOR, VIEW_SIDE } View
 /* The place a word names; FALSE when it names none. */
 gboolean view_place(const char *word, ViewPlace *place);
 
+/* A menu beside a view's input, such as a model to pick. */
+typedef struct {
+  const char *id;     /* its name in view_input's "selects" and in view_select */
+  const char *label;  /* its tooltip (NULL: the id) */
+  char *const *items; /* what it offers (NULL-terminated, at least one) */
+  const char *value;  /* the one picked first (NULL, or not among them: the first) */
+} ViewSelect;
+
 /* What a new view has besides its text; an open view keeps what it was made with. */
 typedef struct {
-  gboolean markdown;  /* its text is Markdown, shown like a preview */
-  const char *input;  /* an input box under it, this its placeholder; NULL: none */
-  char *const *modes; /* the modes picked beside the input (NULL or empty: none) ... */
-  const char *mode;   /* ... and the one picked first (NULL: the first) */
-  gboolean hidden;    /* a dock's view: only its tab added, nothing switched to (opened with a project) */
+  gboolean markdown;         /* its text is Markdown, shown like a preview */
+  const char *input;         /* an input box under it, this its placeholder; NULL: none */
+  char *const *modes;        /* the modes picked beside the input (NULL or empty: none) ... */
+  const char *mode;          /* ... and the one picked first (NULL: the first) */
+  const ViewSelect *selects; /* menus beside the input, before the modes ... */
+  guint n_selects;           /* ... and how many */
+  gboolean hidden;           /* a dock's view: only its tab added, nothing switched to (opened with a project) */
 } ViewOptions;
 
 /* Opens owner's view id with title and text (NULL: none), or, when it is open already, gives it the

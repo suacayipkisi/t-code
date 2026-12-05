@@ -5,6 +5,9 @@
 #include "editor/preview/state.h"
 
 #include "window/palette.h"
+#include "window/statusbar.h"
+
+#include <string.h>
 
 /* Tags -------------------------------------------------------------------------------------- */
 
@@ -473,6 +476,82 @@ static void draw_selection(GtkTextView *view, Preview *p, GtkSnapshot *snapshot,
   /* the last row, up to where it ends (nothing when it ends at a line's start) */
   if (!gtk_text_iter_starts_line(&end))
     fill(snapshot, &color, left, to.y, to.x - left, to.height, 0);
+}
+
+/* Code blocks' Copy button --------------------------------------------------------------------- */
+
+/* The code block whose box holds the buffer point bx, by: its index in p->blocks, or -1. Its box's top in *top. */
+static int code_block_at(Preview *p, int bx, int by, int *top)
+{
+  int margin = side_margin(p, p->width), right = p->width - margin;
+
+  for (guint i = 0; i < p->blocks->len; i++) {
+    const Block *block = &g_array_index(p->blocks, Block, i);
+    GtkTextIter iter;
+    int first, last, y, bottom, height;
+
+    if (block->kind != BLOCK_PRE || bx < margin + block->level * INDENT || bx >= right)
+      continue;
+    block_lines(p->buffer, block->start, block->end, &first, &last);
+    gtk_text_buffer_get_iter_at_line(p->buffer, &iter, first);
+    gtk_text_view_get_line_yrange(p->view, &iter, &y, &height);
+    if (by < y)
+      return -1; /* code blocks come in the text's order: the rest are lower */
+    gtk_text_buffer_get_iter_at_line(p->buffer, &iter, last);
+    gtk_text_view_get_line_yrange(p->view, &iter, &bottom, &height);
+    if (by < bottom + height) {
+      *top = y;
+      return (int)i;
+    }
+  }
+  return -1;
+}
+
+/* The code block the button is over goes to the clipboard, without its last line break. */
+static void on_copy_code(GtkButton *button, Preview *p)
+{
+  GtkTextIter from, to;
+  int top, index = code_block_at(p, p->copy_x, p->copy_y + 4, &top);
+
+  if (index < 0)
+    return;
+  const Block *block = &g_array_index(p->blocks, Block, index);
+  gtk_text_buffer_get_iter_at_offset(p->buffer, &from, block->start);
+  gtk_text_buffer_get_iter_at_offset(p->buffer, &to, block->end);
+  char *text = gtk_text_buffer_get_text(p->buffer, &from, &to, FALSE);
+  gsize length = strlen(text);
+  while (length > 0 && text[length - 1] == '\n')
+    text[--length] = '\0';
+  gdk_clipboard_set_text(gtk_widget_get_clipboard(GTK_WIDGET(button)), text);
+  status_say(p->app, "Copied the code block");
+  g_free(text);
+}
+
+void preview_hover_code(Preview *p, double x, double y)
+{
+  int bx, by, top = 0, index = -1;
+
+  if (x >= 0 && p->blocks->len > 0) {
+    gtk_text_view_window_to_buffer_coords(p->view, GTK_TEXT_WINDOW_WIDGET, (int)x, (int)y, &bx, &by);
+    index = code_block_at(p, bx, by, &top);
+  }
+  if (index < 0) {
+    if (p->copy_button)
+      gtk_widget_set_visible(p->copy_button, FALSE);
+    return;
+  }
+  if (!p->copy_button) {
+    p->copy_button = gtk_button_new_from_icon_name("tcode-copy-symbolic");
+    gtk_widget_set_tooltip_text(p->copy_button, "Copy");
+    gtk_widget_add_css_class(p->copy_button, "tcode-copy-code");
+    gtk_widget_set_cursor_from_name(p->copy_button, "pointer");
+    g_signal_connect(p->copy_button, "clicked", G_CALLBACK(on_copy_code), p);
+    gtk_text_view_add_overlay(p->view, p->copy_button, 0, 0);
+  }
+  p->copy_x = p->width - side_margin(p, p->width) - 34;
+  p->copy_y = top + 6;
+  gtk_text_view_move_overlay(p->view, p->copy_button, p->copy_x, p->copy_y);
+  gtk_widget_set_visible(p->copy_button, TRUE);
 }
 
 static void tcode_preview_view_snapshot_layer(GtkTextView *view, GtkTextViewLayer layer, GtkSnapshot *snapshot)

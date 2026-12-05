@@ -24,7 +24,7 @@ multi-group editor and dock splits, appearance settings and plugin API 1.1.
   icon/label modes, relative line numbers (`Ctrl+Alt+L`), block comments (`Alt+C`), `Ctrl+click`
   links, and selectable Markdown preview tables
 - Plugins and security: plugin API minor versions (`tapi_1_1`), Trusted Folders for running project
-  commands, and a Rust Claude Code chat panel plugin
+  commands, and a Rust chat panel plugin that runs Claude Code
 - Fixes: separate history comparison tabs, cleared stale panel state on project switch, Wayland
   context menus, and stability and edge-case fixes
 

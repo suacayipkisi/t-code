@@ -26,9 +26,14 @@ void socket_project_changed(App *t);
  * closed by the user (plugins/views.h). */
 void socket_view_activated(App *t, const char *owner, const char *id, int line, const char *text);
 void socket_view_closed(App *t, const char *owner, const char *id);
-/* ... the text typed into a view's input (Enter), with the mode picked beside it (NULL: no modes); one
- * of a view prompt's choices was picked; the view's Stop was pressed. */
-void socket_view_input(App *t, const char *owner, const char *id, const char *text, const char *mode);
+/* ... the text typed into a view's input (Enter), with the mode picked beside it (NULL: no modes) and its
+ * selects' values (id, value, ..., NULL; NULL: none); a view's select changed; a "view:" link in a view was
+ * clicked (link: what follows "view:"); one of a view prompt's choices was picked; the view's Stop was
+ * pressed. */
+void socket_view_input(App *t, const char *owner, const char *id, const char *text, const char *mode,
+                       const char *const *selects);
+void socket_view_select(App *t, const char *owner, const char *id, const char *select, const char *value);
+void socket_view_link(App *t, const char *owner, const char *id, const char *link);
 void socket_view_choice(App *t, const char *owner, const char *id, const char *prompt, const char *choice);
 void socket_view_stop(App *t, const char *owner, const char *id);
 

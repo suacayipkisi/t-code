@@ -139,7 +139,7 @@ What came in which version:
 |---|---|---|
 | `tapi_1` | 0.5.0 | Everything not listed below. |
 | `tapi_1_1` | 0.5.2 | Views: the `view-*` commands and the `view_*` events ([Views](#commands)); minor versions in `hello` and `api`; the manifest's `requires` (read only by 0.5.2 and newer, ignored by older ones). |
-| `tapi_1_2` | 0.5.3 | A language server's `hidden-stop` in the manifest (ignored by older t-codes, whose servers keep running), and `TCODE_SERVER_HIDDEN_SECONDS` in the environment of plugin commands and plugin servers. |
+| `tapi_1_2` | 0.5.3 | A language server's `hidden-stop` in the manifest (ignored by older t-codes, whose servers keep running), and `TCODE_SERVER_HIDDEN_SECONDS` in the environment of plugin commands and plugin servers. Chat views: `selects` in `view-open` (menus beside the input, their values in `view_input`), the `view_select` and `view_link` events (a `view:` link clicked in a Markdown view). |
 
 ---
 
@@ -599,7 +599,7 @@ start (`[line, col]`).
 
 | Command | Argument | Answer | What it does |
 |---|---|---|---|
-| `view-open` | `{"id":"…","title":"…","where":"bottom","icon":"…","text":"…"}` | `ok` | Opens the plugin's view `id` (one word without `/`): a read-only text panel in a dock (`where`: `left`, `bottom` (the default) or `right`) or a tab in an editor group (`editor`: the active one, `side`: the one beside it). `title` names its tab (the id without one), `icon` an icon name for a dock's tab. A view already open gets the title and text and shows. `"show":false`: a dock's view gets its tab and nothing is switched to (a view a plugin opens with the project). More fields make a chat of it (below): `"markdown":true`, `"input":"placeholder"`, `"modes":["…"]`, `"mode":"…"`. |
+| `view-open` | `{"id":"…","title":"…","where":"bottom","icon":"…","text":"…"}` | `ok` | Opens the plugin's view `id` (one word without `/`): a read-only text panel in a dock (`where`: `left`, `bottom` (the default) or `right`) or a tab in an editor group (`editor`: the active one, `side`: the one beside it). `title` names its tab (the id without one), `icon` an icon name for a dock's tab. A view already open gets the title and text and shows. `"show":false`: a dock's view gets its tab and nothing is switched to (a view a plugin opens with the project). More fields make a chat of it (below): `"markdown":true`, `"input":"placeholder"`, `"modes":["…"]`, `"mode":"…"`, `"selects":[…]`. |
 | `view-set` | `<id> <text>` | `ok` | Replaces the view's text. |
 | `view-append` | `<id> <text>` | `ok` | Adds a line to the view's text and scrolls to it. |
 | `view-extend` | `<id> <text>` | `ok` | Adds the text at the end of the view's text, on the same line: streamed text, a piece at a time. |
@@ -628,6 +628,16 @@ start (`[line, col]`).
     `view-busy` and `view-input` need it (`error no-view` without one).
   - `"modes": ["Ask", "Edit"]`, `"mode": "Ask"`: a menu beside the box; the mode picked goes with each
     `view_input`.
+  - (tapi_1_2) `"selects": [{"id":"model","label":"Model","items":["Default","Opus"],"value":"Opus"}]`:
+    more menus beside the box, before the modes, such as a model to pick. `id` names it, `label` is its
+    tooltip (the id without one), `items` what it offers, `value` the one picked first (the first
+    without one). The values picked go with each `view_input` as `"selects":{"model":"Opus"}`; a menu
+    changed sends `view_select` at once (to keep the choice for next time).
+  - (tapi_1_2) A link `[Copy answer](view:copy/3)` in a Markdown view goes to the plugin: a click
+    sends `view_link` with what follows `view:` (`"link":"copy/3"`) and opens nothing. Other links
+    open as in a preview.
+  - Each code block in a Markdown view (and in a Markdown preview) shows a Copy button while the
+    pointer is over it: it puts the block's code on the clipboard. Nothing for the plugin to do.
 
 ### Events
 
@@ -646,6 +656,8 @@ Send `subscribe` and keep the connection open. t-code answers `ok` (a legacy con
 {"event":"view_input","plugin":"my-plugin","id":"chat","text":"why is this slow?","mode":"Ask"}
 {"event":"view_choice","plugin":"my-plugin","id":"chat","prompt":"r1","choice":"Allow"}
 {"event":"view_stop","plugin":"my-plugin","id":"chat"}
+{"event":"view_select","plugin":"my-plugin","id":"chat","select":"model","value":"Opus"}
+{"event":"view_link","plugin":"my-plugin","id":"chat","link":"copy/3"}
 ```
 
 | Event | When |
@@ -658,9 +670,11 @@ Send `subscribe` and keep the connection open. t-code answers `ok` (a legacy con
 | `project_changed` | Another project folder opened. |
 | `view_activated` | (tapi_1_1) A line of a plugin's view was double-clicked or got Enter: the plugin (`socket` for a connection without a plugin), the view's id, the line (from 1) and its text. |
 | `view_closed` | (tapi_1_1) The user closed a plugin's view tab. |
-| `view_input` | (tapi_1_1) The user sent the text of a view's input box (Enter): the text, and the mode picked beside it when the view has modes. |
+| `view_input` | (tapi_1_1) The user sent the text of a view's input box (Enter): the text, and the mode picked beside it when the view has modes; (tapi_1_2) with selects, their values in `"selects":{"<id>":"<value>",…}`. |
 | `view_choice` | (tapi_1_1) The user picked one of a view question's choices (`view-prompt`): the question's name and the choice. |
 | `view_stop` | (tapi_1_1) The user pressed Stop on a view's busy line (`view-busy`). |
+| `view_select` | (tapi_1_2) The user picked another value in one of a view's selects: its id and the value. |
+| `view_link` | (tapi_1_2) The user clicked a `view:` link in a Markdown view: what follows `view:`. |
 
 `did_change` and `did_save` carry `"by":"plugin"` when a socket request caused them: an `insert`,
 `edit` or `replace-all` (when every change since the last `did_change` came from the socket), or a
@@ -1240,42 +1254,70 @@ Declarations only: `snippets/` and `styles/*.xml` folders, no program (see [Colo
 
 ### Language models
 
-#### Claude Code (`claude-code`, in this repository: `plugins/builtin/claude-code`, in Rust)
+#### Claude Agent (`claude-code`, in this repository: `plugins/builtin/claude-code`, in Rust)
+It runs Claude Code, Anthropic's own command-line program (`claude`), which the user installs and
+signs in to themselves: **in a terminal, run `claude` and sign in (`/login`), or run
+`claude auth login`, with your own Claude account (Pro, Max, Team or Enterprise) or Anthropic API
+key.** The plugin starts the unchanged `claude` program and nothing else: it never reads, keeps or
+passes on a sign-in or a token, and it does not talk to Anthropic's service itself. Claude Code's own
+settings (allowed tools, hooks, permission rules) still apply.
+
 - **Does:**
-  - A "Claude" tab on the right, there with the project (a view with `markdown`, `input` and
-    `modes`, opened with `"show":false`): the conversation in Markdown, a box to write in and the mode
-    beside it. **Claude Code: Open the Chat** (`Ctrl+Alt+K`) switches to it. Each message goes to the same conversation, with the active file and its cursor or
-    selection named after it (not in Ask).
+  - A "Claude Agent" tab on the right, there with the project (a view with `markdown`, `input`,
+    `selects` and `modes`, opened with `"show":false`): the conversation in Markdown, a box to write
+    in, and beside it the model, the effort and the mode. **Claude Agent: Open the Chat**
+    (`Ctrl+Alt+K`) switches to it. Each message goes to the same conversation, with the active file
+    and its cursor or selection named after it (not in Ask).
+    - **Model**: Claude Code's default, or Fable, Opus, Sonnet, Haiku (`--model` with the alias:
+      the newest of each). **Effort**: Claude Code's default, or Low, Medium, High, Extra high, Max
+      (`--effort`). The choice is kept for next time (in
+      `~/.local/state/t-code-claude-code/choice`), and Review and Rewrite use it too.
     - **Ask**: no tools; it answers from the conversation and suggests Read when it needs a file.
     - **Read**: reads, greps and globs: the active file first, other files when the question needs
       them.
+    - **Plan**: Claude Code's plan mode (`--permission-mode plan`): it looks around and writes a plan,
+      and changes nothing until its plan is allowed.
     - **Edit**: Claude Code's tools, its file changes accepted (`acceptEdits`).
     - What needs permission (a command, a file outside the project, and anything else Claude Code's
       settings do not allow already, `sudo` included) shows as a question with Allow and Deny
-      (`view-prompt`). Stop (`view-busy`) ends the turn; the next message goes on with the same
-      conversation.
+      (`view-prompt`), and **Always allow** when Claude Code suggests rules for it: the question
+      names them ("Bash(npm test) in this project, for you"), and they go into Claude Code's own
+      settings like its terminal's "don't ask again". A change of mode it suggests is never taken.
+    - While it works, the busy line says what it does (thinking, writing, using a tool); **Stop**
+      ends the turn (an `interrupt` request: the conversation stays; ended outright when it has not
+      stopped within 5 seconds).
+    - File changes show as diffs (`Edit`, `MultiEdit`, `Write`), its to-do list as a task list.
+    - After each answer: its time, tokens and price at API prices (from Claude Code's result), and
+      **Copy answer** (a `view:copy/<n>` link, `view_link`), which puts the answer's Markdown on the
+      clipboard (`copy`). Each code block has its own Copy button.
+    - `/clear` or `/new` (or **Claude Agent: New Chat**, or the welcome text's New chat link) starts
+      a new conversation; `/help` lists the commands; other slash commands, like `/compact`, go to
+      Claude Code as they are.
   - **Reference the Selection in the Chat** (`Ctrl+Alt+J`), **Reference This File in the Chat**:
     puts `@src/main.c#L5-10` (or `@src/main.c`) into the chat's box (`view-input`), to go on from.
   - **Review This File**: the buffer (`get-text`, unsaved edits too) goes to `claude -p` with a JSON
-    schema; the findings become diagnostics (source `claude`) and lines of a "Claude Review" view at
-    the bottom. **Clear the Review** removes both.
+    schema; the findings become diagnostics (source `claude`) and lines of a "Claude Agent Review"
+    view at the bottom. **Clear the Review** removes both.
   - **Rewrite the Selection**: asks how, and replaces the selection with claude's text as one undo
     step (`edit`), then selects the new text (`set-selection`); nothing changes when the tab or the
     text changed meanwhile.
   - With the project (`start`): adds the chat's tab (a new conversation for each project), runs its
-    conversations (`view_input`, `view_choice`, `view_stop`), and a double click or Enter on a review line naming `path:line` (`view_activated`)
-    opens that place.
+    conversations (`view_input`, `view_select`, `view_link`, `view_choice`, `view_stop`), and a
+    double click or Enter on a review line naming `path:line` (`view_activated`) opens that place.
+    New Chat reaches it over a socket beside t-code's (`$TCODE_SOCKET.claude-code`).
 - **How:** one `claude -p --input-format stream-json --output-format stream-json
-  --include-partial-messages --permission-prompt-tool stdio` per conversation and mode, in the
-  project folder: its answer streams into the panel (`view-extend`), its permission questions
-  (`control_request` `can_use_tool`) are answered with the user's choice. Another mode starts it again
-  with `--resume`, the same conversation.
-- **Needs** (`requires`): `cargo` to build it once, and Claude Code installed and signed in. The plugin
-  only puts a working Claude Code into t-code: it checks `claude auth status` before the first message
-  and says how to sign in when it is not. Claude Code's own settings (allowed tools, hooks) still apply.
+  --include-partial-messages --permission-prompt-tool stdio` per conversation, mode, model and
+  effort, in the project folder: its answer streams into the panel (`view-extend`), its permission
+  questions (`control_request` `can_use_tool`) are answered with the user's choice. Another mode,
+  model or effort starts it again with `--resume`, the same conversation.
+- **Needs** (`requires`): `cargo` to build it once, and Claude Code installed and signed in by the
+  user. It checks `claude auth status` before the first message and says how to sign in when it is
+  not.
 - **Permissions:** `edit` (Rewrite), `network` (claude talks to its service), `start`.
 - **Plugin:** Rust, standard library only (a small JSON reader and writer for claude's `stream-json`);
-  `run.sh` builds it with `cargo` into `~/.cache/t-code-claude-code/`.
+  `run.sh` builds it with `cargo` into `~/.cache/t-code-claude-code/`. Needs `tapi_1_2`.
+- **Name:** Anthropic's terms let a product say it runs Claude Code, but not use "Claude Code" as
+  its own name; "Claude Agent" is a name they allow. The id stays `claude-code`.
 - **Limits:** Claude Code's own editor integration (its diff view, its live selection) is not there:
   the conversation gets the active file's name and cursor with each message, and file changes show in
   the editors when they reload.

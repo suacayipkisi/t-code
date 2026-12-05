@@ -26,6 +26,7 @@ typedef struct {
   GtkTextView *input;  /* the input box, or NULL */
   GtkWidget *hint;     /* the input's placeholder, shown while it is empty */
   GtkDropDown *modes;  /* the modes beside the input, or NULL */
+  GPtrArray *selects;  /* GtkDropDown: the selects beside it (their ids in "t-code-select"), or NULL */
   gboolean in_dock;
 } View;
 
@@ -36,6 +37,8 @@ static const char *const css =
     "  padding: 4px 4px 4px 8px; margin: 6px; }"
     ".tcode-view-input textview, .tcode-view-input textview text { background: transparent; }"
     ".tcode-view-input button { min-width: 24px; min-height: 24px; padding: 0 4px; border-radius: 6px; }"
+    ".tcode-view-input dropdown > button { padding: 0 6px; }"
+    ".tcode-view-input flowboxchild { padding: 0; }"
     ".tcode-view-hint { color: var(--tc-fg-faint); }"
     ".tcode-view-prompt { border: 1px solid var(--tc-border); border-radius: 8px; padding: 6px 8px;"
     "  margin: 6px 6px 0; background: var(--tc-raised); }"
@@ -77,6 +80,8 @@ static void on_view_destroy(GtkWidget *widget G_GNUC_UNUSED, View *view)
 
 static void view_free(View *view)
 {
+  if (view->selects)
+    g_ptr_array_free(view->selects, TRUE);
   g_free(view->owner);
   g_free(view->id);
   g_free(view->name);
@@ -152,12 +157,28 @@ static GtkWidget *plain_text(View *view)
 
 /* The input ----------------------------------------------------------------------------------- */
 
-/* The mode picked beside the input, or NULL without modes. */
-static const char *picked_mode(View *view)
+/* The item picked in a drop-down of strings, or NULL. */
+static const char *picked(GtkDropDown *menu)
 {
-  GtkStringObject *item = view->modes ? gtk_drop_down_get_selected_item(view->modes) : NULL;
+  GtkStringObject *item = menu ? gtk_drop_down_get_selected_item(menu) : NULL;
 
   return item ? gtk_string_object_get_string(item) : NULL;
+}
+
+/* The selects' ids and values, id, value, ..., NULL (free the array, not the strings); NULL without selects. */
+static const char **picked_selects(View *view)
+{
+  const char **pairs;
+
+  if (!view->selects || view->selects->len == 0)
+    return NULL;
+  pairs = g_new0(const char *, 2 * view->selects->len + 1);
+  for (guint i = 0; i < view->selects->len; i++) {
+    GtkDropDown *menu = g_ptr_array_index(view->selects, i);
+    pairs[2 * i] = g_object_get_data(G_OBJECT(menu), "t-code-select");
+    pairs[2 * i + 1] = picked(menu);
+  }
+  return pairs;
 }
 
 /* The input's text goes to the plugin (view_input) and the box empties; a blank one goes nowhere. */
@@ -171,7 +192,9 @@ static void send_input(View *view)
   text = gtk_text_buffer_get_text(buffer, &start, &end, FALSE);
   g_strstrip(text);
   if (*text) {
-    socket_view_input(view->t, view->owner, view->id, text, picked_mode(view));
+    const char **selects = picked_selects(view);
+    socket_view_input(view->t, view->owner, view->id, text, picked(view->modes), selects);
+    g_free(selects);
     gtk_text_buffer_set_text(buffer, "", 0);
   }
   g_free(text);
@@ -197,7 +220,26 @@ static void on_stop(GtkButton *button G_GNUC_UNUSED, View *view)
   socket_view_stop(view->t, view->owner, view->id);
 }
 
-/* The prompts' box, the busy line and the input box with its modes and Send, appended to the page. */
+static void on_select_changed(GtkDropDown *menu, GParamSpec *pspec G_GNUC_UNUSED, View *view)
+{
+  socket_view_select(view->t, view->owner, view->id, g_object_get_data(G_OBJECT(menu), "t-code-select"), picked(menu));
+}
+
+/* A drop-down of items with value picked (NULL, or not among them: the first). */
+static GtkDropDown *string_menu(char *const *items, const char *value, const char *tooltip)
+{
+  GtkDropDown *menu = GTK_DROP_DOWN(gtk_drop_down_new_from_strings((const char *const *)items));
+
+  for (guint i = 0; value && items[i]; i++)
+    if (strcmp(items[i], value) == 0)
+      gtk_drop_down_set_selected(menu, i);
+  gtk_widget_set_tooltip_text(GTK_WIDGET(menu), tooltip);
+  gtk_widget_set_valign(GTK_WIDGET(menu), GTK_ALIGN_END);
+  gtk_widget_set_halign(GTK_WIDGET(menu), GTK_ALIGN_START); /* in the flow box: its own width, not the line's */
+  return menu;
+}
+
+/* The prompts' box, the busy line and the input box with its selects, modes and Send, appended to the page. */
 static void add_input(View *view, const ViewOptions *options)
 {
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4), *overlay = gtk_overlay_new();
@@ -248,22 +290,57 @@ static void add_input(View *view, const ViewOptions *options)
   gtk_widget_set_valign(overlay, GTK_ALIGN_CENTER);
   gtk_box_append(GTK_BOX(box), overlay);
 
+  /* the menus go on a row of their own under the text, Send at its end: beside it they leave the text no room
+   * in a narrow panel. They wrap (a flow box), so the panel can be as narrow as its widest menu. */
+  GtkWidget *row = box, *menus = NULL;
+  if (options->n_selects > 0 || (options->modes && options->modes[0])) {
+    GtkWidget *frame = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_box_append(GTK_BOX(frame), box);
+    row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    menus = gtk_flow_box_new();
+    gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(menus), GTK_SELECTION_NONE);
+    gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(menus), FALSE);
+    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(menus), 8);
+    gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(menus), 4);
+    gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(menus), 4);
+    gtk_widget_set_hexpand(menus, TRUE);
+    gtk_widget_set_valign(menus, GTK_ALIGN_END);
+    gtk_box_append(GTK_BOX(row), menus);
+    gtk_box_append(GTK_BOX(frame), row);
+    box = frame;
+  }
+  for (guint i = 0; i < options->n_selects; i++) {
+    const ViewSelect *select = &options->selects[i];
+    GtkDropDown *menu = string_menu(select->items, select->value, select->label ? select->label : select->id);
+    g_object_set_data_full(G_OBJECT(menu), "t-code-select", g_strdup(select->id), g_free);
+    g_signal_connect(menu, "notify::selected", G_CALLBACK(on_select_changed), view);
+    if (!view->selects)
+      view->selects = g_ptr_array_new();
+    g_ptr_array_add(view->selects, menu);
+    gtk_flow_box_append(GTK_FLOW_BOX(menus), GTK_WIDGET(menu));
+  }
   if (options->modes && options->modes[0]) {
-    view->modes = GTK_DROP_DOWN(gtk_drop_down_new_from_strings((const char *const *)options->modes));
-    for (guint i = 0; options->mode && options->modes[i]; i++)
-      if (strcmp(options->modes[i], options->mode) == 0)
-        gtk_drop_down_set_selected(view->modes, i);
-    gtk_widget_set_tooltip_text(GTK_WIDGET(view->modes), "Mode");
-    gtk_widget_set_valign(GTK_WIDGET(view->modes), GTK_ALIGN_END);
-    gtk_box_append(GTK_BOX(box), GTK_WIDGET(view->modes));
+    view->modes = string_menu(options->modes, options->mode, "Mode");
+    gtk_flow_box_append(GTK_FLOW_BOX(menus), GTK_WIDGET(view->modes));
   }
   send = gtk_button_new_from_icon_name("tcode-arrow-up-symbolic");
   gtk_widget_set_tooltip_text(send, "Send (Enter; Shift+Enter: a new line)");
   gtk_widget_set_valign(send, GTK_ALIGN_END);
   g_signal_connect_swapped(send, "clicked", G_CALLBACK(send_input), view);
-  gtk_box_append(GTK_BOX(box), send);
+  gtk_box_append(GTK_BOX(row), send);
   gtk_widget_add_css_class(box, "tcode-view-input");
   gtk_box_append(GTK_BOX(view->page), box);
+}
+
+/* A "view:" link in a Markdown view goes to its plugin (view_link) and nowhere else. */
+static gboolean on_link(const char *url, gpointer data)
+{
+  View *view = data;
+
+  if (!g_str_has_prefix(url, "view:"))
+    return FALSE;
+  socket_view_link(view->t, view->owner, view->id, url + strlen("view:"));
+  return TRUE;
 }
 
 /* Making and showing views ------------------------------------------------------------------ */
@@ -287,6 +364,7 @@ static View *new_view(App *t, const char *owner, const char *id, const char *tit
   gtk_widget_set_vexpand(view->page, TRUE);
   if (options && options->markdown) {
     view->markdown = preview_text_new(t, t->project.root, &content);
+    preview_text_on_link(view->markdown, on_link, view);
     gtk_widget_set_vexpand(content, TRUE);
   } else {
     content = plain_text(view);
