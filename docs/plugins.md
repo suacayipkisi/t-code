@@ -857,12 +857,12 @@ whether it was reviewed and the warnings taken).
 
 ## Plugin catalog
 
-These are plugins the API is meant to make possible. Fifteen of them are written and live in this
-repository under `plugins/builtin/` (Java, MATLAB, Octave, ShellCheck, CMake, Text Tools, TODO Finder,
+These are plugins the API is meant to make possible. Sixteen of them are written and live in this
+repository under `plugins/builtin/` (Java, MATLAB, Octave, Assembly, ShellCheck, CMake, Text Tools, TODO Finder,
 Word Count, Format on Save, Targets, LaTeX and Typst, Pomodoro, Open on GitHub / GitLab, Commit Message Helper, Spell Check), as working examples and
 as the registry's first entries. They are written in different languages on purpose, to test that
 tapi_1 works the same from any of them: TODO Finder and LaTeX are Rust, Word Count and Spell Check are C++, Pomodoro is C, Format on Save and the Commit Message Helper are Go,
-Targets is JavaScript (Node.js), Open on GitHub is Perl, the rest are Python 3.
+Targets is JavaScript (Node.js), Open on GitHub is Perl, Assembly has no program at all (only declarations), the rest are Python 3.
 t-code does not load them by itself (install them from Browse, or copy a folder into `~/.config/t-code/plugins/`). MATLAB and Octave also come as their own packages,
 `t-code-matlab` and `t-code-octave` (Fedora, Debian / Ubuntu, Arch, Void: `make install-plugin
 PLUGIN=<id>` puts them in `/usr/share/t-code/plugins/<id>/`). Each one says what it does, what t-code provides
@@ -986,6 +986,27 @@ PLUGIN=<id>` puts them in `/usr/share/t-code/plugins/<id>/`). Each one says what
   - No language server; diagnostics come only from run errors.
   - With both MATLAB and Octave on, `F5` on a `.m` file goes to the first one found; switch the
     other off in the Plugins window.
+
+#### Assembly (`asm`, in this repository: `plugins/builtin/asm`)
+- **Does:** `.s`, `.S`, `.asm` and `.nasm` files (GNU as in AT&T or Intel syntax, NASM; x86, ARM,
+  RISC-V) get colors, snippets and a language server: completion, hover on instructions,
+  registers and directives, Go to Definition, references and diagnostics.
+- **Core:** only declarations, so it loads on every t-code from 0.5.0 (`tapi_1`):
+  - An `lsp` entry for asm-lsp (`asm-lsp`, installed by the user with `cargo install asm-lsp`; it is
+    listed in `requires` as optional). The architecture and assembler come from the project's
+    `.asm-lsp.toml` (asm-lsp's own file; without one, x86 / x86-64 and GNU as).
+  - `language-specs`: an `asm` language, as GtkSourceView has none. Labels, the instruction after
+    them, directives, the C preprocessor of `.S` files and NASM's `%` lines, registers (`%rax`,
+    `x0`, `a0`), immediates (`$4`, `#4`), relocations (`@PLT`, `:lo12:`); `#` (at a line's start or
+    before a space), `;`, `//` and `/* */` comments, so ARM's `#4` stays a number.
+  - `snippets`: `start`, `nstart`, `astart`, `rstart` (a Linux `_start` that exits, for GNU as x86-64,
+    NASM, AArch64 and RISC-V), `func` / `nfunc`, `frame`, `section`, `asciz` / `ndb` (a string and
+    its length), `write`, `macro`.
+- **Limits:**
+  - No Run or Debug of its own: build with the project's Makefile or a task; `gdb` debugs the
+    program as usual, with the Disassembly View.
+  - `@` starts no comment (x86 GAS uses it in `sym@PLT`), so ARM32's `@` comments stay plain text.
+  - The language spec and snippets are read when t-code starts: after installing, restart it once.
 
 #### Julia (`julia`)
 - **Does:** a `julia` REPL in a terminal tab. Run sends `include("file.jl")`; Send Selection sends

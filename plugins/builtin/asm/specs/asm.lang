@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Assembly for t-code's Assembly plugin: GNU as (AT&T and Intel syntax, with the C preprocessor
+  of .S files) and NASM, on x86, ARM and RISC-V.
+
+  - "#" starts a comment at a line's start or before a space; elsewhere it is ARM's immediate (#4).
+  - ";" (NASM), "//" and "/* */" are comments too. "@" is not: x86 GAS uses it in sym@PLT.
+  - The first word of a line (after a label) is the instruction, or a NASM directive.
+-->
+<language id="asm" name="Assembly" version="2.0" _section="Source">
+  <metadata>
+    <property name="mimetypes">text/x-asm;text/x-nasm</property>
+    <property name="globs">*.s;*.S;*.asm;*.nasm</property>
+    <property name="line-comment-start">#</property>
+    <property name="block-comment-start">/*</property>
+    <property name="block-comment-end">*/</property>
+  </metadata>
+
+  <styles>
+    <style id="comment" name="Comment" map-to="def:comment"/>
+    <style id="preprocessor" name="Preprocessor" map-to="def:preprocessor"/>
+    <style id="directive" name="Directive" map-to="def:preprocessor"/>
+    <style id="label" name="Label" map-to="def:function"/>
+    <style id="instruction" name="Instruction" map-to="def:keyword"/>
+    <style id="register" name="Register" map-to="def:type"/>
+    <style id="string" name="String" map-to="def:string"/>
+    <style id="escape" name="Escape" map-to="def:special-char"/>
+    <style id="number" name="Number" map-to="def:number"/>
+    <style id="relocation" name="Relocation" map-to="def:special-constant"/>
+  </styles>
+
+  <default-regex-options case-sensitive="false"/>
+
+  <definitions>
+    <context id="block-comment" style-ref="comment" class="comment" class-disabled="no-spell-check">
+      <start>/\*</start>
+      <end>\*/</end>
+      <include>
+        <context ref="def:in-comment"/>
+      </include>
+    </context>
+
+    <context id="line-comment" style-ref="comment" end-at-line-end="true" class="comment"
+             class-disabled="no-spell-check">
+      <start>^\s*#|#(?=\s|$)|;|//</start>
+      <include>
+        <context ref="def:in-comment"/>
+      </include>
+    </context>
+
+    <!-- The C preprocessor of .S files, and NASM's own. -->
+    <context id="preprocessor" style-ref="preprocessor" end-at-line-end="true">
+      <start extended="true">
+        ^\s*\#\s*(include|define|undef|if|ifdef|ifndef|elif|else|endif|error|warning|pragma|line)\b |
+        ^\s*%\s*(define|xdefine|idefine|undef|assign|macro|imacro|endmacro|rmacro|include|if|ifdef|ifndef|
+                 ifidn|ifidni|ifmacro|elif|elifdef|else|endif|rep|endrep|rotate|error|warning|fatal|local|
+                 push|pop|repl|strlen|substr|use|pragma|line|arg|stacksize)\b
+      </start>
+      <include>
+        <context ref="block-comment"/>
+        <context ref="double-quoted-string"/>
+      </include>
+    </context>
+
+    <context id="double-quoted-string" style-ref="string" end-at-line-end="true" class="string"
+             class-disabled="no-spell-check">
+      <start>"</start>
+      <end>"</end>
+      <include>
+        <context id="escape" style-ref="escape">
+          <match>\\([0-7]{1,3}|x[0-9a-f]+|.)</match>
+        </context>
+      </include>
+    </context>
+
+    <!-- NASM's '...' and `...`, only when closed: GAS writes a character as 'c, without one. -->
+    <context id="quoted-string" style-ref="string">
+      <match>'(\\.|[^'\\])*'|`(\\.|[^`\\])*`</match>
+    </context>
+
+    <!-- A label, and the instruction after it on the same line. -->
+    <context id="label-line">
+      <match extended="true">
+        ^\s*(?P&lt;label&gt;[a-z_.$][\w.$]*:|[0-9]+:)
+        (\s*(?P&lt;instruction&gt;[a-z][\w]*(\.[\w]+)*)(?![\w.$:]))?
+      </match>
+      <include>
+        <context sub-pattern="label" style-ref="label"/>
+        <context sub-pattern="instruction" style-ref="instruction"/>
+      </include>
+    </context>
+
+    <context id="directive" style-ref="directive">
+      <match>(?&lt;![\w$])\.[a-z_][\w.]*</match>
+    </context>
+
+    <context id="instruction" style-ref="instruction">
+      <match>^\s*[a-z][\w]*(\.[\w]+)*(?![\w.$:])</match>
+    </context>
+
+    <context id="register" style-ref="register">
+      <match extended="true">
+        (?&lt;![\w.$%])%?(
+          [re]?[abcd]x | [abcd][lh] | [re]?(si|di|bp|sp|ip) | (si|di|bp|sp)l |
+          r([89]|1[0-5])[dwb]? | [cdefgs]s | e?flags | st\(?[0-7]?\)? | mm[0-7] |
+          [xyz]mm([0-9]|[12][0-9]|3[01]) | k[0-7] | cr[0-8] | dr[0-7] |
+          [xw]([0-9]|[12][0-9]|30) | [wx]zr | w?sp | lr | fp | pc | nzcv |
+          [vqdshb]([0-9]|[12][0-9]|3[01]) | r([0-9]|1[0-5]) |
+          zero | ra | gp | tp | t[0-6] | s([0-9]|1[01]) | a[0-7] |
+          f([0-9]|[12][0-9]|3[01]) | ft([0-9]|1[01]) | fs([0-9]|1[01]) | fa[0-7]
+        )(?![\w.$])
+      </match>
+    </context>
+
+    <!-- sym@PLT, sym@GOTPCREL, :lo12:sym -->
+    <context id="relocation" style-ref="relocation">
+      <match>@(plt|got|gotpcrel|gotoff|gotntpoff|tpoff|dtpoff|tlsgd|tlsld|pcrel|page|pageoff)\b|:(lo12|got|got_lo12|tprel_lo12|pg_hi21):</match>
+    </context>
+
+    <context id="number" style-ref="number">
+      <match extended="true">
+        (?&lt;![\w.$])[$#]?-?(
+          0x[0-9a-f_]+ | 0b[01_]+ | 0o[0-7_]+ | [0-9][0-9a-f_]*h | [01_]+b(?![\w]) |
+          [0-9][0-9_]*(\.[0-9]+)?(e[+-]?[0-9]+)?
+        )(?![\w.])
+      </match>
+    </context>
+
+    <context id="asm" class="no-spell-check">
+      <include>
+        <context ref="block-comment"/>
+        <context ref="preprocessor"/>
+        <context ref="line-comment"/>
+        <context ref="double-quoted-string"/>
+        <context ref="quoted-string"/>
+        <context ref="label-line"/>
+        <context ref="directive"/>
+        <context ref="instruction"/>
+        <context ref="register"/>
+        <context ref="relocation"/>
+        <context ref="number"/>
+      </include>
+    </context>
+  </definitions>
+</language>

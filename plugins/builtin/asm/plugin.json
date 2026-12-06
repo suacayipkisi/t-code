@@ -1,0 +1,28 @@
+{
+  "api": "tapi_1",
+  "id": "asm",
+  "name": "Assembly",
+  "provider": "t-code",
+  "version": "1.0.0",
+  "description": "Assembly (GAS and NASM, x86 / ARM / RISC-V): highlighting, snippets, and asm-lsp for completion, hover on instructions and registers, Go to Definition and diagnostics.",
+  "requires": [
+    {
+      "program": "asm-lsp",
+      "for": "the language server (highlighting and snippets work without it)",
+      "optional": true,
+      "install": {
+        "any": "cargo install asm-lsp"
+      }
+    }
+  ],
+  "lsp": [
+    {
+      "name": "asm-lsp",
+      "argv": ["asm-lsp"],
+      "extensions": [".s", ".S", ".asm", ".nasm"],
+      "language-id": "asm"
+    }
+  ],
+  "language-specs": "specs",
+  "snippets": "snippets"
+}

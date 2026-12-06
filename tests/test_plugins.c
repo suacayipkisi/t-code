@@ -817,6 +817,60 @@ static void test_lsp_test_plugins(void)
   plugins_stop(&app);
 }
 
+/* The Assembly plugin (plugins/builtin/asm) is only declarations: its manifest loads without a warning,
+ * its language spec is GtkSourceView's "asm" for every file its server takes, and those files go to
+ * asm-lsp. */
+static void test_builtin_asm(void)
+{
+  App app = { 0 };
+  const char *names[] = { "a.s", "a.S", "a.asm", "a.nasm" };
+  Plugin *p;
+  PluginServer *s;
+
+  app.plugins = g_ptr_array_new_with_free_func((GDestroyNotify)plugin_free);
+  load_plugin_from_dir(&app, "plugins/builtin/asm", "asm");
+  p = plugin_find(&app, "asm");
+  g_assert_nonnull(p);
+  g_assert_cmpuint(p->commands->len, ==, 0);
+  g_assert_cmpuint(p->servers->len, ==, 1);
+  s = g_ptr_array_index(p->servers, 0);
+  g_assert_cmpstr(s->name, ==, "asm-lsp");
+  g_assert_cmpstr(s->argv[0], ==, "asm-lsp");
+  g_assert_null(s->argv[1]);
+  g_assert_cmpstr(s->language_id, ==, "asm");
+  g_assert_true(g_str_has_suffix(p->language_specs, "/asm/specs"));
+  g_assert_true(g_str_has_suffix(p->snippets, "/asm/snippets"));
+
+  GtkSourceLanguageManager *languages = gtk_source_language_manager_new();
+  GStrvBuilder *builder = g_strv_builder_new();
+  g_strv_builder_addv(builder, (const char **)gtk_source_language_manager_get_search_path(languages));
+  g_strv_builder_add(builder, p->language_specs);
+  char **path = g_strv_builder_end(builder);
+  gtk_source_language_manager_set_search_path(languages, (const char *const *)path);
+  GtkSourceLanguage *asm_language = gtk_source_language_manager_get_language(languages, "asm");
+  g_assert_nonnull(asm_language);
+
+  for (guint i = 0; i < G_N_ELEMENTS(names); i++) {
+    Tab tab = { .kind = TAB_EDITOR, .app = &app };
+
+    g_assert_true(gtk_source_language_manager_guess_language(languages, names[i], NULL) == asm_language);
+    g_assert_true(plugin_name_matches(names[i], s->extensions));
+    tab.path = g_build_filename("/tmp/t-code-test", names[i], NULL);
+    tab.buffer = gtk_source_buffer_new_with_language(asm_language);
+    ServerKind kind = server_kind_for_tab(&tab);
+    g_assert_cmpint(kind, >=, SERVER_PLUGIN);
+    g_assert_cmpstr(server_name(kind), ==, "asm-lsp");
+    g_assert_cmpstr(server_language_id(kind, &tab), ==, "asm");
+    g_object_unref(tab.buffer);
+    g_free(tab.path);
+  }
+
+  g_strfreev(path);
+  g_strv_builder_unref(builder);
+  g_object_unref(languages);
+  plugins_stop(&app);
+}
+
 /* Settings' ids for the built-in servers. */
 static void test_server_ids(void)
 {
@@ -1002,6 +1056,7 @@ int main(int argc, char **argv)
   g_test_add_func("/plugins/start-manifest", test_start_manifest);
   g_test_add_func("/plugins/contributions", test_contributions);
   g_test_add_func("/plugins/lsp-test-plugins", test_lsp_test_plugins);
+  g_test_add_func("/plugins/builtin-asm", test_builtin_asm);
   g_test_add_func("/plugins/server-ids", test_server_ids);
   g_test_add_func("/plugins/enabled", test_enabled);
   g_test_add_func("/plugins/unreviewed", test_unreviewed);

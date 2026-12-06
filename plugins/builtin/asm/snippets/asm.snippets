@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Assembly snippets for t-code's Assembly plugin: type the trigger, then Tab. -->
+<snippets _group="Assembly">
+  <snippet _name="GAS x86-64 program" trigger="start" _description="_start that exits with a status (Linux x86-64, GNU as)">
+    <text languages="asm"><![CDATA[	.globl _start
+	.text
+_start:
+	$0
+	mov ${2:\$60}, %eax	# exit
+	mov ${1:\$0}, %edi
+	syscall
+]]></text>
+  </snippet>
+  <snippet _name="GAS function" trigger="func" _description="a global function with its type and size (GNU as)">
+    <text languages="asm"><![CDATA[	.globl ${1:name}
+	.type $1, @function
+$1:
+	$0
+	ret
+	.size $1, .-$1
+]]></text>
+  </snippet>
+  <snippet _name="GAS section" trigger="section" _description="a .section directive">
+    <text languages="asm"><![CDATA[	.section ${1:.rodata}
+$0]]></text>
+  </snippet>
+  <snippet _name="GAS string" trigger="asciz" _description="a labelled, zero-terminated string and its length">
+    <text languages="asm"><![CDATA[${1:msg}:
+	.asciz "${2:Hello}\\n"
+$1_len = . - $1 - 1
+]]></text>
+  </snippet>
+  <snippet _name="x86-64 prologue" trigger="frame" _description="push %rbp; mov %rsp, %rbp ... leave; ret">
+    <text languages="asm"><![CDATA[	push %rbp
+	mov %rsp, %rbp
+	$0
+	leave
+	ret
+]]></text>
+  </snippet>
+  <snippet _name="Linux write syscall" trigger="write" _description="write(fd, buf, len) on Linux x86-64">
+    <text languages="asm"><![CDATA[	mov ${4:\$1}, %eax	# write
+	mov ${1:\$1}, %edi
+	lea ${2:msg}(%rip), %rsi
+	mov ${3:\$len}, %edx
+	syscall
+]]></text>
+  </snippet>
+  <snippet _name="NASM x86-64 program" trigger="nstart" _description="_start that exits with a status (Linux x86-64, NASM)">
+    <text languages="asm"><![CDATA[	global _start
+
+	section .text
+_start:
+	$0
+	mov eax, 60		; exit
+	mov edi, ${1:0}
+	syscall
+]]></text>
+  </snippet>
+  <snippet _name="NASM function" trigger="nfunc" _description="a global function (NASM)">
+    <text languages="asm"><![CDATA[	global ${1:name}
+$1:
+	$0
+	ret
+]]></text>
+  </snippet>
+  <snippet _name="NASM string" trigger="ndb" _description="a labelled string and its length (NASM)">
+    <text languages="asm"><![CDATA[${1:msg}:	db "${2:Hello}", 10
+$1_len:	equ ${3:\$} - $1
+]]></text>
+  </snippet>
+  <snippet _name="NASM macro" trigger="macro" _description="%macro ... %endmacro">
+    <text languages="asm"><![CDATA[%macro ${1:name} ${2:0}
+	$0
+%endmacro
+]]></text>
+  </snippet>
+  <snippet _name="AArch64 program" trigger="astart" _description="_start that exits with a status (Linux AArch64, GNU as)">
+    <text languages="asm"><![CDATA[	.globl _start
+	.text
+_start:
+	$0
+	mov x8, #93		// exit
+	mov x0, #${1:0}
+	svc #0
+]]></text>
+  </snippet>
+  <snippet _name="RISC-V program" trigger="rstart" _description="_start that exits with a status (Linux RISC-V, GNU as)">
+    <text languages="asm"><![CDATA[	.globl _start
+	.text
+_start:
+	$0
+	li a7, 93		# exit
+	li a0, ${1:0}
+	ecall
+]]></text>
+  </snippet>
+</snippets>
