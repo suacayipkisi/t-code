@@ -2419,6 +2419,12 @@ static void test_search_bar(void)
   int width = gtk_widget_get_width(GTK_WIDGET(app.window)), bar_width = gtk_widget_get_width(bar);
   g_assert_cmpint(bar_width, <=, width / 3); /* a third at most, its border included */
   g_assert_cmpint(bar_width, >=, 160 - 2);   /* (the width here is without it) */
+  /* only its natural width follows the window: its minimum stays small, so the window's does not grow
+   * with it and the window can still be tiled to half the screen */
+  int bar_min = 0, bar_natural = 0;
+  gtk_widget_measure(bar, GTK_ORIENTATION_HORIZONTAL, -1, &bar_min, &bar_natural, NULL, NULL);
+  g_assert_cmpint(bar_min, <=, 160 + 2); /* its border included */
+  g_assert_cmpint(bar_natural, >=, bar_width);
   graphene_rect_t box, menus;
   g_assert_true(gtk_widget_compute_bounds(bar, GTK_WIDGET(app.window), &box));
   g_assert_true(gtk_widget_compute_bounds(app.layout.menu_bar, GTK_WIDGET(app.window), &menus));

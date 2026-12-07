@@ -322,19 +322,54 @@ static int side_width(GtkWidget *side)
   return natural;
 }
 
+/* The width the search bar asks for once the window has a size (SEARCH_BAR_WANT on the bar). */
+#define SEARCH_BAR_WANT "t-code-search-bar-want"
+#define SEARCH_BAR_MIN 160
+
+/* The search bar's layout: its natural width is the one size_search_bar_idle chose, its minimum only
+ * SEARCH_BAR_MIN, so the title bar may squeeze it and the window keep a small minimum width (a window
+ * wider than half the screen at its smallest is never tiled to one half). */
+static void search_bar_measure(GtkWidget *bar, GtkOrientation orientation, int for_size, int *minimum, int *natural,
+                               int *minimum_baseline, int *natural_baseline)
+{
+  *minimum = *natural = 0;
+  *minimum_baseline = *natural_baseline = -1;
+  for (GtkWidget *child = gtk_widget_get_first_child(bar); child; child = gtk_widget_get_next_sibling(child)) {
+    int min = 0, nat = 0;
+
+    if (!gtk_widget_should_layout(child))
+      continue;
+    gtk_widget_measure(child, orientation, for_size, &min, &nat, NULL, NULL);
+    *minimum = MAX(*minimum, min);
+    *natural = MAX(*natural, nat);
+  }
+  if (orientation == GTK_ORIENTATION_HORIZONTAL) {
+    *minimum = MAX(*minimum, SEARCH_BAR_MIN);
+    *natural = MAX(*minimum, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(bar), SEARCH_BAR_WANT)));
+  }
+}
+
+static void search_bar_allocate(GtkWidget *bar, int width, int height, int baseline)
+{
+  for (GtkWidget *child = gtk_widget_get_first_child(bar); child; child = gtk_widget_get_next_sibling(child))
+    if (gtk_widget_should_layout(child))
+      gtk_widget_allocate(child, width, height, baseline, NULL);
+}
+
 /* The search bar is a third of the window wide, but no wider than leaves it in the middle beside the
- * menus and buttons (at least 160 pixels): after the window's allocation, which the surface's size does
- * not tell (it has the shadow around the window too). */
+ * menus and buttons (at least SEARCH_BAR_MIN pixels): after the window's allocation, which the surface's
+ * size does not tell (it has the shadow around the window too). */
 static gboolean size_search_bar_idle(gpointer bar)
 {
   GtkRoot *root = gtk_widget_get_root(bar);
-  int width = root ? gtk_widget_get_width(GTK_WIDGET(root)) : 0, now;
+  int width = root ? gtk_widget_get_width(GTK_WIDGET(root)) : 0;
   int sides = MAX(side_width(gtk_widget_get_prev_sibling(bar)), side_width(gtk_widget_get_next_sibling(bar)));
-  int want = MAX(MIN(width / 3, width - 2 * sides - 24), 160);
+  int want = MAX(MIN(width / 3, width - 2 * sides - 24), SEARCH_BAR_MIN);
 
-  gtk_widget_get_size_request(bar, &now, NULL);
-  if (now != want)
-    gtk_widget_set_size_request(bar, want, -1);
+  if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(bar), SEARCH_BAR_WANT)) != want) {
+    g_object_set_data(G_OBJECT(bar), SEARCH_BAR_WANT, GINT_TO_POINTER(want));
+    gtk_widget_queue_resize(bar);
+  }
   return G_SOURCE_REMOVE;
 }
 
@@ -414,8 +449,9 @@ static GtkWidget *search_bar(void)
   GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 
   gtk_widget_add_css_class(bar, "tcode-search-bar");
-  gtk_widget_set_size_request(bar, 160, -1); /* a third of the window once it has a size */
-  gtk_widget_set_hexpand(bar, FALSE);        /* the entry's hexpand would stretch it over the title bar */
+  /* a third of the window once it has a size, never more than SEARCH_BAR_MIN as its minimum */
+  gtk_widget_set_layout_manager(bar, gtk_custom_layout_new(NULL, search_bar_measure, search_bar_allocate));
+  gtk_widget_set_hexpand(bar, FALSE); /* the entry's hexpand would stretch it over the title bar */
   gtk_widget_set_valign(bar, GTK_ALIGN_CENTER);
   return bar;
 }
