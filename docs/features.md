@@ -614,13 +614,30 @@ The Terminal panel holds the shells as tabs.
 - Plugins can bring more: each GtkSourceView style scheme in a plugin's `styles` folder is a theme
   (docs/plugins.md).
 
+### Updates
+
+A newer release opens the update window. What it offers depends on how t-code was installed:
+
+| Installed from | The window |
+|---|---|
+| Copr, the PPA, the Snap Store, Flatpak | which package manager brings it (`dnf upgrade`, `apt upgrade`, `snap refresh`, `flatpak update`) |
+| an AppImage | **Install**: the new AppImage replaces the old file (the old one stays as `.old` until the next start) |
+| a release `.rpm`, `.pkg.tar.zst`, `.deb` or `.xbps` | **Install**: the package is installed through `pkexec` (the command is shown before it runs) |
+| a build of its own | the release page |
+
+Install downloads the release's `SHA256SUMS` and `SHA256SUMS.sig` first and checks the signature against
+t-code's release key (Ed25519, built in); then the file into `~/.cache/t-code/updates/` (with Cancel) and its
+sha256. Anything that does not match is refused and the release page is offered instead. When it is
+installed, **Restart t-code** closes t-code (unsaved changes ask first) and starts the new version on the
+same project. Settings → General → Install updates turns the button off (only the release page then).
+
 ### Settings
 
 **Settings** (`Ctrl+,` or Settings in the menu bar, its pages listed on the left):
 
 - **General:** autosave, reopening the last project, checking for updates (the latest release on
   GitHub against this one, asking once when a newer one is out; "Check for Updates Now" from the
-  palette asks at any moment).
+  palette asks at any moment), installing updates (below).
 - **Editor:** minimap, sticky scroll, code coloring, indent guides, word wrap (off by default; with
   it off, long lines run off the screen and scroll sideways with the horizontal scrollbar or Shift +
   wheel), inlay hints, breadcrumbs, line blame, a ruler (a vertical line after a chosen column,

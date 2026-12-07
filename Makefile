@@ -215,8 +215,9 @@ build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialog
 build/test-plugins: tests/test_plugins.c tests/util.h src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/plugins/plugins.c src/plugins/plugins.h src/lsp/servers.c src/lsp/servers.h $(wildcard tests/plugins/*/plugin.json) $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs $(PKGS))
 
-build/test-update: tests/test_update.c tests/util.h src/update/update.c src/update/update.h $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_update.c src/update/update.c \
+UPDATE_SRC := src/update/update.c src/update/install.c src/plugins/ed25519.c
+build/test-update: tests/test_update.c tests/util.h tests/ed25519_sign.h $(UPDATE_SRC) src/update/update.h src/update/install.h $(APP_HDR) | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_update.c $(UPDATE_SRC) \
 	  $(shell pkg-config --libs $(PKGS))
 
 build/test-templates: tests/test_templates.c tests/util.h src/project/templates.c src/project/templates.h | build
@@ -389,7 +390,7 @@ test-asan: | build
 	  tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)
 	$(ASAN_ENV) build/asan/test-plugins
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o build/asan/test-update \
-	  tests/test_update.c src/update/update.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)
+	  tests/test_update.c $(UPDATE_SRC) $(shell pkg-config --libs $(PKGS) 2>/dev/null)
 	$(ASAN_ENV) build/asan/test-update
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o build/asan/test-recovery \
 	  tests/test_recovery.c src/editor/recovery.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)

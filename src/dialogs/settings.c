@@ -520,6 +520,10 @@ void show_settings(App *t)
           "Once at start-up, the latest release on GitHub goes against t-code; a newer one asks (also"
           " \"Check for Updates Now\")",
           setting_switch(&t->settings.check_updates, NULL));
+  add_row(GTK_GRID(grid), &row, "Install updates",
+          "The update window offers to download the new release, check its signature and install it (an"
+          " AppImage, or a release package through pkexec); off: only the release page",
+          setting_switch(&t->settings.install_updates, NULL));
   add_row(GTK_GRID(grid), &row, "Trust all folders",
           "Run every project's own programs without asking: its venv's Python, its node_modules TypeScript,"
           " Rust build scripts, the test listing. Off: only in folders you trusted",

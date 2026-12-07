@@ -18,6 +18,7 @@
 #include "lsp/client/client.h"
 #include "plugins/plugins.h"
 #include "project/session.h"
+#include "update/update.h"
 #include "window/terminal.h"
 #include "window/theme.h"
 #include "window/window.h"
@@ -347,5 +348,6 @@ int application_run(int argc, char **argv)
   g_object_unref(app);
   app_free(&t);
   log_stop();
+  updates_restart_if_asked(); /* the update window's Restart: the new version takes over */
   return status;
 }

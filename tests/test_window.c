@@ -6302,7 +6302,7 @@ static void test_settings_pages(void)
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
-  g_assert_cmpint(switches, ==, 26 + SERVER_NONE + has_preview("index.html"));
+  g_assert_cmpint(switches, ==, 27 + SERVER_NONE + has_preview("index.html"));
   /* the editor's font: fixed width ones only; the Files panel's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);

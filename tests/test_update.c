@@ -1,7 +1,18 @@
-/* Tests for version comparisons in src/update/update.c */
+/* Tests for src/update: version comparisons (update.c) and updating the way t-code was installed
+ * (install.c), with fake package tools first on PATH. */
 #include "update/update.h"
 
+#include "update/install.h"
+
+#include "ed25519_sign.h"
+#include "util.h"
+
 #include <glib.h>
+#include <glib/gstdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/utsname.h>
+#include <unistd.h>
 
 static void test_newer_version(void)
 {
@@ -51,10 +62,367 @@ static void test_check_message(void)
   g_free(message);
 }
 
+/* SHA256SUMS.sig: the release key's signatures pass (this one made by tools/sign_release.py), anything
+ * changed or signed by another key does not. */
+static void test_sums_signed(void)
+{
+  const char *sums = "t-code release key check\n";
+  const char *signature = "oBHlCFMKv17dug879AWK9R17Lzrs2xe73sTD0u/q0hJPnVe6OVXMrypFENEqQvq0bSkcvxjYCmVc7wv6CmBoCQ==";
+  char *other = test_sign(sums, strlen(sums));
+
+  g_assert_true(install_sums_signed(sums, strlen(sums), signature, RELEASE_PUBLIC_KEY));
+  g_assert_false(install_sums_signed("t-code release key chock\n", strlen(sums), signature, RELEASE_PUBLIC_KEY));
+  g_assert_false(install_sums_signed(sums, strlen(sums), other, RELEASE_PUBLIC_KEY)); /* the test key's */
+  g_assert_true(install_sums_signed(sums, strlen(sums), other, TEST_REGISTRY_KEY));
+  g_assert_false(install_sums_signed(sums, strlen(sums), "", RELEASE_PUBLIC_KEY));
+  g_assert_false(install_sums_signed(sums, strlen(sums), "bm90IGEgc2lnbmF0dXJl", RELEASE_PUBLIC_KEY));
+  g_assert_false(install_sums_signed(sums, strlen(sums), NULL, RELEASE_PUBLIC_KEY));
+  g_free(other);
+}
+
+/* sha256sum's lines: the exact name only, text or binary mode, a stray \r. */
+static void test_sums_lookup(void)
+{
+  const char *sums =
+      "1111111111111111111111111111111111111111111111111111111111111111  t-code-0.5.4-x86_64.AppImage\n"
+      "2222222222222222222222222222222222222222222222222222222222222222 *t-code-ide_0.5.4-1_amd64.deb\r\n"
+      "ABCDEFabcdef0000000000000000000000000000000000000000000000000000  t-code-ide-0.5.4-1.fc45.x86_64.rpm\n"
+      "short  t-code-ide-0.5.4-1-x86_64.pkg.tar.zst\n";
+  char *hex;
+
+  hex = install_sums_lookup(sums, "t-code-0.5.4-x86_64.AppImage");
+  g_assert_cmpstr(hex, ==, "1111111111111111111111111111111111111111111111111111111111111111");
+  g_free(hex);
+  hex = install_sums_lookup(sums, "t-code-ide_0.5.4-1_amd64.deb");
+  g_assert_cmpstr(hex, ==, "2222222222222222222222222222222222222222222222222222222222222222");
+  g_free(hex);
+  hex = install_sums_lookup(sums, "t-code-ide-0.5.4-1.fc45.x86_64.rpm");
+  g_assert_cmpstr(hex, ==, "abcdefabcdef0000000000000000000000000000000000000000000000000000");
+  g_free(hex);
+  g_assert_null(install_sums_lookup(sums, "t-code-ide-0.5.4-1-x86_64.pkg.tar.zst")); /* not 64 digits */
+  g_assert_null(install_sums_lookup(sums, "t-code-0.5.4-x86_64"));
+  g_assert_null(install_sums_lookup(sums, "AppImage"));
+  g_assert_null(install_sums_lookup("", "t-code-0.5.4-x86_64.AppImage"));
+}
+
+static void test_file_matches(void)
+{
+  char *dir = g_dir_make_tmp("t-code-update-XXXXXX", NULL), *path = write_at(dir, "file", "abc", -1, 0);
+  char *missing = g_build_filename(dir, "missing", NULL);
+  const char *abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  GError *error = NULL;
+
+  g_assert_true(install_file_matches(path, abc, NULL));
+  g_assert_true(install_file_matches(path, "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD", NULL));
+  g_assert_false(
+      install_file_matches(path, "0000000000000000000000000000000000000000000000000000000000000000", &error));
+  g_assert_no_error(error);
+  g_assert_false(install_file_matches(missing, abc, &error));
+  g_assert_nonnull(error);
+  g_clear_error(&error);
+  g_unlink(path);
+  g_rmdir(dir);
+  g_free(missing);
+  g_free(path);
+  g_free(dir);
+}
+
+/* The AppImage swap: the new file in place and executable, the old one kept as .old until the next start. */
+static void test_appimage_swap(void)
+{
+  char *dir = g_dir_make_tmp("t-code-update-XXXXXX", NULL), *apps = g_build_filename(dir, "Apps", NULL);
+  char *appimage = write_at(apps, "t-code.AppImage", "old version", -1, 0755);
+  char *download = write_at(dir, "t-code-0.5.4-x86_64.AppImage", "new version", -1, 0644);
+  char *old = g_strconcat(appimage, ".old", NULL), *contents = NULL;
+  GError *error = NULL;
+  GStatBuf info;
+
+  g_assert_true(install_appimage_swap(appimage, download, &error));
+  g_assert_no_error(error);
+  g_assert_true(g_file_get_contents(appimage, &contents, NULL, NULL));
+  g_assert_cmpstr(contents, ==, "new version");
+  g_free(contents);
+  g_assert_cmpint(g_stat(appimage, &info), ==, 0);
+  g_assert_cmpint(info.st_mode & 0777, ==, 0755);
+  g_assert_true(g_file_get_contents(old, &contents, NULL, NULL));
+  g_assert_cmpstr(contents, ==, "old version");
+  g_free(contents);
+  install_cleanup(appimage);
+  g_assert_false(g_file_test(old, G_FILE_TEST_EXISTS));
+  g_assert_true(g_file_test(appimage, G_FILE_TEST_EXISTS));
+  install_cleanup(NULL);
+
+  if (geteuid() != 0) { /* a folder it may not write: refused, the old AppImage untouched */
+    g_chmod(apps, 0555);
+    g_assert_false(install_appimage_swap(appimage, download, &error));
+    g_assert_nonnull(error);
+    g_clear_error(&error);
+    g_chmod(apps, 0755);
+    g_assert_true(g_file_get_contents(appimage, &contents, NULL, NULL));
+    g_assert_cmpstr(contents, ==, "new version");
+    g_free(contents);
+  }
+  g_unlink(appimage);
+  g_unlink(download);
+  g_rmdir(apps);
+  g_rmdir(dir);
+  g_free(old);
+  g_free(download);
+  g_free(appimage);
+  g_free(apps);
+  g_free(dir);
+}
+
+static void remove_tree(const char *dir)
+{
+  char *command = g_strdup_printf("rm -rf '%s'", dir);
+  g_assert_true(g_spawn_command_line_sync(command, NULL, NULL, NULL, NULL));
+  g_free(command);
+}
+
+/* A fake package tool in bin: a shell script answering out (and exiting with status). */
+static void fake_tool(const char *bin, const char *name, const char *out, int status)
+{
+  char *script = g_strdup_printf("#!/bin/sh\nprintf '%%s' '%s'\nexit %d\n", out, status);
+  g_free(write_at(bin, name, script, -1, 0755));
+  g_free(script);
+}
+
+/* install_detect() with only bin on PATH. */
+static Install *detect_with(const char *bin, const char *exe)
+{
+  char *path = g_strdup(g_getenv("PATH"));
+  Install *install;
+
+  g_setenv("PATH", bin, TRUE);
+  install = install_detect(exe);
+  g_setenv("PATH", path, TRUE);
+  g_free(path);
+  return install;
+}
+
+static char *fresh_bin(const char *dir, const char *name)
+{
+  char *bin = g_build_filename(dir, name, NULL);
+  g_mkdir_with_parents(bin, 0755);
+  return bin;
+}
+
+/* How t-code was installed: environment first, then the package that owns it and where it came from. */
+static void test_detect(void)
+{
+  char *dir = g_dir_make_tmp("t-code-update-XXXXXX", NULL), *bin;
+  const char *exe = "/usr/bin/t-code";
+  Install *install;
+
+  g_unsetenv("APPIMAGE");
+  g_unsetenv("SNAP");
+  g_unsetenv("FLATPAK_ID");
+
+  bin = fresh_bin(dir, "none"); /* no package tool at all: a build of its own */
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_LOCAL);
+  g_assert_cmpstr(install->exe, ==, exe);
+  install_free(install);
+  g_free(bin);
+
+  g_setenv("APPIMAGE", "/home/me/Apps/t-code.AppImage", TRUE);
+  install = detect_with(dir, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_APPIMAGE);
+  g_assert_cmpstr(install->exe, ==, "/home/me/Apps/t-code.AppImage");
+  install_free(install);
+  g_unsetenv("APPIMAGE");
+
+  g_setenv("SNAP", "/snap/t-code-ide/12", TRUE);
+  install = detect_with(dir, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
+  g_assert_cmpstr(install->repository, ==, "the Snap Store");
+  install_free(install);
+  g_unsetenv("SNAP");
+
+  g_setenv("FLATPAK_ID", "io.github.suacayipkisi.tcode", TRUE);
+  install = detect_with(dir, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
+  install_free(install);
+  g_unsetenv("FLATPAK_ID");
+
+  bin = fresh_bin(dir, "rpm-file"); /* dnf install ./t-code-ide-….rpm */
+  fake_tool(bin, "rpm", "t-code-ide", 0);
+  fake_tool(bin, "dnf", "@commandline\n", 0);
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_RPM);
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "rpm-copr");
+  fake_tool(bin, "rpm", "t-code-ide", 0);
+  fake_tool(bin, "dnf", "copr:copr.fedorainfracloud.org:suacayipkisi:t-code-ide\n", 0);
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
+  g_assert_cmpstr(install->repository, ==, "Copr");
+  g_assert_cmpstr(install->upgrade, ==, "sudo dnf upgrade");
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "rpm-unowned"); /* make install into /usr/local on Fedora */
+  fake_tool(bin, "rpm", "file /usr/local/bin/t-code is not owned by any package", 1);
+  fake_tool(bin, "dnf", "@commandline\n", 0);
+  install = detect_with(bin, "/usr/local/bin/t-code");
+  g_assert_cmpint(install->kind, ==, INSTALL_LOCAL);
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "rpm-no-dnf"); /* owned, but nothing says where from: nothing is guessed */
+  fake_tool(bin, "rpm", "t-code-ide", 0);
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_LOCAL);
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "deb-ppa");
+  fake_tool(bin, "dpkg-query", "t-code-ide: /usr/bin/t-code", 0);
+  fake_tool(bin, "apt-cache",
+            "t-code-ide:\n  Installed: 0.5.3-1\n  Candidate: 0.5.3-1\n  Version table:\n *** 0.5.3-1 500\n"
+            "        500 https://ppa.launchpadcontent.net/x/t-code/ubuntu noble/main amd64 Packages\n"
+            "        100 /var/lib/dpkg/status\n     0.5.2-1 500\n        500 https://example.org noble/main\n",
+            0);
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
+  g_assert_cmpstr(install->repository, ==, "the PPA");
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "deb-file"); /* an older version in a repository does not count */
+  fake_tool(bin, "dpkg-query", "t-code-ide: /usr/bin/t-code", 0);
+  fake_tool(bin, "apt-cache",
+            "t-code-ide:\n  Installed: 0.5.3-1\n  Candidate: 0.5.3-1\n  Version table:\n *** 0.5.3-1 100\n"
+            "        100 /var/lib/dpkg/status\n     0.5.2-1 500\n        500 https://example.org noble/main\n",
+            0);
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_DEB);
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "pacman-file");
+  /* -Qoq names the owner, -Si (the sync databases) knows nothing: installed with pacman -U */
+  g_free(write_at(bin, "pacman", "#!/bin/sh\n[ \"$1\" = -Qoq ] && { printf t-code-ide; exit 0; }\nexit 1\n", -1, 0755));
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_PACMAN);
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "xbps-file");
+  g_free(write_at(bin, "xbps-query",
+                  "#!/bin/sh\n[ \"$1\" = -o ] && { printf 't-code-ide-0.5.3_1: /usr/bin/t-code'; exit 0; }\n"
+                  "printf '/home/me/Downloads'\n",
+                  -1, 0755));
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_XBPS);
+  install_free(install);
+  g_free(bin);
+
+  remove_tree(dir);
+  g_free(dir);
+}
+
+/* The release file each kind takes, among a release's real file names. */
+static void test_wants(void)
+{
+  const char *names[] = { "t-code-0.5.4-x86_64.AppImage",
+                          "t-code-0.5.4-x86_64.flatpak",
+                          "t-code-ide-0.5.4-1-x86_64.pkg.tar.zst",
+                          "t-code-ide-0.5.4-1.fc45.x86_64.rpm",
+                          "t-code-ide-0.5.4_1.x86_64-musl.xbps",
+                          "t-code-ide-0.5.4_1.x86_64.xbps",
+                          "t-code-ide_0.5.4-1_amd64.deb",
+                          "t-code-ide_0.5.4_amd64.snap",
+                          "SHA256SUMS",
+                          "build-manifest.yaml" };
+  struct {
+    InstallKind kind;
+    gboolean musl;
+    const char *wanted;
+  } cases[] = {
+    { INSTALL_APPIMAGE, FALSE, "t-code-0.5.4-x86_64.AppImage" },
+    { INSTALL_RPM, FALSE, "t-code-ide-0.5.4-1.fc45.x86_64.rpm" },
+    { INSTALL_DEB, FALSE, "t-code-ide_0.5.4-1_amd64.deb" },
+    { INSTALL_XBPS, FALSE, "t-code-ide-0.5.4_1.x86_64.xbps" },
+    { INSTALL_XBPS, TRUE, "t-code-ide-0.5.4_1.x86_64-musl.xbps" },
+    { INSTALL_PACMAN, FALSE, "t-code-ide-0.5.4-1-x86_64.pkg.tar.zst" },
+    { INSTALL_REPOSITORY, FALSE, NULL },
+    { INSTALL_LOCAL, FALSE, NULL },
+  };
+
+  for (gsize c = 0; c < G_N_ELEMENTS(cases); c++) {
+    Install install = { .kind = cases[c].kind, .musl = cases[c].musl };
+    int count = 0;
+
+    for (gsize n = 0; n < G_N_ELEMENTS(names); n++)
+      if (install_wants(&install, names[n])) {
+        g_assert_cmpstr(names[n], ==, cases[c].wanted);
+        count++;
+      }
+    g_assert_cmpint(count, ==, cases[c].wanted ? 1 : 0);
+  }
+}
+
+/* The install commands, and the line the window shows before they run. */
+static void test_steps(void)
+{
+  Install rpm = { .kind = INSTALL_RPM }, xbps = { .kind = INSTALL_XBPS }, appimage = { .kind = INSTALL_APPIMAGE };
+  GPtrArray *steps;
+  char *text;
+
+  steps = install_steps(&rpm, "/home/me/.cache/t-code/updates/t-code-ide-0.5.4-1.fc45.x86_64.rpm");
+  text = install_steps_text(steps);
+  g_assert_cmpstr(text, ==, "pkexec dnf install -y /home/me/.cache/t-code/updates/t-code-ide-0.5.4-1.fc45.x86_64.rpm");
+  g_free(text);
+  g_ptr_array_unref(steps);
+
+  steps = install_steps(&xbps, "/home/my name/u/t-code-ide-0.5.4_1.x86_64.xbps");
+  g_assert_cmpuint(steps->len, ==, 2);
+  text = install_steps_text(steps);
+  g_assert_cmpstr(text, ==,
+                  "xbps-rindex -a '/home/my name/u/t-code-ide-0.5.4_1.x86_64.xbps' && pkexec xbps-install -y -u -R"
+                  " '/home/my name/u' t-code-ide");
+  g_free(text);
+  g_ptr_array_unref(steps);
+
+  g_assert_null(install_steps(&appimage, "/x/t-code.AppImage"));
+}
+
+/* Install shows only where it can work: a release file kind on x86_64, pkexec for packages. */
+static void test_can_update(void)
+{
+  char *dir = g_dir_make_tmp("t-code-update-XXXXXX", NULL), *path = g_strdup(g_getenv("PATH"));
+  Install rpm = { .kind = INSTALL_RPM }, appimage = { .kind = INSTALL_APPIMAGE }, repo = { .kind = INSTALL_REPOSITORY };
+  struct utsname name;
+  gboolean x86 = uname(&name) == 0 && strcmp(name.machine, "x86_64") == 0;
+
+  g_setenv("PATH", dir, TRUE);
+  g_assert_false(install_can_update(&rpm)); /* no pkexec */
+  g_assert_cmpint(install_can_update(&appimage), ==, x86);
+  fake_tool(dir, "pkexec", "", 0);
+  g_assert_cmpint(install_can_update(&rpm), ==, x86);
+  g_assert_false(install_can_update(&repo));
+  g_setenv("PATH", path, TRUE);
+  remove_tree(dir);
+  g_free(path);
+  g_free(dir);
+}
+
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
   g_test_add_func("/update/newer-version", test_newer_version);
   g_test_add_func("/update/check-message", test_check_message);
+  g_test_add_func("/update/sums-signed", test_sums_signed);
+  g_test_add_func("/update/sums-lookup", test_sums_lookup);
+  g_test_add_func("/update/file-matches", test_file_matches);
+  g_test_add_func("/update/appimage-swap", test_appimage_swap);
+  g_test_add_func("/update/detect", test_detect);
+  g_test_add_func("/update/wants", test_wants);
+  g_test_add_func("/update/steps", test_steps);
+  g_test_add_func("/update/can-update", test_can_update);
   return g_test_run();
 }

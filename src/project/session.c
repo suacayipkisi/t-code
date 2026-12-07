@@ -270,6 +270,9 @@ static const Setting settings[] = {
                " off: each preview in a tab of its own"),
   BOOL_SETTING("check-updates", check_updates, TRUE,
                " Once at start-up, the latest release on GitHub goes against this version; a newer one asks"),
+  BOOL_SETTING("install-updates", install_updates, TRUE,
+               " The update window offers to download the new release, check its signature and install it (an"
+               " AppImage, or a release package through pkexec); off: only the release page"),
   BOOL_SETTING("menu-bar", menu_bar, TRUE,
                " The menus in the title bar (Files, T-Code, Settings, ...); off: they open from t-code's icon"),
   INT_SETTING("menu-titles", menu_titles, 0, 0, 2,

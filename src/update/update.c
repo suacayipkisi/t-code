@@ -1,20 +1,32 @@
 /*
  * The new-release check: a few seconds after the window shows (and by "Check for Updates Now"),
  * the latest release's tag on GitHub goes against t-code's own version. A newer one opens a small
- * window ("t-code 0.4 is out"), whose button opens the release page in the browser (GtkUriLauncher,
- * like the Markdown preview's web links).
+ * window ("t-code 0.4 is out"). What it offers depends on how t-code was installed (install.h):
  *
- * The request goes out through curl (else wget) in a GSubprocess, so no HTTP library shows up as a
+ *   - a repository (Copr, a PPA, the Snap Store, Flatpak): which package manager brings it;
+ *   - an AppImage or a release package: Install — SHA256SUMS and SHA256SUMS.sig are fetched, the signature
+ *     checked against RELEASE_PUBLIC_KEY, the file downloaded into ~/.cache/t-code/updates/, its sha256
+ *     checked, then the AppImage replaced or the package installed through pkexec; Restart starts the new
+ *     version when this one has closed (updates_restart_if_asked);
+ *   - anything else, or no signature on the release yet: the release page in the browser.
+ *
+ * Requests go out through curl (else wget) in a GSubprocess, so no HTTP library shows up as a
  * dependency; and both answer empty when offline, in which case nothing is asked. GitHub's
  * "latest release" API only ever returns a stable release — never a draft or pre-release — so a
  * v0.4-rc1 that is out never asks.
  */
+#define _DEFAULT_SOURCE /* execv, chdir */
+
 #include "update/update.h"
 
 #include "application/identity.h"
+#include "update/install.h"
 
+#include <errno.h>
+#include <glib/gstdio.h>
 #include <json-glib/json-glib.h>
 #include <string.h>
+#include <unistd.h>
 
 #ifndef TCODE_VERSION /* set by the Makefile */
 #define TCODE_VERSION "unknown"
@@ -22,18 +34,92 @@
 
 #define RELEASES_URL "https://api.github.com/repos/suacayipkisi/t-code/releases/latest"
 #define RELEASES_PAGE "https://github.com/suacayipkisi/t-code/releases" /* a release's page starts so */
+#define DOWNLOADS RELEASES_PAGE "/download/" /* and its files so: nothing else is downloaded */
 #define API_HEADER "Accept: application/vnd.github+json"
 #define GIVE_UP_SECONDS "8"   /* a curl/wget stuck that long ends the check */
+#define STALL_SECONDS "60"    /* a download that gets nothing for that long ends */
 #define START_DELAY_SECONDS 4 /* nothing asks before the window has come up */
 #define VERSION_ROUNDS 8      /* versions do not carry more numbers than that */
+#define PROGRESS_MS 200       /* how often the download's bar moves */
+#define OUTPUT_LINES 6        /* a failed install shows its last lines */
 
-/* One check's parts: asked for, filled in by the program's answer, shown and freed together. */
+/* A file of the release: its name, where it downloads from, how big it is. */
+typedef struct {
+  char *name;
+  char *url;
+  gint64 size;
+} Asset;
+
+/* One check's parts: asked for, filled in by the program's answer, shown, then (when asked to) the
+ * download and install. Reference-counted (g_rc_box): the window and each running step hold one. */
 typedef struct {
   App *app;
-  gboolean silent; /* "Check for Updates Now" says out loud when there is nothing newer */
-  char *latest;    /* the release's tag, without its leading v */
-  char *url;       /* the release's page */
+  gboolean silent;   /* "Check for Updates Now" says out loud when there is nothing newer */
+  char *latest;      /* the release's tag, without its leading v */
+  char *url;         /* the release's page */
+  GPtrArray *assets; /* Asset: the release's files */
+  Install *install;  /* how t-code was installed, once the newer release asked */
+  const Asset *file; /* the file install takes, when it can update itself */
+
+  GtkWidget *window; /* NULL once closed: steps still running stop touching it */
+  GtkWidget *body, *progress, *output, *later, *open, *action;
+  GCancellable *cancel;
+  GSubprocess *running;  /* a download that Cancel ends */
+  guint poll;            /* the download's bar */
+  char *sums;            /* SHA256SUMS, once fetched (its signature then) */
+  char *part, *download; /* the download while it comes, and once it came */
+  char *hex;             /* the file's sha256, from the signed SHA256SUMS */
+  GPtrArray *steps;      /* the install's commands */
+  guint step;
 } Check;
+
+static void asset_free(gpointer data)
+{
+  Asset *asset = data;
+
+  g_free(asset->name);
+  g_free(asset->url);
+  g_free(asset);
+}
+
+static void check_clear(gpointer data)
+{
+  Check *check = data;
+
+  g_free(check->latest);
+  g_free(check->url);
+  if (check->assets)
+    g_ptr_array_unref(check->assets);
+  install_free(check->install);
+  g_clear_object(&check->cancel);
+  g_clear_object(&check->running);
+  g_free(check->sums);
+  g_free(check->part);
+  g_free(check->download);
+  g_free(check->hex);
+  if (check->steps)
+    g_ptr_array_unref(check->steps);
+}
+
+static Check *check_new(App *t, gboolean silent)
+{
+  Check *check = g_rc_box_new0(Check);
+
+  check->app = t;
+  check->silent = silent;
+  check->cancel = g_cancellable_new();
+  return check;
+}
+
+static Check *check_ref(Check *check)
+{
+  return g_rc_box_acquire(check);
+}
+
+static void check_unref(Check *check)
+{
+  g_rc_box_release_full(check, check_clear);
+}
 
 /* Versions ---------------------------------------------------------------------------------- */
 
@@ -102,14 +188,24 @@ static void show_message(App *t, const char *message)
 /* The update window while it waits (at most one exists). */
 static GtkWidget *update_window;
 
-/* The Check goes with the window it answered: gone with it. */
+/* Restart: what starts when t-code has closed, and in which folder (its project comes back). */
+static char *restart_exe, *restart_folder;
+
+/* The window goes: a download stops, an install through pkexec goes on (ending it halfway would be worse);
+ * the steps still running see check->window NULL and touch nothing. */
 static void on_update_close(GtkWindow *window G_GNUC_UNUSED, gpointer data)
 {
   Check *check = data;
 
-  g_free(check->latest);
-  g_free(check->url);
-  g_free(check);
+  check->window = NULL;
+  g_cancellable_cancel(check->cancel);
+  if (check->poll) {
+    g_source_remove(check->poll);
+    check->poll = 0;
+  }
+  if (check->running)
+    g_subprocess_force_exit(check->running);
+  check_unref(check);
 }
 
 static void on_uri_launched(GObject *source, GAsyncResult *result, gpointer user_data)
@@ -146,78 +242,573 @@ static void on_later(GtkButton *button, gpointer data G_GNUC_UNUSED)
   gtk_window_destroy(GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(button))));
 }
 
-/* The newest release's window: its version, ours, and where the release lives. */
+static void set_body(Check *check, const char *text)
+{
+  if (check->window)
+    gtk_label_set_text(GTK_LABEL(check->body), text);
+}
+
+static void set_output(Check *check, const char *text)
+{
+  if (!check->window)
+    return;
+  gtk_label_set_text(GTK_LABEL(check->output), text ? text : "");
+  gtk_widget_set_visible(check->output, text && *text);
+}
+
+static void remove_downloads(Check *check)
+{
+  if (check->part)
+    g_unlink(check->part);
+  if (check->download)
+    g_unlink(check->download);
+}
+
+/* Something on the way did not work: why, and the release page instead; nothing was installed. */
+static void fail(Check *check, const char *why)
+{
+  g_message("update to %s stopped: %s", check->latest, why);
+  remove_downloads(check);
+  if (!check->window)
+    return;
+  set_body(check, why);
+  gtk_widget_set_visible(check->progress, FALSE);
+  gtk_widget_set_visible(check->action, FALSE);
+  gtk_widget_set_visible(check->open, TRUE);
+  gtk_widget_set_sensitive(check->later, TRUE);
+  gtk_button_set_label(GTK_BUTTON(check->later), "Close");
+}
+
+/* The new version is in place: Restart offers it. */
+static void installed(Check *check)
+{
+  char *text;
+
+  g_message("t-code %s installed, from %s", check->latest, check->file->name);
+  remove_downloads(check);
+  if (!check->window)
+    return;
+  text =
+      g_strdup_printf("t-code %s is installed. Restart t-code to use it (unsaved changes ask first).", check->latest);
+  set_body(check, text);
+  g_free(text);
+  set_output(check, NULL);
+  gtk_widget_set_visible(check->progress, FALSE);
+  gtk_widget_set_sensitive(check->later, TRUE);
+  gtk_button_set_label(GTK_BUTTON(check->later), "Later");
+  gtk_button_set_label(GTK_BUTTON(check->action), "Restart t-code");
+  gtk_widget_set_visible(check->action, TRUE);
+  g_object_set_data(G_OBJECT(check->action), "installed", GINT_TO_POINTER(TRUE));
+}
+
+/* Downloading ------------------------------------------------------------------------------- */
+
+/* curl (else wget) fetching url into out, or onto stdout when out is NULL; at most max bytes. */
+static char **fetch_argv(const char *url, const char *out, gint64 max)
+{
+  GPtrArray *argv = g_ptr_array_new();
+  char *curl = g_find_program_in_path("curl");
+
+  if (curl) {
+    const char *const words[] = { "curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", NULL };
+    for (const char *const *word = words; *word; word++)
+      g_ptr_array_add(argv, g_strdup(*word));
+    g_ptr_array_add(argv, g_strdup("--max-filesize"));
+    g_ptr_array_add(argv, g_strdup_printf("%" G_GINT64_FORMAT, max));
+    if (out) { /* big: no time limit, but a stalled one ends */
+      const char *const more[] = { "--speed-limit", "1", "--speed-time", STALL_SECONDS, "-o", out, NULL };
+      for (const char *const *word = more; *word; word++)
+        g_ptr_array_add(argv, g_strdup(*word));
+    } else {
+      g_ptr_array_add(argv, g_strdup("--max-time"));
+      g_ptr_array_add(argv, g_strdup(GIVE_UP_SECONDS));
+    }
+    g_ptr_array_add(argv, g_strdup("--url"));
+  } else {
+    const char *const words[] = {
+      "wget", "-q", "-T", out ? STALL_SECONDS : GIVE_UP_SECONDS, "-O", out ? out : "-", NULL
+    };
+    for (const char *const *word = words; *word; word++)
+      g_ptr_array_add(argv, g_strdup(*word));
+  }
+  g_ptr_array_add(argv, g_strdup(url));
+  g_ptr_array_add(argv, NULL);
+  g_free(curl);
+  return (char **)g_ptr_array_free(argv, FALSE);
+}
+
+static const Asset *asset_named(Check *check, const char *name)
+{
+  for (guint i = 0; check->assets && i < check->assets->len; i++) {
+    const Asset *asset = g_ptr_array_index(check->assets, i);
+
+    if (strcmp(asset->name, name) == 0)
+      return asset;
+  }
+  return NULL;
+}
+
+/* A small file of the release (SHA256SUMS, its signature) onto done's stdout. */
+static void fetch_text(Check *check, const char *name, GAsyncReadyCallback done)
+{
+  const Asset *asset = asset_named(check, name);
+  char **argv = asset ? fetch_argv(asset->url, NULL, 1000000) : NULL;
+  GSubprocess *process =
+      argv ? g_subprocess_newv((const char *const *)argv,
+                               G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL)
+           : NULL;
+
+  g_strfreev(argv);
+  if (!process) {
+    fail(check, "Could not download the release's checksums: install it from the release page.");
+    return;
+  }
+  g_subprocess_communicate_utf8_async(process, NULL, check->cancel, done, check_ref(check));
+  g_object_unref(process);
+}
+
+/* What a fetch_text() brought, or NULL. */
+static char *fetched(GObject *source, GAsyncResult *result)
+{
+  char *out = NULL;
+
+  if (!g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, NULL, NULL) ||
+      !g_subprocess_get_successful(G_SUBPROCESS(source)) || !out || !*out) {
+    g_free(out);
+    return NULL;
+  }
+  return out;
+}
+
+static gboolean on_progress(gpointer data)
+{
+  Check *check = data;
+  GStatBuf info;
+  gint64 have = check->part && g_stat(check->part, &info) == 0 ? info.st_size : 0;
+  char *text;
+
+  if (check->file->size > 0) {
+    gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(check->progress), MIN(1.0, (double)have / check->file->size));
+    text = g_strdup_printf("%.1f of %.1f MB", have / 1e6, check->file->size / 1e6);
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(check->progress), text);
+    g_free(text);
+  } else
+    gtk_progress_bar_pulse(GTK_PROGRESS_BAR(check->progress));
+  return G_SOURCE_CONTINUE;
+}
+
+/* The checks that read the whole file (and the AppImage's copy) run in a thread. */
+typedef struct {
+  char *path, *hex, *appimage;
+} Verify;
+
+static void verify_free(gpointer data)
+{
+  Verify *verify = data;
+
+  g_free(verify->path);
+  g_free(verify->hex);
+  g_free(verify->appimage);
+  g_free(verify);
+}
+
+static void verify_thread(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data, GCancellable *cancel G_GNUC_UNUSED)
+{
+  Verify *verify = data;
+  GError *error = NULL;
+
+  if (!install_file_matches(verify->path, verify->hex, &error)) {
+    if (!error)
+      error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_FAILED,
+                                  "The download does not match the signed checksum: nothing was installed.");
+    g_task_return_error(task, error);
+  } else if (verify->appimage && !install_appimage_swap(verify->appimage, verify->path, &error))
+    g_task_return_error(task, error);
+  else
+    g_task_return_boolean(task, TRUE);
+}
+
+static void run_step(Check *check);
+
+static void on_step(GObject *source, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+  GSubprocess *process = G_SUBPROCESS(source);
+  char *out = NULL;
+  gboolean done = g_subprocess_communicate_utf8_finish(process, result, &out, NULL, NULL);
+
+  if (done && g_subprocess_get_successful(process)) {
+    check->step++;
+    run_step(check);
+  } else if (g_subprocess_get_if_exited(process) && g_subprocess_get_exit_status(process) == 126 &&
+             g_str_equal(((char **)g_ptr_array_index(check->steps, check->step))[0], "pkexec"))
+    fail(check, "Installing was cancelled (no permission from pkexec): nothing changed.");
+  else {
+    char **lines = g_strsplit(g_strstrip(out ? out : ""), "\n", -1);
+    guint count = g_strv_length(lines);
+    char *last = g_strjoinv("\n", lines + (count > OUTPUT_LINES ? count - OUTPUT_LINES : 0));
+
+    g_message("update install step failed: %s", out ? out : "");
+    fail(check, "Installing failed; the package manager said:");
+    set_output(check, last);
+    g_free(last);
+    g_strfreev(lines);
+  }
+  g_free(out);
+  check_unref(check);
+}
+
+/* The install's commands one by one (pkexec asks for the password itself). */
+static void run_step(Check *check)
+{
+  GError *error = NULL;
+  GSubprocess *process;
+
+  if (check->step >= check->steps->len) {
+    installed(check);
+    return;
+  }
+  process = g_subprocess_newv(g_ptr_array_index(check->steps, check->step),
+                              G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE, &error);
+  if (!process) {
+    fail(check, error->message);
+    g_error_free(error);
+    return;
+  }
+  g_subprocess_communicate_utf8_async(process, NULL, NULL, on_step, check_ref(check));
+  g_object_unref(process);
+}
+
+static void on_verified(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+  GError *error = NULL;
+
+  if (!g_task_propagate_boolean(G_TASK(result), &error)) {
+    fail(check, error->message);
+    g_error_free(error);
+  } else if (check->install->kind == INSTALL_APPIMAGE)
+    installed(check);
+  else if (check->window) { /* closed meanwhile: nothing is installed without the window asking */
+    char *text, *line;
+
+    check->steps = install_steps(check->install, check->download);
+    line = install_steps_text(check->steps);
+    text = g_strdup_printf("Runs: %s", line);
+    g_message("update install: %s", line);
+    set_body(check, "Installing: pkexec asks for your password.");
+    set_output(check, text);
+    gtk_widget_set_visible(check->progress, FALSE);
+    gtk_widget_set_sensitive(check->later, FALSE); /* an install is not ended halfway */
+    g_free(text);
+    g_free(line);
+    run_step(check);
+  } else
+    remove_downloads(check);
+  check_unref(check);
+}
+
+static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+  gboolean done = g_subprocess_wait_check_finish(G_SUBPROCESS(source), result, NULL);
+
+  g_clear_object(&check->running);
+  if (check->poll) {
+    g_source_remove(check->poll);
+    check->poll = 0;
+  }
+  if (!check->window) /* closed or cancelled */
+    remove_downloads(check);
+  else if (!done || g_rename(check->part, check->download) != 0)
+    fail(check, "The download failed (offline, or GitHub did not answer): nothing was installed.");
+  else {
+    Verify *verify = g_new0(Verify, 1);
+    GTask *task = g_task_new(NULL, NULL, on_verified, check_ref(check));
+
+    set_body(check, check->install->kind == INSTALL_APPIMAGE ? "Checking the download and putting it in place."
+                                                             : "Checking the download.");
+    verify->path = g_strdup(check->download);
+    verify->hex = g_strdup(check->hex);
+    verify->appimage = check->install->kind == INSTALL_APPIMAGE ? g_strdup(check->install->exe) : NULL;
+    g_task_set_task_data(task, verify, verify_free);
+    g_task_run_in_thread(task, verify_thread);
+    g_object_unref(task);
+  }
+  check_unref(check);
+}
+
+/* The file into ~/.cache/t-code/updates/ (what an earlier update left there goes first). */
+static void start_download(Check *check)
+{
+  char *folder = g_build_filename(g_get_user_cache_dir(), "t-code", "updates", NULL), *text, **argv;
+  GDir *dir;
+  const char *name;
+  GError *error = NULL;
+
+  g_mkdir_with_parents(folder, 0700);
+  if ((dir = g_dir_open(folder, 0, NULL))) {
+    while ((name = g_dir_read_name(dir))) {
+      char *old = g_build_filename(folder, name, NULL);
+      g_unlink(old);
+      g_free(old);
+    }
+    g_dir_close(dir);
+  }
+  check->download = g_build_filename(folder, check->file->name, NULL);
+  check->part = g_strconcat(check->download, ".part", NULL);
+  argv = fetch_argv(check->file->url, check->part, check->file->size + 1000000);
+  check->running = g_subprocess_newv((const char *const *)argv,
+                                     G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, &error);
+  g_strfreev(argv);
+  g_free(folder);
+  if (!check->running) {
+    fail(check, error->message);
+    g_error_free(error);
+    return;
+  }
+  text = g_strdup_printf("Downloading %s.", check->file->name);
+  set_body(check, text);
+  g_free(text);
+  gtk_widget_set_visible(check->progress, TRUE);
+  on_progress(check);
+  check->poll = g_timeout_add(PROGRESS_MS, on_progress, check);
+  g_subprocess_wait_check_async(check->running, NULL, on_downloaded, check_ref(check));
+}
+
+static void on_signature(GObject *source, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+  char *signature = fetched(source, result);
+
+  if (!check->window)
+    ;
+  else if (!signature || !install_sums_signed(check->sums, strlen(check->sums), signature, RELEASE_PUBLIC_KEY))
+    fail(check, "The release's signature does not match t-code's release key: nothing was downloaded. Install"
+                " it from the release page.");
+  else if (!(check->hex = install_sums_lookup(check->sums, check->file->name)))
+    fail(check, "The signed checksums do not list this release's file: install it from the release page.");
+  else
+    start_download(check);
+  g_free(signature);
+  check_unref(check);
+}
+
+static void on_sums(GObject *source, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+
+  check->sums = fetched(source, result);
+  if (!check->window)
+    ;
+  else if (!check->sums)
+    fail(check, "Could not download the release's checksums: install it from the release page.");
+  else
+    fetch_text(check, "SHA256SUMS.sig", on_signature);
+  check_unref(check);
+}
+
+/* Restart: t-code closes (its windows ask about unsaved changes), then updates_restart_if_asked() starts
+ * the new version. */
+static void restart(Check *check)
+{
+  g_set_str(&restart_exe, check->install->exe);
+  g_set_str(&restart_folder, check->app->project.root);
+  GtkWindow *main_window = check->app->window;
+
+  g_message("restarting into t-code %s: %s", check->latest, restart_exe);
+  gtk_window_destroy(GTK_WINDOW(check->window)); /* may free check: the window held its last reference */
+  gtk_window_close(main_window);
+}
+
+/* Install, then Restart. */
+static void on_action(GtkButton *button, gpointer data)
+{
+  Check *check = data;
+
+  if (g_object_get_data(G_OBJECT(button), "installed")) {
+    restart(check);
+    return;
+  }
+  g_message("update to %s: %s", check->latest, check->file->name);
+  gtk_widget_set_visible(check->action, FALSE);
+  gtk_widget_set_visible(check->open, FALSE);
+  gtk_button_set_label(GTK_BUTTON(check->later), "Cancel");
+  set_body(check, "Checking the release's signature.");
+  fetch_text(check, "SHA256SUMS", on_sums);
+}
+
+/* Whether the window offers Install: allowed in Settings, an install kind that can, its file, a signed
+ * SHA256SUMS beside it. */
+static gboolean offers_install(Check *check)
+{
+  return check->app->settings.install_updates && check->install && install_can_update(check->install) && check->file &&
+         asset_named(check, "SHA256SUMS") && asset_named(check, "SHA256SUMS.sig");
+}
+
+/* The newest release's window: its version, ours, and what can be done about it. */
 static void show_update(Check *check)
 {
-  GtkWidget *window, *headline, *body, *buttons, *later, *open;
-  char *text;
+  GtkWidget *window, *headline, *buttons, *pane;
+  gboolean install = offers_install(check);
+  char *text, *escape;
 
   window = gtk_window_new();
   gtk_window_set_title(GTK_WINDOW(window), "Update t-code");
   gtk_window_set_transient_for(GTK_WINDOW(window), check->app->window);
   gtk_widget_add_css_class(window, "tcode-dialog"); /* window/theme.c: its edge */
-  gtk_window_set_default_size(GTK_WINDOW(window), 380, -1);
+  gtk_window_set_default_size(GTK_WINDOW(window), 420, -1);
   g_object_add_weak_pointer(G_OBJECT(window), (gpointer *)&update_window);
   update_window = window;
-  g_signal_connect(window, "destroy", G_CALLBACK(on_update_close), check);
+  check->window = window;
+  g_signal_connect(window, "destroy", G_CALLBACK(on_update_close), check_ref(check));
 
-  char *escape = g_markup_escape_text(check->latest, -1);
+  escape = g_markup_escape_text(check->latest, -1);
   text = g_strdup_printf("<b>t-code %s is out</b>", escape);
   g_free(escape);
   headline = gtk_label_new(NULL);
   gtk_label_set_markup(GTK_LABEL(headline), text);
   gtk_widget_set_halign(headline, GTK_ALIGN_START);
   g_free(text);
-  text = g_strdup_printf("You have t-code %s. Open the release page to download it.", TCODE_VERSION);
-  body = gtk_label_new(text);
-  gtk_label_set_wrap(GTK_LABEL(body), TRUE);
-  gtk_widget_set_halign(body, GTK_ALIGN_START);
+
+  if (check->install && check->install->kind == INSTALL_REPOSITORY)
+    text = g_strdup_printf("You have t-code %s. %s brings it with the system's updates once it has it (%s).",
+                           TCODE_VERSION, check->install->repository, check->install->upgrade);
+  else if (install && check->install->kind == INSTALL_APPIMAGE) {
+    char *name = g_path_get_basename(check->install->exe);
+    text = g_strdup_printf("You have t-code %s. Install downloads it, checks its signature and puts it in place of %s.",
+                           TCODE_VERSION, name);
+    g_free(name);
+  } else if (install)
+    text = g_strdup_printf("You have t-code %s. Install downloads the package, checks its signature and installs it"
+                           " through pkexec, which asks for your password.",
+                           TCODE_VERSION);
+  else
+    text = g_strdup_printf("You have t-code %s. Open the release page to download it.", TCODE_VERSION);
+  check->body = gtk_label_new(text);
+  gtk_label_set_wrap(GTK_LABEL(check->body), TRUE);
+  gtk_label_set_xalign(GTK_LABEL(check->body), 0);
   g_free(text);
 
-  open = gtk_button_new_with_label("Open the Release");
-  gtk_widget_add_css_class(open, "suggested-action");
-  g_object_set_data_full(G_OBJECT(open), "release-url", g_strdup(check->url), g_free);
-  g_signal_connect(open, "clicked", G_CALLBACK(on_open_release), NULL);
-  later = gtk_button_new_with_label("Not Now");
-  g_signal_connect(later, "clicked", G_CALLBACK(on_later), NULL);
+  check->progress = gtk_progress_bar_new();
+  gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(check->progress), TRUE);
+  gtk_widget_set_visible(check->progress, FALSE);
+  check->output = gtk_label_new(NULL);
+  gtk_label_set_wrap(GTK_LABEL(check->output), TRUE);
+  gtk_label_set_wrap_mode(GTK_LABEL(check->output), PANGO_WRAP_WORD_CHAR);
+  gtk_label_set_selectable(GTK_LABEL(check->output), TRUE);
+  gtk_label_set_xalign(GTK_LABEL(check->output), 0);
+  gtk_widget_add_css_class(check->output, "monospace");
+  gtk_widget_set_visible(check->output, FALSE);
+
+  check->open = gtk_button_new_with_label("Open the Release");
+  g_object_set_data_full(G_OBJECT(check->open), "release-url", g_strdup(check->url), g_free);
+  g_signal_connect(check->open, "clicked", G_CALLBACK(on_open_release), NULL);
+  check->later = gtk_button_new_with_label("Not Now");
+  g_signal_connect(check->later, "clicked", G_CALLBACK(on_later), NULL);
+  check->action = gtk_button_new_with_label("Install");
+  gtk_widget_add_css_class(check->action, "suggested-action");
+  g_signal_connect(check->action, "clicked", G_CALLBACK(on_action), check);
+  gtk_widget_set_visible(check->action, install);
+  if (!install && !(check->install && check->install->kind == INSTALL_REPOSITORY))
+    gtk_widget_add_css_class(check->open, "suggested-action");
   buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_set_halign(buttons, GTK_ALIGN_END);
-  gtk_box_append(GTK_BOX(buttons), later);
-  gtk_box_append(GTK_BOX(buttons), open);
+  gtk_box_append(GTK_BOX(buttons), check->later);
+  gtk_box_append(GTK_BOX(buttons), check->open);
+  gtk_box_append(GTK_BOX(buttons), check->action);
 
-  GtkWidget *pane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+  pane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
   gtk_widget_set_margin_top(pane, 20);
   gtk_widget_set_margin_bottom(pane, 20);
   gtk_widget_set_margin_start(pane, 24);
   gtk_widget_set_margin_end(pane, 24);
   gtk_box_append(GTK_BOX(pane), headline);
-  gtk_box_append(GTK_BOX(pane), body);
+  gtk_box_append(GTK_BOX(pane), check->body);
+  gtk_box_append(GTK_BOX(pane), check->progress);
+  gtk_box_append(GTK_BOX(pane), check->output);
   gtk_box_append(GTK_BOX(pane), buttons);
   gtk_window_set_child(GTK_WINDOW(window), pane);
   gtk_window_present(GTK_WINDOW(window));
+}
+
+/* How t-code was installed (rpm / dnf and the like take a moment): asked in a thread. */
+static void detect_thread(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED,
+                          GCancellable *cancel G_GNUC_UNUSED)
+{
+  char *exe = g_file_read_link("/proc/self/exe", NULL);
+
+  g_task_return_pointer(task, install_detect(exe ? exe : "/usr/bin/t-code"), (GDestroyNotify)install_free);
+  g_free(exe);
+}
+
+static void on_detected(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+
+  check->install = g_task_propagate_pointer(G_TASK(result), NULL);
+  for (guint i = 0; check->install && check->assets && i < check->assets->len && !check->file; i++) {
+    const Asset *asset = g_ptr_array_index(check->assets, i);
+
+    if (install_wants(check->install, asset->name))
+      check->file = asset;
+  }
+  g_debug("update: install kind %d, file %s", check->install ? (int)check->install->kind : -1,
+          check->file ? check->file->name : "none");
+  if (!check->app->closing) {
+    if (update_window) /* the previous window: its answer is behind ours */
+      gtk_window_destroy(GTK_WINDOW(update_window));
+    show_update(check);
+  }
+  check_unref(check);
 }
 
 /* An answer's turn: a newer release's window replaces the one from before, and a same-or-older one
  * says what the newest release is (when the answer came from the palette command). */
 static void show_result(Check *check)
 {
-  if (update_window) /* the previous window: its answer is behind ours */
-    gtk_window_destroy(GTK_WINDOW(update_window));
-  if (check->latest && check->url && newer_version(TCODE_VERSION, check->latest))
-    show_update(check);
-  else {
+  if (check->latest && check->url && newer_version(TCODE_VERSION, check->latest)) {
+    GTask *task = g_task_new(NULL, NULL, on_detected, check_ref(check));
+    g_task_run_in_thread(task, detect_thread);
+    g_object_unref(task);
+  } else {
     char *message = check->silent || check->app->closing ? NULL : update_check_message(TCODE_VERSION, check->latest);
+    if (update_window)
+      gtk_window_destroy(GTK_WINDOW(update_window));
     if (message)
       show_message(check->app, message);
     g_free(message);
-    on_update_close(NULL, check); /* the window never shows, so it frees the Check itself */
   }
 }
 
 /* The answer -------------------------------------------------------------------------------- */
 
-/* The release's tag ("v0.4") and page, only when the JSON is a release object (GitHub answers other
- * things on error, always JSON though). */
+/* The release's files that download from t-code's own releases. */
+static void read_assets(JsonObject *release, Check *check)
+{
+  JsonArray *assets =
+      json_object_has_member(release, "assets") ? json_object_get_array_member(release, "assets") : NULL;
+  guint count = assets ? json_array_get_length(assets) : 0;
+
+  check->assets = g_ptr_array_new_with_free_func(asset_free);
+  for (guint i = 0; i < count; i++) {
+    JsonNode *node = json_array_get_element(assets, i);
+    JsonObject *object = JSON_NODE_HOLDS_OBJECT(node) ? json_node_get_object(node) : NULL;
+    const char *name = object ? json_object_get_string_member_with_default(object, "name", NULL) : NULL;
+    const char *url = object ? json_object_get_string_member_with_default(object, "browser_download_url", NULL) : NULL;
+
+    if (name && url && g_str_has_prefix(url, DOWNLOADS) && !strchr(name, '/')) {
+      Asset *asset = g_new0(Asset, 1);
+      asset->name = g_strdup(name);
+      asset->url = g_strdup(url);
+      asset->size = json_object_get_int_member_with_default(object, "size", 0);
+      g_ptr_array_add(check->assets, asset);
+    }
+  }
+}
+
+/* The release's tag ("v0.4"), page and files, only when the JSON is a release object (GitHub answers
+ * other things on error, always JSON though). */
 static void read_release(JsonParser *parser, Check *check)
 {
   JsonNode *root = json_parser_get_root(parser);
@@ -233,6 +824,7 @@ static void read_release(JsonParser *parser, Check *check)
       const char *url = json_object_get_string_member(release, "html_url");
       g_set_str(&check->url, url && g_str_has_prefix(url, RELEASES_PAGE "/") ? url : RELEASES_PAGE);
     }
+    read_assets(release, check);
   }
 }
 
@@ -260,9 +852,10 @@ static void on_fetched(GObject *source, GAsyncResult *result, gpointer data)
   g_debug("update check result: %s", check->latest ? check->latest : "none");
   g_free(out);
   show_result(check);
+  check_unref(check);
 }
 
-/* Asks GitHub for the latest release, through curl (usually there) or wget. */
+/* Asks GitHub for the latest release, through curl (usually there) or wget. Takes check. */
 static void fetch_latest(Check *check)
 {
   const char *curl[] = { "curl",   "-fsSL",         "--max-time", GIVE_UP_SECONDS,  "--proto",
@@ -281,7 +874,7 @@ static void fetch_latest(Check *check)
     g_clear_error(&error);
     if (!check->silent)
       show_message(check->app, "Could not check for updates: neither curl nor wget is installed.");
-    on_update_close(NULL, check);
+    check_unref(check);
     return;
   }
   g_subprocess_communicate_utf8_async(process, NULL, NULL, on_fetched, check);
@@ -296,7 +889,7 @@ static gboolean start_check(gpointer data)
   if (check->app->settings.check_updates)
     fetch_latest(check);
   else
-    on_update_close(NULL, check); /* turned off meanwhile: nothing asks */
+    check_unref(check); /* turned off meanwhile: nothing asks */
   return G_SOURCE_REMOVE;
 }
 
@@ -307,8 +900,7 @@ static gboolean begin_first_check(gpointer data)
 
   /* stays silent: a newer release's window is the only thing they see */
   if (t->settings.check_updates && !update_window)
-    g_timeout_add_seconds(START_DELAY_SECONDS, start_check,
-                          g_memdup2(&(Check){ .app = t, .silent = TRUE }, sizeof(Check)));
+    g_timeout_add_seconds(START_DELAY_SECONDS, start_check, check_new(t, TRUE));
   return G_SOURCE_REMOVE;
 }
 
@@ -321,6 +913,7 @@ void updates_start(App *t)
   if (scheduled || TCODE_DEV) /* the dev variant is newer than any release */
     return;
   scheduled = TRUE;
+  install_cleanup(g_getenv("APPIMAGE")); /* this is the new version, if an update replaced the AppImage */
   g_timeout_add_seconds(1, begin_first_check, t);
 }
 
@@ -328,5 +921,15 @@ void updates_check_now(App *t)
 {
   if (update_window) /* the window from before: ours replaces it */
     gtk_window_destroy(GTK_WINDOW(update_window));
-  fetch_latest(g_memdup2(&(Check){ .app = t }, sizeof(Check)));
+  fetch_latest(check_new(t, FALSE));
+}
+
+void updates_restart_if_asked(void)
+{
+  if (!restart_exe)
+    return;
+  if (restart_folder && chdir(restart_folder) != 0)
+    g_printerr("t-code: restart: %s: %s\n", restart_folder, g_strerror(errno));
+  execv(restart_exe, (char *[]){ restart_exe, NULL });
+  g_printerr("t-code: restart: could not start %s: %s\n", restart_exe, g_strerror(errno));
 }

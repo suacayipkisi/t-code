@@ -190,12 +190,13 @@ struct App {
   /* settings */
   struct {
     gboolean minimap;
-    gboolean sticky_scroll;  /* the heads of the blocks around the editor's top stay at its top */
-    gboolean reopen_last;    /* started from the app menu: open the last project */
-    gboolean files_terminal; /* started with files only (project.files_only): the bottom terminal shows too */
-    gboolean check_updates;  /* at start-up, the latest release on GitHub goes against t-code's */
-    gboolean trust_all;      /* every folder is trusted: its own programs run, nothing asks (project/trust.h) */
-    gboolean autosave;       /* a changed editor saves a second after its last change */
+    gboolean sticky_scroll;   /* the heads of the blocks around the editor's top stay at its top */
+    gboolean reopen_last;     /* started from the app menu: open the last project */
+    gboolean files_terminal;  /* started with files only (project.files_only): the bottom terminal shows too */
+    gboolean check_updates;   /* at start-up, the latest release on GitHub goes against t-code's */
+    gboolean install_updates; /* the update window offers to download and install it (update/install.h) */
+    gboolean trust_all;       /* every folder is trusted: its own programs run, nothing asks (project/trust.h) */
+    gboolean autosave;        /* a changed editor saves a second after its last change */
     gboolean tabs_to_spaces;
     int tab_size;
     gboolean detect_indent; /* a file's own indentation overrides the two above */
