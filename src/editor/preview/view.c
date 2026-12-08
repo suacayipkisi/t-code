@@ -92,6 +92,8 @@ void preview_create_tags(GtkTextBuffer *b, const char *mono)
   gtk_text_buffer_create_tag(b, "table-gap", "pixels-below-lines", TABLE_GAP + CELL_VPAD, NULL); /* below the grid */
   gtk_text_buffer_create_tag(b, "bullet", "scale", 1.3, NULL); /* a list item's • as large as a browser's */
   gtk_text_buffer_create_tag(b, "spacer", "size-points", 4.0, NULL);
+  /* the line after a code box: as far from the text below as a paragraph's gap is from the box above */
+  gtk_text_buffer_create_tag(b, "pre-after", "size-points", 4.0, "pixels-below-lines", 10, NULL);
   gtk_text_buffer_create_tag(b, "quote", NULL);
   for (int i = 0; i < 6; i++) {
     g_snprintf(name, sizeof name, "h%d", i + 1);
@@ -444,38 +446,99 @@ static void draw_code_spans(GtkTextView *view, Preview *p, GtkSnapshot *snapshot
   }
 }
 
-/* The selection, drawn here instead of by GtkTextView (its own is transparent, preview.c's CSS): one band across
- * the text's column, over code boxes, quotes, list indents and tables alike, as GtkTextView's stops at each line's
- * margins and leaves gaps beside them. */
+/* The table a buffer offset is in, or NULL. */
+static const PreviewTable *table_at(Preview *p, int offset)
+{
+  for (guint i = 0; i < p->tables->len; i++) {
+    const PreviewTable *table = g_ptr_array_index(p->tables, i);
+    int rows = (int)table->rows->len - 1;
+
+    if (rows > 0 && offset >= table->start && offset < g_array_index(table->rows, int, rows))
+      return table;
+  }
+  return NULL;
+}
+
+/* The x just right of the letter before iter (iter's own x when there is none on its row since from). */
+static int x_after(GtkTextView *view, const GtkTextIter *from, const GtkTextIter *iter)
+{
+  GtkTextIter last = *iter;
+  GdkRectangle at;
+
+  if (gtk_text_iter_compare(iter, from) <= 0) {
+    gtk_text_view_get_iter_location(view, iter, &at);
+    return at.x;
+  }
+  gtk_text_iter_backward_char(&last);
+  gtk_text_view_get_iter_location(view, &last, &at);
+  return at.x + at.width;
+}
+
+static void add_rect(GskPathBuilder *builder, int x, int y, int w, int h)
+{
+  if (w > 0 && h > 0)
+    gsk_path_builder_add_rect(builder, &GRAPHENE_RECT_INIT(x, y, w, h));
+}
+
+/* The selection, drawn here instead of by GtkTextView (its own is transparent, preview.c's CSS), row by row: each
+ * row over its selected letters only, the rows of one paragraph touching (the space between its wrapped rows
+ * filled), nothing in the gaps between paragraphs, quotes, code boxes and tables. A table's row is its whole height
+ * (its cells' padding), and a row selected to its end reaches the table's right edge. The rows are filled as one
+ * path: separate rectangles would show seams where they meet at a fractional scale. */
 static void draw_selection(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, const GdkRectangle *visible)
 {
-  GtkTextIter start, end, top, bottom;
+  GtkTextIter start, end, iter;
 
   if (!gtk_text_buffer_get_selection_bounds(p->buffer, &start, &end))
     return;
-  gtk_text_view_get_line_at_y(view, &top, visible->y, NULL);
-  gtk_text_view_get_line_at_y(view, &bottom, visible->y + visible->height, NULL);
-  gtk_text_iter_forward_to_line_end(&bottom);
-  if (gtk_text_iter_compare(&end, &top) < 0 || gtk_text_iter_compare(&start, &bottom) > 0)
-    return;
-  int margin = side_margin(p, p->width), left = margin, right = p->width - margin;
+  gtk_text_view_get_line_at_y(view, &iter, visible->y, NULL);
+  if (gtk_text_iter_compare(&iter, &start) < 0)
+    iter = start;
+  int margin = side_margin(p, p->width), bottom_edge = visible->y + visible->height;
   GdkRGBA color =
       *palette_rgba(gtk_widget_has_focus(GTK_WIDGET(view)) ? PAL_EDITOR_SELECTION : PAL_SELECTION_UNFOCUSED);
-  GdkRectangle from, to;
+  GskPathBuilder *builder = gsk_path_builder_new();
 
   color.alpha = 0.7f; /* code boxes and table grids show through */
-  gtk_text_view_get_iter_location(view, &start, &from);
-  gtk_text_view_get_iter_location(view, &end, &to);
-  if (from.y == to.y) { /* on one row */
-    fill(snapshot, &color, from.x, from.y, to.x - from.x, from.height, 0);
-    return;
+  while (gtk_text_iter_compare(&iter, &end) < 0) {
+    GtkTextIter next = iter, stop;
+    GdkRectangle at;
+
+    /* the next row's start: the next display line's, or the buffer's end */
+    if (!gtk_text_view_forward_display_line(view, &next) || gtk_text_iter_compare(&next, &iter) <= 0)
+      gtk_text_buffer_get_end_iter(p->buffer, &next);
+    gboolean wraps = !gtk_text_iter_starts_line(&next) && !gtk_text_iter_is_end(&next);
+    gboolean whole = gtk_text_iter_compare(&end, &next) >= 0; /* selected to the row's end */
+    stop = whole ? next : end;
+    if (whole && !wraps && gtk_text_iter_get_line(&stop) > gtk_text_iter_get_line(&iter))
+      gtk_text_iter_backward_char(&stop); /* the line break: no letter */
+    gtk_text_view_get_iter_location(view, &iter, &at);
+    if (at.y > bottom_edge)
+      break;
+    int left = at.x, right = x_after(view, &iter, &stop), top = at.y, bottom = at.y + at.height;
+    const PreviewTable *table = table_at(p, gtk_text_iter_get_offset(&iter));
+    if (table) {
+      int height, table_left = margin + table->level * INDENT,
+                  last = g_array_index(table->rows, int, table->rows->len - 1);
+      gtk_text_view_get_line_yrange(view, &iter, &top, &height);
+      bottom = top + height;
+      if (gtk_text_iter_get_offset(&next) >= last) /* the table's last line: without the gap below it */
+        bottom -= TABLE_GAP;
+      if (gtk_text_iter_starts_line(&iter))
+        left = table_left;
+      if (whole)
+        right = table_left + table->edges[table->columns];
+    } else if (wraps && whole) { /* down to the next row of the same paragraph */
+      GdkRectangle below;
+      gtk_text_view_get_iter_location(view, &next, &below);
+      bottom = MAX(bottom, below.y);
+    }
+    add_rect(builder, left, top, right - left, bottom - top);
+    iter = next;
   }
-  fill(snapshot, &color, from.x, from.y, right - from.x, from.height, 0);
-  /* the rows between: the whole column, the gaps between paragraphs included */
-  fill(snapshot, &color, left, from.y + from.height, right - left, to.y - from.y - from.height, 0);
-  /* the last row, up to where it ends (nothing when it ends at a line's start) */
-  if (!gtk_text_iter_starts_line(&end))
-    fill(snapshot, &color, left, to.y, to.x - left, to.height, 0);
+  GskPath *path = gsk_path_builder_free_to_path(builder);
+  gtk_snapshot_append_fill(snapshot, path, GSK_FILL_RULE_WINDING, &color);
+  gsk_path_unref(path);
 }
 
 /* Code blocks' Copy button --------------------------------------------------------------------- */

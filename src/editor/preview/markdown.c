@@ -66,7 +66,7 @@ void preview_end_code_box(Render *r, int start)
   gtk_text_iter_forward_line(&first_end);
   gtk_text_buffer_apply_tag_by_name(r->p->buffer, "pre-top", &from, &first_end);
   preview_append(r, "\n", 1);
-  preview_tag_last_line(r, "spacer");
+  preview_tag_last_line(r, "pre-after");
 }
 
 void preview_tag_last_line(Render *r, const char *name)
