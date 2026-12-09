@@ -10,6 +10,8 @@ program). Repeated, as servers vary between runs.
     -w seconds after the last file before measuring (default 45)
     --in-order: all files of the first glob, then the second, ... (the last glob's files are shown last)
     -s KEY=VALUE: a setting for the run (repeatable), e.g. -s server-hidden-seconds=-1
+  The environment passes through to t-code and its servers (e.g. GOGC=50 for gopls). After the report, the
+  CPU seconds each program used since it started.
 """
 import argparse
 import glob
@@ -53,6 +55,32 @@ def send(sock, request):
     s.connect(sock)
     s.sendall(request.encode() + b"\0")
     s.close()
+
+
+def cpu_by_program(root):
+    """CPU seconds each program under root (root included) has used since it started, children it waited for
+    included: name -> seconds."""
+    parents, stats = {}, {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat") as f:
+                stat = f.read()
+        except OSError:
+            continue
+        name = stat[stat.index("(") + 1:stat.rindex(")")]
+        fields = stat[stat.rindex(")") + 2:].split()
+        parents[int(entry)] = int(fields[1])
+        stats[int(entry)] = (name, sum(int(v) for v in fields[11:15]))
+    totals = {}
+    for p, (name, ticks) in stats.items():
+        q = p
+        while q > 1 and q != root:
+            q = parents.get(q, 0)
+        if q == root:
+            totals[name] = totals.get(name, 0) + ticks / os.sysconf("SC_CLK_TCK")
+    return totals
 
 
 def run_once(project, files, wait, settings):
@@ -102,8 +130,10 @@ def run_once(project, files, wait, settings):
             send(sock, f"open {path}")
             time.sleep(2)
         time.sleep(wait)
-        return subprocess.run([os.path.join(ROOT, "tools", "proc-report.sh"), "5", str(pid)], capture_output=True,
-                              text=True).stdout
+        report = subprocess.run([os.path.join(ROOT, "tools", "proc-report.sh"), "5", str(pid)], capture_output=True,
+                                text=True).stdout
+        cpu = sorted(cpu_by_program(pid).items(), key=lambda item: -item[1])
+        return report + "CPU since start: " + ", ".join(f"{name} {seconds:.1f} s" for name, seconds in cpu) + "\n"
     finally:
         try:
             os.killpg(tcode.pid, signal.SIGTERM)
