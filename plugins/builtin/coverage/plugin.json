@@ -1,0 +1,40 @@
+{
+  "api": "tapi_1_3",
+  "id": "coverage",
+  "name": "Coverage",
+  "provider": "t-code",
+  "version": "0.1.0",
+  "description": "Builds a C/C++ project with --coverage (CMake or Meson, in a folder of its own outside the project), runs its tests and shows which lines they ran in a web view: a summary, each file with its lines marked, and the lines no test ran, a click away in the editor. Reads gcov's own JSON (GCC), so needs nothing but GCC; written in Go, built once with go.",
+  "executable": "run.sh",
+  "requires": [
+    {
+      "program": "go",
+      "for": "building the plugin once",
+      "install": {
+        "fedora": "sudo dnf install golang",
+        "debian": "sudo apt install golang-go",
+        "arch": "sudo pacman -S go",
+        "opensuse": "sudo zypper install go"
+      }
+    },
+    {
+      "program": "gcov",
+      "for": "reading what the tests ran (comes with GCC)",
+      "install": {
+        "fedora": "sudo dnf install gcc",
+        "debian": "sudo apt install gcc",
+        "arch": "sudo pacman -S gcc",
+        "opensuse": "sudo zypper install gcc"
+      }
+    },
+    {
+      "program": ["cmake", "meson"],
+      "for": "building the project with coverage (a Makefile project builds itself, then Show Report)",
+      "optional": true
+    }
+  ],
+  "commands": [
+    { "id": "run", "name": "Coverage: Run Tests with Coverage" },
+    { "id": "report", "name": "Coverage: Show Report of the Last Test Run (any build with --coverage)" }
+  ]
+}

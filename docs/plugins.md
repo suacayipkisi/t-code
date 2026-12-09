@@ -877,11 +877,11 @@ whether it was reviewed and the warnings taken).
 
 ## Plugin catalog
 
-These are plugins the API is meant to make possible. Sixteen of them are written and live in this
-repository under `plugins/builtin/` (Java, MATLAB, Octave, Assembly, ShellCheck, CMake, Text Tools, TODO Finder,
+These are plugins the API is meant to make possible. Seventeen of them are written and live in this
+repository under `plugins/builtin/` (Java, MATLAB, Octave, Assembly, ShellCheck, CMake, Coverage, Text Tools, TODO Finder,
 Word Count, Format on Save, Targets, LaTeX and Typst, Pomodoro, Open on GitHub / GitLab, Commit Message Helper, Spell Check), as working examples and
 as the registry's first entries. They are written in different languages on purpose, to test that
-tapi_1 works the same from any of them: TODO Finder and LaTeX are Rust, Word Count and Spell Check are C++, Pomodoro is C, Format on Save and the Commit Message Helper are Go,
+tapi_1 works the same from any of them: TODO Finder and LaTeX are Rust, Word Count and Spell Check are C++, Pomodoro is C, Format on Save, the Commit Message Helper and Coverage are Go,
 Targets is JavaScript (Node.js), Open on GitHub is Perl, Assembly has no program at all (only declarations), the rest are Python 3.
 t-code does not load them by itself (install them from Browse, or copy a folder into `~/.config/t-code/plugins/`). MATLAB and Octave also come as their own packages,
 `t-code-matlab` and `t-code-octave` (Fedora, Debian / Ubuntu, Arch, Void: `make install-plugin
@@ -1164,6 +1164,27 @@ Small plugins of the same shape, for Markdown, YAML, Dockerfiles and GitHub work
   - Build and test presets are not used: Build builds the configure preset's folder.
   - Compiler errors from Build stay in the terminal (clangd shows them in the editor).
   - No target picker yet.
+
+#### Coverage (`coverage`, in this repository: `plugins/builtin/coverage`, in Go)
+- **Does:** **Coverage: Run Tests with Coverage** builds a CMake or Meson project with `--coverage` in a
+  build folder of its own (`~/.cache/t-code-coverage/projects/`, never in the project), runs its tests
+  (CTest, `meson test`) and shows which lines they ran in a Coverage tab: the share of lines and
+  functions run, each file with a bar, and the lines no test ran. A file's page shows its source with
+  each line marked (green: run, with how often; red: not run). A red line, on either page, opens the
+  file there in an editor. **Coverage: Show Report of the Last Test Run** reads the `.gcda` files a
+  project's own build left (a Makefile project built with `--coverage` and tested).
+- **Core:** web views (tapi_1_3): the report is a `"web":true` view, its progress pages `text`, the
+  finished report a `file`; its `view:open/<line>/<path>` links come back as `view_link`. It needs no
+  `network` permission: its pages load nothing from the web. A t-code without web views gets the report
+  as text, each line not run a `path:line` that Enter opens.
+- **Plugin:** reads gcov's own JSON (`gcov --json-format --stdout`, GCC 9 or newer) and writes the HTML
+  itself, so it needs nothing beyond GCC (no gcovr, lcov or Python). Files outside the project and in the
+  build folder are left out; a header counted in several translation units adds up. After showing a
+  report it stays, listening for its links, until the tab closes, another project opens or the next
+  report replaces it. `run.sh` builds it with `go`, offline, into `~/.cache/t-code-coverage/`.
+- **Limits:** GCC's coverage only (Clang's `--coverage` data is not read; `llvm-cov` has no JSON of
+  this kind); line and function coverage, not branches; a build failure shows its last lines and no
+  report.
 
 #### PlatformIO / Arduino (`platformio`)
 - **Does:** Build, Upload and Serial Monitor.
