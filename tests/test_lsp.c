@@ -1899,6 +1899,29 @@ static void test_completion_items(void)
   g_object_unref(provider);
 }
 
+/* A member after "." on a pointer: clangd's edit starts at the "." and the proposal makes it "->". */
+static void test_completion_arrow(void)
+{
+  Tab *tab = new_tab("/tmp/t-code-test/arrow.c", "void f(struct P *p) { p.y }\n");
+  JsonNode *item =
+      json_of("{\"label\":\" yy\",\"kind\":5,\"filterText\":\"yy\",\"textEdit\":{\"newText\":\"->yy\","
+              "\"range\":{\"start\":{\"line\":0,\"character\":23},\"end\":{\"line\":0,\"character\":25}}}}");
+  TcodeProposal *p = proposal_new(item);
+  GtkTextIter begin, end;
+  char *text;
+
+  g_assert_cmpstr(p->filter, ==, "yy");                                                 /* typing "y" still finds it */
+  gtk_text_buffer_get_iter_at_line_offset(GTK_TEXT_BUFFER(tab->buffer), &begin, 0, 24); /* the word "y" */
+  gtk_text_buffer_get_iter_at_line_offset(GTK_TEXT_BUFFER(tab->buffer), &end, 0, 25);
+  insert_proposal(tab, p, &begin, &end);
+  text = text_of(tab);
+  g_assert_cmpstr(text, ==, "void f(struct P *p) { p->yy }\n");
+  g_free(text);
+  g_object_unref(p);
+  json_node_unref(item);
+  free_tab(tab);
+}
+
 /* Tab takes a proposal (also inside a function's parameters, where the snippet would take it);
  * Shift+Tab and Ctrl+Tab do not. Before the list is built the view has no rows to hand it to. */
 static void test_completion_tab(void)
@@ -2820,6 +2843,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/problem-end", test_problem_end);
   g_test_add_func("/lsp/problems-panel", test_problems_panel);
   g_test_add_func("/lsp/completion-items", test_completion_items);
+  g_test_add_func("/lsp/completion-arrow", test_completion_arrow);
   g_test_add_func("/lsp/completion-shorten", test_completion_shorten);
   g_test_add_func("/lsp/completion-tab", test_completion_tab);
   g_test_add_func("/lsp/signature-markup", test_signature_markup);

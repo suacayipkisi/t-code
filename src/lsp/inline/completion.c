@@ -410,47 +410,55 @@ static gboolean snippet_has_focus(GtkSourceSnippet *snippet)
   return FALSE;
 }
 
-/* The proposal goes in for the word typed so far; a function's parameters as a snippet. Its extra
- * edits (an #include) go in too, and for a function the parameter hint opens. */
-static void activate(GtkSourceCompletionProvider *provider, GtkSourceCompletionContext *context,
-                     GtkSourceCompletionProposal *proposal)
+/* The proposal goes in for the word typed so far (begin..end); a function's parameters as a
+ * snippet. Its extra edits (an #include) go in too. */
+static void insert_proposal(Tab *tab, TcodeProposal *p, GtkTextIter *begin, GtkTextIter *end)
 {
-  TcodeCompletion *self = TCODE_COMPLETION(provider);
-  TcodeProposal *p = TCODE_PROPOSAL(proposal);
-  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(self->tab->buffer);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
   GtkSourceSnippet *snippet = p->snippet ? gtk_source_snippet_new_parsed(p->text, NULL) : NULL;
   gboolean use_snippet = snippet && snippet_has_focus(snippet);
   GtkTextMark *from, *to;
-  GtkTextIter begin, end;
 
-  /* What is replaced: the word, or from where the server's edit starts. Marks keep it while the
-     * extra edits (whose positions are the server's, before any change) go in. */
-  gtk_source_completion_context_get_bounds(context, &begin, &end);
+  /* What is replaced: the word, or from where the server's edit starts (clangd's "p." -> "p->x"
+     * starts at the "."). Marks keep it while the extra edits (whose positions are the server's,
+     * before any change) go in. */
   if (p->edit_start) {
     GtkTextIter start;
-    lsp_iter_at(self->tab, p->edit_start, &start);
-    if (gtk_text_iter_compare(&start, &end) <= 0)
-      begin = start;
+    lsp_iter_at(tab, p->edit_start, &start);
+    if (gtk_text_iter_compare(&start, end) <= 0)
+      *begin = start;
   }
-  from = gtk_text_buffer_create_mark(buffer, NULL, &begin, TRUE);
-  to = gtk_text_buffer_create_mark(buffer, NULL, &end, FALSE);
+  from = gtk_text_buffer_create_mark(buffer, NULL, begin, TRUE);
+  to = gtk_text_buffer_create_mark(buffer, NULL, end, FALSE);
   gtk_text_buffer_begin_user_action(buffer);
   if (p->more)
-    edits_apply(self->tab, p->more, lsp_utf16(self->tab));
-  gtk_text_buffer_get_iter_at_mark(buffer, &begin, from);
-  gtk_text_buffer_get_iter_at_mark(buffer, &end, to);
-  gtk_text_buffer_delete(buffer, &begin, &end);
+    edits_apply(tab, p->more, lsp_utf16(tab));
+  gtk_text_buffer_get_iter_at_mark(buffer, begin, from);
+  gtk_text_buffer_get_iter_at_mark(buffer, end, to);
+  gtk_text_buffer_delete(buffer, begin, end);
   if (use_snippet) {
-    gtk_source_view_push_snippet(self->tab->source, snippet, &begin);
+    gtk_source_view_push_snippet(tab->source, snippet, begin);
   } else {
     char *text = p->snippet ? snippet_text(p->text) : g_strdup(p->text);
-    gtk_text_buffer_insert(buffer, &begin, text, -1);
+    gtk_text_buffer_insert(buffer, begin, text, -1);
     g_free(text);
   }
   gtk_text_buffer_end_user_action(buffer);
   gtk_text_buffer_delete_mark(buffer, from);
   gtk_text_buffer_delete_mark(buffer, to);
   g_clear_object(&snippet);
+}
+
+/* The chosen proposal goes in; for a function the parameter hint opens. */
+static void activate(GtkSourceCompletionProvider *provider, GtkSourceCompletionContext *context,
+                     GtkSourceCompletionProposal *proposal)
+{
+  TcodeCompletion *self = TCODE_COMPLETION(provider);
+  TcodeProposal *p = TCODE_PROPOSAL(proposal);
+  GtkTextIter begin, end;
+
+  gtk_source_completion_context_get_bounds(context, &begin, &end);
+  insert_proposal(self->tab, p, &begin, &end);
   if (p->kind == 2 || p->kind == 3 || p->kind == 4)
     signature_show(self->tab);
 }

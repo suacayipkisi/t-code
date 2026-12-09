@@ -856,7 +856,7 @@ void lsp_server_start(Lsp *l)
       "\"synchronization\":{\"didSave\":true},"
       "\"publishDiagnostics\":{\"relatedInformation\":false},"
       "\"inactiveRegionsCapabilities\":{\"inactiveRegions\":true},"
-      "\"completion\":{\"contextSupport\":true,\"completionItem\":{\"snippetSupport\":true,"
+      "\"completion\":{\"contextSupport\":true,\"editsNearCursor\":true,\"completionItem\":{\"snippetSupport\":true,"
       "\"documentationFormat\":[\"plaintext\"],\"labelDetailsSupport\":true}},"
       "\"hover\":{\"contentFormat\":[\"plaintext\"]},"
       "\"signatureHelp\":{\"signatureInformation\":{\"documentationFormat\":[\"plaintext\"],"
