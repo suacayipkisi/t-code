@@ -9,7 +9,7 @@ DISTROS=(fedora arch aur debian void void-musl appimage flatpak snap)
 
 # The images the packages are built and tested in.
 declare -A IMAGE=(
-  ["fedora"]=registry.fedoraproject.org/fedora:44
+  ["fedora"]=registry.fedoraproject.org/fedora:45
   ["arch"]=docker.io/library/archlinux:latest
   ["debian"]=docker.io/library/debian:trixie
   ["void"]=ghcr.io/void-linux/void-glibc-full:latest

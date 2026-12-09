@@ -57,7 +57,7 @@ jobs:
   asan:
     # The tests that need no display, leak-strict; -std=c23 wants gcc 14+, like the build above.
     runs-on: ubuntu-24.04
-    container: registry.fedoraproject.org/fedora:44
+    container: registry.fedoraproject.org/fedora:45
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
@@ -70,7 +70,7 @@ jobs:
     # The tests that show widgets (editor page, language server client, panels, a whole window) under
     # ASan and UBSan, without the leak check (GTK keeps memory to the end on purpose).
     runs-on: ubuntu-24.04
-    container: registry.fedoraproject.org/fedora:44
+    container: registry.fedoraproject.org/fedora:45
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
@@ -89,7 +89,7 @@ jobs:
             dbus-run-session -- xvfb-run -a make -j"$(nproc)" test-asan-gtk
   format:
     runs-on: ubuntu-24.04
-    container: registry.fedoraproject.org/fedora:44
+    container: registry.fedoraproject.org/fedora:45
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
