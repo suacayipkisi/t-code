@@ -2,6 +2,8 @@
 
 A light C/C++ IDE for Linux in one GTK4 window, with a dark look (Dark Classic) and other color themes.
 
+[T-Code Website](https://suacayipkisi.github.io/t-code/)
+
 ### Jump => [Latest Release v0.5.3](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.3) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
