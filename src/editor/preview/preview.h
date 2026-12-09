@@ -39,6 +39,8 @@ void preview_follow_editor(App *t, Tab *tab);
 
 /* The preview's zoom for the window's text size. */
 void preview_set_zoom(Tab *tab, double scale);
+/* Whether tab is an HTML preview (WebKit), not a Markdown one. */
+gboolean preview_is_web(Tab *tab);
 
 /* The color theme changed: the preview is shown again in its colors. */
 void preview_restyle(Tab *tab);

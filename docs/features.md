@@ -707,7 +707,8 @@ without it, and for GeoJSON, TopoJSON and STL blocks, the code shows under a lin
 An HTML file opens in an editor like any text file; **Open Preview** (`Ctrl+Shift+V`, or the right-click
 menu of the file or its tab) shows it as a browser does, styles and scripts included (WebKitGTK; a build
 without it has no HTML preview). The preview follows the file as it is saved, keeping its scroll
-position, and `Ctrl+=` / `Ctrl+-` zoom it.
+position, and `Ctrl+=` / `Ctrl+-` zoom it. HTML previews keep a size of their own, apart from the
+Markdown previews' (Settings → **HTML preview size**).
 
 A browser engine costs memory, so **one tab shows the HTML previews in turn**: previewing another HTML
 file takes that tab over, and while it is open it follows the HTML file shown in an editor (switching to
@@ -805,7 +806,7 @@ key) and the results drop down from the bar.
 | anywhere    | `Ctrl+Shift+T`, ``Ctrl+Shift+` ``      | a new terminal tab                        |
 | anywhere    | `F7`                                   | code coloring on / off (all tabs)         |
 | anywhere    | `Ctrl+Alt+L`                           | relative line numbers on / off            |
-| anywhere    | `Ctrl+=` / `Ctrl+-` / `Ctrl+0`         | bigger / smaller / normal text (in a preview tab: the previews' text only) |
+| anywhere    | `Ctrl+=` / `Ctrl+-` / `Ctrl+0`         | bigger / smaller / normal text (in a preview tab: that kind of preview only, HTML or Markdown) |
 | shell       | `Ctrl+Click` on `file.c:12:5`          | open the file at that line (compiler messages) |
 | tab         | left click / middle click / `×`        | switch to / close / close                 |
 | terminal tab | double click / `×`                    | rename / close                            |

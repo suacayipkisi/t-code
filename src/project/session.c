@@ -475,6 +475,7 @@ void session_save_settings(App *t)
   store_to(kf, path);
   g_key_file_set_double(session, "window", "font-scale", t->settings.font_scale);
   g_key_file_set_double(session, "window", "preview-scale", t->settings.preview_scale);
+  g_key_file_set_double(session, "window", "html-preview-scale", t->settings.html_preview_scale);
   store(session);
   g_key_file_free(session);
   g_key_file_free(kf);
@@ -515,6 +516,7 @@ void session_apply_window(App *t)
   GKeyFile *kf = load();
   double scale = get_double(kf, "window", "font-scale", 1.0);
   double preview_scale = get_double(kf, "window", "preview-scale", 1.0);
+  double html_preview_scale = get_double(kf, "window", "html-preview-scale", 1.0);
 
   if (t->project.files_only) { /* its own size (once resized), never maximized */
     int width, height;
@@ -554,6 +556,8 @@ void session_apply_window(App *t)
     set_font_scale(t, scale);
   if (preview_scale > 0)
     set_preview_zoom_scale(t, preview_scale);
+  if (html_preview_scale > 0)
+    set_html_preview_zoom_scale(t, html_preview_scale);
   g_key_file_free(kf);
 }
 
@@ -788,6 +792,7 @@ void session_save(App *t)
   g_key_file_set_boolean(kf, "window", "shell-visible", gtk_widget_get_visible(t->layout.bottom));
   g_key_file_set_double(kf, "window", "font-scale", t->settings.font_scale);
   g_key_file_set_double(kf, "window", "preview-scale", t->settings.preview_scale);
+  g_key_file_set_double(kf, "window", "html-preview-scale", t->settings.html_preview_scale);
   g_key_file_set_boolean(kf, "window", "scm-commits", scm_commits_shown());
   if (scm_commits_height() > 0)
     g_key_file_set_integer(kf, "window", "scm-commits-height", scm_commits_height());

@@ -179,7 +179,7 @@ void preview_web_open(App *t, const char *path, gboolean new_tab)
     session = webkit_network_session_new_ephemeral();
   views++;
   p->app = t;
-  p->scale = t->settings.preview_scale;
+  p->scale = t->settings.html_preview_scale;
   p->own_tab = new_tab;
   p->path = g_strdup(path);
   p->dir = g_path_get_dirname(path);

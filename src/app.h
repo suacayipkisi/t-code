@@ -245,6 +245,7 @@ struct App {
     gboolean plain;            /* syntax coloring off (F7) */
     double font_scale;         /* editors, terminals and the Files panel (Ctrl+= / Ctrl+-); session.ini keeps it */
     double preview_scale;      /* Markdown previews' text size; session.ini keeps it */
+    double html_preview_scale; /* HTML previews' zoom; session.ini keeps it */
     gboolean web_images;       /* previews fetch their web images (curl, at most a few at a time) */
     gboolean html_new_tabs;    /* each HTML preview in a tab of its own; off: one tab shows them in turn */
     gboolean markdown_single;  /* one tab shows the Markdown previews in turn; off: each in a tab of its own */

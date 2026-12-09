@@ -328,7 +328,10 @@ static void app_free(App *t)
 int application_run(int argc, char **argv)
 {
   static const GActionEntry actions[] = { { .name = "new-window", .activate = on_new_window_action } };
-  App t = { .project.root = g_get_current_dir(), .settings.font_scale = 1.0, .settings.preview_scale = 1.0 };
+  App t = { .project.root = g_get_current_dir(),
+            .settings.font_scale = 1.0,
+            .settings.preview_scale = 1.0,
+            .settings.html_preview_scale = 1.0 };
   GtkApplication *app = gtk_application_new(TCODE_APP_ID, G_APPLICATION_HANDLES_OPEN | G_APPLICATION_NON_UNIQUE);
   int status;
 

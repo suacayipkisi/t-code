@@ -3202,9 +3202,19 @@ static void test_preview_html(void)
   g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
   g_assert_cmpstr(current_tab(&app)->path, ==, c);
 
+  /* HTML previews have their own size: the Markdown one leaves them, Ctrl+= in one changes only theirs. */
   set_preview_zoom_scale(&app, 1.5);
-  g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.5);
+  g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.0);
   set_preview_zoom_scale(&app, 1.0);
+  set_html_preview_zoom_scale(&app, 1.5);
+  g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.5);
+  g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(own->preview->webkit)), ==, 1.5);
+  select_tab(own);
+  run_command(&app, "Zoom In");
+  g_assert_cmpfloat_with_epsilon(app.settings.html_preview_scale, 1.65, 1e-9);
+  g_assert_cmpfloat(app.settings.preview_scale, ==, 1.0);
+  run_command(&app, "Reset Zoom");
+  g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.0);
   select_tab(shared);
   gtk_widget_grab_focus(shared->page);
   run_for(50);
@@ -7681,6 +7691,7 @@ int main(int argc, char **argv)
   app.project.root = g_build_filename(home, "project", NULL);
   app.settings.font_scale = 1;
   app.settings.preview_scale = 1.0;
+  app.settings.html_preview_scale = 1.0;
   g_mkdir_with_parents(app.project.root, 0755);
   char *session = g_build_filename(config, "t-code", "session.ini", NULL), *dir = g_path_get_dirname(session);
   g_mkdir_with_parents(dir, 0700);

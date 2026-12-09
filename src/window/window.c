@@ -39,14 +39,26 @@ void set_font_scale(App *t, double scale)
   status_show_font_scale(t);
 }
 
-void set_preview_zoom_scale(App *t, double scale)
+/* The preview tabs of one kind (HTML or Markdown) at scale. */
+static void zoom_previews(App *t, gboolean web, double scale)
 {
   int n = tab_count(t);
 
-  t->settings.preview_scale = CLAMP(scale, 0.5, 3.0);
   for (int i = 0; i < n; i++)
-    if (tab_nth(t, i)->kind == TAB_PREVIEW)
-      preview_set_zoom(tab_nth(t, i), t->settings.preview_scale);
+    if (tab_nth(t, i)->kind == TAB_PREVIEW && preview_is_web(tab_nth(t, i)) == web)
+      preview_set_zoom(tab_nth(t, i), scale);
+}
+
+void set_preview_zoom_scale(App *t, double scale)
+{
+  t->settings.preview_scale = CLAMP(scale, 0.5, 3.0);
+  zoom_previews(t, FALSE, t->settings.preview_scale);
+}
+
+void set_html_preview_zoom_scale(App *t, double scale)
+{
+  t->settings.html_preview_scale = CLAMP(scale, 0.5, 3.0);
+  zoom_previews(t, TRUE, t->settings.html_preview_scale);
 }
 
 /* Closing ------------------------------------------------------------------------------------ */

@@ -173,6 +173,14 @@ static void on_preview_size(GtkSpinButton *spin, gpointer data G_GNUC_UNUSED)
   session_save_settings(t);
 }
 
+static void on_html_preview_size(GtkSpinButton *spin, gpointer data G_GNUC_UNUSED)
+{
+  App *t = app_of(GTK_WIDGET(spin));
+
+  set_html_preview_zoom_scale(t, gtk_spin_button_get_value(spin) / 100);
+  session_save_settings(t);
+}
+
 /* Font buttons: data is the setting (&t->settings.font or files_font) they change. */
 static void on_font(GtkFontDialogButton *button, GParamSpec *spec G_GNUC_UNUSED, gpointer data)
 {
@@ -613,6 +621,10 @@ void show_settings(App *t)
           spin_for(50, 300, 10, t->settings.font_scale * 100, G_CALLBACK(on_text_size)));
   add_row(GTK_GRID(grid), &row, "Preview size (%)", "Markdown previews; also Ctrl+= and Ctrl+- in a preview tab",
           spin_for(50, 300, 10, t->settings.preview_scale * 100, G_CALLBACK(on_preview_size)));
+  if (has_preview("index.html")) /* built with WebKitGTK */
+    add_row(GTK_GRID(grid), &row, "HTML preview size (%)",
+            "HTML previews; also Ctrl+= and Ctrl+- in an HTML preview tab",
+            spin_for(50, 300, 10, t->settings.html_preview_scale * 100, G_CALLBACK(on_html_preview_size)));
   add_row(GTK_GRID(grid), &row, "Web images in previews",
           "Markdown previews fetch the images their text links on the web (badges, screenshots); off: "
           "nothing is fetched, the image's text shows",

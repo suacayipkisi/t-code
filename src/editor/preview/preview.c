@@ -420,6 +420,11 @@ void preview_set_zoom(Tab *tab, double scale)
   }
 }
 
+gboolean preview_is_web(Tab *tab)
+{
+  return tab->preview && !tab->preview->buffer;
+}
+
 /* "Open as Text": the file the preview shows, in an editor. */
 static void on_open_text(GSimpleAction *action G_GNUC_UNUSED, GVariant *parameter G_GNUC_UNUSED, gpointer data)
 {
