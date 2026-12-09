@@ -4,6 +4,7 @@
 //	        tests and shows the report in a web view tab (tapi_1_3)
 //	report  shows the report of the .gcda files a test run left (a project that builds itself with
 //	        --coverage, such as a Makefile one)
+//	settings  the project's settings in a view of the right dock (settings.go)
 //
 // The report's lines link back as view:open/<line>/<path>: after showing it the program stays, listening
 // for those links, until the tab closes, another project opens or a new report replaces it. A t-code
@@ -87,10 +88,10 @@ func project(t *Tcode) string {
 
 // The listener -------------------------------------------------------------------------------------
 
-// replaceListener ends the listener a report before this one left (its pid in the project's folder;
-// only when that process is still this plugin's program) and records this one.
-func replaceListener(folder string) {
-	pidfile := filepath.Join(folder, "listener.pid")
+// replaceListener ends the listener of the same view an earlier run left (its pid in the project's
+// folder, in name; only when that process is still this plugin's program) and records this one.
+func replaceListener(folder, name string) {
+	pidfile := filepath.Join(folder, name)
 	if data, err := os.ReadFile(pidfile); err == nil {
 		if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && pid != os.Getpid() {
 			if cmdline, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid)); err == nil &&
@@ -135,12 +136,13 @@ func listen(requests *Tcode) error {
 func runTests(t *Tcode) error {
 	root := project(t)
 	folder := Folder(root)
-	replaceListener(folder)
+	replaceListener(folder, "listener.pid")
 	system := Detect(root)
 	if system == None {
 		t.Say("Coverage: no CMakeLists.txt or meson.build here; build with --coverage, run the tests, then Show Report")
 		return showReport(t, root, folder, "")
 	}
+	set := LoadSettings(settingsFile(), root)
 	report, err := Open(t, "Starting…")
 	if err != nil {
 		return err
@@ -148,7 +150,7 @@ func runTests(t *Tcode) error {
 	build := filepath.Join(folder, "build")
 	_, statErr := os.Stat(build)
 	how := system.String()
-	for _, step := range Steps(system, root, build, statErr != nil) {
+	for _, step := range Steps(system, root, build, statErr != nil, set) {
 		report.Say(step.Say, "")
 		if step.Test {
 			RemoveData(build) // count this run only
@@ -166,10 +168,13 @@ func runTests(t *Tcode) error {
 			return nil
 		}
 	}
-	c, err := Collect(DataFiles(build), root, build)
+	c, err := Collect(DataFiles(build), root, append(set.Skip(root), build)...)
 	if err != nil {
 		report.Say("gcov could not read the coverage data:", err.Error())
 		return nil
+	}
+	if left := set.LeftOut(root); left != "" {
+		how += "; left out: " + left
 	}
 	if err := report.Show(c, Run{root, how}, folder); err != nil {
 		return err
@@ -196,7 +201,11 @@ func showReport(t *Tcode, root, folder, how string) error {
 	if how == "" {
 		how = fmt.Sprintf("from %d .gcda files left by the last test run", len(data))
 	}
-	c, err := Collect(data, root, skip, filepath.Join(root, "build"), filepath.Join(root, "_deps"))
+	set := LoadSettings(settingsFile(), root)
+	if left := set.LeftOut(root); left != "" {
+		how += "; left out: " + left
+	}
+	c, err := Collect(data, root, append(set.Skip(root), skip, filepath.Join(root, "build"), filepath.Join(root, "_deps"))...)
 	if err != nil {
 		report.Say("gcov could not read the coverage data:", err.Error())
 		return nil
@@ -220,8 +229,10 @@ func main() {
 			err = runTests(t)
 		case "report":
 			root := project(t)
-			replaceListener(Folder(root))
+			replaceListener(Folder(root), "listener.pid")
 			err = showReport(t, root, Folder(root), "")
+		case "settings":
+			err = showSettings(t)
 		default:
 			err = fmt.Errorf("unknown command %q", command)
 		}

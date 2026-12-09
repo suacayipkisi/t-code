@@ -1173,7 +1173,14 @@ Small plugins of the same shape, for Markdown, YAML, Dockerfiles and GitHub work
   each line marked (green: run, with how often; red: not run). A red line, on either page, opens the
   file there in an editor. **Coverage: Show Report of the Last Test Run** reads the `.gcda` files a
   project's own build left (a Makefile project built with `--coverage` and tested).
-- **Core:** web views (tapi_1_3): the report is a `"web":true` view, its progress pages `text`, the
+  **Coverage: Settings** opens the project's settings in the right dock (only then): the folders left
+  out of the report (`tests/`, `test/`, `external/`, `third_party/` until changed), more CMake arguments
+  or Meson options, and which tests run (`ctest -R`, `meson test` names). Its links change a setting at
+  once, its box takes values (`exclude docs/`, `args -DFOO=ON`, `filter Unit`); they are kept in
+  `~/.config/t-code-coverage/settings.json`, never in the project. A CMake project's test options
+  (`BUILD_TESTING`, options of the top `CMakeLists.txt` named `…TESTS` or `…TESTING`) are switched on.
+- **Core:** the settings are a Markdown view with an input box in the right dock (`view:` links,
+  `view_input`, `view-input` to start a value in the box). Web views (tapi_1_3): the report is a `"web":true` view, its progress pages `text`, the
   finished report a `file`; its `view:open/<line>/<path>` links come back as `view_link`. It needs no
   `network` permission: its pages load nothing from the web. A t-code without web views gets the report
   as text, each line not run a `path:line` that Enter opens.

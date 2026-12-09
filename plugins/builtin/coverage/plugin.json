@@ -3,7 +3,7 @@
   "id": "coverage",
   "name": "Coverage",
   "provider": "t-code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Builds a C/C++ project with --coverage (CMake or Meson, in a folder of its own outside the project), runs its tests and shows which lines they ran in a web view: a summary, each file with its lines marked, and the lines no test ran, a click away in the editor. Reads gcov's own JSON (GCC), so needs nothing but GCC; written in Go, built once with go.",
   "executable": "run.sh",
   "requires": [
@@ -35,6 +35,7 @@
   ],
   "commands": [
     { "id": "run", "name": "Coverage: Run Tests with Coverage" },
-    { "id": "report", "name": "Coverage: Show Report of the Last Test Run (any build with --coverage)" }
+    { "id": "report", "name": "Coverage: Show Report of the Last Test Run (any build with --coverage)" },
+    { "id": "settings", "name": "Coverage: Settings (folders left out, CMake arguments, which tests)" }
   ]
 }

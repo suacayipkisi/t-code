@@ -107,26 +107,37 @@ func TestOptions(root string) []string {
 	return out
 }
 
-func Steps(system System, root, build string, fresh bool) []Step {
+// Steps are the build and test commands, with the project's own settings: arguments for the configure
+// step and a filter for the tests.
+func Steps(system System, root, build string, fresh bool, set Settings) []Step {
 	switch system {
 	case CMake:
+		configure := append([]string{"cmake", "-S", root, "-B", build, "-DCMAKE_BUILD_TYPE=Debug",
+			"-DCMAKE_C_FLAGS=--coverage", "-DCMAKE_CXX_FLAGS=--coverage",
+			"-DCMAKE_EXE_LINKER_FLAGS=--coverage", "-DCMAKE_SHARED_LINKER_FLAGS=--coverage"}, TestOptions(root)...)
+		test := []string{"ctest", "--test-dir", build, "--output-on-failure"}
+		if set.Filter != "" {
+			test = append(test, "-R", set.Filter)
+		}
 		return []Step{
-			{"Configuring with CMake…", append([]string{"cmake", "-S", root, "-B", build, "-DCMAKE_BUILD_TYPE=Debug",
-				"-DCMAKE_C_FLAGS=--coverage", "-DCMAKE_CXX_FLAGS=--coverage",
-				"-DCMAKE_EXE_LINKER_FLAGS=--coverage", "-DCMAKE_SHARED_LINKER_FLAGS=--coverage"},
-				TestOptions(root)...), false},
+			{"Configuring with CMake…", append(configure, set.Args...), false},
 			{"Building…", []string{"cmake", "--build", build, "--parallel", Jobs()}, false},
-			{"Running the tests…", []string{"ctest", "--test-dir", build, "--output-on-failure"}, true},
+			{"Running the tests…", test, true},
 		}
 	case Meson:
-		var steps []Step
-		if fresh {
-			steps = append(steps, Step{"Setting up with Meson…",
-				[]string{"meson", "setup", build, root, "-Db_coverage=true", "--buildtype=debug"}, false})
+		setup := []string{"meson", "setup", build, root, "-Db_coverage=true", "--buildtype=debug"}
+		if !fresh { // the arguments may have changed since
+			setup = append(setup, "--reconfigure")
 		}
-		return append(steps,
-			Step{"Building…", []string{"meson", "compile", "-C", build, "-j", Jobs()}, false},
-			Step{"Running the tests…", []string{"meson", "test", "-C", build, "--print-errorlogs"}, true})
+		test := []string{"meson", "test", "-C", build, "--print-errorlogs"}
+		if set.Filter != "" {
+			test = append(test, set.Filter)
+		}
+		return []Step{
+			{"Setting up with Meson…", append(setup, set.Args...), false},
+			{"Building…", []string{"meson", "compile", "-C", build, "-j", Jobs()}, false},
+			{"Running the tests…", test, true},
+		}
 	}
 	return nil
 }

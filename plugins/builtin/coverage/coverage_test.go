@@ -115,7 +115,7 @@ func TestJobs(t *testing.T) {
 	if n, err := strconv.Atoi(Jobs()); err != nil || n < 1 {
 		t.Errorf("Jobs() = %q", Jobs())
 	}
-	for _, step := range Steps(CMake, "/p", "/b", true) {
+	for _, step := range Steps(CMake, "/p", "/b", true, Settings{}) {
 		if step.Argv[1] == "--build" && step.Argv[len(step.Argv)-1] == "--parallel" {
 			t.Error("cmake --build --parallel without a number")
 		}
@@ -161,7 +161,7 @@ func TestCMakeProject(t *testing.T) {
 		t.Fatal("not CMake")
 	}
 	how := ""
-	for _, step := range Steps(CMake, root, build, true) {
+	for _, step := range Steps(CMake, root, build, true, Settings{}) {
 		outcome := RunStep(step, root)
 		if outcome.Failed {
 			t.Fatalf("%s failed:\n%s", step.Say, outcome.Output)
