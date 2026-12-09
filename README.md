@@ -235,19 +235,17 @@ to adding new features in their IDE is takes more time than making it myself usi
 
 ## Performance
 
-Measured on Fedora 44 (0.5.0 and 0.5.2: Fedora 45, clangd 23) with the same 25 C files of this
-repository open, each tab shown in turn (`tools/measure.sh`; PSS, so the numbers in a row add up):
+Measured on Fedora 45 (clangd 23) with the same 25 C files of this repository open, each tab shown
+in turn (`tools/measure.sh`; PSS, so the numbers in a row add up). Earlier versions:
+[docs/performance.md](docs/performance.md#memory-by-version).
 
 | version (all 25 tabs shown) | editors | t-code window | helpers | clangd | **memory in all** |
 |---|---|---:|---|---:|---:|
-| 0.1.1 (micro) | 25 micro processes, 412 MB | 57 MB | 50, 6 MB | 361 MB | **839 MB** |
-| 0.2 (GtkSourceView) | in the window | 83 MB | none | 470 MB | **557 MB** |
-| 0.3 | in the window | 70 MB | none | 345–367 MB | **418–442 MB** |
-| 0.4.1 | in the window | 70–72 MB | none | 372–392 MB | **445–467 MB** |
 | 0.5.0 | in the window | 70–76 MB | none | 372–416 MB | **445–495 MB** |
-| **0.5.2** | in the window | **73–74 MB** | none | **293–294 MB** | **366–368 MB** |
+| 0.5.2 | in the window | 73–74 MB | none | 293–294 MB | 366–368 MB |
+| **0.5.3** | in the window | **82–83 MB** | the terminal's bash, 19 MB | **285–286 MB** | **385–388 MB** |
 
-RSS, which counts shared libraries in full, for 0.5.2: window 113–114 MB, clangd 321–322 MB.
+RSS, which counts shared libraries in full, for 0.5.3: window 126–127 MB, clangd 332–333 MB.
 
 C++ costs clangd more: on a CMake project of 139 C++ translation units, with 25 of its files opened one
 by one and at most five open as in t-code (`tools/clangd-mem.py --project <dir> --open 5`, clangd 23,
@@ -264,6 +262,15 @@ runs, Fedora 45):
 | C (the reference's 25 files) | 120–122 MB | clangd 311–312 MB | **433–434 MB** |
 | Python (25 modules of its standard library) | 126 MB | pylsp 222–223 MB, its jedi helper 26 MB | **375–376 MB** |
 | mixed (this repository: C, Python, Go) | 118–119 MB | gopls 316–330 MB, clangd 306–309 MB, pylsp 73–74 MB | **833–848 MB** |
+
+A language server stops while none of its files is shown (`server-hidden-seconds`, 120 s by default).
+On netdata (C, Python, Go: 8 Python files, then 8 Go files, then 9 C files shown, 180 s after the last;
+`tools/measure-project.py --in-order`, three runs, Fedora 45), gopls and pylsp stop while the C files are shown:
+
+| netdata, a C file shown | t-code window | language servers | **memory in all** |
+|---|---:|---|---:|
+| servers kept running (`-1`) | 111–117 MB | gopls 2382–2853 MB, pylsp 114 MB (jedi helper 21 MB), clangd 41–48 MB | **2683–3141 MB** |
+| stopped when hidden (120 s) | 117 MB | clangd 48 MB | **166 MB** |
 
 Java goes through the Java plugin's jdtls (serial collector, 1 GB heap at most): 324–325 MB with a
 one-file Maven project once its workspace is built (851 MB on its first import).

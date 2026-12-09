@@ -1,7 +1,8 @@
 # Performance
 
 How t-code stays light, and how to measure it. The [README](../README.md#performance) has the
-numbers; [memory.md](memory.md) is the plan for a report of high memory use.
+latest numbers, [Memory by version](#memory-by-version) the earlier ones; [memory.md](memory.md) is the plan
+for a report of high memory use.
 
 clangd's share moves a lot between runs (its background index, what it has freed back); the rest
 is steady. With 25 tabs open and only one shown, both come to about 60 MB besides clangd: 0.1.1
@@ -43,7 +44,7 @@ How to measure it yourself (see `tools/`):
 ```sh
 tools/proc-report.sh 10              # the running t-code: processes, memory and CPU by program
 tools/headless.sh src/*/*.c          # build/t-code run invisibly with these files, then the same report
-tools/measure.sh [-n 3] [tree]       # the table above: the same 25 files, each tab shown, several runs
+tools/measure.sh [-n 3] [tree]       # the table below: the same 25 files, each tab shown, several runs
 tools/clangd-mem.py --churn 3        # clangd alone: resident memory vs what it says it uses
 make test-asan                       # the tests without GTK under AddressSanitizer, failing on any leak
 make test-asan-gtk                   # the GTK tests under AddressSanitizer + UBSan (no leak check)
@@ -54,3 +55,17 @@ language server and fails if the heap grows by 8 KB (it grows by a few hundred b
 bytes a round fails it), and the package tests check that one clangd serves all C/C++ editors with
 the arena limit.
 
+## Memory by version
+
+The same 25 C files of this repository open, each tab shown in turn (`tools/measure.sh`; PSS, so the
+numbers in a row add up). Fedora 44; 0.5.0, 0.5.2 and 0.5.3 on Fedora 45 with clangd 23:
+
+| version (all 25 tabs shown) | editors | t-code window | helpers | clangd | **memory in all** |
+|---|---|---:|---|---:|---:|
+| 0.1.1 (micro) | 25 micro processes, 412 MB | 57 MB | 50, 6 MB | 361 MB | **839 MB** |
+| 0.2 (GtkSourceView) | in the window | 83 MB | none | 470 MB | **557 MB** |
+| 0.3 | in the window | 70 MB | none | 345–367 MB | **418–442 MB** |
+| 0.4.1 | in the window | 70–72 MB | none | 372–392 MB | **445–467 MB** |
+| 0.5.0 | in the window | 70–76 MB | none | 372–416 MB | **445–495 MB** |
+| 0.5.2 | in the window | 73–74 MB | none | 293–294 MB | 366–368 MB |
+| **0.5.3** | in the window | **82–83 MB** | the terminal's bash, 19 MB | **285–286 MB** | **385–388 MB** |

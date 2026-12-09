@@ -6,6 +6,7 @@
 #     -w: wait before measuring (default 8: clangd and its index come up)
 #     -s: measure CPU over this many seconds (default 5)
 #     -c: a setting in session.ini's [settings] (src/project/session.c), like -c minimap=false
+#   TCODE_BIN: the binary to run instead of build/t-code (an installed release: TCODE_BIN=/usr/bin/t-code)
 # Example: tools/headless.sh src/*/*.c      (opens every file: clangd gets only the tab shown)
 set -euo pipefail
 
@@ -21,7 +22,8 @@ done
 shift $((OPTIND - 1))
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-[[ -x "$root/build/t-code" ]] || make -C "$root" >/dev/null
+bin=${TCODE_BIN:-$root/build/t-code}
+[[ -n "${TCODE_BIN:-}" || -x "$bin" ]] || make -C "$root" >/dev/null
 command -v gtk4-broadwayd >/dev/null || { echo "gtk4-broadwayd is not installed" >&2; exit 1; }
 
 work=$(mktemp -d)
@@ -61,7 +63,7 @@ CONF
 # Relative paths are taken from the repo, like t-code started there.
 (cd "$root" && GDK_BACKEND=broadway BROADWAY_DISPLAY=":$display" XDG_CONFIG_HOME="$work/config" \
   GDK_DEBUG=no-portals GTK_USE_PORTAL=0 \
-  exec dbus-run-session --config-file="$work/session.conf" -- "$root/build/t-code" "$@") > "$work/t-code.log" 2>&1 &
+  exec dbus-run-session --config-file="$work/session.conf" -- "$bin" "$@") > "$work/t-code.log" 2>&1 &
 
 for _ in $(seq 50); do
   tcode=$(pgrep -n -x t-code -U "$(id -u)" || true)
