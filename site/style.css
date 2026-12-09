@@ -1,0 +1,208 @@
+/* T-Code website: one static page, no scripts, drawn like the app itself in its Ayu Dark theme:
+   a menu bar, the Files panel, an editor panel with tabs and a status bar on a darker frame. */
+
+:root {
+  --frame: #090c10;
+  --panel: #0b0e14;
+  --edge: #1a1f29;
+  --text: #bfbdb6;
+  --dim: #636a72;
+  --accent: #e6b450;
+  --heading: #ff8f40;
+  --link: #59c2ff;
+  --string: #aad94c;
+  --purple: #d2a6ff;
+  --select: #1b2230;
+  --term: #1e1e1e;
+  --mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace;
+  --ui: "Noto Sans", Cantarell, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-padding-top: 12px; }
+
+body {
+  margin: 0;
+  background: var(--frame);
+  color: var(--text);
+  font: 15px/1.7 var(--mono);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; height: auto; display: block; }
+b { color: #e6e1cf; font-weight: 600; }
+
+/* Menu bar, as the app's title bar */
+.menubar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 4px;
+  height: 34px; padding: 0 10px;
+  background: var(--frame);
+  font: 14px var(--ui);
+}
+.menubar .logo { padding: 0 8px 0 2px; }
+.menubar nav { display: flex; gap: 2px; }
+.menubar nav a, .menubar .release {
+  color: var(--text); padding: 3px 9px; border-radius: 6px;
+}
+.menubar nav a:hover, .menubar .release:hover { background: var(--select); text-decoration: none; }
+.menubar .release { margin-left: auto; color: var(--dim); font-family: var(--mono); font-size: 13px; }
+
+/* Panels on the frame, with gaps between them */
+.layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 6px;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+
+/* The Files panel */
+.files { position: sticky; top: 40px; align-self: start; max-height: calc(100vh - 80px); overflow: auto; }
+.panel-head { font: 600 11px var(--ui); letter-spacing: 0.04em; color: var(--text); padding: 10px 14px 6px; }
+.tree { list-style: none; margin: 0; padding: 0 0 10px; font-size: 14px; line-height: 1.55; }
+.tree li { padding: 0 10px; }
+.tree li.in { padding-left: 28px; }
+.tree a, .tree .dir { display: flex; align-items: center; gap: 8px; color: var(--text); padding: 1px 6px; border-radius: 5px; }
+.tree li.dir:first-child { font-weight: 700; padding-left: 16px; }
+.tree a:hover { background: var(--select); text-decoration: none; }
+.tree img { flex: none; }
+
+/* The editor panel: tabs, breadcrumbs and the text */
+.editor { min-width: 0; }
+.tabs {
+  display: flex; gap: 2px; padding: 4px 8px 0;
+  border-bottom: 1px solid var(--edge);
+  font: 13.5px var(--ui);
+  overflow-x: auto;
+}
+.tab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px 6px; color: var(--dim);
+  border-radius: 7px 7px 0 0; white-space: nowrap;
+}
+.tab:hover { color: var(--text); text-decoration: none; }
+.tab.active { color: #e6e1cf; box-shadow: inset 0 2px 0 var(--accent); background: var(--panel); }
+.tab .x { color: var(--dim); margin-left: 4px; }
+.crumbs { font: 12px var(--ui); color: var(--dim); padding: 4px 14px; }
+
+.body { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 24px; }
+.doc { flex: 1; min-width: 0; max-width: 920px; padding: 18px 40px 80px 56px; }
+
+/* The Install panel on the right, as a dock beside the editor: stays in view while scrolling */
+.install {
+  flex: none; width: 420px;
+  position: sticky; top: 46px;
+  max-height: calc(100vh - 92px); overflow: auto;
+  margin: 14px 14px 14px auto;
+  background: var(--frame); border: 1px solid var(--edge); border-radius: 10px;
+  padding: 0 12px 10px;
+}
+.install .panel-head { padding: 10px 2px 4px; }
+.install .hint { font: 12.5px/1.5 var(--ui); color: var(--dim); margin: 8px 2px; }
+.install .term { margin: 6px 0; }
+.install .term-head { font-size: 11.5px; padding: 3px 10px; }
+.install .term pre { font-size: 11.5px; padding: 6px 10px; }
+.install code { white-space: nowrap; }
+.downloads { list-style: none; margin: 4px 0; padding: 0; font: 13px var(--ui); }
+.downloads a {
+  display: grid; grid-template-columns: 16px 1fr auto 56px; align-items: center; gap: 8px;
+  padding: 4px 8px; border-radius: 6px; color: var(--text);
+}
+.downloads a:hover { background: var(--select); text-decoration: none; }
+.downloads a:hover .name { color: var(--link); }
+.downloads .kind { color: var(--dim); font-family: var(--mono); font-size: 12px; }
+.downloads .size { color: var(--dim); text-align: right; font-size: 12px; }
+
+section { margin-bottom: 44px; }
+
+/* Headings as the Markdown highlighting shows them */
+h1, h2, h3 { color: var(--heading); font-weight: 700; line-height: 1.3; margin: 0 0 12px; }
+h1 { font-size: 30px; margin-top: 10px; }
+h2 { font-size: 22px; margin-top: 56px; padding-top: 10px; border-top: 1px solid var(--edge); }
+h3 { font-size: 17px; margin-top: 36px; }
+.mk { color: var(--dim); font-weight: 400; }
+#readme h1 + .sub { color: var(--string); font-size: 17px; margin-top: -4px; }
+
+p { margin: 0 0 14px; }
+.doc ul { margin: 0 0 14px; padding-left: 0; list-style: none; }
+.doc ul li { padding-left: 22px; position: relative; margin-bottom: 6px; }
+.doc ul li::before { content: "-"; position: absolute; left: 4px; color: var(--dim); }
+.links { margin: 20px 0 26px; }
+.caption { font-size: 13px; color: var(--dim); margin-top: 8px; }
+
+code { color: var(--string); }
+kbd {
+  font: 13px var(--mono); color: var(--accent);
+  background: var(--select); border: 1px solid var(--edge); border-radius: 5px;
+  padding: 1px 6px; white-space: nowrap;
+}
+
+/* The license text, as a plain text file */
+.license { margin: 0; font: 13.5px/1.65 var(--mono); color: var(--text); white-space: pre-wrap; }
+h2 .hlink { color: inherit; }
+h2 .hlink:hover { text-decoration: underline; }
+
+/* Screenshots: framed like a panel, no lift or glow */
+.shot { display: block; margin: 16px 0 6px; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Tables */
+table { border-collapse: collapse; margin: 6px 0 16px; font-size: 14px; }
+th, td { text-align: left; padding: 4px 18px 4px 0; border-bottom: 1px solid var(--edge); vertical-align: top; }
+th { color: var(--dim); font-weight: 400; }
+.mem td:last-child, .mem th:last-child { text-align: right; padding-right: 0; color: var(--purple); }
+.mem tr.total td { color: #e6e1cf; font-weight: 700; border-bottom: 0; }
+.mem tr.total td:last-child { color: var(--accent); }
+.keys td:first-child { white-space: nowrap; }
+.keys td { padding-top: 7px; padding-bottom: 7px; }
+
+/* Themes */
+.themes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+.themes figure { margin: 0; }
+.themes img { border: 1px solid var(--edge); border-radius: 6px; }
+.themes figcaption { font-size: 13px; color: var(--dim); margin-top: 4px; }
+
+/* Terminal blocks, as the bottom panel */
+.term { background: var(--term); border: 1px solid var(--edge); border-radius: 8px; margin: 12px 0; overflow: hidden; }
+.term-head { font: 12.5px var(--ui); color: var(--dim); padding: 5px 12px; border-bottom: 1px solid #2a2a2a; background: var(--panel); }
+.term pre { margin: 0; padding: 10px 14px; overflow-x: auto; font: 14px/1.6 var(--mono); color: #d4d4d4; }
+.term .ps { color: var(--link); font-weight: 700; user-select: none; }
+
+/* Status bar */
+.statusbar {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 6px 16px; font: 12.5px var(--ui); color: var(--text);
+}
+.statusbar a { color: var(--text); }
+.statusbar .grow { flex: 1; }
+
+/* Narrow screens: the Files panel goes away, as with Ctrl+B */
+@media (max-width: 1500px) {
+  .doc { padding: 18px 8px 80px 32px; }
+  .install { width: 400px; }
+}
+@media (max-width: 1180px) {
+  .body { flex-direction: column; align-items: stretch; }
+  .install { position: static; width: auto; max-width: 620px; max-height: none; margin: 14px 18px 0 32px; }
+}
+@media (max-width: 860px) {
+  .install { margin: 12px 12px 0; }
+  .layout { grid-template-columns: 1fr; }
+  .files { display: none; }
+  .doc { padding: 14px 18px 60px; }
+  .menubar nav a:nth-child(n+5) { display: none; }
+  .pair, .themes { grid-template-columns: 1fr; }
+  .keys td:first-child { white-space: normal; }
+}

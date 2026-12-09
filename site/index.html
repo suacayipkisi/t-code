@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T-Code: a light C/C++ IDE for Linux</title>
+  <meta name="description" content="T-Code is a light C/C++ IDE for Linux in one GTK4 window: language servers, a debugger, git, search, terminals and plugins, in about 385 MB with clangd.">
+  <meta property="og:title" content="T-Code: a light C/C++ IDE for Linux">
+  <meta property="og:description" content="Language servers, a debugger, git, search, terminals and plugins in one GTK4 window.">
+  <meta property="og:image" content="https://suacayipkisi.github.io/t-code/img/hero.webp">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="menubar">
+  <a class="logo" href="#readme"><img src="img/logo.svg" alt="T-Code" width="20" height="20"></a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#themes">Themes</a>
+    <a href="#plugins">Plugins</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/features.md">Docs</a>
+    <a href="https://github.com/suacayipkisi/t-code">GitHub</a>
+  </nav>
+  <a class="release" href="https://github.com/suacayipkisi/t-code/releases/latest">v0.5.3</a>
+</header>
+
+<div class="layout">
+
+  <aside class="panel files">
+    <div class="panel-head">FILES</div>
+    <ul class="tree">
+      <li class="dir"><img src="img/icons/folder-open.svg" alt="" width="16" height="16"> t-code</li>
+      <li><a href="#readme"><img src="img/icons/markdown.svg" alt="" width="16" height="16"> README.md</a></li>
+      <li><a href="#memory"><img src="img/icons/json.svg" alt="" width="16" height="16"> memory.json</a></li>
+      <li class="dir"><a href="#features"><img src="img/icons/folder-open.svg" alt="" width="16" height="16"> features</a></li>
+      <li class="in"><a href="#editing"><img src="img/icons/c.svg" alt="" width="16" height="16"> editing.c</a></li>
+      <li class="in"><a href="#debugging"><img src="img/icons/c.svg" alt="" width="16" height="16"> debugging.c</a></li>
+      <li class="in"><a href="#git"><img src="img/icons/git.svg" alt="" width="16" height="16"> git.c</a></li>
+      <li class="in"><a href="#search"><img src="img/icons/c.svg" alt="" width="16" height="16"> search.c</a></li>
+      <li class="in"><a href="#previews"><img src="img/icons/markdown.svg" alt="" width="16" height="16"> previews.md</a></li>
+      <li class="in"><a href="#settings"><img src="img/icons/h.svg" alt="" width="16" height="16"> settings.h</a></li>
+      <li class="in"><a href="#more"><img src="img/icons/make.svg" alt="" width="16" height="16"> Makefile</a></li>
+      <li><a href="#themes"><img src="img/icons/css.svg" alt="" width="16" height="16"> themes.css</a></li>
+      <li><a href="#plugins"><img src="img/icons/json.svg" alt="" width="16" height="16"> plugin.json</a></li>
+      <li><a href="#install"><img src="img/icons/shell.svg" alt="" width="16" height="16"> install.sh</a></li>
+      <li><a href="#keys"><img src="img/icons/markdown.svg" alt="" width="16" height="16"> keys.md</a></li>
+      <li><a href="#contributing"><img src="img/icons/markdown.svg" alt="" width="16" height="16"> CONTRIBUTING.md</a></li>
+      <li><a href="#license"><img src="img/icons/license.svg" alt="" width="16" height="16"> LICENSE</a></li>
+    </ul>
+  </aside>
+
+  <main class="panel editor">
+    <div class="tabs">
+      <span class="tab active"><img src="img/icons/markdown.svg" alt="" width="16" height="16"> README.md <span class="x">×</span></span>
+      <a class="tab" href="#install"><img src="img/icons/shell.svg" alt="" width="16" height="16"> install.sh</a>
+      <a class="tab" href="#plugins"><img src="img/icons/json.svg" alt="" width="16" height="16"> plugin.json</a>
+    </div>
+    <div class="crumbs">t-code › README.md</div>
+
+    <div class="body">
+    <aside id="install" class="install">
+      <div class="panel-head">INSTALL</div>
+      <p class="hint">From a repository (updates come with the system's):</p>
+      <div class="term">
+        <div class="term-head">Fedora 44, 45, rawhide</div>
+<pre><span class="ps">$</span> sudo dnf copr enable suacayipkisi/t-code-ide
+<span class="ps">$</span> sudo dnf install t-code-ide</pre>
+      </div>
+      <div class="term">
+        <div class="term-head">Ubuntu 26.04, 26.10</div>
+<pre><span class="ps">$</span> sudo add-apt-repository ppa:suacayipkisi/t-code-ide
+<span class="ps">$</span> sudo apt install t-code-ide</pre>
+      </div>
+      <div class="term">
+        <div class="term-head">Snap Store</div>
+<pre><span class="ps">$</span> sudo snap install t-code-ide</pre>
+      </div>
+      <p class="hint">Or download v0.5.3 (x86_64), then install the file with your package manager
+        (hover a row for its command):</p>
+      <ul class="downloads">
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-ide-0.5.3-1.fc44.x86_64.rpm" download title="sudo dnf install ./t-code-ide-0.5.3-1.fc44.x86_64.rpm"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Fedora 44</span><span class="kind">.rpm</span><span class="size">0.7 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-ide_0.5.3-1_amd64.deb" download title="sudo apt install ./t-code-ide_0.5.3-1_amd64.deb"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Debian 13</span><span class="kind">.deb</span><span class="size">0.6 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-ide-0.5.3-1-x86_64.pkg.tar.zst" download title="sudo pacman -U t-code-ide-0.5.3-1-x86_64.pkg.tar.zst"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Arch Linux</span><span class="kind">.pkg.tar.zst</span><span class="size">0.7 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-ide-0.5.3_1.x86_64.xbps" download title="xbps-rindex -a t-code-ide-0.5.3_1.x86_64.xbps &amp;&amp; sudo xbps-install --repository=&quot;$PWD&quot; t-code-ide"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Void</span><span class="kind">.xbps</span><span class="size">0.7 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-ide-0.5.3_1.x86_64-musl.xbps" download title="xbps-rindex -a t-code-ide-0.5.3_1.x86_64-musl.xbps &amp;&amp; sudo xbps-install --repository=&quot;$PWD&quot; t-code-ide"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Void musl</span><span class="kind">.xbps</span><span class="size">0.7 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-0.5.3-x86_64.AppImage" download title="install -Dm755 t-code-0.5.3-x86_64.AppImage ~/.local/bin/t-code"><img src="img/icons/binary.svg" alt="" width="16" height="16"><span class="name">AppImage</span><span class="kind">glibc 2.39+</span><span class="size">41 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-0.5.3-x86_64.flatpak" download title="flatpak install --user ./t-code-0.5.3-x86_64.flatpak"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Flatpak</span><span class="kind">.flatpak</span><span class="size">42 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/t-code-ide_0.5.3_amd64.snap" download title="sudo snap install --dangerous ./t-code-ide_0.5.3_amd64.snap"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Snap</span><span class="kind">.snap</span><span class="size">316 MB</span></a></li>
+        <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.3/SHA256SUMS" download><img src="img/icons/lock.svg" alt="" width="16" height="16"><span class="name">SHA256SUMS</span><span class="kind">checksums</span><span class="size">1 KB</span></a></li>
+      </ul>
+      <p class="hint">The packages are named <code>t-code-ide</code>; the command is <code>t-code</code>.
+        From the source: <a href="https://github.com/suacayipkisi/t-code#from-the-source">README</a>.</p>
+    </aside>
+
+    <article class="doc">
+
+      <section id="readme">
+        <h1><span class="mk">#</span> T-Code</h1>
+        <p class="sub">A light C/C++ IDE for Linux, in one GTK4 window.</p>
+
+        <p>I just wanted an IDE that doesn't use much RAM. The editor I was using took too much,
+          I got angry, and... tada. That is still the main idea: as low resource usage as possible,
+          especially RAM. The second reason is the features: waiting for other IDEs to add the ones
+          I want takes longer than making them myself.</p>
+
+        <p>Writing code is a hobby for me. Thinking and writing code is fun, and I want to see how deep
+          I can go into how computers work.</p>
+
+        <p class="links">
+          <a href="#install">Install</a> ·
+          <a href="https://github.com/suacayipkisi/t-code/releases/latest">Latest release v0.5.3</a> ·
+          <a href="https://github.com/suacayipkisi/t-code">Source code</a> ·
+          <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/features.md">All features</a>
+        </p>
+
+        <a class="shot" href="img/hero.webp"><img src="img/hero.webp" width="1920" height="1080"
+          alt="T-Code with a small C project open: the Files panel, an editor with inlay hints and line blame, the Outline panel and a terminal showing the program's output"></a>
+        <p class="caption">v0.5.3, Ayu Dark: a hello world project, built and run in the terminal.</p>
+      </section>
+
+      <section id="memory">
+        <h2><span class="mk">##</span> Memory</h2>
+        <p>The 25 C files of t-code's own repository open, each tab shown in turn
+          (<code>tools/measure.sh</code>, PSS on Fedora, so the numbers add up):</p>
+        <table class="mem">
+          <tr><th>what</th><th>v0.5.3</th></tr>
+          <tr><td>the window</td><td>82 MB</td></tr>
+          <tr><td>clangd</td><td>285 MB</td></tr>
+          <tr><td>the terminal's bash</td><td>19 MB</td></tr>
+          <tr class="total"><td>all of it</td><td>385 MB</td></tr>
+        </table>
+        <p>A language server stops while none of its files is shown and starts again when one is.
+          Plugins run only when one of their commands does. More:
+          <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/performance.md">docs/performance.md</a></p>
+      </section>
+
+      <section id="features">
+        <h2><span class="mk">##</span> What it has</h2>
+        <p>One window, one process (besides its language servers, your shell and plugins): Files,
+          Source Control, Search and Run and Debug on the left, editor tabs in the middle, your shells
+          and the Problems panel at the bottom, Outline, Hierarchy and Testing on the right. Every
+          panel can be dragged to another dock, and the editor area splits into as many groups as you
+          like.</p>
+      </section>
+
+      <section id="editing">
+        <h3><span class="mk">###</span> Editing</h3>
+        <p>Completion, parameter hints, inlay hints, go to definition, references, rename, format,
+          quick fixes, multiple cursors, snippets, folding, sticky scroll, breadcrumbs, a minimap and
+          the git diff gutter. clangd for C and C++; Python, Go, Rust, JavaScript / TypeScript, JSON,
+          YAML, Markdown, CMake and Java when their language server is installed.</p>
+        <a class="shot" href="img/completion.webp"><img src="img/completion.webp" width="760" height="440" loading="lazy"
+          alt="The completion list in a C file, showing functions with their signatures and types"></a>
+      </section>
+
+      <section id="debugging">
+        <h3><span class="mk">###</span> Debugging <kbd>F5</kbd></h3>
+        <p>gdb or lldb-dap (C, C++, Rust), debugpy (Python) and Delve (Go): breakpoints with
+          conditions, logpoints, stepping, variables, watch, call stack, values under the pointer,
+          disassembly and a memory view. Attach to a running process, or open a core dump.</p>
+        <a class="shot" href="img/debug.webp"><img src="img/debug.webp" width="1130" height="540" loading="lazy"
+          alt="Paused on a breakpoint: variables, call stack and breakpoints on the left, the current line highlighted"></a>
+      </section>
+
+      <section id="git">
+        <h3><span class="mk">###</span> Git</h3>
+        <p>The Source Control panel (commit, push, pull, stage hunks), branches, stash, line blame,
+          merge conflict buttons, compare with HEAD or with a commit from the file's history, the
+          repositories nested in a project. Mercurial and Subversion work too.</p>
+        <a class="shot" href="img/git.webp"><img src="img/git.webp" width="1620" height="330" loading="lazy"
+          alt="The Source Control panel with a commit message, and a side by side comparison with the last commit"></a>
+      </section>
+
+      <section id="search">
+        <h3><span class="mk">###</span> Search</h3>
+        <p>Search and replace across files with ripgrep (<kbd>Ctrl+Shift+F</kbd>), open a file by
+          typing part of its name (<kbd>Ctrl+P</kbd>), find any command (<kbd>Ctrl+Shift+P</kbd>).</p>
+        <a class="shot" href="img/search.webp"><img src="img/search.webp" width="1110" height="640" loading="lazy"
+          alt="The Search panel listing every match of a word, grouped by file"></a>
+      </section>
+
+      <section id="previews">
+        <h3><span class="mk">###</span> Markdown and HTML previews</h3>
+        <p>A native Markdown preview (tables, TeX math, GitHub alerts, emoji, footnotes, mermaid) and
+          HTML files in WebKitGTK, next to the editor.</p>
+        <a class="shot" href="img/preview.webp"><img src="img/preview.webp" width="1325" height="420" loading="lazy"
+          alt="A README file next to its Markdown preview with a code block, a table and a tip"></a>
+      </section>
+
+      <section id="settings">
+        <h3><span class="mk">###</span> Settings</h3>
+        <p>Every switch says what it does. The look (rounded or square, corner radius, density,
+          dividers), the editor, indentation, language servers and every key.</p>
+        <div class="pair">
+          <a class="shot" href="img/settings.webp"><img src="img/settings.webp" width="720" height="480" loading="lazy"
+            alt="The Settings window on its Editor page"></a>
+          <a class="shot" href="img/appearance.webp"><img src="img/appearance.webp" width="720" height="480" loading="lazy"
+            alt="The Settings window on its Appearance page: color theme, rounded theme, corner radius, density"></a>
+        </div>
+      </section>
+
+      <section id="more">
+        <h3><span class="mk">###</span> And</h3>
+        <ul>
+          <li><b>Build, Run and Test</b> in the shell: CMake, Meson, Make or a single C/C++ file; Cargo, Go,
+            Node, Maven, Gradle, Python and scripts; or your own project tasks.</li>
+          <li><b>Testing panel</b>: CTest and GoogleTest, pytest, go test, cargo test and JUnit; run or debug
+            one test from the panel or the ▶ in the gutter.</li>
+          <li><b>Terminal tabs</b>, <b>the Problems panel</b>, crash recovery, autosave, a second window and a
+            <b>Process Monitor</b> that shows what every language server, terminal and plugin uses.</li>
+        </ul>
+      </section>
+
+      <section id="themes">
+        <h2><span class="mk">##</span> Color themes</h2>
+        <p>Dark and light ones, each in a rounded or a square look; the editor, the terminals and the
+          panels all follow. Every color can be changed in <code>theme.css</code>:
+          <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/theming.md">docs/theming.md</a></p>
+        <div class="themes">
+          <figure><img src="img/theme-dark-classic.webp" width="1120" height="380" loading="lazy" alt=""><figcaption>Dark Classic</figcaption></figure>
+          <figure><img src="img/theme-light-classic.webp" width="1120" height="380" loading="lazy" alt=""><figcaption>Light Classic</figcaption></figure>
+          <figure><img src="img/theme-tokyo-night.webp" width="1120" height="380" loading="lazy" alt=""><figcaption>Tokyo Night</figcaption></figure>
+          <figure><img src="img/theme-gruvbox-dark.webp" width="1120" height="380" loading="lazy" alt=""><figcaption>Gruvbox Dark</figcaption></figure>
+          <figure><img src="img/theme-catppuccin-mocha.webp" width="1120" height="380" loading="lazy" alt=""><figcaption>Catppuccin Mocha</figcaption></figure>
+          <figure><img src="img/theme-solarized-light.webp" width="1120" height="380" loading="lazy" alt=""><figcaption>Solarized Light</figcaption></figure>
+        </div>
+      </section>
+
+      <section id="plugins">
+        <h2><span class="mk">##</span> Plugins</h2>
+        <p>Plugins are separate programs, started only when one of their commands runs, so an idle
+          plugin costs nothing. They talk to t-code over a socket, so any language works: the examples
+          are in Python, Rust, C, C++, Go, JavaScript and Perl on purpose. Install them from the
+          registry (Plugins → Browse the Registry…).</p>
+        <p>If you write one, keep the main idea in mind: as low resource usage as possible. That is why
+          I recommend C, the language t-code is written in.
+          <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/plugins.md">docs/plugins.md</a></p>
+        <a class="shot" href="img/plugins.webp"><img src="img/plugins.webp" width="860" height="560" loading="lazy"
+          alt="The Plugins window browsing the registry: Assembly, CMake and Java plugins with Install buttons"></a>
+      </section>
+
+      <section id="keys">
+        <h2><span class="mk">##</span> Keys to know first</h2>
+        <table class="keys">
+          <tr><td><kbd>Ctrl+P</kbd> <kbd>Ctrl+Shift+F</kbd> <kbd>Ctrl+Shift+P</kbd></td><td>open a file / search all files / command palette</td></tr>
+          <tr><td><kbd>Ctrl+Shift+B</kbd> <kbd>Ctrl+F5</kbd> <kbd>F5</kbd></td><td>build / build and run / debug</td></tr>
+          <tr><td><kbd>F12</kbd> <kbd>Shift+F12</kbd> <kbd>F2</kbd> <kbd>Ctrl+.</kbd></td><td>go to definition / references / rename / quick fix</td></tr>
+          <tr><td><kbd>Ctrl+Shift+M</kbd> <kbd>Ctrl+Shift+G</kbd></td><td>Problems / Source Control</td></tr>
+          <tr><td><kbd>Ctrl+\</kbd> <kbd>Ctrl+B</kbd> <kbd>Ctrl+J</kbd></td><td>split the editor / Files panel / shell</td></tr>
+        </table>
+        <p>The <b>Keybinds</b> button in the status bar lists all of them:
+          <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/features.md#keys">the full table</a>.</p>
+      </section>
+
+      <section id="contributing">
+        <h2><span class="mk">##</span> Contributing</h2>
+        <p>All contributions are gladly accepted: read
+          <a href="https://github.com/suacayipkisi/t-code/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>
+          and open a pull request. AI is not allowed for contributions; if AI helped you find a
+          problem or its fix, open a discussion and explain it.</p>
+        <p>About this project itself: most of its code was written with an AI coding agent, so that I
+          could have the IDE I wanted soon. Every line is reviewed or under review, and after that I
+          will keep adding the features I want.</p>
+      </section>
+
+      <section id="license">
+        <h2><span class="mk">##</span> <a class="hlink" href="https://github.com/suacayipkisi/t-code/blob/main/LICENSE">LICENSE</a></h2>
+        <pre class="license">MIT License
+
+Copyright (c) 2026 suacayipkisi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+      </section>
+
+    </article>
+    </div>
+  </main>
+</div>
+
+<footer class="statusbar">
+  <span>⎇ main</span>
+  <span>⊗ 0 ⚠ 0</span>
+  <a href="https://github.com/suacayipkisi/t-code/releases">Releases</a>
+  <a href="https://github.com/suacayipkisi/t-code/issues">Issues</a>
+  <a href="#license">MIT</a>
+  <span class="grow"></span>
+  <span>UTF-8</span>
+  <a href="#keys">Keybinds</a>
+</footer>
+
+</body>
+</html>
