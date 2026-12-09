@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -62,14 +64,58 @@ type Step struct {
 
 // Steps is how system builds root in build with coverage and runs its tests. reconfigure: the build
 // folder is new (Meson sets up once; CMake configures each time, which is quick when nothing changed).
+// Jobs is how many compilers the build runs at once: one per processor, and no more than the memory
+// free now holds at 1 GiB each (a C++ compiler with coverage takes most of that). "--parallel" without
+// a number lets make start one per source file: hundreds, until the machine runs out of memory.
+func Jobs() string {
+	return strconv.Itoa(jobsFor(runtime.NumCPU(), memAvailable()))
+}
+
+func jobsFor(processors int, available int64) int {
+	jobs := processors
+	if available > 0 && int(available>>30) < jobs {
+		jobs = int(available >> 30)
+	}
+	return max(jobs, 1)
+}
+
+// memAvailable: /proc/meminfo's MemAvailable in bytes, 0 when it cannot be read.
+func memAvailable() int64 {
+	text, _ := os.ReadFile("/proc/meminfo")
+	for _, line := range strings.Split(string(text), "\n") {
+		if f := strings.Fields(line); len(f) >= 2 && f[0] == "MemAvailable:" {
+			kb, _ := strconv.ParseInt(f[1], 10, 64)
+			return kb << 10
+		}
+	}
+	return 0
+}
+
+// testOption: an option() in a CMakeLists.txt that turns a project's tests on (FOO_BUILD_TESTS, ENABLE_TESTING).
+var testOption = regexp.MustCompile(`(?im)^\s*option\s*\(\s*([A-Za-z0-9_]*TEST(?:S|ING))\b`)
+
+// TestOptions turns the project's tests on, many projects build none by default: BUILD_TESTING (CTest's
+// own) and each option of the top CMakeLists.txt named like a tests switch.
+func TestOptions(root string) []string {
+	out := []string{"-DBUILD_TESTING=ON"}
+	text, _ := os.ReadFile(filepath.Join(root, "CMakeLists.txt"))
+	for _, m := range testOption.FindAllStringSubmatch(string(text), -1) {
+		if m[1] != "BUILD_TESTING" {
+			out = append(out, "-D"+m[1]+"=ON")
+		}
+	}
+	return out
+}
+
 func Steps(system System, root, build string, fresh bool) []Step {
 	switch system {
 	case CMake:
 		return []Step{
-			{"Configuring with CMake…", []string{"cmake", "-S", root, "-B", build, "-DCMAKE_BUILD_TYPE=Debug",
+			{"Configuring with CMake…", append([]string{"cmake", "-S", root, "-B", build, "-DCMAKE_BUILD_TYPE=Debug",
 				"-DCMAKE_C_FLAGS=--coverage", "-DCMAKE_CXX_FLAGS=--coverage",
-				"-DCMAKE_EXE_LINKER_FLAGS=--coverage", "-DCMAKE_SHARED_LINKER_FLAGS=--coverage"}, false},
-			{"Building…", []string{"cmake", "--build", build, "--parallel"}, false},
+				"-DCMAKE_EXE_LINKER_FLAGS=--coverage", "-DCMAKE_SHARED_LINKER_FLAGS=--coverage"},
+				TestOptions(root)...), false},
+			{"Building…", []string{"cmake", "--build", build, "--parallel", Jobs()}, false},
 			{"Running the tests…", []string{"ctest", "--test-dir", build, "--output-on-failure"}, true},
 		}
 	case Meson:
@@ -79,7 +125,7 @@ func Steps(system System, root, build string, fresh bool) []Step {
 				[]string{"meson", "setup", build, root, "-Db_coverage=true", "--buildtype=debug"}, false})
 		}
 		return append(steps,
-			Step{"Building…", []string{"meson", "compile", "-C", build}, false},
+			Step{"Building…", []string{"meson", "compile", "-C", build, "-j", Jobs()}, false},
 			Step{"Running the tests…", []string{"meson", "test", "-C", build, "--print-errorlogs"}, true})
 	}
 	return nil

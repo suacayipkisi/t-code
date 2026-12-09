@@ -27,7 +27,8 @@ h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 24px 0 8p
 .dim { color: var(--dim); } a { color: inherit; }
 table { border-collapse: collapse; } td, th { padding: 3px 10px; text-align: left; border-bottom: 1px solid var(--line); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.bar { width: 160px; height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; }
+table.files { max-width: 100%; } table.files td:first-child { overflow-wrap: anywhere; }
+.bar { width: 120px; height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; }
 .bar > div { height: 100%; background: var(--run-fg); }
 .big { font-size: 28px; font-weight: 600; }
 ul.miss { columns: 2; padding-left: 18px; } ul.miss a { color: var(--miss-fg); }
@@ -141,7 +142,7 @@ func Summary(c Coverage, run Run) string {
 	fmt.Fprintf(&b, "<p><span class=\"big\">%.1f%%</span> <span class=\"dim\">of lines (%d of %d), %d of %d functions</span></p>",
 		percent(covered, total), covered, total, fnRun, fnTotal)
 
-	b.WriteString("<h2>Files</h2><table><tr><th>File</th><th class=\"num\">Lines</th><th></th><th class=\"num\">Not run</th></tr>")
+	b.WriteString("<h2>Files</h2><table class=\"files\"><tr><th>File</th><th class=\"num\">Lines</th><th></th><th class=\"num\">Not run</th></tr>")
 	for i, f := range files {
 		cv, t := f.Covered()
 		p := percent(cv, t)

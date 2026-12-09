@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -89,6 +90,35 @@ func TestReport(t *testing.T) {
 	plain := PlainReport(c, Run{"/p", "Meson"})
 	if !strings.Contains(plain, "\n/p/src/a.c:4\n") || !strings.HasSuffix(plain, "/p/src/a.h:2") {
 		t.Errorf("plain report: %s", plain)
+	}
+}
+
+func TestTestOptions(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "CMakeLists.txt"), []byte("project(x)\n"+
+		"option(X_NATIVE \"native\" OFF)\noption(X_BUILD_TESTS \"tests\" OFF)\n  option( ENABLE_TESTING \"t\" OFF)\n"+
+		"option(BUILD_TESTING \"ctest\" ON)\n# option(X_TESTS_OLD)\n"), 0o644)
+	got := strings.Join(TestOptions(root), " ")
+	if got != "-DBUILD_TESTING=ON -DX_BUILD_TESTS=ON -DENABLE_TESTING=ON" {
+		t.Errorf("options: %s", got)
+	}
+}
+
+// The build's compilers: never unbounded, fewer when memory is short.
+func TestJobs(t *testing.T) {
+	cases := [][3]int64{{16, 20 << 30, 16}, {16, 6<<30 + 1<<29, 6}, {16, 1 << 29, 1}, {4, 0, 4}}
+	for _, c := range cases {
+		if got := jobsFor(int(c[0]), c[1]); int64(got) != c[2] {
+			t.Errorf("jobsFor(%d, %d) = %d, want %d", c[0], c[1], got, c[2])
+		}
+	}
+	if n, err := strconv.Atoi(Jobs()); err != nil || n < 1 {
+		t.Errorf("Jobs() = %q", Jobs())
+	}
+	for _, step := range Steps(CMake, "/p", "/b", true) {
+		if step.Argv[1] == "--build" && step.Argv[len(step.Argv)-1] == "--parallel" {
+			t.Error("cmake --build --parallel without a number")
+		}
 	}
 }
 
