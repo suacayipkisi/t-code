@@ -1,4 +1,4 @@
-//! Just enough JSON to read claude's stream-json output: a value tree, parsed from one line, and
+//! Just enough JSON to read the agent's messages: a value tree, parsed from one line, and
 //! written again.
 
 use crate::tcode::quote;
@@ -50,7 +50,7 @@ impl Json {
         matches!(self, Json::Bool(true))
     }
 
-    /// The value as JSON text again (claude's tool input, handed back as it was).
+    /// The value as JSON text again (a value handed back as it was).
     pub fn write(&self) -> String {
         match self {
             Json::Null => "null".to_string(),

@@ -1,10 +1,10 @@
 {
-  "api": "tapi_1_2",
+  "api": "tapi_1_3",
   "id": "claude-code",
   "name": "Claude Agent",
   "provider": "t-code",
-  "version": "0.3.0",
-  "description": "Runs Claude Code, Anthropic's own command-line program, in a panel on the right: a conversation in Markdown with Ask, Read, Plan and Edit modes, the model and effort picked beside the box, permission questions as buttons, code blocks and answers copied with one click; also the selection or file referenced in it, a review in Problems and a selection rewritten in place. Sign in to Claude Code yourself first, in a terminal (run claude, then /login), with your own Claude account or Anthropic API key: t-code never sees your sign-in. Written in Rust, built once with cargo.",
+  "version": "0.4.0",
+  "description": "Runs Claude Code, Anthropic's own command-line program, in a panel on the right: a conversation in Markdown with Ask, Read, Plan and Edit modes, the model (Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5) and effort picked from icons beside the box, pictures and files attached (buttons, pasted or dropped), permission questions as buttons, code blocks and answers copied with one click; also the selection or file referenced in it, a review in Problems and a selection rewritten in place. Sign in to Claude Code yourself first, in a terminal (run claude, then /login), with your own Claude account or Anthropic API key: t-code never sees your sign-in. Written in Rust, built once with cargo.",
   "executable": "run.sh",
   "requires": [
     {

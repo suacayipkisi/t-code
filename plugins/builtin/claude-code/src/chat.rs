@@ -2,6 +2,7 @@
 //! effort, the stream-json lines it writes turned into what the panel shows, and the lines written
 //! back to it (the user's messages, the answers to its permission questions, an interrupt).
 
+use crate::attach;
 use crate::claude::{relative, tool_detail};
 use crate::json::{self, Json};
 use crate::tcode::quote;
@@ -9,9 +10,39 @@ use crate::tcode::quote;
 /// The modes, in the order the panel lists them; the first is picked at first.
 pub const MODES: [&str; 4] = ["Ask", "Read", "Plan", "Edit"];
 
-/// The model menu: what it shows, and claude's --model alias for it ("": Claude Code's own default).
-pub const MODELS: [(&str, &str); 5] =
-    [("Default model", ""), ("Fable", "fable"), ("Opus", "opus"), ("Sonnet", "sonnet"), ("Haiku", "haiku")];
+/// What each mode does, under its name in the open menu, and its icon.
+pub const MODE_LOOKS: [(&str, &str); 4] = [
+    ("tcode-mode-ask-symbolic", "Answers from the conversation, reads no files"),
+    ("tcode-mode-read-symbolic", "Reads the project, changes nothing"),
+    ("tcode-mode-plan-symbolic", "Looks around and plans; changes nothing until you allow it"),
+    ("tcode-mode-edit-symbolic", "Reads and changes files"),
+];
+
+/// The model menu: what it shows, and claude's --model for it ("": Claude Code's own default).
+pub const MODELS: [(&str, &str); 5] = [
+    ("Default model", ""),
+    ("Claude Fable 5.2", "claude-fable-5-2"),
+    ("Claude Opus 5.5", "claude-opus-5-5"),
+    ("Claude Sonnet 5.5", "claude-sonnet-5-5"),
+    ("Claude Haiku 5.5", "claude-haiku-5-5"),
+];
+
+/// What the open model menu says under each name.
+pub const MODEL_DETAILS: [&str; 5] = [
+    "Claude Code's own choice (your settings)",
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+];
+
+/// The names the model menu had before 0.4.0, as saved then, and the ones they are now.
+const OLD_MODELS: [(&str, &str); 4] = [
+    ("Fable", "Claude Fable 5.2"),
+    ("Opus", "Claude Opus 5.5"),
+    ("Sonnet", "Claude Sonnet 5.5"),
+    ("Haiku", "Claude Haiku 5.5"),
+];
 
 /// The effort menu: what it shows, and claude's --effort level for it ("": Claude Code's own default).
 pub const EFFORTS: [(&str, &str); 6] = [
@@ -21,6 +52,16 @@ pub const EFFORTS: [(&str, &str); 6] = [
     ("High", "high"),
     ("Extra high", "xhigh"),
     ("Max", "max"),
+];
+
+/// The effort menu's icons and what it says under each level.
+pub const EFFORT_LOOKS: [(&str, &str); 6] = [
+    ("tcode-effort-symbolic", "Claude Code's own choice (your settings)"),
+    ("tcode-effort-low-symbolic", "Quick answers, little thinking"),
+    ("tcode-effort-medium-symbolic", "Some thinking"),
+    ("tcode-effort-high-symbolic", "Thinks it through"),
+    ("tcode-effort-xhigh-symbolic", "Thinks longer"),
+    ("tcode-effort-max-symbolic", "The longest thinking: slowest, uses the most"),
 ];
 
 /// The value a menu's label stands for ("" for a label it does not have).
@@ -50,6 +91,11 @@ impl Choice {
             match line.split_once('=') {
                 Some(("mode", v)) if MODES.contains(&v) => choice.mode = v.into(),
                 Some(("model", v)) if MODELS.iter().any(|(l, _)| *l == v) => choice.model = v.into(),
+                Some(("model", v)) => {
+                    if let Some((_, now)) = OLD_MODELS.iter().find(|(old, _)| *old == v) {
+                        choice.model = now.to_string();
+                    }
+                }
                 Some(("effort", v)) if EFFORTS.iter().any(|(l, _)| *l == v) => choice.effort = v.into(),
                 _ => {}
             }
@@ -140,6 +186,42 @@ pub fn user_message(text: &str) -> String {
     format!(r#"{{"type":"user","message":{{"role":"user","content":{}}}}}"#, quote(text))
 }
 
+/// The Messages API content blocks for the attachments (JSON), and the paths (relative to root) of those
+/// sent only by name.
+fn content_blocks(attached: &[attach::Attachment], root: &str) -> (Vec<String>, Vec<String>) {
+    let (mut blocks, mut named) = (Vec::new(), Vec::new());
+    for a in attached {
+        match attach::content(a) {
+            attach::Content::Picture(bytes) => blocks.push(format!(
+                r#"{{"type":"image","source":{{"type":"base64","media_type":{},"data":"{}"}}}}"#,
+                quote(&a.mime),
+                attach::base64(&bytes)
+            )),
+            attach::Content::Text(text) => {
+                blocks.push(format!(r#"{{"type":"text","text":{}}}"#, quote(&attach::file_text(root, &a.path, &text))))
+            }
+            attach::Content::Named => named.push(attach::relative(root, &a.path)),
+        }
+    }
+    (blocks, named)
+}
+
+/// The line that sends text with the files attached to it: pictures as image blocks, small text files
+/// in text blocks, others named by their path for claude to read.
+pub fn user_message_with(text: &str, attached: &[attach::Attachment], root: &str) -> String {
+    if attached.is_empty() {
+        return user_message(text);
+    }
+    let (blocks, named) = content_blocks(attached, root);
+    let mut text = text.to_string();
+    if !named.is_empty() {
+        text += &format!("\n\nAttached files (read them when needed): {}", named.join(", "));
+    }
+    let mut content = vec![format!(r#"{{"type":"text","text":{}}}"#, quote(&text))];
+    content.extend(blocks);
+    format!(r#"{{"type":"user","message":{{"role":"user","content":[{}]}}}}"#, content.join(","))
+}
+
 /// The line that asks claude to stop the turn it is in (it answers with the turn's end).
 pub fn interrupt(request: &str) -> String {
     format!(r#"{{"type":"control_request","request_id":{},"request":{{"subtype":"interrupt"}}}}"#, quote(request))
@@ -197,7 +279,7 @@ pub fn permission(request: &str, answer: Answer, input: &Json, suggestions: &Jso
 
 /// The user's message as the transcript shows it: a rule, who, the mode (and a model or effort that
 /// is not the default), the text quoted.
-pub fn user_block(text: &str, choice: &Choice) -> String {
+pub fn user_block(text: &str, choice: &Choice, attached: &[attach::Attachment]) -> String {
     let mut who = format!("**You** · {}", choice.mode);
     if !flag(&MODELS, &choice.model).is_empty() {
         who += &format!(" · {}", choice.model);
@@ -206,7 +288,7 @@ pub fn user_block(text: &str, choice: &Choice) -> String {
         who += &format!(" · {} effort", choice.effort);
     }
     let quoted: Vec<String> = text.lines().map(|line| format!("> {line}")).collect();
-    format!("\n\n---\n\n{who}\n\n{}\n\n", quoted.join("\n"))
+    format!("\n\n---\n\n{who}\n\n{}{}\n\n", quoted.join("\n"), attach::shown(attached))
 }
 
 /// Where a permission rule would be kept, in words.
@@ -533,26 +615,26 @@ mod tests {
         assert!(ask.windows(2).any(|w| w[0] == "--tools" && w[1].is_empty()));
         assert!(!ask.contains(&"--resume".to_string()));
         assert!(!ask.contains(&"--model".to_string()) && !ask.contains(&"--effort".to_string()));
-        let read = arguments(&choice("Read", "Opus", "Extra high"), Some("s1"));
+        let read = arguments(&choice("Read", "Claude Opus 5.5", "Extra high"), Some("s1"));
         assert!(read.windows(2).any(|w| w[0] == "--tools" && w[1] == "Read,Grep,Glob"));
         assert!(read.windows(2).any(|w| w[0] == "--resume" && w[1] == "s1"));
-        assert!(read.windows(2).any(|w| w[0] == "--model" && w[1] == "opus"));
+        assert!(read.windows(2).any(|w| w[0] == "--model" && w[1] == "claude-opus-5-5"));
         assert!(read.windows(2).any(|w| w[0] == "--effort" && w[1] == "xhigh"));
         let edit = arguments(&choice("Edit", "Default model", "Low"), None);
         assert!(edit.windows(2).any(|w| w[0] == "--permission-mode" && w[1] == "acceptEdits"));
         assert!(!edit.contains(&"--tools".to_string()));
         assert!(edit.windows(2).any(|w| w[0] == "--permission-prompt-tool" && w[1] == "stdio"));
-        let plan = arguments(&choice("Plan", "Haiku", "Default effort"), None);
+        let plan = arguments(&choice("Plan", "Claude Haiku 5.5", "Default effort"), None);
         assert!(plan.windows(2).any(|w| w[0] == "--permission-mode" && w[1] == "plan"));
         assert!(!plan.contains(&"--tools".to_string()));
     }
 
     #[test]
     fn choices_saved() {
-        let c = choice("Plan", "Sonnet", "High");
+        let c = choice("Plan", "Claude Sonnet 5.5", "High");
         assert_eq!(Choice::parse(&c.write()), c);
         assert_eq!(Choice::parse("mode=Odd\nmodel=gpt\nnonsense"), Choice::default());
-        assert_eq!(flag(&MODELS, "Fable"), "fable");
+        assert_eq!(flag(&MODELS, "Claude Fable 5.2"), "claude-fable-5-2");
         assert_eq!(flag(&EFFORTS, "nope"), "");
     }
 
@@ -587,11 +669,21 @@ mod tests {
             interrupt("stop1"),
             r#"{"type":"control_request","request_id":"stop1","request":{"subtype":"interrupt"}}"#
         );
-        assert_eq!(user_block("a\nb", &Choice::default()), "\n\n---\n\n**You** · Ask\n\n> a\n> b\n\n");
+        assert_eq!(user_block("a\nb", &Choice::default(), &[]), "\n\n---\n\n**You** · Ask\n\n> a\n> b\n\n");
         assert_eq!(
-            user_block("a", &choice("Read", "Opus", "High")),
-            "\n\n---\n\n**You** · Read · Opus · High effort\n\n> a\n\n"
+            user_block("a", &choice("Read", "Claude Opus 5.5", "High"), &[]),
+            "\n\n---\n\n**You** · Read · Claude Opus 5.5 · High effort\n\n> a\n\n"
         );
+        // a model saved under its old name is read as its new one
+        assert_eq!(Choice::parse("model=Opus\n").model, "Claude Opus 5.5");
+        let picture = std::env::temp_dir().join(format!("t-code-chat-{}.png", std::process::id()));
+        std::fs::write(&picture, b"\x89PNG").unwrap();
+        let attached = [attach::Attachment { path: picture.to_string_lossy().into(), mime: "image/png".into() }];
+        let line = user_message_with("look", &attached, "/nowhere");
+        assert!(line.starts_with(
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"look"},{"type":"image","#
+        ));
+        std::fs::remove_file(&picture).unwrap();
     }
 
     #[test]
@@ -673,5 +765,29 @@ mod tests {
                 Action::Done { error: Some("error_during_execution".into()), info: String::new() },
             ]
         );
+    }
+
+    #[test]
+    fn attachment_blocks() {
+        let dir = std::env::temp_dir().join(format!("t-code-chat-attach-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let root = dir.to_string_lossy().to_string();
+        let (png, txt, bin) = (dir.join("a.png"), dir.join("b.txt"), dir.join("c.bin"));
+        std::fs::write(&png, b"\x89PNG").unwrap();
+        std::fs::write(&txt, "hello").unwrap();
+        std::fs::write(&bin, b"\x00\x01").unwrap();
+        let attached = [
+            attach::Attachment { path: png.to_string_lossy().into(), mime: "image/png".into() },
+            attach::Attachment { path: txt.to_string_lossy().into(), mime: "text/plain".into() },
+            attach::Attachment { path: bin.to_string_lossy().into(), mime: "application/octet-stream".into() },
+        ];
+        let (blocks, named) = content_blocks(&attached, &root);
+        assert_eq!(
+            blocks[0],
+            r#"{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw=="}}"#
+        );
+        assert_eq!(blocks[1], r#"{"type":"text","text":"<file path=\"b.txt\">\nhello\n</file>"}"#);
+        assert_eq!(named, vec!["c.bin".to_string()]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

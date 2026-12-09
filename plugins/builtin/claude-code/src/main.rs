@@ -18,6 +18,7 @@
 //!
 //! Review and rewrite use the model and effort last picked in the panel.
 
+mod attach;
 mod chat;
 mod claude;
 mod json;
@@ -292,21 +293,39 @@ fn save_choice(choice: &Choice) {
     let _ = std::fs::write(file, choice.write());
 }
 
-/// One menu of view-open's "selects": the labels of table, value picked.
-fn select(id: &str, label: &str, table: &[(&str, &str)], value: &str) -> String {
-    let items: Vec<String> = table.iter().map(|(l, _)| quote(l)).collect();
-    format!(r#"{{"id":{},"label":{},"items":[{}],"value":{}}}"#, quote(id), quote(label), items.join(","), quote(value))
+/// One menu item with its icon and the line under its name (tapi_1_3).
+fn item(value: &str, icon: &str, detail: &str) -> String {
+    format!(r#"{{"value":{},"icon":{},"detail":{}}}"#, quote(value), quote(icon), quote(detail))
+}
+
+/// One menu of view-open's "selects": the labels of table with their icons and details (icon for those
+/// without one of their own), value picked.
+fn select(id: &str, label: &str, icon: &str, items: &[(&str, &str, &str)], value: &str) -> String {
+    let items: Vec<String> = items.iter().map(|(v, i, d)| item(v, i, d)).collect();
+    format!(
+        r#"{{"id":{},"label":{},"icon":{},"items":[{}],"value":{}}}"#,
+        quote(id),
+        quote(label),
+        quote(icon),
+        items.join(","),
+        quote(value)
+    )
 }
 
 /// The chat's panel with the welcome text, a new conversation's: its tab added beside the others, or
 /// also switched to (show). Its menus start at the choice saved last.
 fn new_chat(p: &mut Plugin, show: bool) -> io::Result<()> {
     let choice = saved_choice();
-    let modes: Vec<String> = chat::MODES.iter().map(|m| quote(m)).collect();
+    let modes: Vec<String> =
+        chat::MODES.iter().zip(chat::MODE_LOOKS).map(|(m, (icon, detail))| item(m, icon, detail)).collect();
+    let models: Vec<(&str, &str, &str)> =
+        chat::MODELS.iter().zip(chat::MODEL_DETAILS).map(|((l, _), d)| (*l, "", d)).collect();
+    let efforts: Vec<(&str, &str, &str)> =
+        chat::EFFORTS.iter().zip(chat::EFFORT_LOOKS).map(|((l, _), (i, d))| (*l, i, d)).collect();
     let view = format!(
-        r#"{{"id":"{CHAT}","title":"Claude Agent","where":"right","icon":"tcode-chat-symbolic","markdown":true,"input":"Ask Claude…","selects":[{},{}],"modes":[{}],"mode":{},"text":{},"show":{show}}}"#,
-        select("model", "Model", &chat::MODELS, &choice.model),
-        select("effort", "Effort", &chat::EFFORTS, &choice.effort),
+        r#"{{"id":"{CHAT}","title":"Claude Agent","where":"right","icon":"tcode-chat-symbolic","markdown":true,"input":"Ask Claude…","attach":true,"selects":[{},{}],"modes":[{}],"mode":{},"text":{},"show":{show}}}"#,
+        select("model", "Model", "tcode-model-symbolic", &models, &choice.model),
+        select("effort", "Effort", "tcode-effort-symbolic", &efforts, &choice.effort),
         modes.join(","),
         quote(&choice.mode),
         quote(chat::WELCOME)
@@ -450,7 +469,13 @@ fn new_conversation(t: &mut Tcode, shared: &Shared) {
 /// The user sent text with choice: it goes to claude, started (again) with that choice when it does
 /// not run with it, resuming the conversation. /clear, /new and /help are the panel's own; other
 /// slash commands go to claude as they are.
-fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, choice: Choice) -> io::Result<()> {
+fn chat_input(
+    p: &mut Plugin,
+    shared: &Shared,
+    text: &str,
+    choice: Choice,
+    attached: &[attach::Attachment],
+) -> io::Result<()> {
     save_choice(&choice);
     shared.lock().unwrap().choice = choice.clone();
     match text {
@@ -469,7 +494,7 @@ fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, choice: Choice) -> io
         extend(&mut p.t, "\n\n*Claude is still answering: wait for it, or press Stop.*\n\n");
         return Ok(());
     }
-    extend(&mut p.t, &chat::user_block(text, &choice));
+    extend(&mut p.t, &chat::user_block(text, &choice, attached));
     let Some(claude) = claude::find_claude() else {
         extend(&mut p.t, NOT_INSTALLED);
         return Ok(());
@@ -480,7 +505,8 @@ fn chat_input(p: &mut Plugin, shared: &Shared, text: &str, choice: Choice) -> io
     }
     // Ask reads no files; a slash command goes as it is
     let context = if text.starts_with('/') || choice.mode == "Ask" { String::new() } else { chat_context(p) };
-    let message = chat::user_message(&format!("{text}{context}"));
+    let attached = if text.starts_with('/') { &[][..] } else { attached };
+    let message = chat::user_message_with(&format!("{text}{context}"), attached, &p.root);
     let mut s = shared.lock().unwrap();
     let alive = s.child.as_mut().is_some_and(|c| c.try_wait().ok().flatten().is_none());
     if !alive || s.running.as_ref() != Some(&choice) {
@@ -799,7 +825,8 @@ fn start() -> io::Result<()> {
             "view_input" if chat => {
                 let event = json::parse(&line).unwrap_or_default();
                 let choice = input_choice(&event, &shared.lock().unwrap().choice);
-                chat_input(&mut p, &shared, event.get("text").str().unwrap_or(""), choice)?
+                let attached = attach::from_event(&event);
+                chat_input(&mut p, &shared, event.get("text").str().unwrap_or(""), choice, &attached)?
             }
             "view_select" if chat => {
                 chat_select(&shared, &tcode::member(&line, "select"), &tcode::member(&line, "value"))
@@ -854,14 +881,14 @@ mod tests {
 
     #[test]
     fn input_choices() {
-        let known = Choice { mode: "Read".into(), model: "Opus".into(), effort: "High".into() };
+        let known = Choice { mode: "Read".into(), model: "Claude Opus 5.5".into(), effort: "High".into() };
         let event = json::parse(
-            r#"{"event":"view_input","text":"hi","mode":"Plan","selects":{"model":"Haiku","effort":"odd"}}"#,
+            r#"{"event":"view_input","text":"hi","mode":"Plan","selects":{"model":"Claude Haiku 5.5","effort":"odd"}}"#,
         )
         .unwrap();
         assert_eq!(
             input_choice(&event, &known),
-            Choice { mode: "Plan".into(), model: "Haiku".into(), effort: "High".into() }
+            Choice { mode: "Plan".into(), model: "Claude Haiku 5.5".into(), effort: "High".into() }
         );
     }
 }
