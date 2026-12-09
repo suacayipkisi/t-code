@@ -140,7 +140,7 @@ What came in which version:
 | `tapi_1` | 0.5.0 | Everything not listed below. |
 | `tapi_1_1` | 0.5.2 | Views: the `view-*` commands and the `view_*` events ([Views](#commands)); minor versions in `hello` and `api`; the manifest's `requires` (read only by 0.5.2 and newer, ignored by older ones). |
 | `tapi_1_2` | 0.5.3 | A language server's `hidden-stop` in the manifest (ignored by older t-codes, whose servers keep running), and `TCODE_SERVER_HIDDEN_SECONDS` in the environment of plugin commands and plugin servers. Chat views: `selects` in `view-open` (menus beside the input, their values in `view_input`), the `view_select` and `view_link` events (a `view:` link clicked in a Markdown view). |
-| `tapi_1_3` | 0.5.4 | Web views: `view-open`'s `web`, `file` and `base` (HTML in a web engine, see [Views](#commands)); the `network` permission enforced for them; the `no-web` and `too-many` errors; `features`. |
+| `tapi_1_3` | 0.5.4 | Web views: `view-open`'s `web`, `file` and `base` (HTML in a web engine, see [Views](#commands)); the `network` permission enforced for them; the `no-web` and `too-many` errors; `features`. Chats: menu items with icons and details (`{"value","icon","detail"}` in `selects` and `modes`, a select's `icon`), `"attach":true` and `view_input`'s `attachments`. |
 
 ---
 
@@ -638,6 +638,23 @@ start (`[line, col]`).
     tooltip (the id without one), `items` what it offers, `value` the one picked first (the first
     without one). The values picked go with each `view_input` as `"selects":{"model":"Opus"}`; a menu
     changed sends `view_select` at once (to keep the choice for next time).
+  - (tapi_1_3) **Icon menus:** an item of `selects` or `modes` may be `{"value":"Claude Opus 5.5",
+    "icon":"tcode-model-symbolic","detail":"claude-opus-5-5"}` instead of a string (mixed with
+    strings), and a select may have an `"icon"` for its items without one. A menu with an icon shows
+    only the picked item's icon (a small square, no arrow), "Label: value" in its tooltip; open, each
+    item shows its icon, its value and the detail under it in smaller text. `value` is what
+    `view_input` and `view_select` carry, as before. An icon is one of t-code's icon names or the
+    absolute path of a picture the plugin carries. t-code's own icons for this: `tcode-model-symbolic`,
+    `tcode-effort-symbolic` and `tcode-effort-{low,medium,high,xhigh,max}-symbolic`,
+    `tcode-mode-{ask,read,plan,edit,auto}-symbolic`.
+  - (tapi_1_3) **Attachments:** `"attach": true` adds two buttons beside Send: pictures (PNG, JPEG,
+    GIF, WebP) and files, each opening a file dialog (several at once). Files dropped on the box and a
+    picture pasted into it (Ctrl+V with a picture and no text on the clipboard; copied files paste as
+    files) are attached too; a pasted picture is saved as a PNG in `~/.cache/t-code/attachments/`
+    (deleted after 7 days). Each shows as a chip over the box with × to take it away. They go with the
+    next `view_input` as `"attachments":[{"path":"/abs/shot.png","type":"image/png"}, …]` (the MIME
+    type t-code guessed), and the box empties of them; Enter with only attachments sends an empty
+    text.
   - (tapi_1_2) A link `[Copy answer](view:copy/3)` in a Markdown view goes to the plugin: a click
     sends `view_link` with what follows `view:` (`"link":"copy/3"`) and opens nothing. Other links
     open as in a preview.
@@ -696,7 +713,7 @@ Send `subscribe` and keep the connection open. t-code answers `ok` (a legacy con
 | `project_changed` | Another project folder opened. |
 | `view_activated` | (tapi_1_1) A line of a plugin's view was double-clicked or got Enter: the plugin (`socket` for a connection without a plugin), the view's id, the line (from 1) and its text. |
 | `view_closed` | (tapi_1_1) The user closed a plugin's view tab. |
-| `view_input` | (tapi_1_1) The user sent the text of a view's input box (Enter): the text, and the mode picked beside it when the view has modes; (tapi_1_2) with selects, their values in `"selects":{"<id>":"<value>",…}`. |
+| `view_input` | (tapi_1_1) The user sent the text of a view's input box (Enter): the text, and the mode picked beside it when the view has modes; (tapi_1_2) with selects, their values in `"selects":{"<id>":"<value>",…}`; (tapi_1_3) with files attached, `"attachments":[{"path":"…","type":"…"},…]`. |
 | `view_choice` | (tapi_1_1) The user picked one of a view question's choices (`view-prompt`): the question's name and the choice. |
 | `view_stop` | (tapi_1_1) The user pressed Stop on a view's busy line (`view-busy`). |
 | `view_select` | (tapi_1_2) The user picked another value in one of a view's selects: its id and the value. |
@@ -883,11 +900,11 @@ whether it was reviewed and the warnings taken).
 
 ## Plugin catalog
 
-These are plugins the API is meant to make possible. Seventeen of them are written and live in this
-repository under `plugins/builtin/` (Java, MATLAB, Octave, Assembly, ShellCheck, CMake, Coverage, Text Tools, TODO Finder,
+These are plugins the API is meant to make possible. Nineteen of them are written and live in this
+repository under `plugins/builtin/` (Java, MATLAB, Octave, Assembly, ShellCheck, CMake, Coverage, Agy Agent, OpenCode Agent, Text Tools, TODO Finder,
 Word Count, Format on Save, Targets, LaTeX and Typst, Pomodoro, Open on GitHub / GitLab, Commit Message Helper, Spell Check), as working examples and
 as the registry's first entries. They are written in different languages on purpose, to test that
-tapi_1 works the same from any of them: TODO Finder and LaTeX are Rust, Word Count and Spell Check are C++, Pomodoro is C, Format on Save, the Commit Message Helper and Coverage are Go,
+tapi_1 works the same from any of them: TODO Finder, LaTeX, Agy Agent and OpenCode Agent are Rust, Word Count and Spell Check are C++, Pomodoro is C, Format on Save, the Commit Message Helper and Coverage are Go,
 Targets is JavaScript (Node.js), Open on GitHub is Perl, Assembly has no program at all (only declarations), the rest are Python 3.
 t-code does not load them by itself (install them from Browse, or copy a folder into `~/.config/t-code/plugins/`). MATLAB and Octave also come as their own packages,
 `t-code-matlab` and `t-code-octave` (Fedora, Debian / Ubuntu, Arch, Void: `make install-plugin
@@ -1343,10 +1360,15 @@ settings (allowed tools, hooks, permission rules) still apply.
     in, and beside it the model, the effort and the mode. **Claude Agent: Open the Chat**
     (`Ctrl+Alt+K`) switches to it. Each message goes to the same conversation, with the active file
     and its cursor or selection named after it (not in Ask).
-    - **Model**: Claude Code's default, or Fable, Opus, Sonnet, Haiku (`--model` with the alias:
-      the newest of each). **Effort**: Claude Code's default, or Low, Medium, High, Extra high, Max
-      (`--effort`). The choice is kept for next time (in
-      `~/.local/state/t-code-claude-code/choice`), and Review and Rewrite use it too.
+    - The three menus are icons (tapi_1_3 icon menus), their names in the tooltip and in the open
+      list. **Model**: Claude Code's default, or Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5,
+      Claude Haiku 5.5 (`--model` with the full model id, shown under each name). **Effort**: Claude
+      Code's default, or Low, Medium, High, Extra high, Max (`--effort`), each with what it does. The
+      choice is kept for next time (in `~/.local/state/t-code-claude-code/choice`; a model saved by
+      0.3 under its old short name is read as the new one), and Review and Rewrite use it too.
+    - **Pictures and files** (`"attach":true`): pictures go to Claude as image blocks (up to 5 MB),
+      text files up to 256 KB in the message (`<file path="…">`), anything else by its path for
+      Claude to read; the message in the panel names them.
     - **Ask**: no tools; it answers from the conversation and suggests Read when it needs a file.
     - **Read**: reads, greps and globs: the active file first, other files when the question needs
       them.
@@ -1390,12 +1412,49 @@ settings (allowed tools, hooks, permission rules) still apply.
   not.
 - **Permissions:** `edit` (Rewrite), `network` (claude talks to its service), `start`.
 - **Plugin:** Rust, standard library only (a small JSON reader and writer for claude's `stream-json`);
-  `run.sh` builds it with `cargo` into `~/.cache/t-code-claude-code/`. Needs `tapi_1_2`.
+  `run.sh` builds it with `cargo` into `~/.cache/t-code-claude-code/`. Needs `tapi_1_3`.
 - **Name:** Anthropic's terms let a product say it runs Claude Code, but not use "Claude Code" as
   its own name; "Claude Agent" is a name they allow. The id stays `claude-code`.
 - **Limits:** Claude Code's own editor integration (its diff view, its live selection) is not there:
   the conversation gets the active file's name and cursor with each message, and file changes show in
   the editors when they reload.
+
+#### Agy Agent and OpenCode Agent (`agy`, `opencode`, in this repository: `plugins/builtin/agy`, `plugins/builtin/opencode`, in Rust)
+
+Each runs a coding agent the user installs and signs in to themselves, over the Agent Client Protocol
+(ACP: JSON-RPC on the agent's stdin and stdout): **Agy Agent** runs `agy acp` (Google Antigravity's
+command line; sign in by running `agy` in a terminal, with your own Google account or Gemini API key),
+**OpenCode Agent** runs `opencode acp` (OpenCode's own free models need no sign-in; other providers:
+`opencode auth login`). The plugins start the unchanged program and never read, keep or pass on a
+sign-in.
+
+- **Does:**
+  - A chat tab on the right like Claude Agent's, there with the project: the conversation in Markdown,
+    the box with the picture and file buttons (`"attach":true`), and beside it icon menus made from
+    what the agent offers in its session (`configOptions`): the **mode** (agy: Default, Accept edits,
+    Auto, Plan; OpenCode: Build, Plan), the **model** (each with its id under its name: agy's Gemini 4
+    Neon / Carbon / Hydrogen, Claude Opus 5.5, ...; OpenCode's models from the providers signed in to)
+    and agy's **thinking level**. The lists follow the agent: they are kept in
+    `~/.local/state/t-code-<id>/options` for the next start, and the panel is made again with its text
+    when they change. The choice is kept in `~/.local/state/t-code-<id>/choice` and set in the session
+    (`session/set_config_option`) before the next message.
+  - The answer streams in; tool calls show as lines (their file), file changes as diffs, the agent's
+    plan as a task list after the answer; the busy line says what it does; permission questions
+    (`session/request_permission`) show the agent's own options as buttons; **Stop** sends
+    `session/cancel`.
+  - Pictures go as ACP image blocks (when the agent takes them), text files up to 256 KB as embedded
+    resources, anything else as a link to the file.
+  - After each answer: its time and **Copy answer**. `/new` or `/clear` (or **New Chat**) starts a new
+    session; `/help` lists the agent's slash commands; other slash commands go to the agent.
+  - **Reference the Selection / This File in the Chat**: `@src/main.c#L5-10` into the box.
+- **How:** one agent process per project, started with the first message (or at once when its menus
+  are not known yet), `initialize` (t-code offers no file system or terminal: the agent uses its own),
+  `session/new` in the project folder, `session/prompt` per message.
+- **Needs** (`requires`): `cargo` to build it once, and the agent's program.
+- **Permissions:** `network` (the agent talks to its service), `start`.
+- **Plugin:** Rust, standard library only. `acp.rs` and `main.rs` are the same in both, `agent.rs` names
+  the agent; `attach.rs`, `json.rs` and `tcode.rs` are shared with Claude Agent too (`make test` checks
+  the copies are the same). Needs `tapi_1_3`.
 
 #### Assistant (`llm`, with ollama or a hosted API)
 - **Does:**

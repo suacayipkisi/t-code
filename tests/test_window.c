@@ -5187,6 +5187,88 @@ static void text_point(GtkTextView *view, const char *text, double *x, double *y
   *y = wy;
 }
 
+/* Icon menus and attachments (tapi_1_3): items given as {"value","icon","detail"} show only the picked item's
+ * icon, its name in the tooltip; "attach" adds the picture and file buttons, files dropped on the input go
+ * with view_input as "attachments" (path and type), a chip's × takes one away, sending empties them. */
+static void test_socket_tapi_view_attach(void)
+{
+  TapiConn c = tapi_connect("hello tapi_1"), events = tapi_connect("hello tapi_1");
+  const char *name = "view:socket/agent";
+  char *picture = put(app.project.root, "shot.png", "\x89PNG\r\n\x1a\n", 0644);
+  char *notes = put(app.project.root, "notes.txt", "notes\n", 0644);
+  GtkWidget *page, *input, *frame;
+  GtkDropDown *model, *modes;
+  char *message, *expected;
+
+  tapi_expect(&events, "subscribe", "ok");
+  tapi_expect(&c, "view-open {\"id\":\"agent\",\"where\":\"right\",\"input\":\"Ask…\",\"modes\":[{\"icon\":\"x\"}]}",
+              "error bad-argument \"modes\" is a list of strings or of {\"value\":\"…\",\"icon\":\"…\"}");
+  tapi_expect(&c,
+              "view-open {\"id\":\"agent\",\"where\":\"right\",\"markdown\":true,\"input\":\"Ask…\",\"attach\":true,"
+              "\"selects\":[{\"id\":\"model\",\"label\":\"Model\",\"icon\":\"tcode-model-symbolic\",\"items\":["
+              "\"Default model\",{\"value\":\"Opus 5.5\",\"detail\":\"claude-opus-5-5\"}],\"value\":\"Opus 5.5\"}],"
+              "\"modes\":[{\"value\":\"Ask\",\"icon\":\"tcode-mode-ask-symbolic\"},"
+              "{\"value\":\"Edit\",\"icon\":\"tcode-mode-edit-symbolic\",\"detail\":\"changes files\"}]}",
+              "ok");
+  run_for(50);
+  page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
+  frame = find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input");
+  input = find_widget(frame, GTK_TYPE_TEXT_VIEW, NULL, NULL);
+  model = GTK_DROP_DOWN(find_widget(page, GTK_TYPE_DROP_DOWN, "Model: Opus 5.5", "tcode-view-icon-menu"));
+  g_assert_nonnull(model);
+  modes = GTK_DROP_DOWN(find_widget(page, GTK_TYPE_DROP_DOWN, "Mode: Ask", "tcode-view-icon-menu"));
+  g_assert_nonnull(modes);
+  gtk_drop_down_set_selected(modes, 1);
+  g_assert_cmpstr(gtk_widget_get_tooltip_text(GTK_WIDGET(modes)), ==, "Mode: Edit");
+  g_assert_nonnull(find_widget(frame, GTK_TYPE_BUTTON, "Attach Pictures (or paste one, or drop it here)", NULL));
+  g_assert_nonnull(find_widget(frame, GTK_TYPE_BUTTON, "Attach Files (or drop them here)", NULL));
+
+  /* two files dropped (one twice), one taken away again, one added back */
+  GFile *files[] = { g_file_new_for_path(picture), g_file_new_for_path(notes) };
+  GdkFileList *list = gdk_file_list_new_from_array(files, 2);
+  GValue value = G_VALUE_INIT;
+  gboolean dropped = FALSE;
+  g_value_init(&value, GDK_TYPE_FILE_LIST);
+  g_value_take_boxed(&value, list);
+  GtkEventController *drop = controller_of(frame, GTK_TYPE_DROP_TARGET);
+  g_assert_nonnull(drop);
+  g_signal_emit_by_name(drop, "drop", &value, 1.0, 1.0, &dropped);
+  g_signal_emit_by_name(drop, "drop", &value, 1.0, 1.0, &dropped);
+  g_assert_true(dropped);
+  g_value_unset(&value);
+  g_object_unref(files[0]);
+  g_object_unref(files[1]);
+  GtkWidget *chips = find_widget(frame, GTK_TYPE_FLOW_BOX, NULL, "tcode-view-chips");
+  g_assert_true(gtk_widget_get_visible(chips));
+  g_assert_nonnull(find_widget(chips, G_TYPE_NONE, notes, "tcode-view-chip"));
+  g_signal_emit_by_name(
+      find_widget(find_widget(chips, G_TYPE_NONE, notes, "tcode-view-chip"), GTK_TYPE_BUTTON, "Remove", NULL),
+      "clicked");
+  g_assert_null(find_widget(chips, G_TYPE_NONE, notes, "tcode-view-chip"));
+
+  gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(input)), "what is this?", -1);
+  g_assert_true(press_enter(input));
+  message = next_event(events.input, "view_input");
+  expected = g_strdup_printf("{\"event\":\"view_input\",\"plugin\":\"socket\",\"id\":\"agent\",\"text\":\"what is "
+                             "this?\",\"mode\":\"Edit\",\"selects\":{\"model\":\"Opus 5.5\"},\"attachments\":[{"
+                             "\"path\":\"%s\",\"type\":\"image/png\"}]}",
+                             picture);
+  g_assert_cmpstr(message, ==, expected);
+  g_free(expected);
+  g_free(message);
+  g_assert_false(gtk_widget_get_visible(chips));
+  g_assert_null(find_widget(chips, G_TYPE_NONE, picture, "tcode-view-chip"));
+
+  tapi_expect(&c, "view-close agent", "ok");
+  tapi_close(&c);
+  tapi_close(&events);
+  close_everything();
+  g_unlink(picture);
+  g_unlink(notes);
+  g_free(picture);
+  g_free(notes);
+}
+
 /* A chat view's selects: their values go with view_input, a change sends view_select; a "view:" link
  * clicked sends view_link; a code block's Copy button puts its code on the clipboard. */
 static void test_socket_tapi_view_selects(void)
@@ -8006,6 +8088,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-tapi-views", test_socket_tapi_views);
   g_test_add_func("/window/socket-tapi-view-chat", test_socket_tapi_view_chat);
   g_test_add_func("/window/socket-tapi-view-selects", test_socket_tapi_view_selects);
+  g_test_add_func("/window/socket-tapi-view-attach", test_socket_tapi_view_attach);
   g_test_add_func("/window/socket-tapi-view-scroll", test_socket_tapi_view_scroll);
   g_test_add_func("/window/end-programs", test_end_programs);
   g_test_add_func("/window/socket-events", test_socket_events);

@@ -23,10 +23,13 @@ gboolean view_place(const char *word, ViewPlace *place);
 
 /* A menu beside a view's input, such as a model to pick. */
 typedef struct {
-  const char *id;     /* its name in view_input's "selects" and in view_select */
-  const char *label;  /* its tooltip (NULL: the id) */
-  char *const *items; /* what it offers (NULL-terminated, at least one) */
-  const char *value;  /* the one picked first (NULL, or not among them: the first) */
+  const char *id;       /* its name in view_input's "selects" and in view_select */
+  const char *label;    /* its tooltip (NULL: the id) */
+  char *const *items;   /* what it offers (NULL-terminated, at least one) */
+  const char *value;    /* the one picked first (NULL, or not among them: the first) */
+  const char *icon;     /* tapi_1_3: shown for an item without an icon of its own (NULL: none) ... */
+  char *const *icons;   /* ... each item's icon ("" none; NULL: no item has one) ... */
+  char *const *details; /* ... and the line under its name in the open list ("" none; NULL: none at all) */
 } ViewSelect;
 
 /* What a new view has besides its text; an open view keeps what it was made with. */
@@ -39,6 +42,9 @@ typedef struct {
   const char *input;         /* an input box under it, this its placeholder; NULL: none */
   char *const *modes;        /* the modes picked beside the input (NULL or empty: none) ... */
   const char *mode;          /* ... and the one picked first (NULL: the first) */
+  char *const *mode_icons;   /* the modes' icons, as ViewSelect.icons (NULL: none) ... */
+  char *const *mode_details; /* ... and details */
+  gboolean attach;           /* the input takes pictures and files (buttons, dropped, pasted): view_input lists them */
   const ViewSelect *selects; /* menus beside the input, before the modes ... */
   guint n_selects;           /* ... and how many */
   gboolean hidden;           /* a dock's view: only its tab added, nothing switched to (opened with a project) */

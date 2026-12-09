@@ -222,8 +222,11 @@ void socket_project_changed(App *t)
 /* {"event":<event>,"plugin":<owner>,"id":<id>, ...} to every subscriber; line < 1: no line and text.
  * extra: more string members, name, value, ..., NULL (NULL: none; a NULL value leaves its member out).
  * selects: the members of a "selects" object the same way (NULL: no such object). */
-static void broadcast_view(App *t, const char *event, const char *owner, const char *id, int line, const char *text,
-                           const char *const *extra, const char *const *selects)
+/* attachments: files the user attached to an input (absolute paths, NULL-terminated; NULL or empty: none), as
+ * "attachments":[{"path":"…","type":"image/png"}, …]. */
+static void broadcast_view_with(App *t, const char *event, const char *owner, const char *id, int line,
+                                const char *text, const char *const *extra, const char *const *selects,
+                                const char *const *attachments)
 {
   if (!t->socket_events || t->socket_events->len == 0)
     return;
@@ -256,6 +259,23 @@ static void broadcast_view(App *t, const char *event, const char *owner, const c
       }
     json_builder_end_object(b);
   }
+  if (attachments && attachments[0]) {
+    json_builder_set_member_name(b, "attachments");
+    json_builder_begin_array(b);
+    for (int i = 0; attachments[i]; i++) {
+      char *type = g_content_type_guess(attachments[i], NULL, 0, NULL);
+      char *mime = type ? g_content_type_get_mime_type(type) : NULL;
+      json_builder_begin_object(b);
+      json_builder_set_member_name(b, "path");
+      json_builder_add_string_value(b, attachments[i]);
+      json_builder_set_member_name(b, "type");
+      json_builder_add_string_value(b, mime ? mime : "application/octet-stream");
+      json_builder_end_object(b);
+      g_free(mime);
+      g_free(type);
+    }
+    json_builder_end_array(b);
+  }
   json_builder_end_object(b);
   JsonNode *root = json_builder_get_root(b);
   char *json = json_to_string(root, FALSE), *message = g_strconcat(json, "\n", NULL);
@@ -271,6 +291,12 @@ static void broadcast_view(App *t, const char *event, const char *owner, const c
   g_object_unref(b);
 }
 
+static void broadcast_view(App *t, const char *event, const char *owner, const char *id, int line, const char *text,
+                           const char *const *extra, const char *const *selects)
+{
+  broadcast_view_with(t, event, owner, id, line, text, extra, selects, NULL);
+}
+
 void socket_view_activated(App *t, const char *owner, const char *id, int line, const char *text)
 {
   broadcast_view(t, "view_activated", owner, id, line, text, NULL, NULL);
@@ -282,11 +308,11 @@ void socket_view_closed(App *t, const char *owner, const char *id)
 }
 
 void socket_view_input(App *t, const char *owner, const char *id, const char *text, const char *mode,
-                       const char *const *selects)
+                       const char *const *selects, const char *const *attachments)
 {
   const char *const extra[] = { "text", text, "mode", mode, NULL };
 
-  broadcast_view(t, "view_input", owner, id, 0, NULL, extra, selects);
+  broadcast_view_with(t, "view_input", owner, id, 0, NULL, extra, selects, attachments);
 }
 
 void socket_view_select(App *t, const char *owner, const char *id, const char *select, const char *value)

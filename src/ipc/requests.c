@@ -458,8 +458,53 @@ static char **member_list(JsonObject *object, const char *name, gboolean *bad)
   return list;
 }
 
-/* view-open's "selects": [{"id":"…","label":"…","items":["…"],"value":"…"}, …] into an array of ViewSelect (their
- * items in *lists, freed with it); FALSE when it is there and not such a list. */
+/* A list of menu items: strings, or {"value":"…","icon":"…","detail":"…"} (tapi_1_3), mixed. Their values
+ * (g_strfreev), and in *icons and *details theirs ("" for none; NULL when no item has one); NULL when it is
+ * not such a list or an item has no value. */
+static char **item_list(JsonNode *node, char ***icons, char ***details)
+{
+  JsonArray *array = node && JSON_NODE_HOLDS_ARRAY(node) ? json_node_get_array(node) : NULL;
+  guint n = array ? json_array_get_length(array) : 0;
+  char **values, **looks[2];
+  gboolean any[2] = { FALSE, FALSE };
+
+  *icons = *details = NULL;
+  if (!array)
+    return NULL;
+  values = g_new0(char *, n + 1);
+  looks[0] = g_new0(char *, n + 1);
+  looks[1] = g_new0(char *, n + 1);
+  for (guint i = 0; i < n; i++) {
+    JsonNode *item = json_array_get_element(array, i);
+    JsonObject *object = JSON_NODE_HOLDS_OBJECT(item) ? json_node_get_object(item) : NULL;
+    const char *value = object ? json_object_get_string_member_with_default(object, "value", NULL)
+                        : JSON_NODE_HOLDS_VALUE(item) && json_node_get_value_type(item) == G_TYPE_STRING
+                            ? json_node_get_string(item)
+                            : NULL;
+    if (!value) {
+      g_strfreev(values);
+      g_strfreev(looks[0]);
+      g_strfreev(looks[1]);
+      return NULL;
+    }
+    values[i] = g_strdup(value);
+    for (int k = 0; k < 2; k++) {
+      const char *look = object ? json_object_get_string_member_with_default(object, k ? "detail" : "icon", "") : "";
+      looks[k][i] = g_strdup(look ? look : "");
+      any[k] = any[k] || (look && *look);
+    }
+  }
+  for (int k = 0; k < 2; k++)
+    if (!any[k])
+      g_clear_pointer(&looks[k], g_strfreev);
+  *icons = looks[0];
+  *details = looks[1];
+  return values;
+}
+
+/* view-open's "selects": [{"id":"…","label":"…","icon":"…","items":["…" or {"value":…}],"value":"…"}, …] into
+ * an array of ViewSelect (their items, icons and details in *lists, freed with it); FALSE when it is there and
+ * not such a list. */
 static gboolean view_selects(JsonObject *object, GArray *selects, GPtrArray *lists)
 {
   JsonNode *node = json_object_get_member(object, "selects");
@@ -473,14 +518,26 @@ static gboolean view_selects(JsonObject *object, GArray *selects, GPtrArray *lis
     JsonNode *item = json_array_get_element(array, i);
     JsonObject *one = JSON_NODE_HOLDS_OBJECT(item) ? json_node_get_object(item) : NULL;
     const char *id = one ? json_object_get_string_member_with_default(one, "id", NULL) : NULL;
-    char **items = one ? string_list(json_object_get_member(one, "items")) : NULL;
+    char **icons = NULL, **details = NULL;
+    char **items = one ? item_list(json_object_get_member(one, "items"), &icons, &details) : NULL;
     if (!id || !*id || !items || !items[0]) {
       g_strfreev(items);
+      g_strfreev(icons);
+      g_strfreev(details);
       return FALSE;
     }
     g_ptr_array_add(lists, items);
-    ViewSelect select = { id, json_object_get_string_member_with_default(one, "label", NULL), items,
-                          json_object_get_string_member_with_default(one, "value", NULL) };
+    if (icons)
+      g_ptr_array_add(lists, icons);
+    if (details)
+      g_ptr_array_add(lists, details);
+    ViewSelect select = { id,
+                          json_object_get_string_member_with_default(one, "label", NULL),
+                          items,
+                          json_object_get_string_member_with_default(one, "value", NULL),
+                          json_object_get_string_member_with_default(one, "icon", NULL),
+                          icons,
+                          details };
     g_array_append_val(selects, select);
   }
   return TRUE;
@@ -511,7 +568,8 @@ static const char *web_refused(Client *c, const char *id, const char *file, cons
 }
 
 /* view-open {"id":"…","title":"…","where":"left|bottom|right|editor|side","icon":"…","text":"…",
- * "markdown":true,"input":"placeholder","modes":["…"],"mode":"…","selects":[…],"show":false,
+ * "markdown":true,"input":"placeholder","modes":["…" or {"value":…}],"mode":"…","selects":[…],"attach":true,
+ * "show":false,
  * "web":true,"file":"/…","base":"/…"}. */
 static gboolean do_view_open(Client *c, const char *arg)
 {
@@ -520,7 +578,9 @@ static gboolean do_view_open(Client *c, const char *arg)
   const char *id = object ? json_object_get_string_member_with_default(object, "id", NULL) : NULL;
   const char *where = object ? json_object_get_string_member_with_default(object, "where", "bottom") : NULL;
   gboolean bad = FALSE, good_selects = TRUE;
-  char **modes = object ? member_list(object, "modes", &bad) : NULL;
+  JsonNode *modes_node = object ? json_object_get_member(object, "modes") : NULL;
+  char **mode_icons = NULL, **mode_details = NULL;
+  char **modes = modes_node ? item_list(modes_node, &mode_icons, &mode_details) : NULL;
   GArray *selects = g_array_new(FALSE, FALSE, sizeof(ViewSelect));
   GPtrArray *lists = g_ptr_array_new_with_free_func((GDestroyNotify)g_strfreev);
   ViewOptions options = { 0 };
@@ -535,7 +595,11 @@ static gboolean do_view_open(Client *c, const char *arg)
   if (object) {
     options.markdown = json_object_get_boolean_member_with_default(object, "markdown", FALSE);
     options.input = json_object_get_string_member_with_default(object, "input", NULL);
+    bad = modes_node && !modes;
     options.modes = modes;
+    options.mode_icons = mode_icons;
+    options.mode_details = mode_details;
+    options.attach = json_object_get_boolean_member_with_default(object, "attach", FALSE);
     options.mode = json_object_get_string_member_with_default(object, "mode", NULL);
     options.hidden = !json_object_get_boolean_member_with_default(object, "show", TRUE);
     good_selects = view_selects(object, selects, lists);
@@ -553,7 +617,7 @@ static gboolean do_view_open(Client *c, const char *arg)
   else if (!view_place(where, &place))
     answer_error(c, "bad-argument", "\"where\" is left, bottom, right, editor or side");
   else if (bad)
-    answer_error(c, "bad-argument", "\"modes\" is a list of strings");
+    answer_error(c, "bad-argument", "\"modes\" is a list of strings or of {\"value\":\"…\",\"icon\":\"…\"}");
   else if (!good_selects)
     answer_error(c, "bad-argument", "\"selects\" is a list of {\"id\":\"…\",\"items\":[\"…\", …]}");
   else if (options.web && options.markdown)
@@ -571,6 +635,8 @@ static gboolean do_view_open(Client *c, const char *arg)
     answer_ok(c, NULL);
   }
   g_strfreev(modes);
+  g_strfreev(mode_icons);
+  g_strfreev(mode_details);
   g_array_free(selects, TRUE);
   g_ptr_array_free(lists, TRUE);
   json_node_unref(root);

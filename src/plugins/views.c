@@ -13,6 +13,7 @@
 #include "window/palette.h"
 #include "window/window.h"
 
+#include <glib/gstdio.h>
 #include <string.h>
 
 typedef struct {
@@ -30,6 +31,8 @@ typedef struct {
   GtkWidget *hint;     /* the input's placeholder, shown while it is empty */
   GtkDropDown *modes;  /* the modes beside the input, or NULL */
   GPtrArray *selects;  /* GtkDropDown: the selects beside it (their ids in "t-code-select"), or NULL */
+  GPtrArray *attached; /* char *: the files to go with the next input (absolute paths), or NULL without attach */
+  GtkWidget *chips;    /* a flow box showing them over the input, or NULL */
   gboolean in_dock;
 } View;
 
@@ -45,7 +48,13 @@ static const char *const css =
     ".tcode-view-hint { color: var(--tc-fg-faint); }"
     ".tcode-view-prompt { border: 1px solid var(--tc-border); border-radius: 8px; padding: 6px 8px;"
     "  margin: 6px 6px 0; background: var(--tc-raised); }"
-    ".tcode-view-busy { margin: 6px 8px 0; color: var(--tc-fg-dim); }";
+    ".tcode-view-busy { margin: 6px 8px 0; color: var(--tc-fg-dim); }"
+    ".tcode-view-detail { color: var(--tc-fg-faint); font-size: smaller; }"
+    ".tcode-view-chip { border: 1px solid var(--tc-border); border-radius: 6px; padding: 0 0 0 6px;"
+    "  background: var(--tc-raised); }"
+    ".tcode-view-chip button { min-width: 18px; min-height: 18px; padding: 0; }"
+    ".tcode-view-chips { margin: 2px 0 0; }"
+    ".tcode-view-icon-menu > button { min-width: 24px; min-height: 24px; padding: 0 4px; }";
 
 static char *view_name(const char *owner, const char *id)
 {
@@ -85,6 +94,8 @@ static void view_free(View *view)
 {
   if (view->selects)
     g_ptr_array_free(view->selects, TRUE);
+  if (view->attached)
+    g_ptr_array_free(view->attached, TRUE);
   g_free(view->owner);
   g_free(view->id);
   g_free(view->name);
@@ -195,13 +206,22 @@ static void send_input(View *view)
   gtk_text_buffer_get_bounds(buffer, &start, &end);
   text = gtk_text_buffer_get_text(buffer, &start, &end, FALSE);
   g_strstrip(text);
-  if (*text) {
+  if (*text || (view->attached && view->attached->len > 0)) {
     const char **selects = picked_selects(view);
-    socket_view_input(view->t, view->owner, view->id, text, picked(view->modes), selects);
+    if (view->attached)
+      g_ptr_array_add(view->attached, NULL);
+    socket_view_input(view->t, view->owner, view->id, text, picked(view->modes), selects,
+                      view->attached ? (const char *const *)view->attached->pdata : NULL);
     g_free(selects);
     if (view->markdown) /* what comes next is the answer to it: shown from the end */
       preview_text_follow(view->markdown);
     gtk_text_buffer_set_text(buffer, "", 0);
+    if (view->attached) {
+      g_ptr_array_set_size(view->attached, 0);
+      for (GtkWidget *chip; (chip = gtk_widget_get_first_child(view->chips));)
+        gtk_flow_box_remove(GTK_FLOW_BOX(view->chips), chip);
+      gtk_widget_set_visible(view->chips, FALSE);
+    }
   }
   g_free(text);
 }
@@ -231,18 +251,372 @@ static void on_select_changed(GtkDropDown *menu, GParamSpec *pspec G_GNUC_UNUSED
   socket_view_select(view->t, view->owner, view->id, g_object_get_data(G_OBJECT(menu), "t-code-select"), picked(menu));
 }
 
-/* A drop-down of items with value picked (NULL, or not among them: the first). */
-static GtkDropDown *string_menu(char *const *items, const char *value, const char *tooltip)
+/* How a menu of items with icons looks: an icon alone in the panel, with its name in the tooltip; in the open list
+ * each item's icon, name and detail. */
+typedef struct {
+  char *label;    /* what it is ("Model"), for the tooltip */
+  char *icon;     /* for an item without one ("" none) */
+  char **icons;   /* each item's ("" none), or NULL */
+  char **details; /* each item's line under its name ("" none), or NULL */
+} MenuLook;
+
+static void menu_look_free(MenuLook *look)
+{
+  g_free(look->label);
+  g_free(look->icon);
+  g_strfreev(look->icons);
+  g_strfreev(look->details);
+  g_free(look);
+}
+
+/* An icon by its name, or by its absolute path (a plugin's own picture). */
+static void set_icon(GtkImage *image, const char *icon)
+{
+  if (icon && g_path_is_absolute(icon))
+    gtk_image_set_from_file(image, icon);
+  else
+    gtk_image_set_from_icon_name(image, icon && *icon ? icon : NULL);
+}
+
+static const char *item_icon(const MenuLook *look, guint position)
+{
+  const char *icon = look->icons && position < g_strv_length(look->icons) ? look->icons[position] : "";
+
+  return *icon ? icon : look->icon;
+}
+
+static const char *item_detail(const MenuLook *look, guint position)
+{
+  return look->details && position < g_strv_length(look->details) ? look->details[position] : "";
+}
+
+static void on_button_setup(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
+                            gpointer data G_GNUC_UNUSED)
+{
+  gtk_list_item_set_child(item, gtk_image_new());
+}
+
+static void on_button_bind(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, MenuLook *look)
+{
+  set_icon(GTK_IMAGE(gtk_list_item_get_child(item)), item_icon(look, gtk_list_item_get_position(item)));
+}
+
+static void on_row_setup(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item,
+                         gpointer data G_GNUC_UNUSED)
+{
+  GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8), *words = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *name = gtk_label_new(NULL), *detail = gtk_label_new(NULL);
+
+  gtk_label_set_xalign(GTK_LABEL(name), 0);
+  gtk_label_set_xalign(GTK_LABEL(detail), 0);
+  gtk_widget_add_css_class(detail, "tcode-view-detail");
+  gtk_label_set_wrap(GTK_LABEL(detail), TRUE); /* a long description stays inside the window */
+  gtk_label_set_width_chars(GTK_LABEL(detail), 30);
+  gtk_label_set_max_width_chars(GTK_LABEL(detail), 40);
+  gtk_box_append(GTK_BOX(words), name);
+  gtk_box_append(GTK_BOX(words), detail);
+  gtk_box_append(GTK_BOX(row), gtk_image_new());
+  gtk_box_append(GTK_BOX(row), words);
+  gtk_list_item_set_child(item, row);
+}
+
+static void on_row_bind(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem *item, MenuLook *look)
+{
+  GtkWidget *row = gtk_list_item_get_child(item), *image = gtk_widget_get_first_child(row);
+  GtkWidget *words = gtk_widget_get_next_sibling(image), *name = gtk_widget_get_first_child(words);
+  guint position = gtk_list_item_get_position(item);
+  const char *detail = item_detail(look, position);
+
+  set_icon(GTK_IMAGE(image), item_icon(look, position));
+  gtk_label_set_text(GTK_LABEL(name), gtk_string_object_get_string(gtk_list_item_get_item(item)));
+  gtk_label_set_text(GTK_LABEL(gtk_widget_get_next_sibling(name)), detail);
+  gtk_widget_set_visible(gtk_widget_get_next_sibling(name), *detail != '\0');
+}
+
+/* An icon menu's tooltip: what it is and what is picked ("Model: Claude Opus 5.5"). */
+static void on_icon_menu_selected(GtkDropDown *menu, GParamSpec *pspec G_GNUC_UNUSED, MenuLook *look)
+{
+  const char *value = picked(menu);
+  char *tip = g_strdup_printf("%s: %s", look->label, value ? value : "");
+
+  gtk_widget_set_tooltip_text(GTK_WIDGET(menu), tip);
+  g_free(tip);
+}
+
+static GtkListItemFactory *menu_factory(GCallback setup, GCallback bind, MenuLook *look)
+{
+  GtkListItemFactory *factory = gtk_signal_list_item_factory_new();
+
+  g_signal_connect(factory, "setup", setup, NULL);
+  g_signal_connect(factory, "bind", bind, look);
+  return factory;
+}
+
+/* A drop-down of items with value picked (NULL, or not among them: the first). With an icon (icon, or one of
+ * icons), it shows only the picked item's icon, its name in the tooltip after label, and the open list shows
+ * icons, names and details. */
+static GtkDropDown *string_menu(char *const *items, const char *value, const char *label, const char *icon,
+                                char *const *icons, char *const *details)
 {
   GtkDropDown *menu = GTK_DROP_DOWN(gtk_drop_down_new_from_strings((const char *const *)items));
+  gboolean iconic = icon && *icon;
 
+  for (guint i = 0; icons && icons[i] && !iconic; i++)
+    iconic = *icons[i] != '\0';
   for (guint i = 0; value && items[i]; i++)
     if (strcmp(items[i], value) == 0)
       gtk_drop_down_set_selected(menu, i);
-  gtk_widget_set_tooltip_text(GTK_WIDGET(menu), tooltip);
+  gtk_widget_set_tooltip_text(GTK_WIDGET(menu), label);
+  if (iconic) {
+    MenuLook *look = g_new0(MenuLook, 1);
+    look->label = g_strdup(label);
+    look->icon = g_strdup(icon ? icon : "");
+    look->icons = icons ? g_strdupv((char **)icons) : NULL;
+    look->details = details ? g_strdupv((char **)details) : NULL;
+    g_object_set_data_full(G_OBJECT(menu), "t-code-look", look, (GDestroyNotify)menu_look_free);
+    GtkListItemFactory *button = menu_factory(G_CALLBACK(on_button_setup), G_CALLBACK(on_button_bind), look);
+    GtkListItemFactory *list = menu_factory(G_CALLBACK(on_row_setup), G_CALLBACK(on_row_bind), look);
+    gtk_drop_down_set_factory(menu, button);
+    gtk_drop_down_set_list_factory(menu, list);
+    g_object_unref(button);
+    g_object_unref(list);
+    gtk_drop_down_set_show_arrow(menu, FALSE); /* an icon alone: a small square, all of them on one line */
+    gtk_widget_add_css_class(GTK_WIDGET(menu), "tcode-view-icon-menu");
+    g_signal_connect(menu, "notify::selected", G_CALLBACK(on_icon_menu_selected), look);
+    on_icon_menu_selected(menu, NULL, look);
+  }
   gtk_widget_set_valign(GTK_WIDGET(menu), GTK_ALIGN_END);
   gtk_widget_set_halign(GTK_WIDGET(menu), GTK_ALIGN_START); /* in the flow box: its own width, not the line's */
   return menu;
+}
+
+/* Attachments --------------------------------------------------------------------------------- */
+
+#define PASTED_KEEP_DAYS 7 /* pasted pictures older than this are deleted when another is pasted */
+
+static void on_chip_remove(GtkButton *button, View *view)
+{
+  GtkWidget *chip = gtk_widget_get_ancestor(GTK_WIDGET(button), GTK_TYPE_FLOW_BOX_CHILD);
+  const char *path = g_object_get_data(G_OBJECT(button), "t-code-path");
+
+  for (guint i = 0; i < view->attached->len; i++)
+    if (g_strcmp0(g_ptr_array_index(view->attached, i), path) == 0) {
+      g_ptr_array_remove_index(view->attached, i);
+      break;
+    }
+  gtk_flow_box_remove(GTK_FLOW_BOX(view->chips), chip);
+  gtk_widget_set_visible(view->chips, view->attached->len > 0);
+}
+
+/* Whether path is a picture, by its name and first bytes. */
+static gboolean is_picture(const char *path)
+{
+  char *type = g_content_type_guess(path, NULL, 0, NULL);
+  gboolean picture = type && g_str_has_prefix(type, "image/");
+
+  g_free(type);
+  return picture;
+}
+
+/* path (absolute) goes with the next input, shown as a chip over it; one already there is not added again. */
+static void attach_file(View *view, const char *path)
+{
+  if (!view->attached || !path || !g_path_is_absolute(path) || !g_file_test(path, G_FILE_TEST_IS_REGULAR))
+    return;
+  for (guint i = 0; i < view->attached->len; i++)
+    if (strcmp(g_ptr_array_index(view->attached, i), path) == 0)
+      return;
+  g_ptr_array_add(view->attached, g_strdup(path));
+
+  GtkWidget *chip = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4),
+            *remove = gtk_button_new_from_icon_name("tcode-close-symbolic");
+  char *name = g_path_get_basename(path);
+  GtkWidget *label = gtk_label_new(name);
+
+  gtk_box_append(GTK_BOX(chip),
+                 gtk_image_new_from_icon_name(is_picture(path) ? "tcode-image-symbolic" : "tcode-attach-symbolic"));
+  gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_MIDDLE);
+  gtk_label_set_max_width_chars(GTK_LABEL(label), 24);
+  gtk_box_append(GTK_BOX(chip), label);
+  gtk_button_set_has_frame(GTK_BUTTON(remove), FALSE);
+  gtk_widget_set_tooltip_text(remove, "Remove");
+  g_object_set_data_full(G_OBJECT(remove), "t-code-path", g_strdup(path), g_free);
+  g_signal_connect(remove, "clicked", G_CALLBACK(on_chip_remove), view);
+  gtk_box_append(GTK_BOX(chip), remove);
+  gtk_widget_set_tooltip_text(chip, path);
+  gtk_widget_add_css_class(chip, "tcode-view-chip");
+  gtk_flow_box_append(GTK_FLOW_BOX(view->chips), chip);
+  gtk_widget_set_visible(view->chips, TRUE);
+  g_free(name);
+}
+
+/* The view an async answer is for, looked up again by its name (it may have gone meanwhile). */
+static View *view_named(const char *name)
+{
+  return views ? g_hash_table_lookup(views, name) : NULL;
+}
+
+static void on_files_picked(GObject *source, GAsyncResult *result, gpointer data)
+{
+  char *name = data;
+  GListModel *files = gtk_file_dialog_open_multiple_finish(GTK_FILE_DIALOG(source), result, NULL);
+  View *view = view_named(name);
+
+  for (guint i = 0; files && view && i < g_list_model_get_n_items(files); i++) {
+    GFile *file = g_list_model_get_item(files, i);
+    char *path = g_file_get_path(file);
+    attach_file(view, path);
+    g_free(path);
+    g_object_unref(file);
+  }
+  g_clear_object(&files);
+  g_free(name);
+}
+
+/* What the picture button offers: what the agents read. */
+static const char *const picture_types[] = { "image/png", "image/jpeg", "image/gif", "image/webp" };
+
+/* The picture or file button: a file dialog (pictures only for the first). */
+static void pick_files(View *view, gboolean pictures)
+{
+  GtkFileDialog *dialog = gtk_file_dialog_new();
+
+  gtk_file_dialog_set_title(dialog, pictures ? "Attach Pictures" : "Attach Files");
+  if (view->t->project.root) {
+    GFile *folder = g_file_new_for_path(view->t->project.root);
+    gtk_file_dialog_set_initial_folder(dialog, folder);
+    g_object_unref(folder);
+  }
+  if (pictures) {
+    GtkFileFilter *filter = gtk_file_filter_new();
+    GListStore *filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+    gtk_file_filter_set_name(filter, "Pictures");
+    for (guint i = 0; i < G_N_ELEMENTS(picture_types); i++)
+      gtk_file_filter_add_mime_type(filter, picture_types[i]);
+    g_list_store_append(filters, filter);
+    gtk_file_dialog_set_filters(dialog, G_LIST_MODEL(filters));
+    g_object_unref(filters);
+    g_object_unref(filter);
+  }
+  gtk_file_dialog_open_multiple(dialog, GTK_WINDOW(view->t->window), NULL, on_files_picked, g_strdup(view->name));
+  g_object_unref(dialog);
+}
+
+static void on_attach_pictures(GtkButton *button G_GNUC_UNUSED, View *view)
+{
+  pick_files(view, TRUE);
+}
+
+static void on_attach_files(GtkButton *button G_GNUC_UNUSED, View *view)
+{
+  pick_files(view, FALSE);
+}
+
+/* Files dropped on the input go with it. */
+static gboolean on_drop(GtkDropTarget *target G_GNUC_UNUSED, const GValue *value, double x G_GNUC_UNUSED,
+                        double y G_GNUC_UNUSED, View *view)
+{
+  GSList *files = G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST) ? gdk_file_list_get_files(g_value_get_boxed(value)) : NULL;
+
+  for (GSList *l = files; l; l = l->next) {
+    char *path = g_file_get_path(l->data);
+    attach_file(view, path);
+    g_free(path);
+  }
+  g_slist_free(files);
+  return files != NULL;
+}
+
+/* The folder pasted pictures are saved in, made when missing; old ones in it deleted. */
+static char *pasted_folder(void)
+{
+  char *folder = g_build_filename(g_get_user_cache_dir(), "t-code", "attachments", NULL);
+  GDir *dir;
+  const char *name;
+  gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+
+  g_mkdir_with_parents(folder, 0700);
+  dir = g_dir_open(folder, 0, NULL);
+  while (dir && (name = g_dir_read_name(dir))) {
+    char *path = g_build_filename(folder, name, NULL);
+    GStatBuf st;
+    if (g_stat(path, &st) == 0 && now - st.st_mtime > PASTED_KEEP_DAYS * 24 * 3600)
+      g_unlink(path);
+    g_free(path);
+  }
+  if (dir)
+    g_dir_close(dir);
+  return folder;
+}
+
+/* A pasted picture is saved as a PNG and goes with the input. */
+static void attach_texture(View *view, GdkTexture *texture)
+{
+  static guint count;
+  char *folder = pasted_folder();
+  GDateTime *now = g_date_time_new_now_local();
+  char *stamp = g_date_time_format(now, "%Y%m%d-%H%M%S");
+  char *name = g_strdup_printf("pasted-%s-%u.png", stamp, ++count);
+  char *path = g_build_filename(folder, name, NULL);
+
+  if (gdk_texture_save_to_png(texture, path))
+    attach_file(view, path);
+  g_free(path);
+  g_free(name);
+  g_free(stamp);
+  g_date_time_unref(now);
+  g_free(folder);
+}
+
+static void on_texture_read(GObject *source, GAsyncResult *result, gpointer data)
+{
+  char *name = data;
+  GdkTexture *texture = gdk_clipboard_read_texture_finish(GDK_CLIPBOARD(source), result, NULL);
+  View *view = view_named(name);
+
+  if (texture && view)
+    attach_texture(view, texture);
+  g_clear_object(&texture);
+  g_free(name);
+}
+
+static void on_files_read(GObject *source, GAsyncResult *result, gpointer data)
+{
+  char *name = data;
+  const GValue *value = gdk_clipboard_read_value_finish(GDK_CLIPBOARD(source), result, NULL);
+  View *view = view_named(name);
+
+  if (value && view)
+    on_drop(NULL, value, 0, 0, view);
+  g_free(name);
+}
+
+/* Ctrl+V with a picture (and no text) or copied files on the clipboard attaches them; text pastes as text. */
+static void on_paste(GtkTextView *input, View *view)
+{
+  GdkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(input));
+  GdkContentFormats *formats = gdk_clipboard_get_formats(clipboard);
+
+  if (gdk_content_formats_contain_gtype(formats, GDK_TYPE_FILE_LIST)) {
+    gdk_clipboard_read_value_async(clipboard, GDK_TYPE_FILE_LIST, G_PRIORITY_DEFAULT, NULL, on_files_read,
+                                   g_strdup(view->name));
+    g_signal_stop_emission_by_name(input, "paste-clipboard");
+  } else if (gdk_content_formats_contain_gtype(formats, GDK_TYPE_TEXTURE) &&
+             !gdk_content_formats_contain_gtype(formats, G_TYPE_STRING)) {
+    gdk_clipboard_read_texture_async(clipboard, NULL, on_texture_read, g_strdup(view->name));
+    g_signal_stop_emission_by_name(input, "paste-clipboard");
+  }
+}
+
+static GtkWidget *attach_button(const char *icon, const char *tip, GCallback clicked, View *view)
+{
+  GtkWidget *button = gtk_button_new_from_icon_name(icon);
+
+  gtk_widget_set_tooltip_text(button, tip);
+  gtk_widget_set_valign(button, GTK_ALIGN_END);
+  gtk_button_set_has_frame(GTK_BUTTON(button), FALSE);
+  g_signal_connect(button, "clicked", clicked, view);
+  return button;
 }
 
 /* The prompts' box, the busy line and the input box with its selects, modes and Send, appended to the page. */
@@ -299,7 +673,7 @@ static void add_input(View *view, const ViewOptions *options)
   /* the menus go on a row of their own under the text, Send at its end: beside it they leave the text no room
    * in a narrow panel. They wrap (a flow box), so the panel can be as narrow as its widest menu. */
   GtkWidget *row = box, *menus = NULL;
-  if (options->n_selects > 0 || (options->modes && options->modes[0])) {
+  if (options->n_selects > 0 || (options->modes && options->modes[0]) || options->attach) {
     GtkWidget *frame = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_box_append(GTK_BOX(frame), box);
     row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
@@ -317,7 +691,8 @@ static void add_input(View *view, const ViewOptions *options)
   }
   for (guint i = 0; i < options->n_selects; i++) {
     const ViewSelect *select = &options->selects[i];
-    GtkDropDown *menu = string_menu(select->items, select->value, select->label ? select->label : select->id);
+    GtkDropDown *menu = string_menu(select->items, select->value, select->label ? select->label : select->id,
+                                    select->icon, select->icons, select->details);
     g_object_set_data_full(G_OBJECT(menu), "t-code-select", g_strdup(select->id), g_free);
     g_signal_connect(menu, "notify::selected", G_CALLBACK(on_select_changed), view);
     if (!view->selects)
@@ -326,8 +701,29 @@ static void add_input(View *view, const ViewOptions *options)
     gtk_flow_box_append(GTK_FLOW_BOX(menus), GTK_WIDGET(menu));
   }
   if (options->modes && options->modes[0]) {
-    view->modes = string_menu(options->modes, options->mode, "Mode");
+    view->modes = string_menu(options->modes, options->mode, "Mode", NULL, options->mode_icons, options->mode_details);
     gtk_flow_box_append(GTK_FLOW_BOX(menus), GTK_WIDGET(view->modes));
+  }
+  if (options->attach) {
+    GtkDropTarget *drop = gtk_drop_target_new(GDK_TYPE_FILE_LIST, GDK_ACTION_COPY);
+    view->attached = g_ptr_array_new_with_free_func(g_free);
+    view->chips = gtk_flow_box_new();
+    gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(view->chips), GTK_SELECTION_NONE);
+    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(view->chips), 8);
+    gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(view->chips), 4);
+    gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(view->chips), 4);
+    gtk_widget_add_css_class(view->chips, "tcode-view-chips");
+    gtk_widget_set_visible(view->chips, FALSE);
+    gtk_box_prepend(GTK_BOX(box), view->chips);
+    gtk_box_append(GTK_BOX(row),
+                   attach_button("tcode-image-symbolic", "Attach Pictures (or paste one, or drop it here)",
+                                 G_CALLBACK(on_attach_pictures), view));
+    gtk_box_append(GTK_BOX(row), attach_button("tcode-attach-symbolic", "Attach Files (or drop them here)",
+                                               G_CALLBACK(on_attach_files), view));
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drop), GTK_PHASE_CAPTURE);
+    g_signal_connect(drop, "drop", G_CALLBACK(on_drop), view);
+    gtk_widget_add_controller(box, GTK_EVENT_CONTROLLER(drop));
+    g_signal_connect(view->input, "paste-clipboard", G_CALLBACK(on_paste), view);
   }
   send = gtk_button_new_from_icon_name("tcode-arrow-up-symbolic");
   gtk_widget_set_tooltip_text(send, "Send (Enter; Shift+Enter: a new line)");
