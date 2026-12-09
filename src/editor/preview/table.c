@@ -389,6 +389,46 @@ static PangoLayout *cell_layout(Render *r, const TableCell *cell)
   return layout;
 }
 
+/* A cell's text and styles as one string, the key of its width in Render.cell_widths; NULL when it holds a
+ * picture or a formula (measured each time). */
+static char *cell_key(const TableCell *cell)
+{
+  GString *key = g_string_new(cell->head ? "h" : "d");
+
+  for (guint i = 0; i < cell->runs->len; i++) {
+    const TableRun *run = &g_array_index(cell->runs, TableRun, i);
+    if (!run->text) {
+      g_string_free(key, TRUE);
+      return NULL;
+    }
+    g_string_append_printf(key, "|%x:%zu:", run->flags, run->text->len);
+    g_string_append_len(key, run->text->str, (gssize)run->text->len);
+  }
+  return g_string_free(key, FALSE);
+}
+
+/* A cell's width on one line, from Render.cell_widths when a cell like it was measured in this render; else
+ * laid out, its layout left in *layout. */
+static int cell_width(Render *r, const TableCell *cell, PangoLayout **layout)
+{
+  char *key = cell_key(cell);
+  gpointer known = NULL;
+  int width = 0;
+
+  if (key && r->cell_widths && g_hash_table_lookup_extended(r->cell_widths, key, NULL, &known)) {
+    g_free(key);
+    return GPOINTER_TO_INT(known);
+  }
+  *layout = cell_layout(r, cell);
+  pango_layout_get_pixel_size(*layout, &width, NULL);
+  if (key) {
+    if (!r->cell_widths)
+      r->cell_widths = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    g_hash_table_insert(r->cell_widths, key, GINT_TO_POINTER(width));
+  }
+  return width;
+}
+
 /* The width of a layout's widest piece that cannot be broken (a word), laid out on one line. */
 static int longest_word(PangoLayout *layout)
 {
@@ -573,9 +613,7 @@ void preview_table_end(Render *r)
   MD_ALIGN *aligns = g_new0(MD_ALIGN, columns);
   for (guint i = 0; i < cells->len; i++) {
     const TableCell *cell = &g_array_index(cells, TableCell, i);
-    int width;
-    layouts[i] = cell_layout(r, cell);
-    pango_layout_get_pixel_size(layouts[i], &width, NULL);
+    int width = cell_width(r, cell, &layouts[i]);
     cell_natural[i] = width + 2 * CELL_PAD + 1;
     natural[cell->column] = MAX(natural[cell->column], cell_natural[i]);
     if (cell->row == 0)
@@ -587,11 +625,13 @@ void preview_table_end(Render *r)
     table->natural += natural[c];
   if (table->natural > room) /* the longest words matter only when the table does not fit */
     for (guint i = 0; i < cells->len; i++) {
-      int column = g_array_index(cells, TableCell, i).column;
-      least[column] = MAX(least[column], longest_word(layouts[i]) + 2 * CELL_PAD + 1);
+      const TableCell *cell = &g_array_index(cells, TableCell, i);
+      if (!layouts[i])
+        layouts[i] = cell_layout(r, cell);
+      least[cell->column] = MAX(least[cell->column], longest_word(layouts[i]) + 2 * CELL_PAD + 1);
     }
   for (guint i = 0; i < cells->len; i++)
-    g_object_unref(layouts[i]);
+    g_clear_object(&layouts[i]);
   g_free(layouts);
   for (int c = 0; c < columns; c++) /* a word longer than half the text breaks */
     least[c] = MIN(least[c], MAX(room / 2, 2 * CELL_PAD + 1));

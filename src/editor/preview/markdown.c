@@ -1117,6 +1117,7 @@ void preview_render(Preview *p)
     g_string_free(r.math, TRUE);
   if (r.table)
     preview_table_free(r.table);
+  g_clear_pointer(&r.cell_widths, g_hash_table_unref);
   gtk_text_buffer_get_bounds(p->buffer, &start, &end);
   gtk_text_buffer_apply_tag_by_name(p->buffer, "base", &start, &end);
   for (guint i = 0; i < p->details->len; i++)

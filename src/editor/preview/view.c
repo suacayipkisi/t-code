@@ -275,7 +275,15 @@ static void fill(GtkSnapshot *snapshot, const GdkRGBA *color, float x, float y, 
 
 /* Quotes (a bar and a light background), code blocks (a box), the line under h1 and h2 and horizontal
  * rules: within the text's column, not to the view's edge. */
-static void draw_blocks(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, int first_line, int last_line)
+/* Whether the characters start..end lie outside the visible ones (from..to, offsets): told without asking the
+ * buffer for lines, which each frame would do for every block of a long file. */
+static gboolean outside(int start, int end, int from, int to)
+{
+  return start >= to || MAX(end, start + 1) <= from;
+}
+
+static void draw_blocks(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, int first_line, int last_line, int from,
+                        int to)
 {
   int margin = side_margin(p, p->width), right = p->width - margin;
   GdkRGBA box = *palette_rgba(PAL_FRAME), rule = *palette_rgba(PAL_BORDER), hr = *palette_rgba(PAL_BORDER_STRONG);
@@ -285,6 +293,8 @@ static void draw_blocks(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, in
     GtkTextIter iter;
     int first, last, top, bottom, height, left = margin + block->level * INDENT;
 
+    if (outside(block->start, block->end, from, to))
+      continue;
     block_lines(p->buffer, block->start, block->end, &first, &last);
     if (last < first_line || first > last_line)
       continue;
@@ -322,7 +332,8 @@ static void row_range(GtkTextView *view, GtkTextBuffer *buffer, int start, int e
 }
 
 /* Tables: the header's background, every other row's, and the grid, below the text's tab stops. */
-static void draw_tables(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, int first_line, int last_line)
+static void draw_tables(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, int first_line, int last_line, int from,
+                        int to)
 {
   int margin = side_margin(p, p->width);
   GdkRGBA head = *palette_rgba(PAL_BORDER), odd = *palette_rgba(PAL_HOVER), line = *palette_rgba(PAL_BORDER_STRONG);
@@ -330,6 +341,8 @@ static void draw_tables(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, in
   for (guint i = 0; i < p->tables->len; i++) {
     const PreviewTable *table = g_ptr_array_index(p->tables, i);
     int rows = (int)table->rows->len - 1, first, last;
+    if (rows <= 0 || outside(table->start, g_array_index(table->rows, int, rows), from, to))
+      continue;
     block_lines(p->buffer, table->start, g_array_index(table->rows, int, rows), &first, &last);
     if (rows <= 0 || last < first_line || first > last_line)
       continue;
@@ -630,8 +643,12 @@ static void tcode_preview_view_snapshot_layer(GtkTextView *view, GtkTextViewLaye
     int first_line = gtk_text_iter_get_line(&iter);
     gtk_text_view_get_line_at_y(view, &iter, visible.y + visible.height, NULL);
     int last_line = gtk_text_iter_get_line(&iter);
-    draw_blocks(view, self->preview, snapshot, first_line, last_line);
-    draw_tables(view, self->preview, snapshot, first_line, last_line);
+    gtk_text_buffer_get_iter_at_line(self->preview->buffer, &iter, first_line);
+    int from = gtk_text_iter_get_offset(&iter), to = G_MAXINT;
+    if (gtk_text_buffer_get_iter_at_line(self->preview->buffer, &iter, last_line + 1))
+      to = gtk_text_iter_get_offset(&iter);
+    draw_blocks(view, self->preview, snapshot, first_line, last_line, from, to);
+    draw_tables(view, self->preview, snapshot, first_line, last_line, from, to);
     draw_code_spans(view, self->preview, snapshot, &visible, first_line, last_line);
     draw_selection(view, self->preview, snapshot, &visible);
   }

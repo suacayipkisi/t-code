@@ -3879,6 +3879,63 @@ static void test_preview_table_lines(void)
   g_free(path);
 }
 
+/* The tab stops (as text) of the line at the n-th needle in the preview: its table's column edges. Free it. */
+static char *table_tabs(GtkTextBuffer *buffer, const char *needle, int n)
+{
+  GtkTextIter iter, end;
+  char *tabs = NULL;
+
+  gtk_text_buffer_get_start_iter(buffer, &iter);
+  for (int i = 0; i <= n; i++) {
+    g_assert_true(gtk_text_iter_forward_search(&iter, needle, 0, &iter, &end, NULL));
+    if (i < n)
+      iter = end;
+  }
+  GSList *tags = gtk_text_iter_get_tags(&iter);
+  for (GSList *each = tags; each && !tabs; each = each->next) {
+    gboolean set;
+    PangoTabArray *array = NULL;
+    g_object_get(each->data, "tabs-set", &set, "tabs", &array, NULL);
+    if (set && array)
+      tabs = pango_tab_array_to_string(array);
+    if (array)
+      pango_tab_array_free(array);
+  }
+  g_slist_free(tags);
+  g_assert_nonnull(tabs);
+  return tabs;
+}
+
+/* Cells measured once per render for the same text and styles: an identical table gets the same columns, the
+ * same text in code (another font) or in a header (bold) gets its own width. */
+static void test_preview_table_widths(void)
+{
+  char *path = g_build_filename(app.project.root, "table-widths.md", NULL);
+
+  g_assert_true(g_file_set_contents(path,
+                                    "| h | v |\n|---|---|\n| wwwwwwww | one |\n\n"
+                                    "| h | v |\n|---|---|\n| wwwwwwww | two |\n\n"
+                                    "| h | v |\n|---|---|\n| `wwwwwwww` | three |\n\n"
+                                    "| wwwwwwww | v |\n|---|---|\n| h | four |\n",
+                                    -1, NULL));
+  open_preview_rendered(path);
+  Tab *tab = current_tab(&app);
+  GtkTextBuffer *buffer =
+      gtk_text_view_get_buffer(GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(tab->page))));
+  char *one = table_tabs(buffer, "wwwwwwww\tone", 0), *two = table_tabs(buffer, "wwwwwwww\ttwo", 0);
+  char *code = table_tabs(buffer, "\tthree", 0), *head = table_tabs(buffer, "h\tfour", 0);
+  g_assert_cmpstr(one, ==, two);
+  g_assert_cmpstr(one, !=, code);
+  g_assert_cmpstr(one, !=, head);
+  g_free(one);
+  g_free(two);
+  g_free(code);
+  g_free(head);
+  remove_tab(tab);
+  g_unlink(path);
+  g_free(path);
+}
+
 /* How many times needle is in the preview's text. */
 static int count_text(GtkTextBuffer *buffer, const char *needle)
 {
@@ -7790,6 +7847,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-math", test_preview_math);
   g_test_add_func("/window/preview-github", test_preview_github);
   g_test_add_func("/window/preview-table-lines", test_preview_table_lines);
+  g_test_add_func("/window/preview-table-widths", test_preview_table_widths);
   g_test_add_func("/window/preview-big", test_preview_big);
   g_test_add_func("/window/preview-long-paragraph", test_preview_long_paragraph);
   g_test_add_func("/window/preview-html-scope", test_preview_html_scope);

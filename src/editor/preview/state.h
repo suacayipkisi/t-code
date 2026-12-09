@@ -262,6 +262,8 @@ typedef struct {
   GArray *alerts;          /* int: per open quote, its GitHub alert (0: none) */
   gboolean quote_start;    /* the next block is a quote's first */
   gboolean alert_p;        /* inside a quote's first paragraph: it may start with [!NOTE] */
+  GHashTable *cell_widths; /* table.c: a cell's width on one line by its text and styles, for this render
+                            * (laying a cell out is most of a table's cost, and tables repeat cells) */
 } Render;
 
 /* markdown.c, for html.c and table.c: appending to the buffer, tags from start to its end, blocks,
