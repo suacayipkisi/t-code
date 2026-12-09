@@ -149,7 +149,8 @@ is on Ubuntu's `PATH` once it exists (log in again after creating it).
 Installed from one of these files (an AppImage, or a release `.rpm` / `.pkg.tar.zst` / `.deb` / `.xbps`), its
 **Install** button downloads the new one, checks the release's signed `SHA256SUMS`, and replaces the AppImage
 or installs the package through `pkexec`; nothing is installed when the signature or checksum does not match.
-Installed from Copr, the PPA, the Snap Store or Flatpak, the system's updates bring it.
+Installed from Copr, the PPA, the Snap Store or Flatpak, the system's updates bring it; for the first three,
+t-code says so only once the repository has the new release.
 An AUR recipe is in `packaging/aur/` (`makepkg -si`). The sandboxes' limits: [Flatpak](packaging/flatpak/README.md), [Snap](packaging/snap/README.md).
 Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 

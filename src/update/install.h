@@ -21,12 +21,23 @@ typedef enum {
   INSTALL_PACMAN,
 } InstallKind;
 
+/* Where a repository says which version it has (Install.source_url), when t-code knows how to ask it. */
+typedef enum {
+  SOURCE_NONE,
+  SOURCE_COPR, /* Copr's API: the package's latest build that succeeded */
+  SOURCE_APT,  /* the repository's Packages.gz for this system's suite (the PPA) */
+  SOURCE_SNAP, /* the Snap Store's API: the stable channel */
+} InstallSource;
+
 typedef struct {
   InstallKind kind;
   char *exe;        /* the program that starts the new version: $APPIMAGE, or t-code's own path */
   char *repository; /* INSTALL_REPOSITORY: who brings it ("Copr", "the PPA", "the Snap Store", ...) */
   char *upgrade;    /* INSTALL_REPOSITORY: the command that does ("sudo dnf upgrade"), or NULL */
   gboolean musl;    /* INSTALL_XBPS: Void's musl variant */
+  InstallSource source;
+  char *source_url;    /* the https URL that answers which version the repository has, or NULL */
+  char *source_header; /* an HTTP header to send with it ("Snap-Device-Series: 16"), or NULL */
 } Install;
 
 /* How the t-code at exe (its real path) was installed: $APPIMAGE, $SNAP, $FLATPAK_ID, then the package
@@ -34,6 +45,10 @@ typedef struct {
  * pacman). Runs those programs and waits: call it from a thread. Free it with install_free(). */
 Install *install_detect(const char *exe);
 void install_free(Install *install);
+
+/* The version (without epoch or release: "0.5.3") that the answer from install's source_url gives for
+ * t-code's package, or NULL when it names none or cannot be read. Free it. */
+char *install_source_version(const Install *install, GBytes *answer);
 
 /* Whether the release file name is the one install takes (x86_64 only: no other is built). */
 gboolean install_wants(const Install *install, const char *name);

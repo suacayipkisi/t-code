@@ -9,10 +9,13 @@
 #include <errno.h>
 #include <gio/gio.h>
 #include <glib/gstdio.h>
+#include <json-glib/json-glib.h>
 #include <string.h>
 #include <sys/utsname.h>
 
 #define PACKAGE_NAME "t-code-ide" /* every distribution's package is called so */
+#define SNAP_INFO "https://api.snapcraft.io/v2/snaps/info/" PACKAGE_NAME
+#define SNAP_HEADER "Snap-Device-Series: 16" /* the Store answers nothing without it */
 
 /* Asking the package tools ----------------------------------------------------------------------- */
 
@@ -48,6 +51,42 @@ static gboolean owned_by_package(const char *answer)
                     g_str_has_prefix(answer, PACKAGE_NAME "-"));
 }
 
+/* A Copr repository's id, "copr:<host>:<owner>:<project>": the API that names its latest build. */
+static void copr_source(Install *install, const char *repo)
+{
+  char **parts = g_strsplit(repo, ":", -1);
+
+  if (g_strv_length(parts) == 4 && strcmp(parts[0], "copr") == 0 && *parts[1] && !strpbrk(parts[1], "/?#@")) {
+    char *owner = g_uri_escape_string(parts[2], NULL, FALSE), *project = g_uri_escape_string(parts[3], NULL, FALSE);
+
+    install->source = SOURCE_COPR;
+    install->source_url =
+        g_strdup_printf("https://%s/api_3/package/?ownername=%s&projectname=%s&packagename=" PACKAGE_NAME
+                        "&with_latest_succeeded_build=true",
+                        parts[1], owner, project);
+    g_free(owner);
+    g_free(project);
+  }
+  g_strfreev(parts);
+}
+
+/* An apt source line's words ("500", "https://…/ubuntu", "noble/main", "amd64", "Packages"): its
+ * Packages.gz for that suite, component and architecture (https only). */
+static void apt_source(Install *install, char **words, int count)
+{
+  const char *slash = count >= 4 ? strchr(words[2], '/') : NULL;
+
+  if (slash && slash != words[2] && slash[1] && g_str_has_prefix(words[1], "https://")) {
+    char *suite = g_strndup(words[2], slash - words[2]);
+    char *base = g_str_has_suffix(words[1], "/") ? g_strndup(words[1], strlen(words[1]) - 1) : g_strdup(words[1]);
+
+    install->source = SOURCE_APT;
+    install->source_url = g_strdup_printf("%s/dists/%s/%s/binary-%s/Packages.gz", base, suite, slash + 1, words[3]);
+    g_free(base);
+    g_free(suite);
+  }
+}
+
 /* dnf: "@commandline" for a package installed from a file, the repository's id otherwise. */
 static void rpm_origin(Install *install)
 {
@@ -60,6 +99,7 @@ static void rpm_origin(Install *install)
     install->kind = INSTALL_REPOSITORY;
     install->repository = g_strdup(strstr(repo, "copr") ? "Copr" : repo);
     install->upgrade = g_strdup("sudo dnf upgrade");
+    copr_source(install, repo);
   } /* dnf did not answer: the release page, nothing is guessed */
   g_free(repo);
 }
@@ -80,8 +120,10 @@ static void deb_origin(Install *install)
       installed = TRUE;
     else if (installed && count >= 2 && (words[1][0] == '/' || strstr(words[1], "://"))) {
       if (strstr(words[1], "://")) {
-        if (!repository)
+        if (!repository) {
           repository = g_strdup(strstr(words[1], "launchpad") ? "the PPA" : words[1]);
+          apt_source(install, words, count);
+        }
       } else
         local = TRUE;
     } else if (installed && count >= 2) /* the next version's line: the installed one's sources ended */
@@ -141,6 +183,9 @@ Install *install_detect(const char *exe)
     install->kind = INSTALL_REPOSITORY;
     install->repository = g_strdup("the Snap Store");
     install->upgrade = g_strdup("snap refresh t-code-ide");
+    install->source = SOURCE_SNAP;
+    install->source_url = g_strdup(SNAP_INFO);
+    install->source_header = g_strdup(SNAP_HEADER);
   } else if (g_getenv("FLATPAK_ID")) { /* Flathub or a release bundle: the sandbox cannot tell them apart */
     install->kind = INSTALL_REPOSITORY;
     install->repository = g_strdup("Flatpak");
@@ -172,7 +217,136 @@ void install_free(Install *install)
   g_free(install->exe);
   g_free(install->repository);
   g_free(install->upgrade);
+  g_free(install->source_url);
+  g_free(install->source_header);
   g_free(install);
+}
+
+/* What the repository has ------------------------------------------------------------------------ */
+
+/* A package version without its epoch ("1:") and release ("-1", "-1~noble1"): "0.5.3". */
+static char *plain_version(const char *version)
+{
+  const char *colon = version ? strchr(version, ':') : NULL;
+  const char *start = colon ? colon + 1 : version;
+  gsize length = start ? strcspn(start, "-~+") : 0;
+
+  return length ? g_strndup(start, length) : NULL;
+}
+
+static JsonObject *object_member(JsonObject *object, const char *name)
+{
+  JsonNode *node = object && json_object_has_member(object, name) ? json_object_get_member(object, name) : NULL;
+  return node && JSON_NODE_HOLDS_OBJECT(node) ? json_node_get_object(node) : NULL;
+}
+
+static const char *string_member(JsonObject *object, const char *name)
+{
+  JsonNode *node = object && json_object_has_member(object, name) ? json_object_get_member(object, name) : NULL;
+  return node && JSON_NODE_HOLDS_VALUE(node) && json_node_get_value_type(node) == G_TYPE_STRING
+             ? json_node_get_string(node)
+             : NULL;
+}
+
+/* Copr: {"builds": {"latest_succeeded": {"source_package": {"version": "0.5.3-1"}}}}. */
+static char *copr_version(JsonObject *root)
+{
+  JsonObject *build = object_member(object_member(root, "builds"), "latest_succeeded");
+  return plain_version(string_member(object_member(build, "source_package"), "version"));
+}
+
+/* The Snap Store: {"channel-map": [{"channel": {"name": "stable", "architecture": "amd64"}, "version": …}]}. */
+static char *snap_version(JsonObject *root)
+{
+  JsonNode *node =
+      root && json_object_has_member(root, "channel-map") ? json_object_get_member(root, "channel-map") : NULL;
+  JsonArray *map = node && JSON_NODE_HOLDS_ARRAY(node) ? json_node_get_array(node) : NULL;
+
+  for (guint i = 0; map && i < json_array_get_length(map); i++) {
+    JsonNode *each = json_array_get_element(map, i);
+    JsonObject *entry = JSON_NODE_HOLDS_OBJECT(each) ? json_node_get_object(each) : NULL;
+    JsonObject *channel = object_member(entry, "channel");
+
+    if (g_strcmp0(string_member(channel, "name"), "stable") == 0 &&
+        g_strcmp0(string_member(channel, "architecture"), "amd64") == 0) /* only x86_64 is built */
+      return plain_version(string_member(entry, "version"));
+  }
+  return NULL;
+}
+
+/* A Packages file: the Version of t-code's package stanza. */
+static char *apt_version(const char *packages)
+{
+  char **stanzas = g_strsplit(packages, "\n\n", -1);
+  char *version = NULL;
+
+  for (char **stanza = stanzas; *stanza && !version; stanza++) {
+    char **lines = g_strsplit(*stanza, "\n", -1);
+    gboolean ours = FALSE;
+    const char *found = NULL;
+
+    for (char **line = lines; *line; line++) {
+      if (strcmp(g_strchomp(*line), "Package: " PACKAGE_NAME) == 0)
+        ours = TRUE;
+      else if (g_str_has_prefix(*line, "Version: "))
+        found = *line + strlen("Version: ");
+    }
+    if (ours && found)
+      version = plain_version(found);
+    g_strfreev(lines);
+  }
+  g_strfreev(stanzas);
+  return version;
+}
+
+/* A gzip file's contents (NUL-terminated), or NULL when it is not one. */
+static char *gunzip(GBytes *bytes)
+{
+  GConverter *zlib = G_CONVERTER(g_zlib_decompressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP));
+  GInputStream *memory = g_memory_input_stream_new_from_bytes(bytes);
+  GInputStream *in = g_converter_input_stream_new(memory, zlib);
+  GOutputStream *out = g_memory_output_stream_new_resizable();
+  char *text = NULL;
+
+  if (g_output_stream_splice(out, in, G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE | G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET, NULL,
+                             NULL) >= 0) {
+    GBytes *plain = g_memory_output_stream_steal_as_bytes(G_MEMORY_OUTPUT_STREAM(out));
+    gsize length;
+    const char *data = g_bytes_get_data(plain, &length);
+
+    text = g_strndup(data, length);
+    g_bytes_unref(plain);
+  }
+  g_object_unref(out);
+  g_object_unref(in);
+  g_object_unref(memory);
+  g_object_unref(zlib);
+  return text;
+}
+
+char *install_source_version(const Install *install, GBytes *answer)
+{
+  gsize length;
+  const char *data = answer ? g_bytes_get_data(answer, &length) : NULL;
+  char *version = NULL;
+
+  if (!install || !data || !length)
+    return NULL;
+  if (install->source == SOURCE_APT) {
+    char *packages = gunzip(answer);
+    version = packages ? apt_version(packages) : NULL;
+    g_free(packages);
+  } else if (install->source == SOURCE_COPR || install->source == SOURCE_SNAP) {
+    JsonParser *parser = json_parser_new();
+
+    if (json_parser_load_from_data(parser, data, (gssize)length, NULL)) {
+      JsonNode *root = json_parser_get_root(parser);
+      JsonObject *object = root && JSON_NODE_HOLDS_OBJECT(root) ? json_node_get_object(root) : NULL;
+      version = install->source == SOURCE_COPR ? copr_version(object) : snap_version(object);
+    }
+    g_object_unref(parser);
+  }
+  return version;
 }
 
 /* Which release file ----------------------------------------------------------------------------- */

@@ -3,7 +3,10 @@
  * the latest release's tag on GitHub goes against t-code's own version. A newer one opens a small
  * window ("t-code 0.4 is out"). What it offers depends on how t-code was installed (install.h):
  *
- *   - a repository (Copr, a PPA, the Snap Store, Flatpak): which package manager brings it;
+ *   - a repository (Copr, a PPA, the Snap Store, Flatpak): which package manager brings it. Copr, an apt
+ *     repository and the Snap Store are asked which version they have first (install_source_version):
+ *     until they have the new one the window stays away ("Check for Updates Now" says it is on its way);
+ *     with no answer it shows as for the others;
  *   - an AppImage or a release package: Install — SHA256SUMS and SHA256SUMS.sig are fetched, the signature
  *     checked against RELEASE_PUBLIC_KEY, the file downloaded into ~/.cache/t-code/updates/, its sha256
  *     checked, then the AppImage replaced or the package installed through pkexec; Restart starts the new
@@ -60,6 +63,7 @@ typedef struct {
   GPtrArray *assets; /* Asset: the release's files */
   Install *install;  /* how t-code was installed, once the newer release asked */
   const Asset *file; /* the file install takes, when it can update itself */
+  int in_source;     /* the repository has the release: 1, does not yet: 0, did not say: -1 */
 
   GtkWidget *window; /* NULL once closed: steps still running stop touching it */
   GtkWidget *body, *progress, *output, *later, *open, *action;
@@ -107,6 +111,7 @@ static Check *check_new(App *t, gboolean silent)
 
   check->app = t;
   check->silent = silent;
+  check->in_source = -1;
   check->cancel = g_cancellable_new();
   return check;
 }
@@ -303,8 +308,9 @@ static void installed(Check *check)
 
 /* Downloading ------------------------------------------------------------------------------- */
 
-/* curl (else wget) fetching url into out, or onto stdout when out is NULL; at most max bytes. */
-static char **fetch_argv(const char *url, const char *out, gint64 max)
+/* curl (else wget) fetching url into out, or onto stdout when out is NULL; at most max bytes; header (or
+ * NULL) sent with the request. */
+static char **fetch_argv(const char *url, const char *out, gint64 max, const char *header)
 {
   GPtrArray *argv = g_ptr_array_new();
   char *curl = g_find_program_in_path("curl");
@@ -323,6 +329,10 @@ static char **fetch_argv(const char *url, const char *out, gint64 max)
       g_ptr_array_add(argv, g_strdup("--max-time"));
       g_ptr_array_add(argv, g_strdup(GIVE_UP_SECONDS));
     }
+    if (header) {
+      g_ptr_array_add(argv, g_strdup("-H"));
+      g_ptr_array_add(argv, g_strdup(header));
+    }
     g_ptr_array_add(argv, g_strdup("--url"));
   } else {
     const char *const words[] = {
@@ -330,6 +340,8 @@ static char **fetch_argv(const char *url, const char *out, gint64 max)
     };
     for (const char *const *word = words; *word; word++)
       g_ptr_array_add(argv, g_strdup(*word));
+    if (header)
+      g_ptr_array_add(argv, g_strdup_printf("--header=%s", header));
   }
   g_ptr_array_add(argv, g_strdup(url));
   g_ptr_array_add(argv, NULL);
@@ -352,7 +364,7 @@ static const Asset *asset_named(Check *check, const char *name)
 static void fetch_text(Check *check, const char *name, GAsyncReadyCallback done)
 {
   const Asset *asset = asset_named(check, name);
-  char **argv = asset ? fetch_argv(asset->url, NULL, 1000000) : NULL;
+  char **argv = asset ? fetch_argv(asset->url, NULL, 1000000, NULL) : NULL;
   GSubprocess *process =
       argv ? g_subprocess_newv((const char *const *)argv,
                                G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL)
@@ -557,7 +569,7 @@ static void start_download(Check *check)
   }
   check->download = g_build_filename(folder, check->file->name, NULL);
   check->part = g_strconcat(check->download, ".part", NULL);
-  argv = fetch_argv(check->file->url, check->part, check->file->size + 1000000);
+  argv = fetch_argv(check->file->url, check->part, check->file->size + 1000000, NULL);
   check->running = g_subprocess_newv((const char *const *)argv,
                                      G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, &error);
   g_strfreev(argv);
@@ -671,7 +683,10 @@ static void show_update(Check *check)
   gtk_widget_set_halign(headline, GTK_ALIGN_START);
   g_free(text);
 
-  if (check->install && check->install->kind == INSTALL_REPOSITORY)
+  if (check->install && check->install->kind == INSTALL_REPOSITORY && check->in_source == 1)
+    text = g_strdup_printf("You have t-code %s. %s has it now: it comes with the system's updates (%s).", TCODE_VERSION,
+                           check->install->repository, check->install->upgrade);
+  else if (check->install && check->install->kind == INSTALL_REPOSITORY)
     text = g_strdup_printf("You have t-code %s. %s brings it with the system's updates once it has it (%s).",
                            TCODE_VERSION, check->install->repository, check->install->upgrade);
   else if (install && check->install->kind == INSTALL_APPIMAGE) {
@@ -732,6 +747,62 @@ static void show_update(Check *check)
   gtk_window_present(GTK_WINDOW(window));
 }
 
+/* The window, unless the repository t-code came from said it does not have the release yet: then only
+ * "Check for Updates Now" says so, and the next check asks again. */
+static void present(Check *check)
+{
+  if (check->app->closing)
+    return;
+  if (update_window) /* the previous window: its answer is behind ours */
+    gtk_window_destroy(GTK_WINDOW(update_window));
+  if (check->in_source == 0) {
+    g_debug("update: %s does not have %s yet", check->install->repository, check->latest);
+    if (!check->silent) {
+      char *message = g_strdup_printf("t-code %s is out, but %s does not have it yet. Once it does, t-code tells you.",
+                                      check->latest, check->install->repository);
+      show_message(check->app, message);
+      g_free(message);
+    }
+    return;
+  }
+  show_update(check);
+}
+
+static void on_source(GObject *source, GAsyncResult *result, gpointer data)
+{
+  Check *check = data;
+  GBytes *out = NULL;
+  char *version = NULL;
+
+  if (g_subprocess_communicate_finish(G_SUBPROCESS(source), result, &out, NULL, NULL) &&
+      g_subprocess_get_successful(G_SUBPROCESS(source)))
+    version = install_source_version(check->install, out);
+  if (version) /* the repository's version is not behind the release's */
+    check->in_source = newer_version(version, check->latest) ? 0 : 1;
+  g_debug("update: %s has %s", check->install->repository, version ? version : "(no answer)");
+  g_free(version);
+  if (out)
+    g_bytes_unref(out);
+  present(check);
+  check_unref(check);
+}
+
+/* Asks the repository which version it has (install->source_url); no answer leaves in_source at -1. */
+static void ask_source(Check *check)
+{
+  char **argv = fetch_argv(check->install->source_url, NULL, 5000000, check->install->source_header);
+  GSubprocess *process = g_subprocess_newv((const char *const *)argv,
+                                           G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+
+  g_strfreev(argv);
+  if (!process) {
+    present(check);
+    return;
+  }
+  g_subprocess_communicate_async(process, NULL, check->cancel, on_source, check_ref(check));
+  g_object_unref(process);
+}
+
 /* How t-code was installed (rpm / dnf and the like take a moment): asked in a thread. */
 static void detect_thread(GTask *task, gpointer source G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED,
                           GCancellable *cancel G_GNUC_UNUSED)
@@ -755,11 +826,10 @@ static void on_detected(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpo
   }
   g_debug("update: install kind %d, file %s", check->install ? (int)check->install->kind : -1,
           check->file ? check->file->name : "none");
-  if (!check->app->closing) {
-    if (update_window) /* the previous window: its answer is behind ours */
-      gtk_window_destroy(GTK_WINDOW(update_window));
-    show_update(check);
-  }
+  if (check->install && check->install->kind == INSTALL_REPOSITORY && check->install->source_url)
+    ask_source(check);
+  else
+    present(check);
   check_unref(check);
 }
 

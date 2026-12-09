@@ -625,6 +625,10 @@ A newer release opens the update window. What it offers depends on how t-code wa
 | a release `.rpm`, `.pkg.tar.zst`, `.deb` or `.xbps` | **Install**: the package is installed through `pkexec` (the command is shown before it runs) |
 | a build of its own | the release page |
 
+Copr, the PPA and the Snap Store (its stable channel) are asked first which version they have: until they have
+the new release the window does not open, and "Check for Updates Now" says the release is on its way there.
+When they cannot be asked (offline, another repository, Flatpak), the window opens as above.
+
 Install downloads the release's `SHA256SUMS` and `SHA256SUMS.sig` first and checks the signature against
 t-code's release key (Ed25519, built in); then the file into `~/.cache/t-code/updates/` (with Cancel) and its
 sha256. Anything that does not match is refused and the release page is offered instead. When it is

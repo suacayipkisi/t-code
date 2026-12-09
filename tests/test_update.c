@@ -7,6 +7,7 @@
 #include "ed25519_sign.h"
 #include "util.h"
 
+#include <gio/gio.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <string.h>
@@ -237,12 +238,16 @@ static void test_detect(void)
   install = detect_with(dir, exe);
   g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
   g_assert_cmpstr(install->repository, ==, "the Snap Store");
+  g_assert_cmpint(install->source, ==, SOURCE_SNAP);
+  g_assert_cmpstr(install->source_url, ==, "https://api.snapcraft.io/v2/snaps/info/t-code-ide");
+  g_assert_cmpstr(install->source_header, ==, "Snap-Device-Series: 16");
   install_free(install);
   g_unsetenv("SNAP");
 
   g_setenv("FLATPAK_ID", "io.github.suacayipkisi.tcode", TRUE);
   install = detect_with(dir, exe);
   g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
+  g_assert_null(install->source_url); /* Flathub or a bundle: nothing to ask */
   install_free(install);
   g_unsetenv("FLATPAK_ID");
 
@@ -261,6 +266,20 @@ static void test_detect(void)
   g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
   g_assert_cmpstr(install->repository, ==, "Copr");
   g_assert_cmpstr(install->upgrade, ==, "sudo dnf upgrade");
+  g_assert_cmpint(install->source, ==, SOURCE_COPR);
+  g_assert_cmpstr(install->source_url, ==,
+                  "https://copr.fedorainfracloud.org/api_3/package/?ownername=suacayipkisi&projectname=t-code-ide"
+                  "&packagename=t-code-ide&with_latest_succeeded_build=true");
+  install_free(install);
+  g_free(bin);
+
+  bin = fresh_bin(dir, "rpm-repo"); /* another dnf repository: no way to ask it */
+  fake_tool(bin, "rpm", "t-code-ide", 0);
+  fake_tool(bin, "dnf", "fedora\n", 0);
+  install = detect_with(bin, exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
+  g_assert_cmpstr(install->repository, ==, "fedora");
+  g_assert_null(install->source_url);
   install_free(install);
   g_free(bin);
 
@@ -289,6 +308,9 @@ static void test_detect(void)
   install = detect_with(bin, exe);
   g_assert_cmpint(install->kind, ==, INSTALL_REPOSITORY);
   g_assert_cmpstr(install->repository, ==, "the PPA");
+  g_assert_cmpint(install->source, ==, SOURCE_APT);
+  g_assert_cmpstr(install->source_url, ==,
+                  "https://ppa.launchpadcontent.net/x/t-code/ubuntu/dists/noble/main/binary-amd64/Packages.gz");
   install_free(install);
   g_free(bin);
 
@@ -323,6 +345,72 @@ static void test_detect(void)
 
   remove_tree(dir);
   g_free(dir);
+}
+
+static GBytes *gzipped(const char *text)
+{
+  GConverter *zlib = G_CONVERTER(g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, -1));
+  GInputStream *memory = g_memory_input_stream_new_from_data(text, (gssize)strlen(text), NULL);
+  GInputStream *in = g_converter_input_stream_new(memory, zlib);
+  GOutputStream *out = g_memory_output_stream_new_resizable();
+  GBytes *bytes;
+
+  g_assert_cmpint(g_output_stream_splice(
+                      out, in, G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE | G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET, NULL, NULL),
+                  >, 0);
+  bytes = g_memory_output_stream_steal_as_bytes(G_MEMORY_OUTPUT_STREAM(out));
+  g_object_unref(out);
+  g_object_unref(in);
+  g_object_unref(memory);
+  g_object_unref(zlib);
+  return bytes;
+}
+
+static char *source_version(InstallSource source, GBytes *answer)
+{
+  Install install = { .kind = INSTALL_REPOSITORY, .source = source };
+  char *version = install_source_version(&install, answer);
+
+  g_bytes_unref(answer);
+  return version;
+}
+
+static GBytes *text_bytes(const char *text)
+{
+  return g_bytes_new(text, strlen(text));
+}
+
+/* Which version a repository's answer gives: Copr's API, an apt Packages.gz, the Snap Store's API. */
+static void test_source_version(void)
+{
+  char *version;
+
+  version = source_version(SOURCE_COPR, text_bytes("{\"builds\": {\"latest_succeeded\": {\"source_package\": "
+                                                   "{\"name\": \"t-code-ide\", \"version\": \"0.5.4-1\"}}}}"));
+  g_assert_cmpstr(version, ==, "0.5.4");
+  g_free(version);
+  g_assert_null(source_version(SOURCE_COPR, text_bytes("{\"builds\": {\"latest_succeeded\": null}}")));
+  g_assert_null(source_version(SOURCE_COPR, text_bytes("<html>")));
+
+  version = source_version(SOURCE_APT, gzipped("Package: other\nVersion: 9.9\n\n"
+                                               "Package: t-code-ide\nArchitecture: amd64\nVersion: 1:0.5.4-1~noble1\n"
+                                               "Depends: libgtk-4-1\n"));
+  g_assert_cmpstr(version, ==, "0.5.4");
+  g_free(version);
+  g_assert_null(source_version(SOURCE_APT, gzipped("Package: other\nVersion: 9.9\n")));
+  g_assert_null(source_version(SOURCE_APT, text_bytes("Package: t-code-ide\nVersion: 0.5.4\n"))); /* not gzip */
+
+  version = source_version(
+      SOURCE_SNAP,
+      text_bytes("{\"channel-map\": [{\"channel\": {\"name\": \"edge\", \"architecture\": \"amd64\"}, "
+                 "\"version\": \"0.6.0\"}, {\"channel\": {\"name\": \"stable\", \"architecture\": \"amd64\"}, "
+                 "\"version\": \"0.5.4\"}]}"));
+  g_assert_cmpstr(version, ==, "0.5.4");
+  g_free(version);
+  g_assert_null(source_version(SOURCE_SNAP, text_bytes("{\"channel-map\": []}")));
+
+  g_assert_null(source_version(SOURCE_NONE, text_bytes("{}")));
+  g_assert_null(source_version(SOURCE_COPR, text_bytes("")));
 }
 
 /* The release file each kind takes, among a release's real file names. */
@@ -421,6 +509,7 @@ int main(int argc, char **argv)
   g_test_add_func("/update/file-matches", test_file_matches);
   g_test_add_func("/update/appimage-swap", test_appimage_swap);
   g_test_add_func("/update/detect", test_detect);
+  g_test_add_func("/update/source-version", test_source_version);
   g_test_add_func("/update/wants", test_wants);
   g_test_add_func("/update/steps", test_steps);
   g_test_add_func("/update/can-update", test_can_update);
