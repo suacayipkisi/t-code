@@ -4,7 +4,8 @@
  * group. Each is the plugin's own, by an id it chooses; a double click or Enter on a line sends the
  * view_activated event, and a view tab the user closes sends view_closed.
  *
- * A view may show its text as Markdown (a "view:" link clicked in it sends view_link), and may have an
+ * A view may show its text as Markdown (a "view:" link clicked in it sends view_link), or as HTML in a
+ * web engine (webview.h: tapi_1_3), and may have an
  * input box under it (Enter sends view_input, with the mode and the selects' values picked beside it;
  * a select changed sends view_select), prompts with choices (view_choice) and a busy line with Stop
  * (view_stop): what a chat with a program needs.
@@ -31,6 +32,9 @@ typedef struct {
 /* What a new view has besides its text; an open view keeps what it was made with. */
 typedef struct {
   gboolean markdown;         /* its text is Markdown, shown like a preview */
+  gboolean web;              /* its text is HTML, shown in a web view (webview.h) ... */
+  gboolean network;          /* ... whose pages may reach the network (the plugin's "network" permission) */
+  const char *file;          /* a web view's page from this HTML file (absolute) instead; an open one loads it */
   const char *input;         /* an input box under it, this its placeholder; NULL: none */
   char *const *modes;        /* the modes picked beside the input (NULL or empty: none) ... */
   const char *mode;          /* ... and the one picked first (NULL: the first) */
@@ -72,6 +76,9 @@ gboolean view_busy(App *t, const char *owner, const char *id, const char *text);
 /* Puts text into the view's input box (a space after it, for what is typed next), shows the view and
  * gives the box the keyboard. FALSE when owner has no such view, or it has no input. */
 gboolean view_input(App *t, const char *owner, const char *id, const char *text);
+
+/* Whether owner has the view id open, and (web: may be NULL) whether it is a web view. */
+gboolean view_exists(const char *owner, const char *id, gboolean *web);
 
 /* A view tab's title (the label of its tab), or NULL for another tab. */
 const char *view_title(Tab *tab);

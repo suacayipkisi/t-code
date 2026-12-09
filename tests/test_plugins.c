@@ -344,7 +344,7 @@ static void test_run_command(void)
   g_assert_nonnull(strstr(contents, "SOCKET=/tmp/test-tcode.sock"));
   g_assert_nonnull(strstr(contents, "PLUGIN=runner"));
   g_assert_nonnull(strstr(contents, "CMD=go"));
-  g_assert_nonnull(strstr(contents, "API=tapi_1_2"));
+  g_assert_nonnull(strstr(contents, "API=tapi_1_3"));
   g_assert_nonnull(strstr(contents, "HIDDEN=77")); /* the user's setting, for a server that follows it */
   char *token = g_strdup_printf("TOKEN=%s", plugin_find(&app, "runner")->token);
   g_assert_nonnull(strstr(contents, token));

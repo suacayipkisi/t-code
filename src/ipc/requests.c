@@ -27,6 +27,7 @@
 #include "plugins/plugins.h"
 #include "plugins/tapi.h"
 #include "plugins/views.h"
+#include "plugins/webview.h"
 #include "popups/picker.h"
 #include "project/project.h"
 #include "window/secondwindow.h"
@@ -409,6 +410,8 @@ static gboolean do_lsp_restart(Client *c, const char *arg G_GNUC_UNUSED) { lsp_r
 /* Views ------------------------------------------------------------------------------------- */
 
 /* A view id: one word without "/" (it names the view as "view:<plugin>/<id>"). */
+static gboolean permitted(Client *c, PluginPermissions permission);
+
 static gboolean good_view_id(const char *id)
 {
   return id && *id && !strpbrk(id, " \t\n/");
@@ -476,8 +479,29 @@ static gboolean view_selects(JsonObject *object, GArray *selects, GPtrArray *lis
   return TRUE;
 }
 
+/* Why a web view cannot open (an answer's code and message), or NULL when it can: WebKitGTK built in,
+ * fewer than WEBVIEW_MOST open, the file (when one) an absolute path to a file. An open web view only
+ * needs the file to be right. */
+static const char *web_refused(Client *c, const char *id, const char *file, const char **code)
+{
+  gboolean web = FALSE, open = view_exists(owner_of(c), id, &web);
+
+  if (file && (!g_path_is_absolute(file) || !g_file_test(file, G_FILE_TEST_IS_REGULAR))) {
+    *code = "bad-argument";
+    return "\"file\" is the absolute path of an HTML file";
+  }
+  if (open)
+    return web ? NULL : (*code = "bad-argument", "the view is open already, and is not a web view");
+  if (!webview_available())
+    return (*code = "no-web", "this t-code was built without WebKitGTK: it has no web views");
+  if (webview_count() >= WEBVIEW_MOST)
+    return (*code = "too-many", "four web views are open already: close one first");
+  return NULL;
+}
+
 /* view-open {"id":"…","title":"…","where":"left|bottom|right|editor|side","icon":"…","text":"…",
- * "markdown":true,"input":"placeholder","modes":["…"],"mode":"…","selects":[…],"show":false}. */
+ * "markdown":true,"input":"placeholder","modes":["…"],"mode":"…","selects":[…],"show":false,
+ * "web":true,"file":"/…"}. */
 static gboolean do_view_open(Client *c, const char *arg)
 {
   JsonNode *root = parse_json(c, arg);
@@ -490,6 +514,7 @@ static gboolean do_view_open(Client *c, const char *arg)
   GPtrArray *lists = g_ptr_array_new_with_free_func((GDestroyNotify)g_strfreev);
   ViewOptions options = { 0 };
   ViewPlace place;
+  const char *refused = NULL, *code = NULL;
 
   if (!root) {
     g_array_free(selects, TRUE);
@@ -505,6 +530,11 @@ static gboolean do_view_open(Client *c, const char *arg)
     good_selects = view_selects(object, selects, lists);
     options.selects = (const ViewSelect *)(void *)selects->data;
     options.n_selects = selects->len;
+    options.web = json_object_get_boolean_member_with_default(object, "web", FALSE);
+    options.file = json_object_get_string_member_with_default(object, "file", NULL);
+    options.network = permitted(c, PLUGIN_NETWORK);
+    if (options.web && good_view_id(id))
+      refused = web_refused(c, id, options.file, &code);
   }
   if (!object || !good_view_id(id))
     answer_error(c, "bad-argument", "a view needs an \"id\": one word without slashes");
@@ -514,6 +544,12 @@ static gboolean do_view_open(Client *c, const char *arg)
     answer_error(c, "bad-argument", "\"modes\" is a list of strings");
   else if (!good_selects)
     answer_error(c, "bad-argument", "\"selects\" is a list of {\"id\":\"…\",\"items\":[\"…\", …]}");
+  else if (options.web && options.markdown)
+    answer_error(c, "bad-argument", "a view is \"web\" or \"markdown\", not both");
+  else if (options.file && !options.web)
+    answer_error(c, "bad-argument", "\"file\" is for a web view (\"web\":true)");
+  else if (refused)
+    answer_error(c, code, refused);
   else {
     view_open(c->app, owner_of(c), id, json_object_get_string_member_with_default(object, "title", NULL), place,
               json_object_get_string_member_with_default(object, "icon", NULL),
@@ -561,8 +597,11 @@ static gboolean set_view_text(Client *c, const char *arg, ViewTextChange change)
 {
   const char *text;
   char *id = view_arg(arg, &text);
+  gboolean web = FALSE;
 
-  if (view_set_text(c->app, owner_of(c), id, text, change))
+  if (change != VIEW_TEXT_SET && view_exists(owner_of(c), id, &web) && web)
+    answer_error(c, "bad-argument", "a web view's page is replaced with view-set, not added to");
+  else if (view_set_text(c->app, owner_of(c), id, text, change))
     answer_ok(c, NULL);
   else
     no_view(c, id);

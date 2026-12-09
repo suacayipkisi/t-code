@@ -995,7 +995,7 @@ static void test_socket_tapi(void)
   g_assert_true(g_str_has_prefix(answer, "error unsupported-api "));
   g_free(answer);
   answer = tapi_ask(conn, input, "version\n"); /* answers before hello too: the newest version */
-  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_2 t-code "));
+  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_3 t-code "));
   g_free(answer);
   answer = tapi_ask(conn, input, "hello tapi_1_1\n");
   g_assert_true(g_str_has_prefix(answer, "ok tapi_1_1 t-code "));
@@ -1244,7 +1244,7 @@ static void test_socket_tapi_pick(void)
   g_assert_cmpstr(answer, ==, "ok 1 mega");
   g_free(answer);
   answer = read_socket_line(c.input); /* "version" was answered after the pick, not before */
-  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_2 t-code "));
+  g_assert_true(g_str_has_prefix(answer, "ok tapi_1_3 t-code "));
   g_free(answer);
 
   g_assert_true(g_output_stream_write_all(out, "ask Branch name\n", 16, NULL, NULL, NULL));
@@ -3227,6 +3227,160 @@ static void test_preview_html(void)
   g_free(b);
   g_free(c);
   g_free(d);
+}
+#endif
+
+#ifdef HAVE_WEBKIT
+/* The web view in a plugin view's page, or NULL. */
+static WebKitWebView *page_web(GtkWidget *page)
+{
+  GtkWidget *web = find_widget(page, WEBKIT_TYPE_WEB_VIEW, NULL, NULL);
+  return web ? WEBKIT_WEB_VIEW(web) : NULL;
+}
+
+static const char *web_want;
+static gboolean page_titled(gconstpointer page)
+{
+  WebKitWebView *web = page_web((GtkWidget *)page);
+  return web && g_strcmp0(webkit_web_view_get_title(web), web_want) == 0;
+}
+
+static void wait_title(GtkWidget *page, const char *title)
+{
+  web_want = title;
+  run_until(page_titled, page);
+  g_assert_true(page_titled(page));
+}
+
+/* A local HTTP server that counts the connections it gets (each answered with an empty page). */
+static int web_hits;
+static gboolean on_web_hit(GSocketService *service G_GNUC_UNUSED, GSocketConnection *conn,
+                           GObject *source G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  const char *reply = "HTTP/1.0 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+  web_hits++;
+  g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(conn)), reply, strlen(reply), NULL, NULL, NULL);
+  g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
+  return TRUE;
+}
+
+static gboolean web_hit(gconstpointer data G_GNUC_UNUSED)
+{
+  return web_hits > 0;
+}
+
+/* Web views (tapi_1_3): HTML as text or from a file, replaced with view-set, never added to; a "view:" link
+ * goes to the plugin; a plugin without "network" reaches no web address; at most four are open. */
+static void test_socket_tapi_web_views(void)
+{
+  char *dir = g_build_filename(app.project.root, "tapi-web", NULL);
+  char *manifest = g_build_filename(dir, "webby", "plugin.json", NULL);
+  char *run = g_build_filename(dir, "webby", "run.sh", NULL);
+  char *page = put(app.project.root, "report.html", "<title>From a file</title><p>covered", 0644);
+  TapiConn c = tapi_connect("hello tapi_1"), events = tapi_connect("hello tapi_1");
+  GSocketService *server = g_socket_service_new();
+  guint16 port = g_socket_listener_add_any_inet_port(G_SOCKET_LISTENER(server), NULL, NULL);
+  char *request, *message;
+
+  g_setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", TRUE); /* as test_preview_html */
+  g_signal_connect(server, "incoming", G_CALLBACK(on_web_hit), NULL);
+  tapi_expect(&events, "subscribe", "ok");
+
+  /* the socket's own connection may use the network: the page's picture reaches the server */
+  request = g_strdup_printf("view-open {\"id\":\"cov\",\"title\":\"Coverage\",\"where\":\"editor\",\"web\":true,"
+                            "\"text\":\"<title>One</title><img src='http://127.0.0.1:%u/a.png'>"
+                            "<a id='l' href='view:open/7'>open</a>\"}",
+                            port);
+  tapi_expect(&c, request, "ok");
+  g_free(request);
+  Tab *tab = find_tab(&app, TAB_VIEW, "view:socket/cov");
+  g_assert_nonnull(tab);
+  g_assert_cmpstr(gtk_label_get_text(tab->label), ==, "Coverage");
+  wait_title(tab->page, "One");
+  run_until(web_hit, NULL);
+  g_assert_cmpint(web_hits, >, 0);
+
+  webkit_web_view_evaluate_javascript(page_web(tab->page), "document.getElementById('l').click()", -1, NULL, NULL, NULL,
+                                      NULL, NULL);
+  message = next_event(events.input, "view_link");
+  g_assert_cmpstr(message, ==, "{\"event\":\"view_link\",\"plugin\":\"socket\",\"id\":\"cov\",\"link\":\"open/7\"}");
+  g_free(message);
+
+  tapi_expect(&c, "view-set cov <title>Two</title>", "ok");
+  wait_title(tab->page, "Two");
+  message = tapi(&c, "view-append cov more");
+  g_assert_true(g_str_has_prefix(message, "error bad-argument "));
+  g_free(message);
+  request = g_strdup_printf("view-open {\"id\":\"cov\",\"web\":true,\"file\":\"%s\"}", page);
+  tapi_expect(&c, request, "ok"); /* an open web view loads the file */
+  g_free(request);
+  wait_title(tab->page, "From a file");
+
+  message = tapi(&c, "view-open {\"id\":\"both\",\"web\":true,\"markdown\":true}");
+  g_assert_true(g_str_has_prefix(message, "error bad-argument "));
+  g_free(message);
+  message = tapi(&c, "view-open {\"id\":\"nofile\",\"web\":true,\"file\":\"/no/such/page.html\"}");
+  g_assert_true(g_str_has_prefix(message, "error bad-argument "));
+  g_free(message);
+  message = tapi(&c, "view-open {\"id\":\"plain\",\"file\":\"/tmp\"}");
+  g_assert_true(g_str_has_prefix(message, "error bad-argument "));
+  g_free(message);
+
+  /* a plugin without "network": its page loads, its picture never reaches the server */
+  g_mkdir_with_parents(g_path_get_dirname(manifest), 0755);
+  g_assert_true(g_file_set_contents(manifest,
+                                    "{\"api\":\"tapi_1_3\",\"name\":\"Webby\",\"executable\":\"run.sh\","
+                                    "\"commands\":[{\"id\":\"go\",\"name\":\"Go\"}]}",
+                                    -1, NULL));
+  g_assert_true(g_file_set_contents(run, "#!/bin/sh\n", -1, NULL));
+  g_chmod(run, 0755);
+  plugins_scan_dir(&app, dir);
+  Plugin *webby = plugin_find(&app, "webby");
+  g_assert_nonnull(webby);
+  char *hello = g_strdup_printf("hello tapi_1 %s", webby->token);
+  TapiConn plugin = tapi_connect(hello);
+  g_free(hello);
+  web_hits = 0;
+  request = g_strdup_printf("view-open {\"id\":\"closed\",\"where\":\"editor\",\"web\":true,"
+                            "\"text\":\"<img src='http://127.0.0.1:%u/b.png' onerror=\\\"document.title='Closed'\\\">"
+                            "\"}",
+                            port);
+  tapi_expect(&plugin, request, "ok");
+  g_free(request);
+  Tab *closed = find_tab(&app, TAB_VIEW, "view:webby/closed");
+  g_assert_nonnull(closed);
+  wait_title(closed->page, "Closed"); /* the picture failed */
+  run_for(300);
+  g_assert_cmpint(web_hits, ==, 0);
+
+  /* at most four web views over all plugins */
+  tapi_expect(&c, "view-open {\"id\":\"w3\",\"where\":\"right\",\"web\":true,\"show\":false}", "ok");
+  tapi_expect(&c, "view-open {\"id\":\"w4\",\"where\":\"right\",\"web\":true,\"show\":false}", "ok");
+  message = tapi(&c, "view-open {\"id\":\"w5\",\"where\":\"right\",\"web\":true}");
+  g_assert_true(g_str_has_prefix(message, "error too-many "));
+  g_free(message);
+  tapi_expect(&c, "view-close w4", "ok");
+  run_for(50);
+  tapi_expect(&c, "view-open {\"id\":\"w5\",\"where\":\"right\",\"web\":true,\"show\":false}", "ok");
+
+  tapi_expect(&c, "view-close w3", "ok");
+  tapi_expect(&c, "view-close w5", "ok");
+  tapi_expect(&c, "view-close cov", "ok");
+  tapi_expect(&plugin, "view-close closed", "ok");
+  tapi_close(&plugin);
+  tapi_close(&c);
+  tapi_close(&events);
+  g_socket_service_stop(server);
+  g_socket_listener_close(G_SOCKET_LISTENER(server));
+  g_object_unref(server);
+  close_everything();
+  g_unlink(run);
+  g_unlink(manifest);
+  g_unlink(page);
+  g_free(page);
+  g_free(run);
+  g_free(manifest);
+  g_free(dir);
 }
 #endif
 
@@ -7860,6 +8014,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/no-lsp-gone-while-opening", test_no_lsp_gone_while_opening);
 #ifdef HAVE_WEBKIT
   g_test_add_func("/window/preview-html", test_preview_html);
+  g_test_add_func("/window/socket-tapi-web-views", test_socket_tapi_web_views);
 #endif
   g_test_add_func("/window/open-images", test_open_images);
   g_test_add_func("/window/run-scripts", test_run_scripts);

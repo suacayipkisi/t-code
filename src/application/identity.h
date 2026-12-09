@@ -25,4 +25,4 @@
 #endif
 
 #define TAPI_MAJOR 1
-#define TAPI_MINOR 2
+#define TAPI_MINOR 3

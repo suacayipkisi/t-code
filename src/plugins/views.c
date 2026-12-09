@@ -7,6 +7,7 @@
 #include "plugins/views.h"
 
 #include "editor/preview/preview.h"
+#include "plugins/webview.h"
 #include "editor/tabs.h"
 #include "ipc/socket.h"
 #include "window/palette.h"
@@ -20,6 +21,7 @@ typedef struct {
   GtkWidget *page;     /* the panel or the tab's page */
   GtkTextView *text;   /* a plain view's text, or NULL */
   Preview *markdown;   /* a Markdown view's, or NULL */
+  GtkWidget *web;      /* a web view's (webview.h), or NULL */
   GtkWidget *prompts;  /* the prompts' box above the input, or NULL without an input */
   GtkWidget *busy;     /* the busy line, hidden when not busy */
   GtkLabel *busy_text; /* its text */
@@ -345,6 +347,14 @@ static gboolean on_link(const char *url, gpointer data)
   return TRUE;
 }
 
+/* A "view:" link in a web view goes to its plugin (view_link). */
+static void on_web_link(const char *link, gpointer data)
+{
+  View *view = data;
+
+  socket_view_link(view->t, view->owner, view->id, link);
+}
+
 /* Making and showing views ------------------------------------------------------------------ */
 
 static View *new_view(App *t, const char *owner, const char *id, const char *title, const ViewOptions *options)
@@ -364,7 +374,9 @@ static View *new_view(App *t, const char *owner, const char *id, const char *tit
   view->page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_hexpand(view->page, TRUE);
   gtk_widget_set_vexpand(view->page, TRUE);
-  if (options && options->markdown) {
+  if (options && options->web && webview_available()) {
+    content = view->web = webview_new(t, options->network, on_web_link, view);
+  } else if (options && options->markdown) {
     view->markdown = preview_text_new(t, t->project.root, &content);
     preview_text_on_link(view->markdown, on_link, view);
     gtk_widget_set_vexpand(content, TRUE);
@@ -418,10 +430,21 @@ void view_open(App *t, const char *owner, const char *id, const char *title, Vie
       update_tab_label(view_tab(view));
     }
   }
-  if (text)
+  if (view->web && options && options->file)
+    webview_load_file(view->web, options->file);
+  else if (text)
     view_set_text(t, owner, id, text, VIEW_TEXT_SET);
   if (!hidden)
     view_show(t, owner, id);
+}
+
+gboolean view_exists(const char *owner, const char *id, gboolean *web)
+{
+  View *view = find_view(owner, id);
+
+  if (web)
+    *web = view && view->web;
+  return view != NULL;
 }
 
 gboolean view_set_text(App *t G_GNUC_UNUSED, const char *owner, const char *id, const char *text, ViewTextChange change)
@@ -434,6 +457,11 @@ gboolean view_set_text(App *t G_GNUC_UNUSED, const char *owner, const char *id, 
     return FALSE;
   if (!text)
     text = "";
+  if (view->web) { /* a page is replaced, never added to (the request refuses that) */
+    if (change == VIEW_TEXT_SET)
+      webview_set_html(view->web, text);
+    return TRUE;
+  }
   if (view->markdown) {
     gboolean line = change == VIEW_TEXT_APPEND && *preview_text(view->markdown);
     char *added = line ? g_strconcat("\n", text, NULL) : g_strdup(text);

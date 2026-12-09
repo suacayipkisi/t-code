@@ -130,7 +130,7 @@ same as `tapi_1_0`.
 
 A plugin can learn the version at run time in two ways:
 
-- `$TCODE_API` in its environment holds the newest version this t-code speaks (`tapi_1_2`).
+- `$TCODE_API` in its environment holds the newest version this t-code speaks (`tapi_1_3`).
 - The socket's `version` request answers the same, plus the t-code version.
 
 What came in which version:
@@ -140,6 +140,7 @@ What came in which version:
 | `tapi_1` | 0.5.0 | Everything not listed below. |
 | `tapi_1_1` | 0.5.2 | Views: the `view-*` commands and the `view_*` events ([Views](#commands)); minor versions in `hello` and `api`; the manifest's `requires` (read only by 0.5.2 and newer, ignored by older ones). |
 | `tapi_1_2` | 0.5.3 | A language server's `hidden-stop` in the manifest (ignored by older t-codes, whose servers keep running), and `TCODE_SERVER_HIDDEN_SECONDS` in the environment of plugin commands and plugin servers. Chat views: `selects` in `view-open` (menus beside the input, their values in `view_input`), the `view_select` and `view_link` events (a `view:` link clicked in a Markdown view). |
+| `tapi_1_3` | 0.5.4 | Web views: `view-open`'s `web` and `file` (HTML in a web engine, see [Views](#commands)); the `network` permission enforced for them; the `no-web` and `too-many` errors. |
 
 ---
 
@@ -453,6 +454,9 @@ Error codes in tapi_1:
 | `not-permitted` | The plugin's manifest does not declare the permission the request needs. |
 | `canceled` | The user closed the picker without answering `pick` or `ask` (or another question took the picker). |
 | `unsupported-api` | `hello` named a version this t-code does not speak. |
+| `no-view` | (tapi_1_1) The plugin has no such view open (or none with an input). |
+| `no-web` | (tapi_1_3) A web view was asked for, and this t-code was built without WebKitGTK. |
+| `too-many` | (tapi_1_3) Four web views are open already. |
 
 New codes may be added; treat an unknown code as a failure.
 
@@ -599,7 +603,7 @@ start (`[line, col]`).
 
 | Command | Argument | Answer | What it does |
 |---|---|---|---|
-| `view-open` | `{"id":"…","title":"…","where":"bottom","icon":"…","text":"…"}` | `ok` | Opens the plugin's view `id` (one word without `/`): a read-only text panel in a dock (`where`: `left`, `bottom` (the default) or `right`) or a tab in an editor group (`editor`: the active one, `side`: the one beside it). `title` names its tab (the id without one), `icon` an icon name for a dock's tab. A view already open gets the title and text and shows. `"show":false`: a dock's view gets its tab and nothing is switched to (a view a plugin opens with the project). More fields make a chat of it (below): `"markdown":true`, `"input":"placeholder"`, `"modes":["…"]`, `"mode":"…"`, `"selects":[…]`. |
+| `view-open` | `{"id":"…","title":"…","where":"bottom","icon":"…","text":"…"}` | `ok` | Opens the plugin's view `id` (one word without `/`): a read-only text panel in a dock (`where`: `left`, `bottom` (the default) or `right`) or a tab in an editor group (`editor`: the active one, `side`: the one beside it). `title` names its tab (the id without one), `icon` an icon name for a dock's tab. A view already open gets the title and text and shows. `"show":false`: a dock's view gets its tab and nothing is switched to (a view a plugin opens with the project). More fields make a chat of it (below): `"markdown":true`, `"input":"placeholder"`, `"modes":["…"]`, `"mode":"…"`, `"selects":[…]`. (tapi_1_3) `"web":true` makes a web view of it (below), `"file":"/…"` its page from an HTML file. |
 | `view-set` | `<id> <text>` | `ok` | Replaces the view's text. |
 | `view-append` | `<id> <text>` | `ok` | Adds a line to the view's text and scrolls to it. |
 | `view-extend` | `<id> <text>` | `ok` | Adds the text at the end of the view's text, on the same line: streamed text, a piece at a time. |
@@ -638,6 +642,22 @@ start (`[line, col]`).
     open as in a preview.
   - Each code block in a Markdown view (and in a Markdown preview) shows a Copy button while the
     pointer is over it: it puts the block's code on the clipboard. Nothing for the plugin to do.
+- **Web views (tapi_1_3):** `"web": true` in `view-open` shows HTML in a web engine (WebKitGTK), as a
+  browser does, styles and scripts included: a coverage report, Doxygen pages, a benchmark's charts.
+  Like `markdown`, it is taken when the view is made.
+  - The page: `text` is the HTML (it loads no local files, but may hold everything inline), or `"file":
+    "/abs/path/index.html"` an HTML file, shown with the files it loads from beside it. `view-open` with
+    `file` on an open web view loads that file; `view-set <id> <html>` replaces the page. `view-append`
+    and `view-extend` answer `error bad-argument`: a page is replaced, not added to.
+  - Links: a `view:` link sends `view_link` as in a Markdown view; a local HTML file opens in the view,
+    another local file in an editor, web and mail links in the default browser and mail app.
+  - Network: only a plugin with the `network` permission reaches web addresses from its pages (its
+    pictures, scripts, `fetch`); the pages of one without it reach none (their session's proxy goes
+    nowhere). Pages load in an ephemeral session: nothing is written to disk.
+  - Cost: each web view runs a web process of its own (tens of MB). At most four are open at once,
+    over all plugins: a fifth answers `error too-many`. A t-code built without WebKitGTK answers
+    `error no-web`: show the report another way (as text, or `open` it in the browser).
+  - `input`, `modes`, `selects`, prompts and the busy line work under a web view as under a text.
 
 ### Events
 
@@ -674,7 +694,7 @@ Send `subscribe` and keep the connection open. t-code answers `ok` (a legacy con
 | `view_choice` | (tapi_1_1) The user picked one of a view question's choices (`view-prompt`): the question's name and the choice. |
 | `view_stop` | (tapi_1_1) The user pressed Stop on a view's busy line (`view-busy`). |
 | `view_select` | (tapi_1_2) The user picked another value in one of a view's selects: its id and the value. |
-| `view_link` | (tapi_1_2) The user clicked a `view:` link in a Markdown view: what follows `view:`. |
+| `view_link` | (tapi_1_2) The user clicked a `view:` link in a Markdown view (tapi_1_3: or a web view): what follows `view:`. |
 
 `did_change` and `did_save` carry `"by":"plugin"` when a socket request caused them: an `insert`,
 `edit` or `replace-all` (when every change since the last `did_change` came from the socket), or a
@@ -741,7 +761,7 @@ A plugin declares what it does:
 |---|---|---|
 | `edit` | Changes buffers (`insert`, `append`, `replace-all`, `edit`). | Yes: without it, those requests answer `error not-permitted`. |
 | `terminal` | Opens terminal tabs and starts programs in them, types into them. | Yes, for `terminal` and every `terminal-*` request. |
-| `network` | Uses the network. | No: a declaration, checked by review. |
+| `network` | Uses the network. | Only for web views (tapi_1_3): without it, their pages reach no web address. Otherwise a declaration, checked by review. |
 | `start` | Starts with the project (`"start"`). | Yes: without it, `"start"` is left out with a warning. |
 
 - **Who is checked:** permissions apply to connections that said hello with the plugin's token. A
