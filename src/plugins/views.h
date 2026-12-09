@@ -35,6 +35,7 @@ typedef struct {
   gboolean web;              /* its text is HTML, shown in a web view (webview.h) ... */
   gboolean network;          /* ... whose pages may reach the network (the plugin's "network" permission) */
   const char *file;          /* a web view's page from this HTML file (absolute) instead; an open one loads it */
+  const char *base;          /* a web view's folder (absolute) its text pages read relative addresses from */
   const char *input;         /* an input box under it, this its placeholder; NULL: none */
   char *const *modes;        /* the modes picked beside the input (NULL or empty: none) ... */
   const char *mode;          /* ... and the one picked first (NULL: the first) */

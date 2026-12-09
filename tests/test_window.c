@@ -3270,7 +3270,8 @@ static gboolean web_hit(gconstpointer data G_GNUC_UNUSED)
 }
 
 /* Web views (tapi_1_3): HTML as text or from a file, replaced with view-set, never added to; a "view:" link
- * goes to the plugin; a plugin without "network" reaches no web address; at most four are open. */
+ * goes to the plugin; the HTML previews' zoom reaches them (Ctrl+= in their tab sets it); a text page's base folder; "features"; a plugin
+ * without "network" reaches no web address; at most four are open. */
 static void test_socket_tapi_web_views(void)
 {
   char *dir = g_build_filename(app.project.root, "tapi-web", NULL);
@@ -3315,6 +3316,39 @@ static void test_socket_tapi_web_views(void)
   tapi_expect(&c, request, "ok"); /* an open web view loads the file */
   g_free(request);
   wait_title(tab->page, "From a file");
+
+  /* the HTML previews' zoom reaches open web views */
+  double scale = app.settings.html_preview_scale;
+  set_html_preview_zoom_scale(&app, 1.5);
+  g_assert_cmpfloat_with_epsilon(webkit_web_view_get_zoom_level(page_web(tab->page)), 1.5, 0.001);
+  set_html_preview_zoom_scale(&app, scale);
+  g_assert_cmpfloat_with_epsilon(webkit_web_view_get_zoom_level(page_web(tab->page)), scale, 0.001);
+  double font = app.settings.font_scale;
+  g_assert_true(current_tab(&app) == tab);
+  run_command(&app, "Zoom In"); /* in the web view's tab: the HTML size, not the text's */
+  g_assert_cmpfloat(app.settings.html_preview_scale, >, scale);
+  g_assert_cmpfloat_with_epsilon(app.settings.font_scale, font, 0.001);
+  set_html_preview_zoom_scale(&app, scale);
+
+  /* a text page with a base folder reads its script from there; view-set keeps the folder */
+  tapi_expect(&c, "features", "ok web-views");
+  char *script = put(app.project.root, "based.js", "document.title = 'Based';\n", 0644);
+  request = g_strdup_printf("view-open {\"id\":\"cov\",\"web\":true,\"base\":\"%s\","
+                            "\"text\":\"<title>Unbased</title><script src='based.js'></script>\"}",
+                            app.project.root);
+  tapi_expect(&c, request, "ok");
+  g_free(request);
+  wait_title(tab->page, "Based");
+  tapi_expect(&c, "view-set cov <title>Plain</title>", "ok");
+  wait_title(tab->page, "Plain");
+  tapi_expect(&c, "view-set cov <title>Again</title><script src='based.js'></script>", "ok");
+  wait_title(tab->page, "Based");
+  message = tapi(&c, "view-open {\"id\":\"cov\",\"web\":true,\"base\":\"/no/such/folder\"}");
+  g_assert_true(g_str_has_prefix(message, "error bad-argument "));
+  g_free(message);
+  message = tapi(&c, "view-open {\"id\":\"plainbase\",\"base\":\"/tmp\"}");
+  g_assert_true(g_str_has_prefix(message, "error bad-argument "));
+  g_free(message);
 
   message = tapi(&c, "view-open {\"id\":\"both\",\"web\":true,\"markdown\":true}");
   g_assert_true(g_str_has_prefix(message, "error bad-argument "));
@@ -3377,6 +3411,8 @@ static void test_socket_tapi_web_views(void)
   g_unlink(run);
   g_unlink(manifest);
   g_unlink(page);
+  g_unlink(script);
+  g_free(script);
   g_free(page);
   g_free(run);
   g_free(manifest);

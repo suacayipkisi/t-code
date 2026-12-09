@@ -810,7 +810,7 @@ key) and the results drop down from the bar.
 | anywhere    | `Ctrl+Shift+T`, ``Ctrl+Shift+` ``      | a new terminal tab                        |
 | anywhere    | `F7`                                   | code coloring on / off (all tabs)         |
 | anywhere    | `Ctrl+Alt+L`                           | relative line numbers on / off            |
-| anywhere    | `Ctrl+=` / `Ctrl+-` / `Ctrl+0`         | bigger / smaller / normal text (in a preview tab: that kind of preview only, HTML or Markdown) |
+| anywhere    | `Ctrl+=` / `Ctrl+-` / `Ctrl+0`         | bigger / smaller / normal text (in a preview tab: that kind of preview only, HTML or Markdown; a plugin's web view tab counts as HTML) |
 | shell       | `Ctrl+Click` on `file.c:12:5`          | open the file at that line (compiler messages) |
 | tab         | left click / middle click / `×`        | switch to / close / close                 |
 | terminal tab | double click / `×`                    | rename / close                            |

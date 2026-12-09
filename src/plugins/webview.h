@@ -6,7 +6,8 @@
  * permission gets a session whose proxy goes nowhere: its pages reach no web address. A "view:" link
  * goes to the plugin (view_link); web and mail links open in the default app, a local HTML file in the
  * view, another local file in an editor. A browser engine costs memory (its web process), so at most
- * WEBVIEW_MOST are open at once. Built without WebKitGTK (make WEBKIT=0), there are none.
+ * WEBVIEW_MOST are open at once. They follow the HTML previews' zoom. Built without WebKitGTK (make WEBKIT=0),
+ * there are none.
  */
 #pragma once
 
@@ -27,8 +28,15 @@ guint webview_count(void);
  * network. on_link: called with data for "view:" links while the widget lives. */
 GtkWidget *webview_new(App *t, gboolean network, WebViewLinkFunc on_link, gpointer data);
 
-/* Shows html in the web view (no address of its own: it loads no local files). */
-void webview_set_html(GtkWidget *web, const char *html);
+/* Shows html in the web view. base: the absolute folder its relative addresses (pictures, styles, scripts)
+ * are read from; NULL: none, it loads no local files. */
+void webview_set_html(GtkWidget *web, const char *html, const char *base);
 
 /* Shows the HTML file at path (absolute) in the web view, with what it loads from beside it. */
 void webview_load_file(GtkWidget *web, const char *path);
+
+/* Whether a web view is inside widget (a view's tab page). */
+gboolean webview_inside(GtkWidget *widget);
+
+/* Every open web view at scale (the HTML previews' zoom, set_html_preview_zoom_scale). */
+void webview_zoom_all(double scale);

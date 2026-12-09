@@ -27,6 +27,7 @@
 #include "window/terminal.h"
 #include "window/theme.h"
 #include "plugins/plugins.h"
+#include "plugins/webview.h"
 
 #include <string.h>
 
@@ -59,6 +60,7 @@ void set_html_preview_zoom_scale(App *t, double scale)
 {
   t->settings.html_preview_scale = CLAMP(scale, 0.5, 3.0);
   zoom_previews(t, TRUE, t->settings.html_preview_scale);
+  webview_zoom_all(t->settings.html_preview_scale); /* plugins' web views too */
 }
 
 /* Closing ------------------------------------------------------------------------------------ */

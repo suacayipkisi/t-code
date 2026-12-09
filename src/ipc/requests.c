@@ -140,6 +140,13 @@ static gboolean do_version(Client *c, const char *arg G_GNUC_UNUSED)
   return TRUE;
 }
 
+/* "features": what this t-code has besides its API version, as words ("web-views": built with WebKitGTK). */
+static gboolean do_features(Client *c, const char *arg G_GNUC_UNUSED)
+{
+  answer_ok(c, webview_available() ? "web-views" : NULL);
+  return TRUE;
+}
+
 static gboolean do_subscribe(Client *c, const char *arg G_GNUC_UNUSED)
 {
   client_subscribe(c);
@@ -480,15 +487,19 @@ static gboolean view_selects(JsonObject *object, GArray *selects, GPtrArray *lis
 }
 
 /* Why a web view cannot open (an answer's code and message), or NULL when it can: WebKitGTK built in,
- * fewer than WEBVIEW_MOST open, the file (when one) an absolute path to a file. An open web view only
- * needs the file to be right. */
-static const char *web_refused(Client *c, const char *id, const char *file, const char **code)
+ * fewer than WEBVIEW_MOST open, the file (when one) an absolute path to a file, the base one to a folder. An
+ * open web view only needs those to be right. */
+static const char *web_refused(Client *c, const char *id, const char *file, const char *base, const char **code)
 {
   gboolean web = FALSE, open = view_exists(owner_of(c), id, &web);
 
   if (file && (!g_path_is_absolute(file) || !g_file_test(file, G_FILE_TEST_IS_REGULAR))) {
     *code = "bad-argument";
     return "\"file\" is the absolute path of an HTML file";
+  }
+  if (base && (!g_path_is_absolute(base) || !g_file_test(base, G_FILE_TEST_IS_DIR))) {
+    *code = "bad-argument";
+    return "\"base\" is the absolute path of a folder";
   }
   if (open)
     return web ? NULL : (*code = "bad-argument", "the view is open already, and is not a web view");
@@ -501,7 +512,7 @@ static const char *web_refused(Client *c, const char *id, const char *file, cons
 
 /* view-open {"id":"…","title":"…","where":"left|bottom|right|editor|side","icon":"…","text":"…",
  * "markdown":true,"input":"placeholder","modes":["…"],"mode":"…","selects":[…],"show":false,
- * "web":true,"file":"/…"}. */
+ * "web":true,"file":"/…","base":"/…"}. */
 static gboolean do_view_open(Client *c, const char *arg)
 {
   JsonNode *root = parse_json(c, arg);
@@ -532,9 +543,10 @@ static gboolean do_view_open(Client *c, const char *arg)
     options.n_selects = selects->len;
     options.web = json_object_get_boolean_member_with_default(object, "web", FALSE);
     options.file = json_object_get_string_member_with_default(object, "file", NULL);
+    options.base = json_object_get_string_member_with_default(object, "base", NULL);
     options.network = permitted(c, PLUGIN_NETWORK);
     if (options.web && good_view_id(id))
-      refused = web_refused(c, id, options.file, &code);
+      refused = web_refused(c, id, options.file, options.base, &code);
   }
   if (!object || !good_view_id(id))
     answer_error(c, "bad-argument", "a view needs an \"id\": one word without slashes");
@@ -548,6 +560,8 @@ static gboolean do_view_open(Client *c, const char *arg)
     answer_error(c, "bad-argument", "a view is \"web\" or \"markdown\", not both");
   else if (options.file && !options.web)
     answer_error(c, "bad-argument", "\"file\" is for a web view (\"web\":true)");
+  else if (options.base && !options.web)
+    answer_error(c, "bad-argument", "\"base\" is for a web view (\"web\":true)");
   else if (refused)
     answer_error(c, code, refused);
   else {
@@ -1108,6 +1122,7 @@ typedef struct {
 static const Request requests[] = {
   { "hello",              NEEDS_NOTHING, 0,               FALSE, do_hello },
   { "version",            NEEDS_NOTHING, 0,               FALSE, do_version },
+  { "features",           NEEDS_NOTHING, 0,               FALSE, do_features },
   { "subscribe",          NEEDS_NOTHING, 0,               FALSE, do_subscribe },
   { "get-file",           NEEDS_NOTHING, 0,               FALSE, do_get_file },
   { "get-project",        NEEDS_NOTHING, 0,               FALSE, do_get_project },

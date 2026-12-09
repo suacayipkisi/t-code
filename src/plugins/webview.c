@@ -1,7 +1,7 @@
 /*
  * Web views for plugins (see webview.h): a WebKitWebView in one of two shared ephemeral sessions, one
  * with the network and one whose proxy is a closed local port, made with the first web view and dropped
- * with the last.
+ * with the last. The open ones are listed for the zoom.
  */
 #include "plugins/webview.h"
 
@@ -18,7 +18,7 @@
 #define NOWHERE_PROXY "http://127.0.0.1:9" /* the discard port: refused at once, nothing listens there */
 
 static WebKitNetworkSession *open_session, *closed_session;
-static guint views; /* web views open */
+static GSList *views; /* WebKitWebView: the web views open */
 
 typedef struct {
   App *t;
@@ -33,12 +33,15 @@ gboolean webview_available(void)
 
 guint webview_count(void)
 {
-  return views;
+  return g_slist_length(views);
 }
 
-static void on_destroy(GtkWidget *widget G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+static void on_destroy(GtkWidget *widget, gpointer data G_GNUC_UNUSED)
 {
-  if (views > 0 && --views == 0) { /* no web view left: the sessions' processes may end */
+  gboolean listed = g_slist_find(views, widget) != NULL;
+
+  views = g_slist_remove(views, widget);
+  if (listed && !views) { /* no web view left: the sessions' processes may end */
     g_clear_object(&open_session);
     g_clear_object(&closed_session);
   }
@@ -124,7 +127,7 @@ GtkWidget *webview_new(App *t, gboolean network, WebViewLinkFunc on_link, gpoint
   Web *web = g_new0(Web, 1);
   GtkWidget *view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", session_for(network), NULL);
 
-  views++;
+  views = g_slist_prepend(views, view);
   web->t = t;
   web->on_link = on_link;
   web->data = data;
@@ -137,9 +140,14 @@ GtkWidget *webview_new(App *t, gboolean network, WebViewLinkFunc on_link, gpoint
   return view;
 }
 
-void webview_set_html(GtkWidget *web, const char *html)
+void webview_set_html(GtkWidget *web, const char *html, const char *base)
 {
-  webkit_web_view_load_html(WEBKIT_WEB_VIEW(web), html ? html : "", NULL);
+  char *folder = base ? g_filename_to_uri(base, NULL, NULL) : NULL;
+  char *uri = folder && !g_str_has_suffix(folder, "/") ? g_strconcat(folder, "/", NULL) : g_strdup(folder);
+
+  webkit_web_view_load_html(WEBKIT_WEB_VIEW(web), html ? html : "", uri);
+  g_free(uri);
+  g_free(folder);
 }
 
 void webview_load_file(GtkWidget *web, const char *path)
@@ -149,6 +157,20 @@ void webview_load_file(GtkWidget *web, const char *path)
   if (uri)
     webkit_web_view_load_uri(WEBKIT_WEB_VIEW(web), uri);
   g_free(uri);
+}
+
+gboolean webview_inside(GtkWidget *widget)
+{
+  for (GSList *l = views; l; l = l->next)
+    if (gtk_widget_is_ancestor(l->data, widget))
+      return TRUE;
+  return FALSE;
+}
+
+void webview_zoom_all(double scale)
+{
+  for (GSList *l = views; l; l = l->next)
+    webkit_web_view_set_zoom_level(WEBKIT_WEB_VIEW(l->data), scale);
 }
 
 #else /* no WebKitGTK: no web views */
@@ -169,11 +191,20 @@ GtkWidget *webview_new(App *t G_GNUC_UNUSED, gboolean network G_GNUC_UNUSED, Web
   return NULL;
 }
 
-void webview_set_html(GtkWidget *web G_GNUC_UNUSED, const char *html G_GNUC_UNUSED)
+void webview_set_html(GtkWidget *web G_GNUC_UNUSED, const char *html G_GNUC_UNUSED, const char *base G_GNUC_UNUSED)
 {
 }
 
 void webview_load_file(GtkWidget *web G_GNUC_UNUSED, const char *path G_GNUC_UNUSED)
+{
+}
+
+gboolean webview_inside(GtkWidget *widget G_GNUC_UNUSED)
+{
+  return FALSE;
+}
+
+void webview_zoom_all(double scale G_GNUC_UNUSED)
 {
 }
 

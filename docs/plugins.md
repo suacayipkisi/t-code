@@ -140,7 +140,7 @@ What came in which version:
 | `tapi_1` | 0.5.0 | Everything not listed below. |
 | `tapi_1_1` | 0.5.2 | Views: the `view-*` commands and the `view_*` events ([Views](#commands)); minor versions in `hello` and `api`; the manifest's `requires` (read only by 0.5.2 and newer, ignored by older ones). |
 | `tapi_1_2` | 0.5.3 | A language server's `hidden-stop` in the manifest (ignored by older t-codes, whose servers keep running), and `TCODE_SERVER_HIDDEN_SECONDS` in the environment of plugin commands and plugin servers. Chat views: `selects` in `view-open` (menus beside the input, their values in `view_input`), the `view_select` and `view_link` events (a `view:` link clicked in a Markdown view). |
-| `tapi_1_3` | 0.5.4 | Web views: `view-open`'s `web` and `file` (HTML in a web engine, see [Views](#commands)); the `network` permission enforced for them; the `no-web` and `too-many` errors. |
+| `tapi_1_3` | 0.5.4 | Web views: `view-open`'s `web`, `file` and `base` (HTML in a web engine, see [Views](#commands)); the `network` permission enforced for them; the `no-web` and `too-many` errors; `features`. |
 
 ---
 
@@ -477,6 +477,7 @@ New codes may be added; treat an unknown code as a failure.
 |---|---|---|---|
 | `hello` | `tapi_N [token]` or nothing | `ok tapi_N t-code <version>` | Starts tapi answers and names the plugin (above). |
 | `version` | – | `ok tapi_1 t-code <version>` | The newest API version and t-code's version. Answers legacy connections too. |
+| `features` | – | `ok <word> …` | (tapi_1_3) What this t-code has besides its API version, as words: `web-views` when it was built with WebKitGTK. Ask before opening a web view to pick another way in time; an older t-code answers `error unknown-command`. |
 | `subscribe` | – | `ok` | Turns the connection into an event stream (below). |
 
 **The active editor:**
@@ -603,7 +604,7 @@ start (`[line, col]`).
 
 | Command | Argument | Answer | What it does |
 |---|---|---|---|
-| `view-open` | `{"id":"…","title":"…","where":"bottom","icon":"…","text":"…"}` | `ok` | Opens the plugin's view `id` (one word without `/`): a read-only text panel in a dock (`where`: `left`, `bottom` (the default) or `right`) or a tab in an editor group (`editor`: the active one, `side`: the one beside it). `title` names its tab (the id without one), `icon` an icon name for a dock's tab. A view already open gets the title and text and shows. `"show":false`: a dock's view gets its tab and nothing is switched to (a view a plugin opens with the project). More fields make a chat of it (below): `"markdown":true`, `"input":"placeholder"`, `"modes":["…"]`, `"mode":"…"`, `"selects":[…]`. (tapi_1_3) `"web":true` makes a web view of it (below), `"file":"/…"` its page from an HTML file. |
+| `view-open` | `{"id":"…","title":"…","where":"bottom","icon":"…","text":"…"}` | `ok` | Opens the plugin's view `id` (one word without `/`): a read-only text panel in a dock (`where`: `left`, `bottom` (the default) or `right`) or a tab in an editor group (`editor`: the active one, `side`: the one beside it). `title` names its tab (the id without one), `icon` an icon name for a dock's tab. A view already open gets the title and text and shows. `"show":false`: a dock's view gets its tab and nothing is switched to (a view a plugin opens with the project). More fields make a chat of it (below): `"markdown":true`, `"input":"placeholder"`, `"modes":["…"]`, `"mode":"…"`, `"selects":[…]`. (tapi_1_3) `"web":true` makes a web view of it (below), `"file":"/…"` its page from an HTML file, `"base":"/…"` the folder its text pages read from. |
 | `view-set` | `<id> <text>` | `ok` | Replaces the view's text. |
 | `view-append` | `<id> <text>` | `ok` | Adds a line to the view's text and scrolls to it. |
 | `view-extend` | `<id> <text>` | `ok` | Adds the text at the end of the view's text, on the same line: streamed text, a piece at a time. |
@@ -646,7 +647,10 @@ start (`[line, col]`).
   browser does, styles and scripts included: a coverage report, Doxygen pages, a benchmark's charts.
   Like `markdown`, it is taken when the view is made.
   - The page: `text` is the HTML (it loads no local files, but may hold everything inline), or `"file":
-    "/abs/path/index.html"` an HTML file, shown with the files it loads from beside it. `view-open` with
+    "/abs/path/index.html"` an HTML file, shown with the files it loads from beside it. `"base":
+    "/abs/folder"` lets `text` pages read relative addresses (pictures, styles, scripts) from that folder,
+    such as a generated report's charts beside it; the view keeps it for later `view-set`s, and a
+    `view-open` with another `base` changes it. `view-open` with
     `file` on an open web view loads that file; `view-set <id> <html>` replaces the page. `view-append`
     and `view-extend` answer `error bad-argument`: a page is replaced, not added to.
   - Links: a `view:` link sends `view_link` as in a Markdown view; a local HTML file opens in the view,
@@ -656,7 +660,9 @@ start (`[line, col]`).
     nowhere). Pages load in an ephemeral session: nothing is written to disk.
   - Cost: each web view runs a web process of its own (tens of MB). At most four are open at once,
     over all plugins: a fifth answers `error too-many`. A t-code built without WebKitGTK answers
-    `error no-web`: show the report another way (as text, or `open` it in the browser).
+    `error no-web`: show the report another way (as text, or `open` it in the browser). `features`
+    answers `web-views` when they are there, so a plugin can choose before it asks.
+  - Zoom: web views follow the HTML previews' size (Settings, Ctrl+= / Ctrl+- / Ctrl+0 over a preview).
   - `input`, `modes`, `selects`, prompts and the busy line work under a web view as under a text.
 
 ### Events

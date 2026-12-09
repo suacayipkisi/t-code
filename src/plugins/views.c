@@ -22,6 +22,7 @@ typedef struct {
   GtkTextView *text;   /* a plain view's text, or NULL */
   Preview *markdown;   /* a Markdown view's, or NULL */
   GtkWidget *web;      /* a web view's (webview.h), or NULL */
+  char *base;          /* the web view's folder for its text pages (ViewOptions.base), or NULL */
   GtkWidget *prompts;  /* the prompts' box above the input, or NULL without an input */
   GtkWidget *busy;     /* the busy line, hidden when not busy */
   GtkLabel *busy_text; /* its text */
@@ -88,6 +89,7 @@ static void view_free(View *view)
   g_free(view->id);
   g_free(view->name);
   g_free(view->title);
+  g_free(view->base);
   g_free(view);
 }
 
@@ -430,6 +432,8 @@ void view_open(App *t, const char *owner, const char *id, const char *title, Vie
       update_tab_label(view_tab(view));
     }
   }
+  if (view->web && options && options->base)
+    g_set_str(&view->base, options->base);
   if (view->web && options && options->file)
     webview_load_file(view->web, options->file);
   else if (text)
@@ -459,7 +463,7 @@ gboolean view_set_text(App *t G_GNUC_UNUSED, const char *owner, const char *id, 
     text = "";
   if (view->web) { /* a page is replaced, never added to (the request refuses that) */
     if (change == VIEW_TEXT_SET)
-      webview_set_html(view->web, text);
+      webview_set_html(view->web, text, view->base);
     return TRUE;
   }
   if (view->markdown) {

@@ -41,6 +41,7 @@
 #include "update/update.h"
 #include "plugins/manager.h"
 #include "plugins/plugins.h"
+#include "plugins/webview.h"
 #include "window/secondwindow.h"
 #include "window/statusbar.h"
 #include "window/terminal.h"
@@ -82,13 +83,13 @@ static void focus_group_9(App *t) { focus_group(t, group_nth(t, 8)); }
 static void split_down(App *t) { split_group(t->editors.active, SPLIT_DOWN); focus_current_tab(t); }
 static void join_all_groups(App *t) { join_groups(t); focus_current_tab(t); }
 static void close_editor_group(App *t) { close_group(t->editors.active); }
-/* Ctrl+= / Ctrl+- / Ctrl+0: in a preview tab the size of that kind of preview (HTML or Markdown), elsewhere
- * everything else's; a factor of 0 goes back to normal. */
+/* Ctrl+= / Ctrl+- / Ctrl+0: in a preview tab the size of that kind of preview (HTML or Markdown; a plugin's
+ * web view in a tab counts as HTML), elsewhere everything else's; a factor of 0 goes back to normal. */
 static void zoom(App *t, double factor)
 {
   Tab *tab = current_tab(t);
 
-  if (tab && tab->kind == TAB_PREVIEW && preview_is_web(tab))
+  if (tab && ((tab->kind == TAB_PREVIEW && preview_is_web(tab)) || (tab->kind == TAB_VIEW && webview_inside(tab->page))))
     set_html_preview_zoom_scale(t, factor ? t->settings.html_preview_scale * factor : 1.0);
   else if (tab && tab->kind == TAB_PREVIEW)
     set_preview_zoom_scale(t, factor ? t->settings.preview_scale * factor : 1.0);
