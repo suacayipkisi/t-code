@@ -1,0 +1,36 @@
+{
+  "api": "tapi_1_3",
+  "id": "agy",
+  "name": "Agy Agent",
+  "provider": "t-code",
+  "version": "0.1.0",
+  "description": "Runs agy, Google Antigravity's own command-line program, in a panel on the right over the Agent Client Protocol: a conversation in Markdown, the mode, model and thinking level picked from icons beside the box (agy names them, so the list follows your account: Gemini 4 Neon, Carbon, Hydrogen, Claude Opus 5.5, ...), pictures and files attached (buttons, pasted or dropped), its plan, tool calls and diffs shown, permission questions as buttons, answers copied with one click; also the selection or file referenced in it. Sign in to agy yourself first, in a terminal (run agy), with your own Google account or Gemini API key: t-code never sees your sign-in. Written in Rust, built once with cargo.",
+  "executable": "run.sh",
+  "requires": [
+    {
+      "program": "cargo",
+      "for": "building the plugin once",
+      "install": {
+        "fedora": "sudo dnf install cargo",
+        "debian": "sudo apt install cargo",
+        "arch": "sudo pacman -S rust",
+        "opensuse": "sudo zypper install cargo"
+      }
+    },
+    {
+      "program": "agy",
+      "for": "the chat: Google Antigravity's command line, installed and signed in by you in a terminal (run agy)",
+      "install": {
+        "any": "see https://antigravity.google for the agy command line"
+      }
+    }
+  ],
+  "start": "project",
+  "permissions": ["network", "start"],
+  "commands": [
+    { "id": "chat", "name": "Agy Agent: Open the Chat" },
+    { "id": "new", "name": "Agy Agent: New Chat" },
+    { "id": "send", "name": "Agy Agent: Reference the Selection in the Chat" },
+    { "id": "ask", "name": "Agy Agent: Reference This File in the Chat" }
+  ]
+}

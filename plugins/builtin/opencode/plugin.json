@@ -1,0 +1,36 @@
+{
+  "api": "tapi_1_3",
+  "id": "opencode",
+  "name": "OpenCode Agent",
+  "provider": "t-code",
+  "version": "0.1.0",
+  "description": "Runs opencode, the open-source coding agent, in a panel on the right over the Agent Client Protocol: a conversation in Markdown, the mode (Build, Plan) and model picked from icons beside the box (OpenCode names them, so the list follows the providers you signed in to; its own free models need no sign-in), pictures and files attached (buttons, pasted or dropped), its plan, tool calls and diffs shown, permission questions as buttons, answers copied with one click; also the selection or file referenced in it. Sign in to other providers yourself, in a terminal (opencode auth login): t-code never sees your sign-in. Written in Rust, built once with cargo.",
+  "executable": "run.sh",
+  "requires": [
+    {
+      "program": "cargo",
+      "for": "building the plugin once",
+      "install": {
+        "fedora": "sudo dnf install cargo",
+        "debian": "sudo apt install cargo",
+        "arch": "sudo pacman -S rust",
+        "opensuse": "sudo zypper install cargo"
+      }
+    },
+    {
+      "program": "opencode",
+      "for": "the chat: OpenCode's command line, installed by you",
+      "install": {
+        "any": "curl -fsSL https://opencode.ai/install | bash"
+      }
+    }
+  ],
+  "start": "project",
+  "permissions": ["network", "start"],
+  "commands": [
+    { "id": "chat", "name": "OpenCode Agent: Open the Chat" },
+    { "id": "new", "name": "OpenCode Agent: New Chat" },
+    { "id": "send", "name": "OpenCode Agent: Reference the Selection in the Chat" },
+    { "id": "ask", "name": "OpenCode Agent: Reference This File in the Chat" }
+  ]
+}

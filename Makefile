@@ -311,6 +311,10 @@ test: build/test-log build/test-children build/test-shellenv build/test-errtail 
 	for f in plugins/builtin/*/tcode.py; do cmp -s $$f plugins/builtin/matlab/tcode.py || { echo "$$f differs"; exit 1; }; done
 	for f in plugins/builtin/*/tcode.go; do cmp -s $$f plugins/builtin/format-on-save/tcode.go || { echo "$$f differs"; exit 1; }; done
 	for f in plugins/builtin/*/mlang.py; do cmp -s $$f plugins/builtin/matlab/mlang.py || { echo "$$f differs"; exit 1; }; done
+	for f in attach.rs json.rs tcode.rs; do for d in agy opencode; do \
+	  cmp -s plugins/builtin/$$d/src/$$f plugins/builtin/claude-code/src/$$f || { echo "$$d/src/$$f differs"; exit 1; }; done; done
+	for f in acp.rs main.rs; do cmp -s plugins/builtin/opencode/src/$$f plugins/builtin/agy/src/$$f || \
+	  { echo "opencode/src/$$f differs"; exit 1; }; done
 
 # The tests that need no display again, under AddressSanitizer and UBSan: out-of-bounds access, use
 # after free, undefined behavior, and (LeakSanitizer, at exit) every block that was not freed.
