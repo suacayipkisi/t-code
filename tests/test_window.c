@@ -5154,6 +5154,54 @@ static void test_socket_tapi_view_chat(void)
   close_everything();
 }
 
+/* Whether the chat's text view (data) can scroll and shows its end. */
+static gboolean chat_at_end(gconstpointer data)
+{
+  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(data));
+  double bottom = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment);
+
+  return bottom > 100 && gtk_adjustment_get_value(adjustment) >= bottom - 8;
+}
+
+/* A Markdown view scrolled up after its text stopped coming stays where the user put it, even as GTK measures
+ * the lines above again (the adjustment changing); scrolled back to its end it follows new text again. */
+static void test_socket_tapi_view_chat_scroll(void)
+{
+  TapiConn c = tapi_connect("hello tapi_1");
+  GtkWidget *page, *text;
+  GtkAdjustment *adjustment;
+
+  tapi_expect(&c, "view-open {\"id\":\"chat\",\"where\":\"right\",\"markdown\":true,\"input\":\"Ask\"}", "ok");
+  run_for(50);
+  page = gtk_stack_get_child_by_name(panel_stack(&app, "view:socket/chat"), "view:socket/chat");
+  text = find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview");
+  g_assert_nonnull(text);
+  tapi_expect(&c, "view-set chat # Answer", "ok");
+  for (int i = 0; i < 80; i++) {
+    char *request = g_strdup_printf("view-append chat - line %d", i);
+    tapi_expect(&c, request, "ok");
+    g_free(request);
+  }
+  run_until(chat_at_end, text);
+
+  adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(text));
+  gtk_adjustment_set_value(adjustment, 0); /* the user scrolls to the top */
+  g_signal_emit_by_name(adjustment, "changed");
+  run_for(100);
+  g_assert_cmpfloat(gtk_adjustment_get_value(adjustment), ==, 0);
+
+  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment)); /* back at the end */
+  tapi_expect(&c, "view-append chat - line 80", "ok");
+  tapi_expect(&c, "view-append chat - line 81", "ok");
+  chat_want = "line 81";
+  run_until(chat_shows, page);
+  run_until(chat_at_end, text);
+
+  tapi_expect(&c, "view-close chat", "ok");
+  tapi_close(&c);
+  close_everything();
+}
+
 /* The first event controller of type on widget, or NULL. */
 static GtkEventController *controller_of(GtkWidget *widget, GType type)
 {
@@ -8087,6 +8135,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-tapi-terminals", test_socket_tapi_terminals);
   g_test_add_func("/window/socket-tapi-views", test_socket_tapi_views);
   g_test_add_func("/window/socket-tapi-view-chat", test_socket_tapi_view_chat);
+  g_test_add_func("/window/socket-tapi-view-chat-scroll", test_socket_tapi_view_chat_scroll);
   g_test_add_func("/window/socket-tapi-view-selects", test_socket_tapi_view_selects);
   g_test_add_func("/window/socket-tapi-view-attach", test_socket_tapi_view_attach);
   g_test_add_func("/window/socket-tapi-view-scroll", test_socket_tapi_view_scroll);

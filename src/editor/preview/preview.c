@@ -663,6 +663,24 @@ static void on_text_grown(GtkAdjustment *adjustment, Preview *p)
   }
 }
 
+/* Whether the view shows its end (or cannot scroll): new text keeps it there. */
+static gboolean at_end(Preview *p)
+{
+  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(p->view));
+
+  return !adjustment || gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment) >=
+                            gtk_adjustment_get_upper(adjustment) - 8;
+}
+
+/* The view was scrolled: it follows the text only while it shows its end. Without this a finished answer kept
+ * following, and the lines above, measured again as the user scrolled up, sent the view back to the end. While
+ * a place is being put back (keep_value) the moves are the layout's, not the user's. */
+static void on_text_scrolled(GtkAdjustment *adjustment G_GNUC_UNUSED, Preview *p)
+{
+  if (p->keep_value < 0 && !p->reload_id)
+    p->follow = at_end(p);
+}
+
 Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget)
 {
   Preview *p = g_new0(Preview, 1);
@@ -677,19 +695,12 @@ Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget)
   p->keep_value = -1;
   g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(*widget)), "changed",
                    G_CALLBACK(on_text_grown), p);
+  g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(*widget)), "value-changed",
+                   G_CALLBACK(on_text_scrolled), p);
   if (!texts)
     texts = g_ptr_array_new();
   g_ptr_array_add(texts, p);
   return p;
-}
-
-/* Whether the view shows its end (or cannot scroll): new text keeps it there. */
-static gboolean at_end(Preview *p)
-{
-  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(p->view));
-
-  return !adjustment || gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment) >=
-                            gtk_adjustment_get_upper(adjustment) - 8;
 }
 
 /* Shows the text again, its end in view when it was before. */
