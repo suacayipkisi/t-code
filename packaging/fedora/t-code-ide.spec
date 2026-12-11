@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.3
+Version:        0.5.4
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -106,6 +106,14 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Fri Dec 11 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.4-1
+- Updates from inside t-code: an AppImage replaces itself, a release rpm, deb, xbps or Arch package installs through pkexec, only after the release's Ed25519-signed SHA256SUMS checks out; Copr, the PPA, the Snap Store and Flatpak are named instead, and a release is announced only once that channel has it
+- Plugins: plugin API tapi_1_3 (web views in WebKitGTK, icon menus and attachments in chat views, features), a Coverage plugin, Agy Agent and OpenCode Agent over the Agent Client Protocol, Claude Agent plugin 0.4.0, an Assembly plugin with asm-lsp
+- Editing: members complete after "." on a pointer and the "." becomes "->"; the Problems panel lists the files on screen first
+- Previews: a size setting of their own for HTML previews, faster big Markdown files, the selection drawn row by row
+- Fixes: a file name with ":" opens instead of crashing, the title bar's search no longer keeps a maximized window from tiling, background git status never takes the index lock, chat views keep following their end on GTK 4.25
+- The release rpm is built for Fedora 45
+
 * Sat Dec 05 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.3-1
 - HTML previews in WebKitGTK (one shared tab, Open in Browser), --preview on the command line, shared previews follow the editor, file icons on tabs
 - Files alone: opening only files gives a plain editor window named after the file, with an unsaved-changes mark and no autosave

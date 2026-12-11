@@ -4,27 +4,29 @@ A light C/C++ IDE for Linux in one GTK4 window, with a dark look (Dark Classic) 
 
 [T-Code Website](https://suacayipkisi.github.io/t-code/)
 
-### Jump => [Latest Release v0.5.3](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.3) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
+### Jump => [Latest Release v0.5.4](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.4) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
 
 <sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
-**New in 0.5.3:** HTML previews, a plain editor for files alone, language servers that stop while
-unused, plugin API 1.2 and the AppImage back.
+**New in 0.5.4:** updates from inside t-code with signed releases, plugin API 1.3 with web views,
+and new plugins.
 
-- HTML previews in WebKitGTK: one shared tab that follows the editor, Open in Browser, and
-  `t-code --preview` for Markdown, HTML and SVG files; file icons on tabs
-- Files alone (`t-code notes.md`): a plain editor window named after the file, with an unsaved-changes
-  mark and no autosave; the project closed last comes back next time
-- Memory: a language server stops while none of its files is shown (Settings: Stop when hidden,
-  120 s) and starts again when one is; clangd restarts when it holds far more than its own data
-- Faster Problems and Testing panels (`GtkListView`) and Markdown preview tables
-- Plugins: plugin API `tapi_1_2` (selects and links in chat views, Copy on code blocks, `hidden-stop`
-  for language servers) and the Claude Agent plugin 0.3.0
-- The AppImage is back (Ubuntu 24.04, Debian 13 and newer)
-- Fixes: a streamed Markdown view keeps the place scrolled to, Search rows redrawn, a clean terminal
-  with one line on a crash
+- Updates from inside t-code: the AppImage replaces itself, a release package installs through
+  `pkexec`, only after the release's Ed25519-signed `SHA256SUMS` checks out; installs from Copr, the
+  PPA, the Snap Store or Flatpak are told which package manager brings it
+- Plugins: plugin API `tapi_1_3` (web views in WebKitGTK, icon menus and attachments in chat views),
+  a Coverage plugin, Agy Agent and OpenCode Agent over the Agent Client Protocol, the Claude Agent
+  plugin 0.4.0 and an Assembly plugin with asm-lsp
+- Editing: members complete after `.` on a pointer, turning it into `->`; the Problems panel lists
+  the files on screen first
+- Previews: an HTML preview size of its own, faster big Markdown files, the selection drawn row by row
+- Fixes: a file name with `:` opens instead of crashing, a maximized window tiles again, background
+  git status never takes the index lock, chat views keep following their end on GTK 4.25
+
+**0.5.3** added HTML previews, a plain editor for files alone, language servers that stop while
+unused, plugin API 1.2 and brought the AppImage back.
 
 **0.5.2** lowered clangd's memory on C++ projects, made big repositories faster, added structured
 logging, editor and dock splits, appearance settings and plugin API 1.1.
@@ -129,16 +131,16 @@ sudo snap alias t-code-ide t-code    # optional: run it as t-code
 The Snap is strictly confined: it bundles its own compiler, clangd, gdb, CMake and Python, and sees
 the projects in your home folder.
 
-### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.3), x86_64)
+### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.4), x86_64)
 
 ```sh
-sudo dnf install ./t-code-ide-0.5.3-1.fc44.x86_64.rpm        # Fedora 44
-sudo pacman -U t-code-ide-0.5.3-1-x86_64.pkg.tar.zst         # Arch Linux
-sudo apt install ./t-code-ide_0.5.3-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
-xbps-rindex -a t-code-ide-0.5.3_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
-flatpak install --user ./t-code-0.5.3-x86_64.flatpak         # Flatpak
-sudo snap install --dangerous ./t-code-ide_0.5.3_amd64.snap  # Snap (strict confinement)
-install -Dm755 t-code-0.5.3-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
+sudo dnf install ./t-code-ide-0.5.4-1.fc45.x86_64.rpm        # Fedora 45
+sudo pacman -U t-code-ide-0.5.4-1-x86_64.pkg.tar.zst         # Arch Linux
+sudo apt install ./t-code-ide_0.5.4-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
+xbps-rindex -a t-code-ide-0.5.4_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
+flatpak install --user ./t-code-0.5.4-x86_64.flatpak         # Flatpak
+sudo snap install --dangerous ./t-code-ide_0.5.4_amd64.snap  # Snap (strict confinement)
+install -Dm755 t-code-0.5.4-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:
