@@ -17,11 +17,14 @@ curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 <sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
 **New in 0.5.4:** updates from inside t-code with signed releases, plugin API 1.3 with web views,
-and new plugins.
+new plugins, and a website with a one-line installer.
 
 - Updates from inside t-code: the AppImage replaces itself, a release package installs through
   `pkexec`, only after the release's Ed25519-signed `SHA256SUMS` checks out; installs from Copr, the
   PPA, the Snap Store or Flatpak are told which package manager brings it
+- A website, [suacayipkisi.github.io/t-code](https://suacayipkisi.github.io/t-code/), with every way to
+  install and links to every package, and a one-line installer (`curl … install.sh | sh`) that picks
+  the right one for the distribution
 - Plugins: plugin API `tapi_1_3` (web views in WebKitGTK, icon menus and attachments in chat views),
   a Coverage plugin, Agy Agent and OpenCode Agent over the Agent Client Protocol, the Claude Agent
   plugin 0.4.0 and an Assembly plugin with asm-lsp
