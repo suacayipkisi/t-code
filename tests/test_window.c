@@ -2386,6 +2386,17 @@ static const char *first_row_label(GtkListBox *list)
   return label ? gtk_label_get_text(GTK_LABEL(label)) : NULL;
 }
 
+/* The search bar has been laid out at the width it asks for now: a width it wanted earlier can still be
+ * its allocation for a frame or two after the window's size settles. */
+static gboolean search_bar_settled(gconstpointer bar)
+{
+  int natural = 0;
+
+  gtk_widget_measure(GTK_WIDGET(bar), GTK_ORIENTATION_HORIZONTAL, -1, NULL, &natural, NULL, NULL);
+  return gtk_widget_get_mapped(GTK_WIDGET(bar)) && gtk_widget_get_width(GTK_WIDGET(bar)) > 0 &&
+         gtk_widget_get_width(GTK_WIDGET(bar)) <= natural;
+}
+
 /* The title bar's search, a third of the window wide, opens Go to File as its own dropdown; '#' first
  * finds commands, and Ctrl+Shift+P opens it with "# " typed. Enter on a command runs it. With the bar
  * off, the same picker opens over the window's content. */
@@ -2409,6 +2420,7 @@ static void test_search_bar(void)
 
   /* the bar is the picker's entry, empty, a third of the window wide */
   run_for(100); /* its size after the window's */
+  run_until(search_bar_settled, bar);
   g_assert_true(gtk_widget_get_visible(bar));
   entry = find_widget(bar, GTK_TYPE_SEARCH_ENTRY, NULL, NULL);
   g_assert_nonnull(entry);
