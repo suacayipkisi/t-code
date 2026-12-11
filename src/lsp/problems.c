@@ -15,6 +15,7 @@ static const char *const problems_css =
     ".tcode-problems-header { padding: 4px 8px; border-bottom: 1px solid var(--tc-border); font-size: 0.85em; }"
     ".tcode-problems-badge { font-weight: bold; margin-right: 12px; }"
     ".tcode-problem-row { padding: 4px 8px; }"
+    ".tcode-problems-section { padding: 6px 8px 2px; font-size: 0.85em; font-weight: bold; color: var(--tc-fg-dim); }"
     ".tcode-problem-error { color: var(--tc-error); }"
     ".tcode-problem-warning { color: var(--tc-warning); }"
     ".tcode-problem-info { color: var(--tc-info); }"
@@ -26,7 +27,7 @@ G_DECLARE_FINAL_TYPE(TcodeProblem, tcode_problem, TCODE, PROBLEM, GObject)
 struct _TcodeProblem {
   GObject parent;
   char *path, *message, *place, *tip;
-  int line, col, kind; /* kind: 0 error, 1 warning, 2 the rest */
+  int line, col, kind; /* kind: 0 error, 1 warning, 2 the rest, 3 a section's heading (message) */
 };
 
 G_DEFINE_FINAL_TYPE(TcodeProblem, tcode_problem, G_TYPE_OBJECT)
@@ -67,13 +68,15 @@ typedef struct {
 
 static ProblemsView pv = { 0 };
 
+enum { KIND_HEADING = 3 };
+
 /* A row (Enter, a click) opens its place. */
 static void on_row_activated(GtkListView *list G_GNUC_UNUSED, guint position, gpointer user_data)
 {
   App *t = user_data;
   TcodeProblem *problem = pv.model ? g_list_model_get_item(G_LIST_MODEL(pv.model), position) : NULL;
 
-  if (t && problem)
+  if (t && problem && problem->kind != KIND_HEADING)
     open_file_at(t, problem->path, problem->line, problem->col);
   g_clear_object(&problem);
 }
@@ -110,14 +113,24 @@ static void bind_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIte
   TcodeProblem *problem = gtk_list_item_get_item(item);
   GtkWidget *box = gtk_list_item_get_child(item), *icon = gtk_widget_get_first_child(box);
   GtkWidget *label = gtk_widget_get_next_sibling(icon), *where = gtk_widget_get_next_sibling(label);
+  gboolean heading = problem->kind == KIND_HEADING;
 
+  gtk_list_item_set_activatable(item, !heading);
+  gtk_list_item_set_selectable(item, !heading);
+  gtk_list_item_set_focusable(item, !heading);
+  gtk_widget_set_visible(icon, !heading);
+  gtk_widget_set_visible(where, !heading);
+  gtk_widget_remove_css_class(box, heading ? "tcode-problem-row" : "tcode-problems-section");
+  gtk_widget_add_css_class(box, heading ? "tcode-problems-section" : "tcode-problem-row");
+  gtk_label_set_text(GTK_LABEL(label), problem->message);
+  gtk_widget_set_tooltip_text(box, problem->tip);
+  if (heading)
+    return;
   gtk_image_set_from_icon_name(GTK_IMAGE(icon), icons[problem->kind]);
   for (int k = 0; k < 3; k++)
     gtk_widget_remove_css_class(icon, classes[k]);
   gtk_widget_add_css_class(icon, classes[problem->kind]);
-  gtk_label_set_text(GTK_LABEL(label), problem->message);
   gtk_label_set_text(GTK_LABEL(where), problem->place);
-  gtk_widget_set_tooltip_text(box, problem->tip);
 }
 
 /* A diagnostic's row: its message, its place in the file and the tooltip that names the whole path. */
@@ -137,26 +150,69 @@ static TcodeProblem *problem_new(Tab *tab, const char *name, Diagnostic *d, int 
   return problem;
 }
 
-/* What the rows would say now: each diagnostic's file, place, severity and message. */
+/* A section's heading row. */
+static TcodeProblem *heading_new(const char *title)
+{
+  TcodeProblem *heading = g_object_new(tcode_problem_get_type(), NULL);
+
+  heading->message = g_strdup(title);
+  heading->kind = KIND_HEADING;
+  return heading;
+}
+
+/* The diagnostics of an editor tab with a file, or NULL. */
+static GPtrArray *tab_diagnostics(Tab *tab)
+{
+  return tab->kind == TAB_EDITOR && tab->path ? diagnostics_of(tab) : NULL;
+}
+
+/* What the rows would say now: each diagnostic's file, whether it is on screen, its place, severity
+ * and message. */
 static char *problems_text(App *t)
 {
   GString *text = g_string_new(NULL);
 
   for (int i = 0; i < tab_count(t); i++) {
     Tab *tab = tab_nth(t, i);
-    GPtrArray *diags = tab->kind == TAB_EDITOR && tab->path ? diagnostics_of(tab) : NULL;
+    GPtrArray *diags = tab_diagnostics(tab);
+    gboolean shown = diags && diags->len > 0 && tab_shown(tab);
     for (guint j = 0; diags && j < diags->len; j++) {
       Diagnostic *d = g_ptr_array_index(diags, j);
       int line = 1, col = 1;
       diagnostic_position(tab, d, &line, &col);
-      g_string_append_printf(text, "%s:%d:%d:%d:%s\n", tab->path, line, col, diagnostic_severity(d),
+      g_string_append_printf(text, "%d:%s:%d:%d:%d:%s\n", shown, tab->path, line, col, diagnostic_severity(d),
                              diagnostic_message(d));
     }
   }
   return g_string_free(text, FALSE);
 }
 
-/* Rebuilds the list from every open editor's diagnostics (when they are not the ones shown: the
+/* Adds the rows of the open editors on screen (shown) or behind other tabs, under their heading when
+ * they have any; counts them by kind. */
+static void add_section(App *t, GPtrArray *rows, gboolean shown, int counts[3])
+{
+  gboolean headed = FALSE;
+
+  for (int i = 0; i < tab_count(t); i++) {
+    Tab *tab = tab_nth(t, i);
+    GPtrArray *diags = tab_diagnostics(tab);
+    if (!diags || diags->len == 0 || tab_shown(tab) != shown)
+      continue;
+    if (!headed)
+      g_ptr_array_add(rows, heading_new(shown ? "On Screen" : "Other Open Files"));
+    headed = TRUE;
+    char *name = g_path_get_basename(tab->path);
+    for (guint j = 0; j < diags->len; j++) {
+      Diagnostic *d = g_ptr_array_index(diags, j);
+      int severity = diagnostic_severity(d), kind = severity == 1 ? 0 : severity == 2 ? 1 : 2;
+      counts[kind]++;
+      g_ptr_array_add(rows, problem_new(tab, name, d, kind));
+    }
+    g_free(name);
+  }
+}
+
+/* Rebuilds the list from every open editor's diagnostics, the files on screen first (when they are not the ones shown: the
  * server sends a file's list again after each change, mostly the same). */
 static void rebuild(App *t)
 {
@@ -170,18 +226,8 @@ static void rebuild(App *t)
   g_free(pv.shown);
   pv.shown = text;
   GPtrArray *rows = g_ptr_array_new_with_free_func(g_object_unref);
-  for (int i = 0; i < tab_count(t); i++) {
-    Tab *tab = tab_nth(t, i);
-    GPtrArray *diags = tab->kind == TAB_EDITOR && tab->path ? diagnostics_of(tab) : NULL;
-    char *name = diags ? g_path_get_basename(tab->path) : NULL;
-    for (guint j = 0; diags && j < diags->len; j++) {
-      Diagnostic *d = g_ptr_array_index(diags, j);
-      int severity = diagnostic_severity(d), kind = severity == 1 ? 0 : severity == 2 ? 1 : 2;
-      counts[kind]++;
-      g_ptr_array_add(rows, problem_new(tab, name, d, kind));
-    }
-    g_free(name);
-  }
+  add_section(t, rows, TRUE, counts);
+  add_section(t, rows, FALSE, counts);
   g_list_store_splice(pv.model, 0, g_list_model_get_n_items(G_LIST_MODEL(pv.model)), rows->pdata, rows->len);
   g_ptr_array_unref(rows);
   text = g_strdup_printf("%d Errors", counts[0]);

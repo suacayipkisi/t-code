@@ -59,6 +59,7 @@ static char *opened_path;
 static int opened_line, opened_column;
 static Tab *page_test_tabs[4]; /* the App's editors, for tab_count() / tab_nth() (the Problems panel) */
 static int page_test_tab_count;
+static Tab *page_test_hidden; /* the editor behind another tab of its group, for tab_shown() */
 
 static void G_GNUC_UNUSED picker_test_reset(void)
 {
@@ -138,6 +139,7 @@ void status_show_indent(App *t G_GNUC_UNUSED) {}
 int tab_count(App *t G_GNUC_UNUSED) { return page_test_tab_count; }
 Tab *current_tab(App *t G_GNUC_UNUSED) { return page_test_tab_count ? page_test_tabs[0] : NULL; }
 Tab *tab_nth(App *t G_GNUC_UNUSED, int index) { return page_test_tabs[index]; }
+gboolean tab_shown(Tab *tab) { return tab != page_test_hidden; }
 Tab *find_tab(App *t G_GNUC_UNUSED, TabKind kind, const char *path)
 {
   return picker_test_tab && picker_test_tab->kind == kind && g_strcmp0(picker_test_tab->path, path) == 0

@@ -970,7 +970,7 @@ static void test_memory_own(void)
 
 /* A server whose files stay open but none is shown stops after settings.server_hidden (1 s here), not
  * while one is shown, and showing one starts it again with the file. */
-static gboolean tab_shown(gconstpointer tab)
+static gboolean tab_mapped(gconstpointer tab)
 {
   return gtk_widget_get_mapped(GTK_WIDGET(((const Tab *)tab)->source));
 }
@@ -986,7 +986,7 @@ static void test_hidden_stop(void)
   app.settings.server_hidden = 1;
   gtk_window_set_child(GTK_WINDOW(window), tab->page);
   gtk_window_present(GTK_WINDOW(window));
-  run_until(tab_shown, tab);
+  run_until(tab_mapped, tab);
   pid = g_strdup(server_pid());
   run_for(2500);
   g_assert_cmpstr(server_pid(), ==, pid); /* shown: it keeps running */
@@ -2112,13 +2112,23 @@ static void flush_problems(void)
     g_main_context_iteration(NULL, TRUE);
 }
 
+/* The Problems panel's row at index says message (a heading: its title). */
+static void assert_problem(guint index, const char *message)
+{
+  GObject *row = g_list_model_get_item(G_LIST_MODEL(pv.model), index);
+
+  g_assert_nonnull(row);
+  g_assert_cmpstr(((TcodeProblem *)row)->message, ==, message);
+  g_object_unref(row);
+}
+
 static gboolean widget_mapped(gconstpointer widget)
 {
   return gtk_widget_get_mapped((GtkWidget *)widget);
 }
 
-/* The Problems panel lists every editor's diagnostics with their counts, a row opens its place, the
- * same list again keeps its rows, a hidden panel is rebuilt only when it shows, and rebuilding the list
+/* The Problems panel lists every editor's diagnostics with their counts, the files on screen first
+ * under their own heading, a row opens its place (a heading nothing), the same list again keeps its rows, a hidden panel is rebuilt only when it shows, and rebuilding the list
  * again and again leaves nothing behind. */
 static void test_problems_panel(void)
 {
@@ -2145,14 +2155,44 @@ static void test_problems_panel(void)
   g_assert_cmpstr(gtk_label_get_text(pv.err_label), ==, "1 Errors");
   g_assert_cmpstr(gtk_label_get_text(pv.warn_label), ==, "1 Warnings");
   g_assert_cmpstr(gtk_label_get_text(pv.info_label), ==, "0 Notes");
-  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 2);
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 3); /* the heading, then the two */
   g_assert_false(gtk_widget_get_visible(pv.empty_label));
+  assert_problem(0, "On Screen");
 
   picker_test_reset();
-  g_signal_emit_by_name(pv.list, "activate", 1);
+  g_signal_emit_by_name(pv.list, "activate", 0);
+  g_assert_null(opened_path);
+  g_signal_emit_by_name(pv.list, "activate", 2);
   g_assert_cmpstr(opened_path, ==, "/tmp/t-code-test/problems.c");
   g_assert_cmpint(opened_line, ==, 2);
   g_assert_cmpint(opened_column, ==, 5);
+
+  /* a second editor behind another tab: under its own heading, after the files on screen */
+  Tab *other = new_tab("/tmp/t-code-test/other.c", "int c\n");
+  JsonNode *one = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,"
+                          "\"character\":5}},\"severity\":1,\"message\":\"other error\"}]");
+  page_test_tabs[1] = other;
+  page_test_tab_count = 2;
+  page_test_hidden = other;
+  diagnostics_show(other, one);
+  flush_problems();
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 5);
+  assert_problem(0, "On Screen");
+  assert_problem(3, "Other Open Files");
+  assert_problem(4, "other error");
+  g_assert_cmpstr(gtk_label_get_text(pv.err_label), ==, "2 Errors");
+  page_test_hidden = tab; /* the user switched to it */
+  problems_update(&app);
+  flush_problems();
+  assert_problem(1, "other error");
+  assert_problem(2, "Other Open Files");
+  page_test_hidden = NULL;
+  page_test_tab_count = 1;
+  json_node_unref(one);
+  free_tab(other);
+  problems_update(&app);
+  flush_problems();
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 3);
 
   /* the same list again (the server sends it after each change): the rows stay */
   row = g_list_model_get_item(G_LIST_MODEL(pv.model), 0);
@@ -2167,14 +2207,14 @@ static void test_problems_panel(void)
   gtk_widget_set_visible(window, FALSE);
   diagnostics_clear(tab);
   flush_problems();
-  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 2);
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 3);
   gtk_window_present(GTK_WINDOW(window));
   run_until(widget_mapped, panel);
   g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 0);
   g_assert_false(pv.stale);
   diagnostics_show(tab, list);
   flush_problems();
-  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 2);
+  g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 3);
 
   for (int round = 0; round < 2; round++) {
     if (round == 1) {

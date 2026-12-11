@@ -94,6 +94,13 @@ GtkNotebook *tab_group(Tab *tab)
   return nth_group(t, 0);
 }
 
+gboolean tab_shown(Tab *tab)
+{
+  GtkNotebook *group = tab_group(tab);
+
+  return gtk_notebook_get_nth_page(group, gtk_notebook_get_current_page(group)) == frame_of(tab);
+}
+
 GtkWindow *tab_window(Tab *tab)
 {
   GtkRoot *root = gtk_widget_get_root(frame_of(tab));
@@ -506,6 +513,7 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
   update_title(t); /* files alone: the window is named after the current file */
   outline_show_tab(t);
   tell_active(t, tab);
+  problems_update(t); /* the files on screen come first there */
 }
 
 /* A click into a group makes it the active one (new tabs go there). */

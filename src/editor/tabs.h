@@ -29,6 +29,9 @@ Tab *find_tab(App *t, TabKind kind, const char *path);
 /* The group a tab is in. */
 GtkNotebook *tab_group(Tab *tab);
 
+/* Whether the tab is the current one of its group: on screen, not behind another tab. */
+gboolean tab_shown(Tab *tab);
+
 /* The window a tab is in: the main one, or the second window. Its dialogs go over it. */
 GtkWindow *tab_window(Tab *tab);
 
