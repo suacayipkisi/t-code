@@ -368,6 +368,7 @@ void preview_free(Preview *p)
 {
   g_clear_handle_id(&p->reload_id, g_source_remove);
   g_clear_handle_id(&p->keep_id, g_source_remove);
+  g_clear_handle_id(&p->end_id, g_source_remove);
   if (p->monitor) {
     g_file_monitor_cancel(p->monitor);
     g_object_unref(p->monitor);
@@ -672,13 +673,67 @@ static gboolean at_end(Preview *p)
                             gtk_adjustment_get_upper(adjustment) - 8;
 }
 
-/* The view was scrolled: it follows the text only while it shows its end. Without this a finished answer kept
- * following, and the lines above, measured again as the user scrolled up, sent the view back to the end. While
- * a place is being put back (keep_value) the moves are the layout's, not the user's. */
+/* How long after a scroll or a key the view's moves count as the user's (keys and some scrolls glide there). */
+enum { USER_MOVE_US = 500 * 1000 };
+
+/* Whether the view's move now is the user's: a scroll or a key just now, or a button held (the scroll bar). */
+static gboolean user_moving(Preview *p)
+{
+  return p->pointer_down || g_get_monotonic_time() < p->user_until;
+}
+
+static gboolean on_text_wheel(GtkEventControllerScroll *scroll G_GNUC_UNUSED, double dx G_GNUC_UNUSED,
+                              double dy G_GNUC_UNUSED, Preview *p)
+{
+  p->user_until = g_get_monotonic_time() + USER_MOVE_US;
+  return FALSE; /* the scrolled window still scrolls */
+}
+
+/* Buttons, fingers and keys on the view and its scroll bars: what the user does, not the layout. */
+static gboolean on_text_input(GtkEventControllerLegacy *legacy G_GNUC_UNUSED, GdkEvent *event, Preview *p)
+{
+  switch (gdk_event_get_event_type(event)) {
+    case GDK_BUTTON_PRESS:
+    case GDK_TOUCH_BEGIN: p->pointer_down = TRUE; break;
+    case GDK_BUTTON_RELEASE:
+    case GDK_TOUCH_END:
+    case GDK_TOUCH_CANCEL:
+      p->pointer_down = FALSE;
+      p->user_until = g_get_monotonic_time() + USER_MOVE_US;
+      break;
+    case GDK_KEY_PRESS: p->user_until = g_get_monotonic_time() + USER_MOVE_US; break;
+    default: break;
+  }
+  return FALSE;
+}
+
+/* GTK moved a following view away from the end (laying out the lines above, GTK 4.25 puts back a line that
+ * was on top earlier): back to the end. */
+static gboolean back_to_end(gpointer data)
+{
+  Preview *p = data;
+  GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(p->view));
+
+  p->end_id = 0;
+  if (p->follow && adjustment)
+    gtk_adjustment_set_value(adjustment,
+                             gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
+  return G_SOURCE_REMOVE;
+}
+
+/* The view was scrolled. The user's moves decide whether it follows the text: only while it shows its end.
+ * Without this a finished answer kept following, and the lines above, measured again as the user scrolled up,
+ * sent the view back to the end. The other moves are the layout's: one that leaves the end of a following
+ * view is undone (before the next frame), the place the user scrolled to is left alone, and so are the moves
+ * while that place is being put back (keep_value). */
 static void on_text_scrolled(GtkAdjustment *adjustment G_GNUC_UNUSED, Preview *p)
 {
-  if (p->keep_value < 0 && !p->reload_id)
+  if (p->keep_value >= 0) /* a place being put back: the layout's moves */
+    return;
+  if (user_moving(p) || at_end(p))
     p->follow = at_end(p);
+  else if (p->follow && !p->end_id)
+    p->end_id = g_idle_add_full(G_PRIORITY_HIGH_IDLE, back_to_end, p, NULL);
 }
 
 Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget)
@@ -697,6 +752,14 @@ Preview *preview_text_new(App *t, const char *dir, GtkWidget **widget)
                    G_CALLBACK(on_text_grown), p);
   g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(*widget)), "value-changed",
                    G_CALLBACK(on_text_scrolled), p);
+  GtkEventController *wheel = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
+  gtk_event_controller_set_propagation_phase(wheel, GTK_PHASE_CAPTURE);
+  g_signal_connect(wheel, "scroll", G_CALLBACK(on_text_wheel), p);
+  gtk_widget_add_controller(*widget, wheel);
+  GtkEventController *input = gtk_event_controller_legacy_new();
+  gtk_event_controller_set_propagation_phase(input, GTK_PHASE_CAPTURE);
+  g_signal_connect(input, "event", G_CALLBACK(on_text_input), p);
+  gtk_widget_add_controller(*widget, input);
   if (!texts)
     texts = g_ptr_array_new();
   g_ptr_array_add(texts, p);
@@ -710,7 +773,8 @@ static gboolean show_text_now(gpointer data)
   GtkAdjustment *adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(p->view));
 
   /* while a place is still to come back, the layout is short of it: not the end */
-  p->follow = p->keep_value < 0 && at_end(p);
+  p->follow = p->keep_value < 0 && (p->follow || at_end(p));
+  p->user_until = 0; /* the moves from here on are the new layout's (a button still down is the user's) */
   if (!p->follow && p->keep_value < 0 && adjustment) /* the user scrolled up: emptying the buffer would lose it */
     p->keep_value = gtk_adjustment_get_value(adjustment);
   g_clear_handle_id(&p->keep_id, g_source_remove); /* this layout puts it back until it settles */

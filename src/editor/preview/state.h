@@ -118,6 +118,9 @@ struct Preview {
   double keep_value;       /* a text's scroll position before it was shown again, put back once the new layout
                             * is that tall (-1: none) */
   guint keep_id;           /* forgets keep_value once the layout has not grown for a while */
+  gint64 user_until;       /* a text's: moves of its view until then are the user's (just scrolled, a key) */
+  gboolean pointer_down;   /* a text's: a button or a finger is down on it (the scroll bar dragged) */
+  guint end_id;            /* a text's view that follows it goes back to its end, which GTK moved it away from */
   GtkWidget *webkit;       /* an HTML file's preview (web.c): its WebKitWebView, the tab's page; the text's fields
                             * above stay empty */
   gboolean own_tab;        /* an HTML or Markdown preview opened in a tab of its own ("Open Preview in New Tab"):

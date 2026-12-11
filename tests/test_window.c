@@ -5163,6 +5163,26 @@ static gboolean chat_at_end(gconstpointer data)
   return bottom > 100 && gtk_adjustment_get_value(adjustment) >= bottom - 8;
 }
 
+/* The user scrolls a Markdown view to value: a scroll its view's own scroll controller sees, then the move. */
+static void user_scrolls(GtkWidget *text, GtkAdjustment *adjustment, double value)
+{
+  GListModel *controllers = gtk_widget_observe_controllers(gtk_widget_get_parent(text)); /* its scrolled window */
+  GtkEventController *wheel = NULL;
+  gboolean handled;
+
+  for (guint i = 0; i < g_list_model_get_n_items(controllers) && !wheel; i++) {
+    GObject *controller = g_list_model_get_item(controllers, i);
+    if (GTK_IS_EVENT_CONTROLLER_SCROLL(controller) &&
+        gtk_event_controller_get_propagation_phase(GTK_EVENT_CONTROLLER(controller)) == GTK_PHASE_CAPTURE)
+      wheel = GTK_EVENT_CONTROLLER(controller);
+    g_object_unref(controller);
+  }
+  g_object_unref(controllers);
+  g_assert_nonnull(wheel);
+  g_signal_emit_by_name(wheel, "scroll", 0.0, -1.0, &handled);
+  gtk_adjustment_set_value(adjustment, value);
+}
+
 /* A Markdown view scrolled up after its text stopped coming stays where the user put it, even as GTK measures
  * the lines above again (the adjustment changing); scrolled back to its end it follows new text again. */
 static void test_socket_tapi_view_chat_scroll(void)
@@ -5185,12 +5205,12 @@ static void test_socket_tapi_view_chat_scroll(void)
   run_until(chat_at_end, text);
 
   adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(text));
-  gtk_adjustment_set_value(adjustment, 0); /* the user scrolls to the top */
+  user_scrolls(text, adjustment, 0); /* to the top */
   g_signal_emit_by_name(adjustment, "changed");
   run_for(100);
   g_assert_cmpfloat(gtk_adjustment_get_value(adjustment), ==, 0);
 
-  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment)); /* back at the end */
+  user_scrolls(text, adjustment, gtk_adjustment_get_upper(adjustment)); /* back at the end */
   tapi_expect(&c, "view-append chat - line 80", "ok");
   tapi_expect(&c, "view-append chat - line 81", "ok");
   chat_want = "line 81";
@@ -5405,7 +5425,8 @@ static void test_socket_tapi_view_selects(void)
 }
 
 /* A Markdown view's text streamed in (shown again each time) keeps the place the user scrolled up to; at
- * its end, it keeps following the end; a message sent goes back to the end. */
+ * its end, it keeps following the end, even when GTK moves it while laying out the lines above; a message
+ * sent goes back to the end. */
 static void test_socket_tapi_view_scroll(void)
 {
   TapiConn c = tapi_connect("hello tapi_1");
@@ -5413,7 +5434,7 @@ static void test_socket_tapi_view_scroll(void)
   GString *long_text =
       g_string_new("{\"id\":\"chat\",\"where\":\"right\",\"markdown\":true,\"input\":\"Ask…\",\"text\":\"");
   GtkAdjustment *adjustment;
-  GtkWidget *page;
+  GtkWidget *page, *text;
   double kept;
 
   for (int i = 1; i <= 120; i++)
@@ -5427,12 +5448,20 @@ static void test_socket_tapi_view_scroll(void)
   chat_want = "Paragraph 120";
   run_until(chat_shows, page);
   run_for(300);
-  adjustment =
-      gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview")));
+  text = find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview");
+  adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(text));
   g_assert_cmpfloat(gtk_adjustment_get_upper(adjustment), >, 3 * gtk_adjustment_get_page_size(adjustment));
+  g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
+                    gtk_adjustment_get_upper(adjustment) - 8); /* shown from its end */
+
+  /* a move that is not the user's (GTK laying out the lines above): back to the end */
+  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) / 3);
+  run_for(50);
+  g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
+                    gtk_adjustment_get_upper(adjustment) - 8);
 
   /* scrolled up: streamed text leaves it there */
-  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) / 3);
+  user_scrolls(text, adjustment, gtk_adjustment_get_upper(adjustment) / 3);
   kept = gtk_adjustment_get_value(adjustment);
   for (int i = 0; i < 5; i++) {
     tapi_expect(&c, "view-extend chat  more", "ok");
@@ -5449,10 +5478,10 @@ static void test_socket_tapi_view_scroll(void)
   run_for(300);
   g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
                     gtk_adjustment_get_upper(adjustment) - 8);
-  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) / 3);
+  user_scrolls(text, adjustment, gtk_adjustment_get_upper(adjustment) / 3);
 
   /* at the end: it follows the end */
-  gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
+  user_scrolls(text, adjustment, gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
   tapi_expect(&c, "view-append chat The last line.", "ok");
   run_for(300);
   g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
