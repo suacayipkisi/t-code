@@ -67,15 +67,34 @@ static int on_local_options(GApplication *app G_GNUC_UNUSED, GVariantDict *optio
   return -1;
 }
 
+/* A file named like "notes:draft.md" or "qwen3.5:9b.md" reads to GIO as a URI with the scheme "notes"
+ * or "qwen3.5", which has no local path: such a name is given as "./name". Names with "://" stay URIs. */
+static char *local_name(const char *arg)
+{
+  const char *colon = strchr(arg, ':');
+
+  if (!colon || arg[0] == '/' || strstr(arg, "://"))
+    return g_strdup(arg);
+  return g_strconcat("./", arg, NULL);
+}
+
 char **cli_spelled(int argc, char **argv)
 {
   char **spelled = g_new0(char *, argc + 1);
+  gboolean names_only = FALSE;
 
-  for (int i = 0; i < argc; i++)
-    spelled[i] = i == 0                             ? argv[i]
-                 : strcmp(argv[i], "-project") == 0 ? (char *)"--project"
-                 : strcmp(argv[i], "-preview") == 0 ? (char *)"--preview"
-                                                    : argv[i];
+  for (int i = 0; i < argc; i++) {
+    const char *arg = argv[i];
+    gboolean value = i > 0 && strcmp(argv[i - 1], "--send") == 0; /* the request, not a file */
+
+    if (i == 0 || value || (!names_only && arg[0] == '-'))
+      spelled[i] = g_strdup(strcmp(arg, "-project") == 0   ? "--project"
+                            : strcmp(arg, "-preview") == 0 ? "--preview"
+                                                           : arg);
+    else
+      spelled[i] = local_name(arg);
+    names_only = names_only || (i > 0 && !value && strcmp(arg, "--") == 0);
+  }
   return spelled;
 }
 

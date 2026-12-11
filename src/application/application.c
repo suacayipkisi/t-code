@@ -132,16 +132,22 @@ static void on_open(GApplication *app, GFile **files, int n, const char *hint G_
    * side panels, the way a terminal editor would; their folder is still the language servers' and the
    * shell's. With --project that folder is the project. */
   GFile *parent = !any_folder && n > 0 ? g_file_get_parent(files[0]) : NULL;
-  if (parent) {
+  if (parent && g_file_is_native(parent)) { /* a URI without a local path leaves the current folder */
     g_free(t->project.root);
     t->project.root = g_file_get_path(parent);
     t->project.files_only = !cli_project();
-    g_object_unref(parent);
   }
+  g_clear_object(&parent);
   build_window(t, GTK_APPLICATION(app));
   for (int i = 0; i < n; i++)
     if (g_file_query_file_type(files[i], G_FILE_QUERY_INFO_NONE, NULL) != G_FILE_TYPE_DIRECTORY) {
       char *path = g_file_get_path(files[i]);
+      if (!path) {
+        char *uri = g_file_get_uri(files[i]);
+        g_warning("not a local file: %s", uri);
+        g_free(uri);
+        continue;
+      }
       if (cli_preview() && has_preview(path)) /* t-code README.md --preview */
         open_preview_in_new_tab(t, path);
       else
@@ -347,7 +353,7 @@ int application_run(int argc, char **argv)
   g_unix_signal_add(SIGINT, on_signal, &t);
   char **spelled = cli_spelled(argc, argv);
   status = g_application_run(G_APPLICATION(app), argc, spelled);
-  g_free(spelled);
+  g_strfreev(spelled);
   g_object_unref(app);
   app_free(&t);
   log_stop();

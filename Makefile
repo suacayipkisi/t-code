@@ -155,6 +155,10 @@ build/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.
 build/test-log: tests/test_log.c tests/util.h src/application/log.c src/application/log.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_log.c $(shell pkg-config --libs glib-2.0)
 
+# The command line (GIO-only).
+build/test-cli: tests/test_cli.c src/application/cli.c src/application/application.h | build
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0) -o $@ tests/test_cli.c $(shell pkg-config --libs gio-unix-2.0)
+
 # The debugger's protocol client against gdb (skipped without one).
 DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c
 build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src/debug/adapters.h src/lsp/channel.h src/lsp/json.h | build
@@ -249,11 +253,12 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 	  $(shell pkg-config --libs $(PKGS))
 
 
-test: build/test-log build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
+test: build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
       build/test-search-panel build/test-editing build/test-scm build/test-gitpatch build/test-repos build/test-vcs build/test-frameworks build/test-testing build/test-files build/test-window build/test-about build/test-welcome \
       build/test-plugins build/test-update build/test-recovery build/test-registry
 	build/test-searchmatch
 	build/test-log
+	build/test-cli
 	build/test-children
 	build/test-shellenv
 	build/test-errtail
@@ -338,6 +343,9 @@ test-asan: | build
 	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o build/asan/test-log \
 	  tests/test_log.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-log
+	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0) -o build/asan/test-cli \
+	  tests/test_cli.c $(shell pkg-config --libs gio-unix-2.0)
+	$(ASAN_ENV) build/asan/test-cli
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-children \
 	  tests/test_children.c src/application/children.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-children

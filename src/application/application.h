@@ -33,5 +33,5 @@ gboolean cli_project(void);
 gboolean cli_preview(void);
 
 /* argv with a lone "-project" or "-preview" spelled with two dashes (GOption reads "-project" as -p
- * -r -o ...); the array is new, its strings argv's: g_free() it. */
+ * -r -o ...) and a file name holding ':' as "./name" (GIO would read it as a URI); g_strfreev() it. */
 char **cli_spelled(int argc, char **argv);
