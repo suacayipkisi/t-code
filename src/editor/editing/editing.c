@@ -183,37 +183,50 @@ static void toggle_selection_comment(GtkTextBuffer *buffer, const char *open, co
   g_free(text);
 }
 
+/* The language's block comment delimiters; FALSE when it has none. */
+static gboolean block_delimiters(Tab *tab, const char **open, const char **close)
+{
+  GtkSourceLanguage *language = gtk_source_buffer_get_language(tab->buffer);
+
+  *open = language ? gtk_source_language_get_metadata(language, "block-comment-start") : NULL;
+  *close = language ? gtk_source_language_get_metadata(language, "block-comment-end") : NULL;
+  return *open && *close;
+}
+
 void editor_toggle_block_comment(Tab *tab)
 {
   GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
-  GtkSourceLanguage *language = gtk_source_buffer_get_language(tab->buffer);
-  const char *open = language ? gtk_source_language_get_metadata(language, "block-comment-start") : NULL;
-  const char *close = language ? gtk_source_language_get_metadata(language, "block-comment-end") : NULL;
+  const char *open, *close;
   GtkTextIter cursor;
-  int line;
-  char *text;
 
-  if (!editable(tab) || !open || !close)
+  if (!editable(tab) || !block_delimiters(tab, &open, &close))
     return;
   gtk_text_buffer_begin_user_action(buffer);
   if (gtk_text_buffer_get_has_selection(buffer)) {
     toggle_selection_comment(buffer, open, close);
   } else {
+    /* An empty comment at the cursor, the cursor inside it. */
+    char *empty = g_strconcat(open, "  ", close, NULL);
     gtk_text_buffer_get_iter_at_mark(buffer, &cursor, gtk_text_buffer_get_insert(buffer));
-    line = gtk_text_iter_get_line(&cursor);
-    text = line_text(buffer, line);
-    if (text[lead(text)] == '\0') {
-      /* A blank line: an empty comment at the cursor, the cursor inside it. */
-      char *empty = g_strconcat(open, "  ", close, NULL);
-      gtk_text_buffer_insert(buffer, &cursor, empty, -1);
-      gtk_text_iter_backward_chars(&cursor, (int)g_utf8_strlen(close, -1) + 1);
-      gtk_text_buffer_place_cursor(buffer, &cursor);
-      g_free(empty);
-    } else {
-      toggle_block_comment(buffer, line, line, open, close);
-    }
-    g_free(text);
+    gtk_text_buffer_insert(buffer, &cursor, empty, -1);
+    gtk_text_iter_backward_chars(&cursor, (int)g_utf8_strlen(close, -1) + 1);
+    gtk_text_buffer_place_cursor(buffer, &cursor);
+    g_free(empty);
   }
+  gtk_text_buffer_end_user_action(buffer);
+}
+
+void editor_toggle_lines_block_comment(Tab *tab)
+{
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  const char *open, *close;
+  int first, last;
+
+  if (!editable(tab) || !block_delimiters(tab, &open, &close))
+    return;
+  selected_lines(buffer, &first, &last);
+  gtk_text_buffer_begin_user_action(buffer);
+  toggle_block_comment(buffer, first, last, open, close);
   gtk_text_buffer_end_user_action(buffer);
 }
 
@@ -509,6 +522,104 @@ static gboolean enter_after_open(Tab *tab)
   return TRUE;
 }
 
+/* The start of the block comment the cursor is in: its opener, not closed before the cursor; FALSE
+ * outside one. Looks back at most a few hundred lines. */
+static gboolean block_comment_start(Tab *tab, const GtkTextIter *cursor, const char *open, const char *close,
+                                    GtkTextIter *start)
+{
+  GtkTextIter from = *cursor, limit, match_end, before, closer, closer_end;
+
+  gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &limit, MAX(gtk_text_iter_get_line(cursor) - 500, 0));
+  while (gtk_text_iter_backward_search(&from, open, GTK_TEXT_SEARCH_TEXT_ONLY, start, &match_end, &limit)) {
+    from = *start;
+    before = *start;
+    gtk_text_iter_backward_char(&before);
+    gtk_source_buffer_ensure_highlight(tab->buffer, &before, &match_end);
+    if (!gtk_source_buffer_iter_has_context_class(tab->buffer, start, "comment"))
+      continue; /* in a string */
+    if (!gtk_text_iter_equal(&before, start) &&
+        gtk_source_buffer_iter_has_context_class(tab->buffer, &before, "comment"))
+      continue; /* in a line comment, or a second opener inside the comment */
+    return !gtk_text_iter_forward_search(&match_end, close, GTK_TEXT_SEARCH_TEXT_ONLY, &closer, &closer_end, cursor);
+  }
+  return FALSE;
+}
+
+/* Enter in a slash-star comment: the new line starts with a star under the opener's star; a closer
+ * after the cursor gets a line of its own below it, its star in the same column. */
+static gboolean enter_in_block_comment(Tab *tab)
+{
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  const char *open, *close;
+  GtkTextIter cursor, opener, line_start, after, closer, closer_end;
+  char *head, *pad, *text;
+  gboolean has_closer;
+
+  if (gtk_text_buffer_get_has_selection(buffer) || !block_delimiters(tab, &open, &close) ||
+      !g_str_has_suffix(open, "*") || !g_str_has_prefix(close, "*"))
+    return FALSE;
+  cursor_iter(buffer, &cursor);
+  if (!block_comment_start(tab, &cursor, open, close, &opener))
+    return FALSE;
+  /* Blanks up to the opener's star: tabs stay tabs, everything else a space. */
+  line_start = opener;
+  gtk_text_iter_set_line_offset(&line_start, 0);
+  head = gtk_text_buffer_get_text(buffer, &line_start, &opener, TRUE);
+  pad = g_strnfill(g_utf8_strlen(head, -1) + g_utf8_strlen(open, -1) - 1, ' ');
+  for (int i = 0, j = 0; head[i]; i = (int)(g_utf8_next_char(head + i) - head), j++)
+    if (head[i] == '\t')
+      pad[j] = '\t';
+
+  gtk_text_buffer_begin_user_action(buffer);
+  after = cursor; /* the blanks around the cursor go */
+  while (!gtk_text_iter_starts_line(&cursor)) {
+    GtkTextIter previous = cursor;
+    gtk_text_iter_backward_char(&previous);
+    if (gtk_text_iter_get_char(&previous) != ' ' && gtk_text_iter_get_char(&previous) != '\t')
+      break;
+    cursor = previous;
+  }
+  gtk_text_buffer_delete(buffer, &cursor, &after);
+  after = cursor;
+  while (gtk_text_iter_get_char(&after) == ' ' || gtk_text_iter_get_char(&after) == '\t')
+    gtk_text_iter_forward_char(&after);
+  line_start = after;
+  if (!gtk_text_iter_ends_line(&line_start))
+    gtk_text_iter_forward_to_line_end(&line_start);
+  has_closer =
+      gtk_text_iter_forward_search(&after, close, GTK_TEXT_SEARCH_TEXT_ONLY, &closer, &closer_end, &line_start);
+  if (has_closer) { /* the closer, without the blanks before it, on a line of its own */
+    GtkTextIter blanks = closer;
+    GtkTextMark *mark = gtk_text_buffer_create_mark(buffer, NULL, &cursor, TRUE);
+    while (gtk_text_iter_compare(&blanks, &after) > 0) {
+      GtkTextIter previous = blanks;
+      gtk_text_iter_backward_char(&previous);
+      if (gtk_text_iter_get_char(&previous) != ' ' && gtk_text_iter_get_char(&previous) != '\t')
+        break;
+      blanks = previous;
+    }
+    gtk_text_buffer_delete(buffer, &blanks, &closer);
+    text = g_strconcat("\n", pad, NULL);
+    gtk_text_buffer_insert(buffer, &blanks, text, -1);
+    g_free(text);
+    gtk_text_buffer_get_iter_at_mark(buffer, &cursor, mark);
+    gtk_text_buffer_delete_mark(buffer, mark);
+    after = cursor;
+    while (gtk_text_iter_get_char(&after) == ' ' || gtk_text_iter_get_char(&after) == '\t')
+      gtk_text_iter_forward_char(&after);
+  }
+  gtk_text_buffer_delete(buffer, &cursor, &after);
+  text = g_strconcat("\n", pad, "* ", NULL);
+  gtk_text_buffer_insert(buffer, &cursor, text, -1);
+  gtk_text_buffer_end_user_action(buffer);
+  gtk_text_buffer_place_cursor(buffer, &cursor);
+  gtk_text_view_scroll_mark_onscreen(GTK_TEXT_VIEW(tab->source), gtk_text_buffer_get_insert(buffer));
+  g_free(text);
+  g_free(pad);
+  g_free(head);
+  return TRUE;
+}
+
 /* "}" typed on a line of blanks only: one level of indentation less first. */
 static void outdent_brace(Tab *tab)
 {
@@ -541,7 +652,7 @@ static gboolean on_typing_key(GtkEventControllerKey *keys G_GNUC_UNUSED, guint k
   if (!editable(tab) || (state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK)) || multicursor_active(tab))
     return FALSE; /* with more cursors, multicursor.c types */
   if (key == GDK_KEY_Return || key == GDK_KEY_KP_Enter)
-    return !(state & GDK_SHIFT_MASK) && enter_after_open(tab);
+    return !(state & GDK_SHIFT_MASK) && (enter_in_block_comment(tab) || enter_after_open(tab));
   if (key == GDK_KEY_BackSpace)
     return delete_pair(tab);
   c = gdk_keyval_to_unicode(key);

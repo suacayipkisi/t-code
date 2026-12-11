@@ -1,7 +1,8 @@
 /*
  * Editing commands on the lines around the cursor: comment, duplicate, move and
  * delete lines, redo; and typing help: closing brackets and quotes, Enter after an opening bracket
- * (one level deeper); a double click selects a name without the punctuation around it.
+ * (one level deeper), Enter in a slash-star comment (a star under the opener's); a double click
+ * selects a name without the punctuation around it.
  */
 #pragma once
 
@@ -17,10 +18,14 @@ gboolean editor_word_at(const GtkTextIter *iter, GtkTextIter *start, GtkTextIter
  * all are. Without a line comment (CSS, HTML), the language's block comment goes around them. */
 void editor_toggle_comment(Tab *tab);
 
-/* The language's block comment (C's slash-star pair): on a blank line an empty one with the cursor
- * inside, around the selection, or around the cursor's line; out again when it is one already.
- * Nothing for a language without block comments. */
+/* The language's block comment (C's slash-star pair): around the selection (out again when it is
+ * one already), or an empty one at the cursor with the cursor inside. Nothing for a language without
+ * block comments. */
 void editor_toggle_block_comment(Tab *tab);
+
+/* The block comment around the selected lines (or the cursor's line), out again when they are one
+ * already. */
+void editor_toggle_lines_block_comment(Tab *tab);
 
 /* Copies the selected lines (or the cursor's line) below themselves. */
 void editor_duplicate_lines(Tab *tab);

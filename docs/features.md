@@ -76,8 +76,10 @@ the mouse. On top of that:
 
 - Find and replace (`Ctrl+F`, `Ctrl+H`; case, whole word, regular expressions), go to line
   (`Ctrl+G`).
-- Comment lines (`Ctrl+/`), a block comment (`Alt+C`: an empty `/*  */` on a blank line, or around
-  the selection or the line; again takes it out), duplicate (`Shift+Alt+↓`), move (`Alt+↑` / `Alt+↓`) and delete
+- Comment lines (`Ctrl+/`), a block comment (`Alt+C`: an empty `/*  */` at the cursor, or around
+  the selection; `Shift+Alt+C`: around the whole lines; again takes it out). `Enter` in a `/* */`
+  comment starts the new line with a `*` under the opener's, and a `*/` after the cursor goes to a
+  line of its own, its `*` in the same column. Duplicate (`Shift+Alt+↓`), move (`Alt+↑` / `Alt+↓`) and delete
   (`Ctrl+Shift+K`) lines; brackets and quotes that close by themselves (and wrap a selection).
 - `Enter` after an opening bracket goes one level deeper (between a pair the closer gets its own
   line), and `}` outdents. A double click selects a name only (letters, digits, `_`).
@@ -831,7 +833,7 @@ key) and the results drop down from the bar.
 | preview     | right click                            | Copy, Select All (HTML: Back, Reload, ...), Open as Text |
 | editor      | `Ctrl+F` / `Ctrl+H`, `F3` / `Shift+F3` | find / replace, next / previous           |
 | editor      | `Ctrl+/`, `Shift+Alt+↓`, `Ctrl+Shift+K` | comment lines, duplicate, delete them    |
-| editor      | `Alt+C`                                | block comment (`/*  */` on a blank line)  |
+| editor      | `Alt+C`, `Shift+Alt+C`                 | block comment (`/*  */` at the cursor), around the lines |
 | editor      | `Ctrl+D` / `Ctrl+Shift+L`              | add the next occurrence / all occurrences as cursors |
 | editor      | `Ctrl+Shift+↑` / `↓`, `Alt+Click`, `Shift+Alt+drag` | add a cursor above / below, at the click, a column selection |
 | editor      | `Alt+↑` / `Alt+↓`                      | move lines up / down                      |

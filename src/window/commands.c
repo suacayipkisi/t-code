@@ -213,6 +213,7 @@ static void find_next(App *t) { Tab *tab = current_editor(t); if (tab) findbar_n
 static void find_previous(App *t) { Tab *tab = current_editor(t); if (tab) findbar_next(tab, TRUE); }
 static void comment(App *t) { Tab *tab = current_editor(t); if (tab) editor_toggle_comment(tab); }
 static void block_comment(App *t) { Tab *tab = current_editor(t); if (tab) editor_toggle_block_comment(tab); }
+static void lines_block_comment(App *t) { Tab *tab = current_editor(t); if (tab) editor_toggle_lines_block_comment(tab); }
 static void duplicate(App *t) { Tab *tab = current_editor(t); if (tab) editor_duplicate_lines(tab); }
 static void add_next(App *t) { Tab *tab = current_editor(t); if (tab) multicursor_add_next(tab); }
 static void select_occurrences(App *t) { Tab *tab = current_editor(t); if (tab) multicursor_select_all(tab); }
@@ -347,6 +348,7 @@ static const Command commands[] = {
   { "Find Previous", "<Shift>F3", "Shift+F3, Shift+Enter", find_previous, TRUE, FALSE, FALSE },
   { "Toggle Line Comment", "<Control>slash|<Control>KP_Divide|<Alt>slash", "Ctrl+/", comment, TRUE, FALSE, FALSE },
   { "Toggle Block Comment", "<Alt>c", "Alt+C", block_comment, TRUE, FALSE, FALSE },
+  { "Block Comment Lines", "<Shift><Alt>c", "Shift+Alt+C", lines_block_comment, TRUE, FALSE, FALSE },
   { "Duplicate Line", "<Shift><Alt>Down", "Shift+Alt+↓", duplicate, TRUE, FALSE, FALSE },
   { "Add Selection to Next Find Match", "<Control>d", "Ctrl+D", add_next, TRUE, FALSE, FALSE },
   { "Select All Occurrences", "<Control><Shift>l", "Ctrl+Shift+L", select_occurrences, TRUE, FALSE, FALSE },

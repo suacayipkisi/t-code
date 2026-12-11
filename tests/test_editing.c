@@ -368,8 +368,8 @@ static void test_block_comment(void)
   free_tab(tab);
 }
 
-/* Alt+C: an empty block comment on a blank line (the cursor inside), around a selection, around the
- * cursor's line; each one out again. */
+/* Alt+C: an empty block comment at the cursor (the cursor inside), around a selection; Shift+Alt+C
+ * around the cursor's line; each one out again. */
 static void test_toggle_block_comment(void)
 {
   Tab *tab = new_tab("int a;\n    \nint b = 1;\n");
@@ -378,6 +378,11 @@ static void test_toggle_block_comment(void)
   editor_toggle_block_comment(tab);
   assert_text(tab, "int a;\n    /*  */\nint b = 1;\n");
   assert_cursor(tab, 1, 7);
+  cursor_at(tab, 0, 6); /* after code too: the line stays as it is */
+  editor_toggle_block_comment(tab);
+  assert_text(tab, "int a;/*  */\n    /*  */\nint b = 1;\n");
+  assert_cursor(tab, 0, 9);
+  gtk_text_buffer_set_text(GTK_TEXT_BUFFER(tab->buffer), "int a;\n    /*  */\nint b = 1;\n", -1);
 
   select_lines(tab, 2, 8, 2, 9); /* the 1 */
   editor_toggle_block_comment(tab);
@@ -386,10 +391,43 @@ static void test_toggle_block_comment(void)
   assert_text(tab, "int a;\n    /*  */\nint b = 1;\n");
 
   cursor_at(tab, 0, 2);
-  editor_toggle_block_comment(tab);
+  editor_toggle_lines_block_comment(tab);
   assert_text(tab, "/* int a; */\n    /*  */\nint b = 1;\n");
-  editor_toggle_block_comment(tab);
+  editor_toggle_lines_block_comment(tab);
   assert_text(tab, "int a;\n    /*  */\nint b = 1;\n");
+  free_tab(tab);
+}
+
+/* Enter in a slash-star comment: a star under the opener's star, the closer after the cursor on a
+ * line of its own; not in a line comment, a string or after the closer. */
+static void test_enter_in_block_comment(void)
+{
+  Tab *tab = new_tab("x(); /* one */\n\t/* two */\n// /* three\nchar *s = \"/* four\";\n/* five */ y();\n");
+  GtkTextIter start, end;
+
+  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(tab->buffer), &start, &end);
+  gtk_source_buffer_ensure_highlight(tab->buffer, &start, &end);
+  cursor_at(tab, 0, 11); /* after "one", before the closer */
+  type_key(tab, GDK_KEY_Return);
+  assert_text(tab,
+              "x(); /* one\n      * \n      */\n\t/* two */\n// /* three\nchar *s = \"/* four\";\n/* five */ y();\n");
+  assert_cursor(tab, 1, 8);
+  type_text(tab, "more");
+  type_key(tab, GDK_KEY_Return); /* on a star line: the same column */
+  assert_cursor(tab, 2, 8);
+
+  cursor_at(tab, 4, 7); /* after "two": the tab before the opener stays a tab */
+  type_key(tab, GDK_KEY_Return);
+  assert_cursor(tab, 5, 4);
+
+  cursor_at(tab, 7, 11); /* after "three", in a line comment */
+  type_key(tab, GDK_KEY_Return);
+  cursor_at(tab, 9, 18); /* in the string */
+  type_key(tab, GDK_KEY_Return);
+  cursor_at(tab, 11, 15); /* after "y();", past the closer */
+  type_key(tab, GDK_KEY_Return);
+  assert_text(tab, "x(); /* one\n      * more\n      * \n      */\n\t/* two\n\t * \n\t */\n// /* three\n\nchar *s = "
+                   "\"/* four\n\";\n/* five */ y();\n\n");
   free_tab(tab);
 }
 
@@ -1897,6 +1935,7 @@ int main(int argc, char **argv)
   g_test_add_func("/editing/breakpoints-stop", test_breakpoints_stop);
   g_test_add_func("/editing/breakpoint-conditions", test_breakpoint_conditions);
   g_test_add_func("/editing/enter-after-open", test_enter_after_open);
+  g_test_add_func("/editing/enter-in-block-comment", test_enter_in_block_comment);
   g_test_add_func("/editing/double-click", test_double_click);
   g_test_add_func("/editing/occurrences", test_occurrences);
   g_test_add_func("/editing/strip-follows-map", test_strip_follows_map);
