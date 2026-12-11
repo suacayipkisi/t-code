@@ -62,6 +62,18 @@
     <div class="body">
     <aside id="install" class="install">
       <div class="panel-head">INSTALL</div>
+      <p class="hint">One line: finds your distribution and installs the right package (the AppImage, into your home folder, on others). Every command run as root is shown first.</p>
+      <div class="term">
+        <div class="term-head">Any distribution (x86_64)</div>
+<pre><span class="ps">$</span> curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh</pre>
+      </div>
+      <p class="hint">Or download it, <a href="install.sh">read it</a>, then run it (<code>--dry-run</code> only shows what it would do):</p>
+      <div class="term">
+<pre><span class="ps">$</span> curl -fsSLO https://suacayipkisi.github.io/t-code/install.sh
+<span class="ps">$</span> less install.sh
+<span class="ps">$</span> sh install.sh --dry-run
+<span class="ps">$</span> sh install.sh</pre>
+      </div>
       <p class="hint">From a repository (updates come with the system's):</p>
       <div class="term">
         <div class="term-head">Fedora 44, 45, rawhide</div>

@@ -4,6 +4,12 @@ A light C/C++ IDE for Linux in one GTK4 window, with a dark look (Dark Classic) 
 
 [T-Code Website](https://suacayipkisi.github.io/t-code/)
 
+Install on any distribution (x86_64), the right way for it ([what it does](#one-line-any-distribution-x86_64)):
+
+```sh
+curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
+```
+
 ### Jump => [Latest Release v0.5.4](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.4) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
@@ -102,6 +108,28 @@ files. More in [docs/features.md](docs/features.md#the-editor).
 `t-code --version` prints the installed version.
 
 The packages are named `t-code-ide`; the command stays `t-code` (in the Snap it is `t-code-ide`).
+
+### One line (any distribution, x86_64)
+
+```sh
+curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
+```
+
+It finds the distribution in `/etc/os-release` and installs the way below that fits it: Copr on Fedora
+44, 45 and rawhide, the PPA on Ubuntu 26.04 and 26.10, the release's package on Debian 13, Arch and
+Void, and the AppImage as `~/.local/bin/t-code` (no root) anywhere else with glibc 2.39 or newer; on
+other systems it points to the Snap. A file from the release is installed only when it matches the
+release's `SHA256SUMS` and that file carries t-code's release signature (checked with openssl). Every
+command run as root is shown before it runs.
+
+To read it first, download it, then run it (`--dry-run` only shows what it would do):
+
+```sh
+curl -fsSLO https://suacayipkisi.github.io/t-code/install.sh
+less install.sh
+sh install.sh --dry-run
+sh install.sh
+```
 
 ### Fedora (Copr)
 
