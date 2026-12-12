@@ -118,7 +118,7 @@ static const char *const css =
     "popover.menu modelbutton:hover > image { color: var(--tc-fg-strong); }"
     "popover.menu modelbutton.tcode-no-icon > label { margin-left: 24px; }"
     "popover.menu modelbutton > check:checked { color: var(--tc-accent); }"
-    "popover.menu label.title { color: var(--tc-fg-dim); font-size: smaller; font-weight: bold; padding: 6px 10px 2px; }"
+    "popover.menu label.title { color: var(--tc-fg-dim); font-weight: bold; padding: 6px 10px 2px; }"
     "popover.menu separator { background: var(--tc-border); margin: 4px 6px; min-height: 1px; }";
 
 /* The square theme: flat panels, side by side with a line between them, square tabs with
@@ -177,12 +177,11 @@ static const char *const compact_css =
     "dropdown > popover listview > row { min-height: 20px; padding: 2px 6px; }"
     "headerbar { min-height: 28px; }"
     "headerbar button, headerbar menubar > item, windowcontrols > button { min-height: 20px; }"
-    /* Menus: shorter rows, a smaller font. */
+    /* Menus: shorter rows. Not a smaller font: GTK clips the top pixel row of scaled glyphs on its GL renderer. */
     "popover.menu > contents { padding: 3px; }"
     "popover.menu modelbutton { min-height: 22px; padding: 0 8px; }"
     "popover.menu label.title { padding: 4px 8px 1px; }"
     "popover.menu separator { margin: 3px 4px; }"
-    "popover.menu, popover.tcode-menu { font-size: 0.93em; }"
     "popover.tcode-menu > contents { padding: 3px; }"
     "popover.tcode-menu button { min-height: 22px; padding: 0 8px; }";
 
