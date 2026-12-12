@@ -460,6 +460,7 @@ static const Command commands[] = {
   { "Template: New File from Template…", NULL, NULL, new_from_template, FALSE, FALSE, FALSE },
   { "Template: Delete Template…", NULL, NULL, pick_template_to_delete, FALSE, FALSE, FALSE },
   { "Open Folder…", "<Control><Shift>o", "Ctrl+Shift+O", choose_folder, FALSE, FALSE, FALSE },
+  { "Close Project", NULL, NULL, close_project, FALSE, FALSE, FALSE },
   { "Settings…", "<Control>comma", "Ctrl+,", show_settings, FALSE, FALSE, FALSE },
   { "Preferences: Color Theme…", NULL, NULL, color_theme_pick, FALSE, FALSE, FALSE },
   { "Preferences: Open Settings File", NULL, NULL, open_settings_file, FALSE, FALSE, FALSE },

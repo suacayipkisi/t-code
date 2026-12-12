@@ -26,6 +26,10 @@ extern const int panel_default_sides[PANELS];
  * the application's "activate" or "open" signal. */
 void build_window(App *t, GtkApplication *app);
 
+/* File > Close Project: once unsaved files are dealt with, the session is saved, the window closes and
+ * a new t-code's welcome window asks for a folder. Nothing with files alone (App.project.files_only). */
+void close_project(App *t);
+
 /* Text size of the shell, editors and the Files panel (Ctrl+= / Ctrl+-), 0.5 to 3. */
 void set_font_scale(App *t, double scale);
 

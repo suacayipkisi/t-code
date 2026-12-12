@@ -149,6 +149,7 @@ static void switch_project(App *t, const char *root)
     t->project.files_only = FALSE;
     set_pane_visible(t, t->layout.left, side_has_pages(t, 0));
     set_pane_visible(t, t->layout.bottom, side_has_pages(t, 1));
+    update_close_project(t);
   }
   g_message("Switched to the project %s", root); /* for the log: what came before a warning */
   restart_shell_pane(t); /* before session_load_project opens the terminals the new project kept */

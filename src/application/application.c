@@ -75,11 +75,11 @@ static void on_welcome_chosen(const char *folder, gpointer data)
   session_restore_tabs(t);
 }
 
-/* "activate": started without folder/file arguments. With another window open, a new one from the
- * app menu (or --new-window) asks for its folder in the welcome window: the last project is probably
- * open over there, and two editors on one file overwrite each other. Otherwise the current folder,
- * or the last project (see above), comes back with its tabs; with neither (the first start), the
- * welcome window asks too. */
+/* "activate": started without folder/file arguments. --new-window (and Close Project, which starts
+ * one) asks for its folder in the welcome window; so does a start from the app menu while another
+ * window is open: the last project is probably open over there, and two editors on one file
+ * overwrite each other. Otherwise the current folder, or the last project (see above), comes back
+ * with its tabs; with neither (the first start), the welcome window asks too. */
 #define TRIM_LATER_SECONDS 5 /* files load and color themselves in the background meanwhile */
 
 static guint trim_id;
@@ -101,7 +101,7 @@ void application_trim_later(void)
 
 static void on_activate(GApplication *app, App *t)
 {
-  gboolean second = already_running() && (cli_new_window() || strcmp(t->project.root, g_get_home_dir()) == 0);
+  gboolean second = cli_new_window() || (already_running() && strcmp(t->project.root, g_get_home_dir()) == 0);
 
   if (!second)
     reopen_last_project(t);
@@ -292,11 +292,7 @@ static gboolean on_signal(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* app.new-window, on the session bus: the docks (GNOME's, Dash to Dock) open a new window on a
- * middle click only when the running app exports it. Every window is its own process, so this
- * starts another t-code with --new-window from the home directory. */
-static void on_new_window_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *param G_GNUC_UNUSED,
-                                 gpointer data G_GNUC_UNUSED)
+void application_new_window(void)
 {
   char *exe = g_file_read_link("/proc/self/exe", NULL);
   char *argv[] = { exe, "--new-window", NULL };
@@ -306,6 +302,14 @@ static void on_new_window_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *
     g_warning("cannot open a new window: %s", error ? error->message : "no /proc/self/exe");
   g_clear_error(&error);
   g_free(exe);
+}
+
+/* app.new-window, on the session bus: the docks (GNOME's, Dash to Dock) open a new window on a
+ * middle click only when the running app exports it. */
+static void on_new_window_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *param G_GNUC_UNUSED,
+                                 gpointer data G_GNUC_UNUSED)
+{
+  application_new_window();
 }
 
 /* What is left of the App once the window and the services are gone. */

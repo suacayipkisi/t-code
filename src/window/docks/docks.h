@@ -115,5 +115,7 @@ void title_bar_show_file(App *t, const char *name);
 /* The Panels menu: a section turning t-code's panels on and off, one for the window's parts (win.
  * actions; also the docks' right-click menu). A new menu. */
 GMenu *panels_menu(void);
+/* File > Close Project shows only with a project (not with files alone): call when that changes. */
+void update_close_project(App *t);
 /* A gtk-decoration-layout without "icon" (the title bar shows its own logo); free with g_free. */
 char *title_bar_layout_without_icon(const char *layout);

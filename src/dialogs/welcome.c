@@ -220,7 +220,8 @@ GtkWindow *show_welcome(GtkApplication *app, const char *const *recent, WelcomeC
   g_signal_connect(w->window, "destroy", G_CALLBACK(on_destroy), w);
   gtk_window_set_title(w->window, "Welcome to " TCODE_DISPLAY_NAME);
   gtk_window_set_icon_name(w->window, TCODE_APP_ID);
-  gtk_window_set_default_size(w->window, WELCOME_WIDTH, WELCOME_HEIGHT);
+  gtk_window_set_default_size(w->window, WELCOME_WIDTH, WELCOME_HEIGHT); /* once unmaximized */
+  gtk_window_maximize(w->window);                                        /* full size, as the main window is used */
 
   left = start_side(w, &open);
   right = recent_side(recent, w);

@@ -509,6 +509,9 @@ grouped by file with the matches marked.
 
 - For a second project next to the first, middle-click the dock icon (or pick "New Window" from its
   menu, or run `t-code --new-window`): a new window opens and asks for a folder.
+- **Files > Close Project** saves the session, closes the window (asking about unsaved files first)
+  and shows the welcome window, where the project waits at the top of the recent folders. It has no
+  key; Keybinds can give it one. With files alone open there is no project, so it is not there.
 - Started from the app menu, t-code reopens the project closed last: with two windows open, the
   one closed after the other comes back, whichever was opened first.
 - Switching remembers and closes the current project's tabs, shows the new folder in the Files

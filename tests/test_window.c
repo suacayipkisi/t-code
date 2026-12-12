@@ -3677,7 +3677,15 @@ static void test_files_only(void)
   g_assert_true(press_shortcut("<Control>q")); /* the last one: t-code closes */
   run_for(50);
   g_assert_cmpint(closes, ==, 1);
+  GAction *close_action = g_action_map_lookup_action(G_ACTION_MAP(app.window), "close-project");
+  update_close_project(&app);
+  g_assert_false(g_action_get_enabled(close_action)); /* files alone: File > Close Project is hidden */
+  close_project(&app);                                /* and from the palette it does nothing */
+  run_for(50);
+  g_assert_false(app.closing);
   app.project.files_only = FALSE;
+  update_close_project(&app);
+  g_assert_true(g_action_get_enabled(close_action));
   update_editor_area(&app); /* a project: the tab bar and the search even for one tab */
   update_title(&app);
   g_assert_cmpstr(gtk_window_get_title(app.window), ==, "project"); /* the folder's name */

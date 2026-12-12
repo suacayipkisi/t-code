@@ -80,15 +80,32 @@ static void on_quit_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *param 
   gtk_window_close(((App *)t)->window);
 }
 
-/* The menu bar's actions: a checked one per panel and part of the window, win.command and win.quit. */
+/* win.close-project: File > Close Project, off (and its item hidden) with files alone. */
+static void on_close_project_action(GSimpleAction *action G_GNUC_UNUSED, GVariant *param G_GNUC_UNUSED, gpointer t)
+{
+  close_project(t);
+}
+
+void update_close_project(App *t)
+{
+  GAction *action = g_action_map_lookup_action(G_ACTION_MAP(t->window), "close-project");
+
+  if (action)
+    g_simple_action_set_enabled(G_SIMPLE_ACTION(action), !t->project.files_only);
+}
+
+/* The menu bar's actions: a checked one per panel and part of the window, win.command, win.quit and
+ * win.close-project. */
 static void add_menu_actions(App *t)
 {
   static const GActionEntry actions[] = {
     { .name = "command", .activate = on_command_action, .parameter_type = "s" },
     { .name = "quit", .activate = on_quit_action },
+    { .name = "close-project", .activate = on_close_project_action },
   };
 
   g_action_map_add_action_entries(G_ACTION_MAP(t->window), actions, G_N_ELEMENTS(actions), t);
+  update_close_project(t);
   for (int i = 0; i < PANELS; i++) {
     char *name = g_strconcat("panel-", panel_names[i], NULL);
     GSimpleAction *action = g_simple_action_new_stateful(name, NULL, g_variant_new_boolean(FALSE));
@@ -180,6 +197,13 @@ static GMenu *menu_bar_model(App *t, gboolean names)
 
   add_command(menu, "Open Folder…", "Open Folder…", "<Control><Shift>o");
   g_menu_append_submenu(menu, "Recent Folders", G_MENU_MODEL(t->recent_menu));
+  GMenuItem *close = g_menu_item_new("Close Project", "win.close-project");
+  g_menu_item_set_attribute(close, "hidden-when", "s", "action-disabled"); /* files alone: no project */
+  g_menu_append_item(section, close);
+  g_object_unref(close);
+  g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+  g_object_unref(section);
+  section = g_menu_new();
   add_submenu(bar, title(0, names), menu);
 
   menu = g_menu_new();

@@ -92,6 +92,27 @@ static void close_window(App *t, const char *arg G_GNUC_UNUSED)
   end_programs(t, destroy_windows);
 }
 
+/* Close Project: the window closes as its close button closes it, and a new t-code's welcome window
+ * asks for the next folder (a fresh process: the old project's servers and terminals go with this one). */
+static void welcome_then_close(App *t)
+{
+  application_new_window();
+  destroy_windows(t);
+}
+
+static void close_project_now(App *t, const char *arg G_GNUC_UNUSED)
+{
+  session_save(t);
+  t->closing = TRUE;
+  end_programs(t, welcome_then_close);
+}
+
+void close_project(App *t)
+{
+  if (!t->project.files_only && !t->closing)
+    unless_unsaved(t, "Close the project?", "Close", close_project_now, NULL);
+}
+
 /* The window manager asks to close: TRUE keeps the window until unless_unsaved() has asked about
  * unsaved changes. (Autosave leaves little: a second's worth of typing.) */
 static gboolean on_close_request(GtkWindow *window G_GNUC_UNUSED, App *t)

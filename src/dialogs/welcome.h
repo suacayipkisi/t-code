@@ -1,6 +1,7 @@
 /*
  * The welcome window: shown at start instead of the main window when there is no folder to open (the
- * first start, or the last project is gone, or reopening it is turned off in Settings). It offers
+ * first start, or the last project is gone, or reopening it is turned off in Settings), and after
+ * File > Close Project or for a new window. Maximized. It offers
  * Open Folder, the recent folders that still exist, and the home folder; the main window is built
  * only once a folder is chosen.
  */
