@@ -25,8 +25,12 @@ const char *divider_color_for(App *t, const char *theme);
 void set_divider_color(App *t, const char *theme, const char *color);
 
 /* Turns the square theme on or off, as t->settings.square says; the compact sizes and the dividers between
- * the panels (their style, size and color) as the settings say. */
+ * the panels (their style, size and color) as the settings say; the interface font (apply_interface_font). */
 void apply_theme(App *t);
+
+/* t->settings.ui_font for everything that has no font of its own (menus, panels, the status bar, dialogs),
+ * or the system's interface font again when it is NULL. Editors, terminals and the Files panel keep theirs. */
+void apply_interface_font(App *t);
 
 /* ~/.config/t-code/theme.css (free it): the user's own CSS, over t-code's. */
 char *user_theme_file(void);

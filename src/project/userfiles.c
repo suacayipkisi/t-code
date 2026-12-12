@@ -76,6 +76,7 @@ static void reload_settings(App *t)
 
   old.font = g_strdup(t->settings.font);
   old.files_font = g_strdup(t->settings.files_font);
+  old.ui_font = g_strdup(t->settings.ui_font);
   old.color_theme = g_strdup(t->settings.color_theme);
   old.divider_colors = g_strdupv(t->settings.divider_colors);
   old.status_off = g_strdupv(t->settings.status_off);
@@ -109,12 +110,13 @@ static void reload_settings(App *t)
                       (const char *const *)(t->settings.status_off ? t->settings.status_off
                                                                    : (char *[]){ NULL })) && /* none = empty */
          g_strcmp0(old.font, t->settings.font) == 0 &&
-         g_strcmp0(old.files_font, t->settings.files_font) == 0 &&
+         g_strcmp0(old.files_font, t->settings.files_font) == 0 && g_strcmp0(old.ui_font, t->settings.ui_font) == 0 &&
          g_strcmp0(old.color_theme, t->settings.color_theme) == 0;
   if (!same || !clangd_same)
     settings_changed(t, old.clang_tidy != t->settings.clang_tidy || !clangd_same);
   g_free(old.font);
   g_free(old.files_font);
+  g_free(old.ui_font);
   g_free(old.color_theme);
   g_strfreev(old.divider_colors);
   g_free(old.clangd.extra);

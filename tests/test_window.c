@@ -6755,12 +6755,13 @@ static void test_settings_pages(void)
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
   g_assert_cmpint(switches, ==, 27 + SERVER_NONE + has_preview("index.html"));
-  /* the editor's font: fixed width ones only; the Files panel's: any */
+  /* the editor's font: fixed width ones only; the Files panel's and the interface's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);
-  g_assert_cmpuint(fonts->len, ==, 2);
+  g_assert_cmpuint(fonts->len, ==, 3);
   g_assert_nonnull(gtk_font_dialog_get_filter(gtk_font_dialog_button_get_dialog(fonts->pdata[0])));
   g_assert_null(gtk_font_dialog_get_filter(gtk_font_dialog_button_get_dialog(fonts->pdata[1])));
+  g_assert_null(gtk_font_dialog_get_filter(gtk_font_dialog_button_get_dialog(fonts->pdata[2])));
   g_ptr_array_free(fonts, TRUE);
   g_assert_cmpstr(gtk_stack_get_visible_child_name(stack), ==, "general");
 
@@ -6824,6 +6825,46 @@ static void test_settings_clangd_presets(void)
   gtk_stack_set_visible_child_name(settings_stack(settings), "general"); /* as it was, for the other tests */
   gtk_window_destroy(settings);
   run_for(50);
+}
+
+/* The interface font: GTK's font for everything without one of its own; "System" on the Appearance page
+ * gives the desktop's back; settings.ini keeps it (empty: the system's). */
+static void test_interface_font(void)
+{
+  GtkSettings *settings = gtk_settings_get_default();
+  char *system = NULL, *now = NULL;
+  GtkWindow *window;
+
+  g_object_get(settings, "gtk-font-name", &system, NULL);
+  g_set_str(&app.settings.ui_font, "Serif 13");
+  apply_theme(&app);
+  g_object_get(settings, "gtk-font-name", &now, NULL);
+  g_assert_cmpstr(now, ==, "Serif 13");
+  g_free(now);
+
+  session_save_settings(&app);
+  g_clear_pointer(&app.settings.ui_font, g_free);
+  session_load_settings(&app);
+  g_assert_cmpstr(app.settings.ui_font, ==, "Serif 13");
+
+  show_settings(&app);
+  run_for(50);
+  window = settings_window();
+  g_assert_nonnull(window);
+  GtkWidget *button = button_labeled(GTK_WIDGET(window), "System");
+  g_assert_nonnull(button);
+  g_assert_true(gtk_widget_get_sensitive(button));
+  g_signal_emit_by_name(button, "clicked");
+  g_assert_null(app.settings.ui_font);
+  g_assert_false(gtk_widget_get_sensitive(button));
+  g_object_get(settings, "gtk-font-name", &now, NULL);
+  g_assert_cmpstr(now, ==, system);
+  g_free(now);
+  session_load_settings(&app); /* saved empty: still the system's */
+  g_assert_null(app.settings.ui_font);
+  gtk_window_destroy(window);
+  run_for(50);
+  g_free(system);
 }
 
 /* The Process Monitor's End button on the row of pid (its grid's column 1), or NULL. */
@@ -8172,6 +8213,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/open-user-files", test_open_user_files);
   g_test_add_func("/window/settings-pages", test_settings_pages);
   g_test_add_func("/window/settings-clangd-presets", test_settings_clangd_presets);
+  g_test_add_func("/window/interface-font", test_interface_font);
   g_test_add_func("/window/user-shortcuts", test_user_shortcuts);
   g_test_add_func("/window/plugins-window", test_plugins_window);
   g_test_add_func("/window/plugins-panel", test_plugins_panel);

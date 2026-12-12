@@ -375,10 +375,23 @@ static char *layout_css(App *t)
   return g_string_free(out, FALSE);
 }
 
+void apply_interface_font(App *t)
+{
+  GtkSettings *settings = gtk_settings_get_default();
+
+  if (!settings)
+    return;
+  if (t->settings.ui_font && *t->settings.ui_font)
+    g_object_set(settings, "gtk-font-name", t->settings.ui_font, NULL);
+  else /* the desktop's own again */
+    gtk_settings_reset_property(settings, "gtk-font-name");
+}
+
 void apply_theme(App *t)
 {
   char *css_text;
 
+  apply_interface_font(t);
   if (!square)
     return;
   css_text = layout_css(t);

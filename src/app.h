@@ -228,6 +228,7 @@ struct App {
     gboolean lldb;             /* C, C++ and Rust debug with lldb-dap instead of gdb (debug/adapters.h) */
     char *font;                /* editors and the shell, a Pango font description */
     char *files_font;          /* the Files panel */
+    char *ui_font;             /* menus, panels, the status bar, dialogs; NULL: the system's interface font */
     gboolean square;           /* the square theme (flat panels, lines between them), not rounded cards */
     int corner_radius;         /* the rounded theme's panel corners in pixels (the controls' follow) */
     gboolean compact;          /* thinner tabs, dock headers, menus and gutter (Settings: Density) */

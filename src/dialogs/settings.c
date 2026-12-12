@@ -225,6 +225,68 @@ static GtkWidget *font_for(char **setting, gboolean monospace)
   return button;
 }
 
+/* The font GTK uses now where nothing sets one: the interface font setting's, else the system's. */
+static PangoFontDescription *interface_font_now(void)
+{
+  char *name = NULL;
+
+  g_object_get(gtk_settings_get_default(), "gtk-font-name", &name, NULL);
+  PangoFontDescription *desc = pango_font_description_from_string(name ? name : "Sans 11");
+  g_free(name);
+  return desc;
+}
+
+static void on_interface_font(GtkFontDialogButton *button, GParamSpec *spec G_GNUC_UNUSED, gpointer data)
+{
+  App *t = app_of(GTK_WIDGET(button));
+  PangoFontDescription *desc = gtk_font_dialog_button_get_font_desc(button);
+
+  if (!desc)
+    return;
+  g_free(t->settings.ui_font);
+  t->settings.ui_font = pango_font_description_to_string(desc);
+  apply_interface_font(t);
+  gtk_widget_set_sensitive(GTK_WIDGET(data), TRUE);
+  session_save_settings(t);
+}
+
+/* "System": the interface font setting emptied, the desktop's font again; the font button shows it. */
+static void on_interface_font_system(GtkButton *system, gpointer data)
+{
+  App *t = app_of(GTK_WIDGET(system));
+  GtkFontDialogButton *button = data;
+
+  g_clear_pointer(&t->settings.ui_font, g_free);
+  apply_interface_font(t);
+  PangoFontDescription *desc = interface_font_now();
+  g_signal_handlers_block_by_func(button, on_interface_font, system);
+  gtk_font_dialog_button_set_font_desc(button, desc);
+  g_signal_handlers_unblock_by_func(button, on_interface_font, system);
+  pango_font_description_free(desc);
+  gtk_widget_set_sensitive(GTK_WIDGET(system), FALSE);
+  session_save_settings(t);
+}
+
+/* The interface font: a font button (any font) and "System", which goes back to the desktop's. */
+static GtkWidget *interface_font_row(App *t)
+{
+  GtkFontDialog *dialog = gtk_font_dialog_new();
+  GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *button = gtk_font_dialog_button_new(dialog);
+  GtkWidget *system = gtk_button_new_with_label("System");
+  PangoFontDescription *desc = interface_font_now();
+
+  gtk_font_dialog_set_title(dialog, "Font");
+  gtk_font_dialog_button_set_font_desc(GTK_FONT_DIALOG_BUTTON(button), desc);
+  pango_font_description_free(desc);
+  gtk_widget_set_tooltip_text(system, "The desktop's interface font");
+  gtk_widget_set_sensitive(system, t->settings.ui_font != NULL);
+  g_signal_connect(button, "notify::font-desc", G_CALLBACK(on_interface_font), system);
+  g_signal_connect(system, "clicked", G_CALLBACK(on_interface_font_system), button);
+  gtk_box_append(GTK_BOX(box), button);
+  gtk_box_append(GTK_BOX(box), system);
+  return box;
+}
+
 static void on_setting_choice(GtkDropDown *choice, GParamSpec *spec G_GNUC_UNUSED, int *setting)
 {
   *setting = (int)gtk_drop_down_get_selected(choice);
@@ -617,6 +679,8 @@ void show_settings(App *t)
   add_row(GTK_GRID(grid), &row, "Editor font", "Editors and the terminal", font_for(&t->settings.font, TRUE));
   add_row(GTK_GRID(grid), &row, "Files panel font", "The names in the Files panel and Open Tabs",
           font_for(&t->settings.files_font, FALSE));
+  add_row(GTK_GRID(grid), &row, "Interface font",
+          "Menus, panels, the status bar and dialogs; System: the desktop's interface font", interface_font_row(t));
   add_row(GTK_GRID(grid), &row, "Text size (%)", "Also Ctrl+= and Ctrl+-",
           spin_for(50, 300, 10, t->settings.font_scale * 100, G_CALLBACK(on_text_size)));
   add_row(GTK_GRID(grid), &row, "Preview size (%)", "Markdown previews; also Ctrl+= and Ctrl+- in a preview tab",

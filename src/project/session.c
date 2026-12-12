@@ -344,7 +344,11 @@ void session_load_settings(App *t)
   g_strfreev(off);
   g_free(t->settings.font);
   g_free(t->settings.files_font);
+  g_free(t->settings.ui_font);
   t->settings.font = g_key_file_get_string(kf, "settings", "font", NULL);
+  t->settings.ui_font = g_key_file_get_string(kf, "settings", "interface-font", NULL);
+  if (t->settings.ui_font && !*g_strstrip(t->settings.ui_font))
+    g_clear_pointer(&t->settings.ui_font, g_free);
   t->settings.files_font = g_key_file_get_string(kf, "settings", "file-manager-font", NULL);
   if (!t->settings.font || !*t->settings.font)
     g_set_str(&t->settings.font, DEFAULT_FONT);
@@ -468,6 +472,10 @@ void session_save_settings(App *t)
   explain(kf, "font", " Editors and the terminal: a font name and size, like Cascadia Code 11");
   g_key_file_set_string(kf, "settings", "file-manager-font", t->settings.files_font);
   explain(kf, "file-manager-font", " The Files panel and Open Tabs: any font, fixed width or not");
+  g_key_file_set_string(kf, "settings", "interface-font", t->settings.ui_font ? t->settings.ui_font : "");
+  explain(kf, "interface-font",
+          " Menus, panels, the status bar and dialogs: a font name and size, like Adwaita Sans 11;\n"
+          " empty: the system's interface font");
   g_key_file_set_string(kf, "settings", "clangd-extra-flags", t->settings.clangd.extra ? t->settings.clangd.extra : "");
   explain(kf, "clangd-extra-flags",
           " More clangd flags, as in a shell (--header-insertion=never --log=verbose ...), after t-code's: they"

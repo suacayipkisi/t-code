@@ -37,7 +37,8 @@ These already have a setting, so you do not need CSS for them:
 | Divider size (px) | `divider-size` | The gap's or the line's width; `0`: the theme's (a 6 px gap, a 1 px line) |
 | Divider color | `divider-colors` | One color per color theme: `dark-classic=#4a4a4a;nord=#5e6a80;`. A theme without one uses its own |
 | Panel outline | `panel-outline` | A thin edge around each panel (rounded theme), in the divider color |
-| Editor font / Files panel font | `font`, `files-font` | Pango font descriptions: `JetBrains Mono 11` |
+| Editor font / Files panel font | `font`, `file-manager-font` | Pango font descriptions: `JetBrains Mono 11` |
+| Interface font | `interface-font` | Menus, panels, the status bar and dialogs: `Adwaita Sans 11`; empty (System): the desktop's interface font |
 | Menu titles (Interface) | `menu-titles` | The menu bar as `0` names, `1` icons, `2` icons and names |
 | Vertical left tab bar (Interface) | `left-vertical-tabs` | The left panels' icons in a column along the window's edge |
 | Vertical tab bar width (px) | `vertical-tab-bar-width` | That column's width, its icons grow with it; `0`: as wide as its icons |
