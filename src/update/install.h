@@ -35,6 +35,7 @@ typedef struct {
   char *repository; /* INSTALL_REPOSITORY: who brings it ("Copr", "the PPA", "the Snap Store", ...) */
   char *upgrade;    /* INSTALL_REPOSITORY: the command that does ("sudo dnf upgrade"), or NULL */
   gboolean musl;    /* INSTALL_XBPS: Void's musl variant */
+  char *dist;       /* INSTALL_RPM: this system's dist tag (".fc44"), whose release .rpm it takes; NULL: any */
   InstallSource source;
   char *source_url;    /* the https URL that answers which version the repository has, or NULL */
   char *source_header; /* an HTTP header to send with it ("Snap-Device-Series: 16"), or NULL */
@@ -50,7 +51,8 @@ void install_free(Install *install);
  * t-code's package, or NULL when it names none or cannot be read. Free it. */
 char *install_source_version(const Install *install, GBytes *answer);
 
-/* Whether the release file name is the one install takes (x86_64 only: no other is built). */
+/* Whether the release file name is the one install takes (x86_64 only: no other is built); an .rpm only
+ * for install's dist when it is known. */
 gboolean install_wants(const Install *install, const char *name);
 
 /* Whether install can update itself on this machine: a release file kind, on x86_64, with pkexec for the

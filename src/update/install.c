@@ -93,9 +93,12 @@ static void rpm_origin(Install *install)
   char *repo = output_of(
       (const char *const[]){ "dnf", "-C", "repoquery", "--installed", "--qf", "%{from_repo}\n", PACKAGE_NAME, NULL });
 
-  if (repo && strcmp(repo, "@commandline") == 0)
+  if (repo && strcmp(repo, "@commandline") == 0) {
     install->kind = INSTALL_RPM;
-  else if (repo && *repo) {
+    install->dist = output_of((const char *const[]){ "rpm", "--eval", "%{?dist}", NULL });
+    if (install->dist && !g_regex_match_simple("^\\.fc[0-9]+$", install->dist, 0, 0))
+      g_clear_pointer(&install->dist, g_free); /* not Fedora's tag: any release .rpm */
+  } else if (repo && *repo) {
     install->kind = INSTALL_REPOSITORY;
     install->repository = g_strdup(strstr(repo, "copr") ? "Copr" : repo);
     install->upgrade = g_strdup("sudo dnf upgrade");
@@ -217,6 +220,7 @@ void install_free(Install *install)
   g_free(install->exe);
   g_free(install->repository);
   g_free(install->upgrade);
+  g_free(install->dist);
   g_free(install->source_url);
   g_free(install->source_header);
   g_free(install);
@@ -362,7 +366,10 @@ gboolean install_wants(const Install *install, const char *name)
 {
   switch (install->kind) {
     case INSTALL_APPIMAGE: return g_str_has_prefix(name, "t-code-") && g_str_has_suffix(name, "-x86_64.AppImage");
-    case INSTALL_RPM: return g_str_has_prefix(name, PACKAGE_NAME "-") && g_str_has_suffix(name, ".x86_64.rpm");
+    case INSTALL_RPM: {
+      g_autofree char *suffix = g_strconcat(install->dist ? install->dist : "", ".x86_64.rpm", NULL);
+      return g_str_has_prefix(name, PACKAGE_NAME "-") && g_str_has_suffix(name, suffix);
+    }
     case INSTALL_DEB: return g_str_has_prefix(name, PACKAGE_NAME "_") && g_str_has_suffix(name, "_amd64.deb");
     case INSTALL_XBPS:
       return g_str_has_prefix(name, PACKAGE_NAME "-") &&

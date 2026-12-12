@@ -464,6 +464,12 @@ static void test_wants(void)
       }
     g_assert_cmpint(count, ==, cases[c].wanted ? 1 : 0);
   }
+
+  /* a release with an .rpm for each Fedora: the one for this system's dist tag */
+  Install fedora44 = { .kind = INSTALL_RPM, .dist = (char *)".fc44" };
+  g_assert_true(install_wants(&fedora44, "t-code-ide-0.5.5-1.fc44.x86_64.rpm"));
+  g_assert_false(install_wants(&fedora44, "t-code-ide-0.5.5-1.fc45.x86_64.rpm"));
+  g_assert_false(install_wants(&fedora44, "t-code-ide-0.5.5-1.fc440.x86_64.rpm"));
 }
 
 /* The install commands, and the line the window shows before they run. */
