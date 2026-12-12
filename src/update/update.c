@@ -759,6 +759,9 @@ static void show_update(Check *check)
   gtk_box_append(GTK_BOX(pane), buttons);
   gtk_window_set_child(GTK_WINDOW(window), pane);
   gtk_window_present(GTK_WINDOW(window));
+  /* No button has the focus: the window may open while the user types in the editor, and a space or
+   * Enter meant for the text would press it. Tab reaches the buttons. */
+  gtk_window_set_focus(GTK_WINDOW(window), NULL);
 }
 
 /* The window, unless the repository t-code came from said it does not have the release yet: then only
