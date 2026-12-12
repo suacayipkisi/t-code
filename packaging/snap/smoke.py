@@ -86,6 +86,7 @@ def main():
     require(desktop["Desktop Entry"]["StartupWMClass"] == "io.github.suacayipkisi.tcode", "desktop app ID")
     require((SNAP / "usr/share/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.svg").is_file(), "packaged icon")
     require((SNAP / "usr/share/t-code/styles/dark-classic.xml").is_file(), "packaged editor style")
+    require((SNAP / "usr/share/locale/tr/LC_MESSAGES/t-code.mo").is_file(), "packaged Turkish translation")
     require(Path(os.environ["XDG_CONFIG_HOME"]).is_relative_to(Path(os.environ["SNAP_USER_COMMON"])), "private plugin configuration")
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     require(runtime.name == "snap.t-code-ide", "snap-specific XDG runtime socket directory")

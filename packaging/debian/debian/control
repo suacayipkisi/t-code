@@ -9,7 +9,8 @@ Build-Depends: debhelper-compat (= 13),
                libvte-2.91-gtk4-dev,
                libmd4c-dev,
                libwebkitgtk-6.0-dev,
-               desktop-file-utils
+               desktop-file-utils,
+               gettext
 Standards-Version: 4.7.4
 Homepage: https://github.com/suacayipkisi/t-code
 

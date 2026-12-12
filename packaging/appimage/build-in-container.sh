@@ -9,7 +9,7 @@ info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 info "Installing build dependencies and tools in container"
 apt-get update -qq
 apt-get install -y --no-install-recommends \
-  build-essential pkgconf libgtk-4-dev libgtksourceview-5-dev libgtksourceview-5-common \
+  build-essential pkgconf gettext libgtk-4-dev libgtksourceview-5-dev libgtksourceview-5-common \
   libvte-2.91-gtk4-dev libjson-glib-dev libmd4c-dev \
   patchelf desktop-file-utils fonts-cascadia-code librsvg2-common \
   adwaita-icon-theme hicolor-icon-theme \

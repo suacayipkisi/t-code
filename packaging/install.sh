@@ -5,6 +5,7 @@
 #   ~/.local/share/t-code/snippets/*.snippets           the built-in snippets
 #   ~/.local/share/applications/io.github.suacayipkisi.tcode.desktop app menu entry
 #   ~/.local/share/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.svg
+#   ~/.local/share/locale/<language>/LC_MESSAGES/t-code.mo  the translations (next to bin/, where t-code looks)
 # Run it again after pulling changes to update the installed copy.
 #
 # --dev installs the dev variant instead (make DEV=1), to try the working tree next to a t-code
@@ -70,6 +71,11 @@ info "Installed the editor's colors in $SHARE/styles"
 install -d "$SHARE/snippets"
 install -m644 "$ROOT"/snippets/*.snippets "$SHARE/snippets/"
 info "Installed the snippets in $SHARE/snippets"
+for mo in "$ROOT"/build/locale/*/LC_MESSAGES/t-code.mo; do # none when msgfmt is missing
+  [[ -f "$mo" ]] || continue
+  language=${mo#"$ROOT"/build/locale/}
+  install -Dm644 "$mo" "$PREFIX/share/locale/${language%%/*}/LC_MESSAGES/t-code.mo"
+done
 
 # 5. App menu entry and icon
 # Before 0.4.1 the application ID was io.github.tcode: drop that entry so the menu shows one t-code.

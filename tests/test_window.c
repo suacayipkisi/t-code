@@ -6867,6 +6867,49 @@ static void test_interface_font(void)
   g_free(system);
 }
 
+/* The Settings window's language drop-down: the one whose second name is English. */
+static GtkDropDown *language_choice(GtkWidget *root)
+{
+  if (GTK_IS_DROP_DOWN(root)) {
+    GListModel *names = gtk_drop_down_get_model(GTK_DROP_DOWN(root));
+    if (GTK_IS_STRING_LIST(names) && g_list_model_get_n_items(names) >= 2 &&
+        g_strcmp0(gtk_string_list_get_string(GTK_STRING_LIST(names), 1), "English") == 0)
+      return GTK_DROP_DOWN(root);
+  }
+  for (GtkWidget *child = gtk_widget_get_first_child(root); child; child = gtk_widget_get_next_sibling(child)) {
+    GtkDropDown *found = language_choice(child);
+    if (found)
+      return found;
+  }
+  return NULL;
+}
+
+/* English by default (no value), System saved as "system", English again saved as no value. */
+static void test_language_setting(void)
+{
+  GtkWindow *window;
+  GtkDropDown *choice;
+
+  g_clear_pointer(&app.settings.language, g_free);
+  show_settings(&app);
+  run_for(50);
+  window = settings_window();
+  g_assert_nonnull(window);
+  choice = language_choice(GTK_WIDGET(window));
+  g_assert_nonnull(choice);
+  g_assert_cmpuint(gtk_drop_down_get_selected(choice), ==, 1);
+  gtk_drop_down_set_selected(choice, 0);
+  g_assert_cmpstr(app.settings.language, ==, "system");
+  session_load_settings(&app);
+  g_assert_cmpstr(app.settings.language, ==, "system");
+  gtk_drop_down_set_selected(choice, 1);
+  g_assert_null(app.settings.language);
+  session_load_settings(&app);
+  g_assert_null(app.settings.language);
+  gtk_window_destroy(window);
+  run_for(50);
+}
+
 /* The Process Monitor's End button on the row of pid (its grid's column 1), or NULL. */
 typedef struct {
   GtkWidget *monitor;
@@ -8214,6 +8257,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/settings-pages", test_settings_pages);
   g_test_add_func("/window/settings-clangd-presets", test_settings_clangd_presets);
   g_test_add_func("/window/interface-font", test_interface_font);
+  g_test_add_func("/window/language-setting", test_language_setting);
   g_test_add_func("/window/user-shortcuts", test_user_shortcuts);
   g_test_add_func("/window/plugins-window", test_plugins_window);
   g_test_add_func("/window/plugins-panel", test_plugins_panel);

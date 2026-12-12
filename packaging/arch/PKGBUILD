@@ -9,7 +9,7 @@ url='https://github.com/suacayipkisi/t-code'
 license=('MIT')
 depends=('glib2' 'gtk4' 'gtksourceview5' 'json-glib' 'vte4' 'md4c' 'webkitgtk-6.0' 'clang' 'git'
          'ttf-cascadia-code' 'hicolor-icon-theme' 'librsvg')
-makedepends=('pkgconf')
+makedepends=('pkgconf' 'gettext')
 conflicts=('t-code')
 optdepends=('ripgrep: faster Search panel (falls back to grep)'
             'gdb: the debugger (F5)'

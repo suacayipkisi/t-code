@@ -16,6 +16,10 @@ else
     "$DATA_HOME/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.svg"
     "$DATA_HOME/applications/io.github.tcode.desktop"
     "$DATA_HOME/icons/hicolor/scalable/apps/io.github.tcode.svg")
+  # the translations (shared with the dev variant, which then shows English)
+  for mo in "$PREFIX"/share/locale/*/LC_MESSAGES/t-code.mo; do
+    [[ -e "$mo" ]] && paths+=("$mo")
+  done
 fi
 for path in "${paths[@]}"; do
   if [[ -e "$path" || -L "$path" ]]; then

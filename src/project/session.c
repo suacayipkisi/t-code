@@ -482,7 +482,7 @@ void session_save_settings(App *t)
           " empty: the system's interface font");
   g_key_file_set_string(kf, "settings", "language", t->settings.language ? t->settings.language : "");
   explain(kf, "language",
-          " The interface's language: en, tr, ...; empty: the system's (takes effect at the next start)");
+          " The interface's language: tr, ...; system: the desktop's; empty: English (takes effect at the next start)");
   g_key_file_set_string(kf, "settings", "clangd-extra-flags", t->settings.clangd.extra ? t->settings.clangd.extra : "");
   explain(kf, "clangd-extra-flags",
           " More clangd flags, as in a shell (--header-insertion=never --log=verbose ...), after t-code's: they"

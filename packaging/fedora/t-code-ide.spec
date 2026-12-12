@@ -17,6 +17,7 @@ BuildRequires:  pkgconfig(gio-unix-2.0)
 BuildRequires:  pkgconfig(md4c)
 BuildRequires:  pkgconfig(webkitgtk-6.0)
 BuildRequires:  desktop-file-utils
+BuildRequires:  gettext
 BuildRequires:  libappstream-glib
 
 Requires:       clang-tools-extra
@@ -73,18 +74,20 @@ diagnostics in the editor.
 %make_install PREFIX=%{_prefix} BINDIR=%{_bindir} DATADIR=%{_datadir}
 %{__make} install-plugin DESTDIR=%{buildroot} DATADIR=%{_datadir} PLUGIN=matlab
 %{__make} install-plugin DESTDIR=%{buildroot} DATADIR=%{_datadir} PLUGIN=octave
+%find_lang t-code
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.suacayipkisi.tcode.desktop
 appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/io.github.suacayipkisi.tcode.metainfo.xml
 %{buildroot}%{_bindir}/t-code --version | grep -qx 't-code %{version}'
 # The other tests open windows and need a display.
-%make_build build/test-searchmatch build/test-detect build/test-linediff
+%make_build build/test-searchmatch build/test-detect build/test-linediff build/test-i18n
 build/test-searchmatch
+build/test-i18n
 build/test-detect
 build/test-linediff
 
-%files
+%files -f t-code.lang
 %license LICENSE THIRD-PARTY.md
 %doc README.md
 %{_bindir}/t-code

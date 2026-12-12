@@ -229,7 +229,7 @@ struct App {
     char *font;                /* editors and the shell, a Pango font description */
     char *files_font;          /* the Files panel */
     char *ui_font;             /* menus, panels, the status bar, dialogs; NULL: the system's interface font */
-    char *language;            /* the interface's ("tr", "en"); NULL: the system's (application/i18n.h) */
+    char *language;            /* the interface's ("tr"); "system": the desktop's; NULL: English (application/i18n.h) */
     gboolean square;           /* the square theme (flat panels, lines between them), not rounded cards */
     int corner_radius;         /* the rounded theme's panel corners in pixels (the controls' follow) */
     gboolean compact;          /* thinner tabs, dock headers, menus and gutter (Settings: Density) */

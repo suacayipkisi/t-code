@@ -23,6 +23,11 @@ if [[ "$TCODE_BIN" == "t-code" ]]; then
   check "the built-in snippets in $share/snippets" test -f "$share/snippets/c.snippets"
   check "desktop entry is valid" desktop-file-validate /usr/share/applications/io.github.suacayipkisi.tcode.desktop
   check "icon installed" test -f /usr/share/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.svg
+  # Container images may leave other languages' files out (Fedora's %_install_langs, Arch's NoExtract): then the
+  # package's file list must have it.
+  mo=/usr/share/locale/tr/LC_MESSAGES/t-code.mo
+  check "Turkish translation in the package" bash -c "test -s $mo || { rpm -ql t-code-ide || pacman -Qlq t-code-ide ||
+    dpkg -L t-code-ide || xbps-query -f t-code-ide; } 2>/dev/null | grep -qx $mo"
 fi
 for cmd in clangd git; do
   check "dependency '$cmd' installed" command -v "$cmd"

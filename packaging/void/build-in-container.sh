@@ -13,7 +13,7 @@ arch=$(xbps-uhelper arch)
 xbps-install -Syu xbps >/dev/null
 xbps-install -Syu >/dev/null
 xbps-install -y gcc make pkg-config gtk4-devel gtksourceview5-devel json-glib-devel vte3-gtk4-devel \
-  libmd4c-devel desktop-file-utils >/dev/null
+  libmd4c-devel desktop-file-utils gettext >/dev/null
 
 work=/tmp/build
 dest=/tmp/dest

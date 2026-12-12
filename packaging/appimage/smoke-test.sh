@@ -41,6 +41,7 @@ check "t-code binary installed in usr/bin" test -x "$APPDIR/usr/bin/t-code"
 check "Dark Classic style scheme bundled" test -f "$APPDIR/usr/share/t-code/styles/dark-classic.xml"
 check "Desktop file valid" desktop-file-validate "$APPDIR/usr/share/applications/io.github.suacayipkisi.tcode.desktop"
 check "SVG icon bundled" test -f "$APPDIR/usr/share/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.svg"
+check "Turkish translation bundled" test -s "$APPDIR/usr/share/locale/tr/LC_MESSAGES/t-code.mo"
 check "GSettings gschemas.compiled exists" test -s "$APPDIR/usr/share/glib-2.0/schemas/gschemas.compiled"
 check "GtkSourceView-5 language-specs bundled" test -d "$APPDIR/usr/share/gtksourceview-5/language-specs"
 check "GtkSourceView language specs available (bundled or embedded)" \

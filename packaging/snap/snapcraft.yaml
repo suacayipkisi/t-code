@@ -53,6 +53,7 @@ parts:
       - gcc-15
       - make
       - pkgconf
+      - gettext
       - libgtk-4-dev
       - libgtksourceview-5-dev
       - libjson-glib-dev

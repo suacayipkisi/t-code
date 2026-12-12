@@ -6,6 +6,7 @@ pkgbase = t-code-ide
 	arch = x86_64
 	license = MIT
 	makedepends = pkgconf
+	makedepends = gettext
 	depends = glib2
 	depends = gtk4
 	depends = gtksourceview5
