@@ -471,9 +471,9 @@ $(ASAN_GTK_DIR)/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SR
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c \
 	  src/popups/contextmenu.c src/window/palette.c $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src/files/*.c) src/git/vcs.c src/window/palette.c \
-                            src/project/templates.c build/resources.c $(APP_HDR) | $(ASAN_GTK_DIR)
+                            src/project/templates.c src/application/i18n.c build/resources.c $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_files.c $(FILES_GIO) src/git/vcs.c src/window/palette.c \
-	  src/project/templates.c build/resources.c $(ASAN_GTK_LIBS)
+	  src/project/templates.c src/application/i18n.c build/resources.c $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-search-panel: tests/test_search_panel.c tests/util.h tests/widgets.h src/search/search.c src/search/searchmatch.c \
                                    src/window/palette.c src/popups/contextmenu.c $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_search_panel.c src/search/search.c src/search/searchmatch.c \

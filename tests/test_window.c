@@ -5821,6 +5821,11 @@ static void nothing(gpointer data G_GNUC_UNUSED)
 {
 }
 
+static gboolean has_height(gconstpointer widget)
+{
+  return gtk_widget_get_height(GTK_WIDGET(widget)) > 0;
+}
+
 /* The thin layout: the terminals' tabs in the bottom dock's header row, the left docks' tab bar as a
  * column, the menu bar's titles as icons, menus with icons for the often used items and their whole height. */
 static void test_thin_layout(void)
@@ -5928,7 +5933,8 @@ static void test_thin_layout(void)
   g_assert_true(gtk_widget_get_visible(image));
   GtkWidget *scrolled = find_widget(popover, GTK_TYPE_SCROLLED_WINDOW, NULL, NULL);
   g_assert_nonnull(scrolled);
-  int natural = 0; /* the whole menu shows: its list is not cut to a scrolling box */
+  run_until(has_height, scrolled); /* laid out: a slow runner takes more than the 100 ms above */
+  int natural = 0;                 /* the whole menu shows: its list is not cut to a scrolling box */
   gtk_widget_measure(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(scrolled)), GTK_ORIENTATION_VERTICAL, -1, NULL,
                      &natural, NULL, NULL);
   g_test_message("menu: list %d of %d px", gtk_widget_get_height(scrolled), natural);
