@@ -4,7 +4,10 @@
 #   curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 #   curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh -s -- --dry-run
 #
-#   Fedora 44, 45, rawhide        the Copr repository, then dnf install t-code-ide
+#   Fedora 44, 45, rawhide (and   the Copr repository, then dnf install t-code-ide
+#     derivatives of them)
+#   Fedora Atomic (Silverblue,    the AppImage: dnf cannot install on an ostree system
+#     Kinoite, Bazzite, ...)
 #   Ubuntu 26.04, 26.10 (and      the PPA, then apt install t-code-ide
 #     derivatives of them)
 #   Debian 13                     the release's .deb, with apt install
@@ -215,6 +218,18 @@ install_fedora() {
   as_root dnf install -y "$PACKAGE"
 }
 
+# The Fedora release this system is built on (44 for Fedora 44 and for a derivative of it), or 0.
+fedora_number() {
+  n="$(rpm -E %fedora 2>/dev/null </dev/null)" || n=""
+  case "$n" in
+  '' | *[!0-9]*) [ "$ID" = fedora ] && n="${VERSION_ID:-}" ;;
+  esac
+  case "$n" in
+  '' | *[!0-9]*) echo 0 ;;
+  *) echo "$n" ;;
+  esac
+}
+
 install_ppa() {
   if ! command -v add-apt-repository >/dev/null 2>&1; then
     as_root apt-get update
@@ -313,13 +328,19 @@ main() {
   [ "$DRY_RUN" -eq 0 ] || say "Dry run: nothing is changed."
   name="$(os_field PRETTY_NAME)"
   [ -n "$name" ] || name="$ID"
-  if [ "$ID" = fedora ]; then
-    case "${VERSION_ID:-}" in
-    '' | *[!0-9]*) fedora=0 ;;
-    *) fedora="$VERSION_ID" ;;
-    esac
+  fedora=0
+  if [ "$ID" = fedora ] || has_word fedora "$like"; then
+    fedora="$(fedora_number)"
+    if [ -e /run/ostree-booted ]; then
+      say "$name: an atomic (ostree) system, where dnf cannot install: the AppImage, into your home folder (no root)"
+      warn "To layer the Copr package instead: add the $COPR repository file to /etc/yum.repos.d, then sudo rpm-ostree install $PACKAGE and reboot."
+      install_appimage
+      return
+    fi
     if [ "$fedora" -ge 44 ] || [ "$(os_field REDHAT_SUPPORT_PRODUCT_VERSION)" = rawhide ]; then
-      say "$name: from the Copr repository $COPR"
+      base=""
+      [ "$ID" = fedora ] || base=" (Fedora $fedora)"
+      say "$name$base: from the Copr repository $COPR"
       install_fedora
       return
     fi
@@ -353,6 +374,8 @@ main() {
     return
   fi
   if [ "$glibc" -ge 239 ]; then
+    [ "$fedora" -eq 0 ] ||
+      warn "$name is built on Fedora $fedora: the Copr repository $COPR serves Fedora 44 and newer only."
     say "$name, glibc $((glibc / 100)).$((glibc % 100)): the AppImage, into your home folder (no root)"
     install_appimage
     return

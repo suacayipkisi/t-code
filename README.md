@@ -119,9 +119,10 @@ curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
 
 It finds the distribution in `/etc/os-release` and installs the way below that fits it: Copr on Fedora
-44, 45 and rawhide, the PPA on Ubuntu 26.04 and 26.10, the release's package on Debian 13, Arch and
-Void, and the AppImage as `~/.local/bin/t-code` (no root) anywhere else with glibc 2.39 or newer; on
-other systems it points to the Snap. A file from the release is installed only when it matches the
+44, 45 and rawhide and the distributions built on them, the PPA on Ubuntu 26.04 and 26.10, the
+release's package on Debian 13, Arch and Void, and the AppImage as `~/.local/bin/t-code` (no root) on
+Fedora Atomic (Silverblue, Kinoite, Bazzite, ...) and anywhere else with glibc 2.39 or newer; on other
+systems it points to the Snap. A file from the release is installed only when it matches the
 release's `SHA256SUMS` and that file carries t-code's release signature (checked with openssl). Every
 command run as root is shown before it runs.
 
