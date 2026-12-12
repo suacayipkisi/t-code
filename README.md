@@ -166,6 +166,7 @@ the projects in your home folder.
 ### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.4), x86_64)
 
 ```sh
+sudo dnf install ./t-code-ide-0.5.4-1.fc44.x86_64.rpm        # Fedora 44
 sudo dnf install ./t-code-ide-0.5.4-1.fc45.x86_64.rpm        # Fedora 45
 sudo pacman -U t-code-ide-0.5.4-1-x86_64.pkg.tar.zst         # Arch Linux
 sudo apt install ./t-code-ide_0.5.4-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)

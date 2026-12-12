@@ -4,8 +4,9 @@
 #   curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 #   curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh -s -- --dry-run
 #
-#   Fedora 44, 45, rawhide (and   the Copr repository, then dnf install t-code-ide
-#     derivatives of them)
+#   Fedora 44, 45, rawhide (and   the Copr repository, then dnf install t-code-ide; when Copr fails,
+#     derivatives of them)          the release's .rpm for this Fedora (fc44, fc45), with dnf install,
+#                                   and the AppImage when the release has none for it
 #   Fedora Atomic (Silverblue,    the AppImage: dnf cannot install on an ostree system
 #     Kinoite, Bazzite, ...)
 #   Ubuntu 26.04, 26.10 (and      the PPA, then apt install t-code-ide
@@ -33,6 +34,7 @@ PACKAGE="t-code-ide"
 RELEASE_KEY="MCowBQYDK2VwAyEAeIMJNb4rBDmJpPNFf1SbCTxs4ajxfV+lzeZ44K1NsGs="
 
 DRY_RUN=0
+SUMS_CHECKED=0
 VERSION=""
 TMP=""
 
@@ -55,8 +57,8 @@ Installs t-code for this Linux distribution.
 EOF
 }
 
-# Runs "$@" as root, after showing it: directly as root, else through sudo or doas.
-as_root() {
+# Runs "$@" as root, after showing it: directly as root, else through sudo or doas. Returns its status.
+try_root() {
   if [ "$(id -u)" -eq 0 ]; then
     set -- "$@"
   elif command -v sudo >/dev/null 2>&1; then
@@ -71,7 +73,12 @@ as_root() {
     return 0
   fi
   say "Running: $*"
-  "$@" </dev/null || die "Failed: $*"
+  "$@" </dev/null
+}
+
+# try_root, and the script stops when the command fails.
+as_root() {
+  try_root "$@" || die "Failed: $*"
 }
 
 # Shows a step that needs no root; runs it unless this is a dry run.
@@ -184,6 +191,7 @@ check_sums() {
     die "The release's SHA256SUMS is not signed with t-code's release key: nothing was installed."
   fi
   say "SHA256SUMS of v$VERSION: signed with t-code's release key."
+  SUMS_CHECKED=1
 }
 
 # Downloads a file of the release into $TMP after checking the signed checksums; prints its path.
@@ -205,17 +213,31 @@ download() { # <prefix> <suffix>
 }
 
 need_release() {
+  [ "$SUMS_CHECKED" -eq 0 ] || return 0 # a second way after a first one found nothing for this system
   [ -n "$VERSION" ] || VERSION="$(latest_version)"
   say "Release: v$VERSION"
   check_sums
 }
 
-install_fedora() {
+# From the Copr repository; fails (status 1) when a step does, the repository switched off again if it
+# was switched on here, so a broken one does not stay in dnf's way.
+install_copr() {
   if ! dnf copr --help >/dev/null 2>&1; then
-    as_root dnf install -y 'dnf-command(copr)'
+    try_root dnf install -y 'dnf-command(copr)' || return 1
   fi
-  as_root dnf copr enable -y "$COPR"
-  as_root dnf install -y "$PACKAGE"
+  try_root dnf copr enable -y "$COPR" || return 1
+  if ! try_root dnf install -y "$PACKAGE"; then
+    try_root dnf copr disable -y "$COPR" || warn "Could not switch $COPR off again: sudo dnf copr disable $COPR"
+    return 1
+  fi
+}
+
+# The release's .rpm for Fedora <number> (fc44, fc45, ...); fails (status 1) when the release has none.
+install_fedora_rpm() { # <number>
+  need_release
+  [ -n "$(release_file "$PACKAGE-$VERSION-" ".fc$1.x86_64.rpm")" ] || return 1
+  file="$(download "$PACKAGE-$VERSION-" ".fc$1.x86_64.rpm")" || exit 1
+  as_root dnf install -y "$file"
 }
 
 # The Fedora release this system is built on (44 for Fedora 44 and for a derivative of it), or 0.
@@ -337,12 +359,17 @@ main() {
       install_appimage
       return
     fi
+    base=""
+    [ "$ID" = fedora ] || base=" (Fedora $fedora)"
     if [ "$fedora" -ge 44 ] || [ "$(os_field REDHAT_SUPPORT_PRODUCT_VERSION)" = rawhide ]; then
-      base=""
-      [ "$ID" = fedora ] || base=" (Fedora $fedora)"
       say "$name$base: from the Copr repository $COPR"
-      install_fedora
-      return
+      install_copr && return
+      warn "Installing from Copr failed: the release's .rpm for Fedora $fedora instead."
+    fi
+    if [ "$fedora" -gt 0 ]; then
+      say "$name$base: the release's .rpm for Fedora $fedora"
+      install_fedora_rpm "$fedora" && return
+      warn "The release v$VERSION has no .rpm for Fedora $fedora."
     fi
   fi
   if has_word ubuntu "$like" || [ "$ID" = ubuntu ]; then
@@ -374,8 +401,6 @@ main() {
     return
   fi
   if [ "$glibc" -ge 239 ]; then
-    [ "$fedora" -eq 0 ] ||
-      warn "$name is built on Fedora $fedora: the Copr repository $COPR serves Fedora 44 and newer only."
     say "$name, glibc $((glibc / 100)).$((glibc % 100)): the AppImage, into your home folder (no root)"
     install_appimage
     return
