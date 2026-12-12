@@ -5,6 +5,7 @@
 #define _DEFAULT_SOURCE /* kill() under -std=c23 with musl */
 #include "application/application.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "application/log.h"
 #include "application/shellenv.h"
@@ -329,6 +330,7 @@ static void app_free(App *t)
   g_free(t->settings.font);
   g_free(t->settings.files_font);
   g_free(t->settings.ui_font);
+  g_free(t->settings.language);
   g_free(t->settings.clangd.extra);
   g_free(t->settings.color_theme);
   g_strfreev(t->settings.divider_colors);
@@ -350,6 +352,7 @@ int application_run(int argc, char **argv)
   g_signal_connect(app, "handle-local-options", G_CALLBACK(start_log), NULL);
   g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions), NULL);
   session_load_settings(&t);
+  i18n_init(t.settings.language); /* before any text is shown */
   g_signal_connect(app, "startup", G_CALLBACK(on_startup), &t);
   g_signal_connect(app, "activate", G_CALLBACK(on_activate), &t);
   g_signal_connect(app, "open", G_CALLBACK(on_open), &t);

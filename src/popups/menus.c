@@ -3,6 +3,8 @@
  */
 #include "popups/menus.h"
 
+#include "application/i18n.h"
+
 #include <string.h>
 
 /* clang-format off */
@@ -31,6 +33,7 @@ const char *menu_icon_for(const char *label)
 
   if (!label || !*label)
     return NULL;
+  label = i18n_original(label); /* the table has the English labels */
   for (size_t i = 0; i < G_N_ELEMENTS(icons); i++) {
     size_t n = strlen(icons[i].label);
     gboolean prefix = icons[i].label[n - 1] == '*';

@@ -4,6 +4,7 @@
  */
 #include "files/panel.h"
 
+#include "application/i18n.h"
 #include "dialogs/templates.h"
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
@@ -234,7 +235,7 @@ static void files_ask_delete(const char *path)
 {
   char *name = g_path_get_basename(path);
   gboolean dir = g_file_test(path, G_FILE_TEST_IS_DIR);
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("Delete %s%s?", name, dir ? " and everything in it" : "");
+  GtkAlertDialog *dialog = gtk_alert_dialog_new(dir ? _("Delete %s and everything in it?") : _("Delete %s?"), name);
   const char *buttons[] = { "Cancel", "Delete", NULL };
 
   gtk_alert_dialog_set_buttons(dialog, buttons);

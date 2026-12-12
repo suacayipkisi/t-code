@@ -7,6 +7,7 @@
  */
 #include "popups/quickopen.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "git/vcs.h"
 #include "popups/picker.h"
@@ -167,7 +168,7 @@ static void query(App *t, const char *text, guint generation)
     g_free(name);
   }
   if (matches->len == 0)
-    picker_message(t, generation, listing ? "Listing files..." : "No matching files");
+    picker_message(t, generation, listing ? _("Listing files...") : _("No matching files"));
   g_array_free(matches, TRUE);
 }
 
@@ -261,5 +262,5 @@ void quick_open_show(App *t)
 void quick_open_show_text(App *t, const char *text)
 {
   list_wanted = TRUE;
-  picker_open_text(t, "Go to file by name (# for commands)", text, query, choose);
+  picker_open_text(t, _("Go to file by name (# for commands)"), text, query, choose);
 }

@@ -10,6 +10,7 @@
  */
 #include "window/statusbar.h"
 
+#include "application/i18n.h"
 #include "application/shellenv.h"
 #include "dialogs/keybinds.h"
 #include "dialogs/lspinstall.h"
@@ -547,7 +548,7 @@ static void on_bar_right_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUS
     }
   }
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
-  g_menu_append(rest, "Status Bar", "win.ui-status-bar");
+  g_menu_append(rest, _("Status Bar"), "win.ui-status-bar");
   g_menu_append_section(menu, NULL, G_MENU_MODEL(rest));
   gtk_widget_insert_action_group(bar, "status", G_ACTION_GROUP(group));
   if (!pop) {
@@ -585,10 +586,10 @@ GtkWidget *status_bar(App *t)
   g_signal_connect_swapped(branch_click, "released", G_CALLBACK(scm_switch_branch), NULL);
   gtk_widget_add_controller(GTK_WIDGET(t->status.branch), GTK_EVENT_CONTROLLER(branch_click));
   gtk_widget_set_cursor_from_name(GTK_WIDGET(t->status.branch), "pointer");
-  gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.branch), "Switch to another branch, or create one");
+  gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.branch), _("Switch to another branch, or create one"));
   GtkWidget *problems = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
   gtk_widget_add_css_class(problems, "problems");
-  gtk_widget_set_tooltip_text(problems, "clangd errors and warnings in the open files");
+  gtk_widget_set_tooltip_text(problems, _("clangd errors and warnings in the open files"));
   status_icon(problems, "tcode-error-symbolic");
   t->status.errors = status_label(problems, FALSE);
   status_icon(problems, "tcode-warning-symbolic");

@@ -7,6 +7,7 @@
  */
 #include "popups/picker.h"
 
+#include "application/i18n.h"
 #include "editor/tabs.h"
 #include "popups/quickopen.h"
 #include "window/palette.h"
@@ -53,7 +54,7 @@ static const char *const css =
     ".tcode-picker-pop > contents { background: var(--tc-raised); border: 1px solid var(--tc-accent);"
     "  border-top: none; box-shadow: 0 8px 12px -4px rgba(0,0,0,.5); padding: 4px; margin: 0; }"; /* nothing above: the bar shows */
 
-#define IDLE_PLACEHOLDER "Search files, # for commands"
+#define IDLE_PLACEHOLDER _("Search files, # for commands")
 
 /* Matching ----------------------------------------------------------------------------------- */
 

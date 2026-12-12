@@ -5,6 +5,7 @@
  */
 #include "dialogs/keybinds.h"
 
+#include "application/i18n.h"
 #include "window/commands.h"
 #include "window/palette.h"
 
@@ -88,7 +89,7 @@ void show_keybinds(App *t)
   palette_add_css(css);
 
   window = gtk_window_new();
-  gtk_window_set_title(GTK_WINDOW(window), "Keyboard Shortcuts");
+  gtk_window_set_title(GTK_WINDOW(window), _("Keyboard Shortcuts"));
   gtk_window_set_transient_for(GTK_WINDOW(window), t->window);
   gtk_widget_add_css_class(window, "tcode-dialog"); /* window/theme.c: its edge */
   gtk_window_set_default_size(GTK_WINDOW(window), 620, 720);
@@ -153,7 +154,7 @@ static void editor_refresh(Editor *e)
 static void on_keys_clicked(GtkButton *button, Editor *e)
 {
   e->waiting = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "t-code-index"));
-  gtk_label_set_text(GTK_LABEL(e->note), "Press the new keys: Escape keeps the old ones, Backspace removes them");
+  gtk_label_set_text(GTK_LABEL(e->note), _("Press the new keys: Escape keeps the old ones, Backspace removes them"));
   editor_refresh(e);
   gtk_widget_grab_focus(GTK_WIDGET(button));
 }
@@ -192,13 +193,14 @@ static gboolean on_key(GtkEventControllerKey *controller, guint key, guint code 
     gtk_label_set_text(GTK_LABEL(e->note), "");
   } else if (key == GDK_KEY_BackSpace && !state) {
     command_set_shortcut(e->t, i, 0, 0);
-    text = g_strdup_printf("%s has no shortcut now", command_name(i));
+    text = g_strdup_printf(_("%s has no shortcut now"), _(command_name(i)));
   } else {
     taken = command_set_shortcut(e->t, i, key, state);
     if (taken >= 0)
-      text = g_strdup_printf("%s: %s (%s has lost it)", command_name(i), command_shortcut(i), command_name(taken));
+      text = g_strdup_printf(_("%s: %s (%s has lost it)"), _(command_name(i)), command_shortcut(i),
+                             _(command_name(taken)));
     else
-      text = g_strdup_printf("%s: %s", command_name(i), command_shortcut(i));
+      text = g_strdup_printf("%s: %s", _(command_name(i)), command_shortcut(i));
   }
   if (text)
     gtk_label_set_text(GTK_LABEL(e->note), text);
@@ -224,7 +226,8 @@ static void on_reset(GtkButton *button, Editor *e)
 
   e->waiting = -1;
   command_reset_shortcut(e->t, i);
-  text = g_strdup_printf("%s: %s again", command_name(i), command_shortcut(i) ? command_shortcut(i) : "no shortcut");
+  text = g_strdup_printf(_("%s: %s again"), _(command_name(i)),
+                         command_shortcut(i) ? command_shortcut(i) : _("no shortcut"));
   gtk_label_set_text(GTK_LABEL(e->note), text);
   g_free(text);
   editor_refresh(e);
@@ -236,7 +239,7 @@ static void on_filter(GtkSearchEntry *entry, Editor *e)
   char *wanted = g_utf8_casefold(gtk_editable_get_text(GTK_EDITABLE(entry)), -1);
 
   for (int i = 0; i < command_count(); i++) {
-    char *name = g_utf8_casefold(command_name(i), -1);
+    char *name = g_utf8_casefold(_(command_name(i)), -1);
     char *keys = g_utf8_casefold(command_shortcut(i) ? command_shortcut(i) : "", -1);
     gtk_widget_set_visible(e->rows[i], strstr(name, wanted) || strstr(keys, wanted));
     g_free(keys);
@@ -262,10 +265,10 @@ GtkWidget *keybinds_editor(App *t)
   gtk_widget_add_css_class(box, "tcode-keybinds");
 
   gtk_widget_set_hexpand(box, TRUE);
-  gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search), "Filter by command or keys");
+  gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search), _("Filter by command or keys"));
   g_signal_connect(search, "search-changed", G_CALLBACK(on_filter), e);
   gtk_box_append(GTK_BOX(box), search);
-  e->note = gtk_label_new("Click a command's keys, then press the new ones");
+  e->note = gtk_label_new(_("Click a command's keys, then press the new ones"));
   gtk_widget_add_css_class(e->note, "note");
   gtk_label_set_xalign(GTK_LABEL(e->note), 0);
   gtk_label_set_wrap(GTK_LABEL(e->note), TRUE);
@@ -274,7 +277,7 @@ GtkWidget *keybinds_editor(App *t)
   gtk_box_append(GTK_BOX(box), list);
 
   for (int i = 0; i < n; i++) {
-    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *name = gtk_label_new(command_name(i));
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *name = gtk_label_new(_(command_name(i)));
     GtkWidget *button = gtk_button_new(), *reset = gtk_button_new_from_icon_name("edit-undo-symbolic");
     GtkEventController *keys = gtk_event_controller_key_new(), *focus = gtk_event_controller_focus_new();
 
@@ -283,7 +286,7 @@ GtkWidget *keybinds_editor(App *t)
     gtk_label_set_ellipsize(GTK_LABEL(name), PANGO_ELLIPSIZE_END);
     gtk_widget_set_hexpand(name, TRUE);
     gtk_widget_add_css_class(button, "keys");
-    gtk_widget_set_tooltip_text(button, "Click, then press the new keys (Backspace: none)");
+    gtk_widget_set_tooltip_text(button, _("Click, then press the new keys (Backspace: none)"));
     g_object_set_data(G_OBJECT(button), "t-code-index", GINT_TO_POINTER(i));
     g_signal_connect(button, "clicked", G_CALLBACK(on_keys_clicked), e);
     /* Capture: the keys go here before the button (Enter, Space) or the window (Escape closes it). */
@@ -293,7 +296,7 @@ GtkWidget *keybinds_editor(App *t)
     g_signal_connect(focus, "leave", G_CALLBACK(on_focus_left), e);
     gtk_widget_add_controller(button, focus);
     gtk_widget_add_css_class(reset, "flat");
-    gtk_widget_set_tooltip_text(reset, "Back to the default keys");
+    gtk_widget_set_tooltip_text(reset, _("Back to the default keys"));
     g_object_set_data(G_OBJECT(reset), "t-code-index", GINT_TO_POINTER(i));
     g_signal_connect(reset, "clicked", G_CALLBACK(on_reset), e);
     gtk_box_append(GTK_BOX(row), name);

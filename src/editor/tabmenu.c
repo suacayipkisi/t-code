@@ -4,6 +4,7 @@
  */
 #include "editor/tabmenu.h"
 
+#include "application/i18n.h"
 #include "dialogs/templates.h"
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
@@ -256,40 +257,40 @@ void tab_menu(Tab *tab, GtkWidget *widget, double x, double y)
 
   target->app = tab->app;
   target->tab = tab;
-  items[n++] = (MenuItem){ "Close", on_close };
-  items[n++] = (MenuItem){ "Close Others", on_close_others };
-  items[n++] = (MenuItem){ "Close to the Right", on_close_right };
-  items[n++] = (MenuItem){ "Close All", on_close_all };
+  items[n++] = (MenuItem){ _("Close"), on_close };
+  items[n++] = (MenuItem){ _("Close Others"), on_close_others };
+  items[n++] = (MenuItem){ _("Close to the Right"), on_close_right };
+  items[n++] = (MenuItem){ _("Close All"), on_close_all };
   items[n++] = (MenuItem){ NULL, NULL };
   if (tab->temporary)
-    items[n++] = (MenuItem){ "Keep Open", on_keep };
+    items[n++] = (MenuItem){ _("Keep Open"), on_keep };
   if (tab->kind == TAB_EDITOR && has_preview(tab->path) && !tab->compare.with)
-    items[n++] = (MenuItem){ "Open Preview", on_preview };
+    items[n++] = (MenuItem){ _("Open Preview"), on_preview };
   if (tab->kind == TAB_EDITOR && has_preview(tab->path) && preview_shares_tab(tab->app, tab->path) &&
       !tab->compare.with)
-    items[n++] = (MenuItem){ "Open Preview in New Tab", on_preview_tab };
+    items[n++] = (MenuItem){ _("Open Preview in New Tab"), on_preview_tab };
   if (tab->kind == TAB_PREVIEW && !is_image(tab->path) && g_file_test(tab->path, G_FILE_TEST_IS_REGULAR))
-    items[n++] = (MenuItem){ "Open as Text", on_open_text };
+    items[n++] = (MenuItem){ _("Open as Text"), on_open_text };
   if ((tab->kind == TAB_EDITOR || tab->kind == TAB_PREVIEW) && is_html(tab->path) && !tab->compare.with &&
       g_file_test(tab->path, G_FILE_TEST_IS_REGULAR))
-    items[n++] = (MenuItem){ "Open in Browser", on_browser };
-  items[n++] = (MenuItem){ window == 0 ? "Move to Other Group" : "Move to Main Window", on_other_group };
+    items[n++] = (MenuItem){ _("Open in Browser"), on_browser };
+  items[n++] = (MenuItem){ window == 0 ? _("Move to Other Group") : _("Move to Main Window"), on_other_group };
   if (gtk_notebook_get_n_pages(group) > 1) {
-    items[n++] = (MenuItem){ "Split Right", on_split_right };
-    items[n++] = (MenuItem){ "Split Down", on_split_down };
+    items[n++] = (MenuItem){ _("Split Right"), on_split_right };
+    items[n++] = (MenuItem){ _("Split Down"), on_split_down };
   }
   if (window == 0)
-    items[n++] = (MenuItem){ "Move into New Window", on_new_window };
+    items[n++] = (MenuItem){ _("Move into New Window"), on_new_window };
   if (tab->compare.old_side)
-    items[n++] = (MenuItem){ "Stop Comparing", on_stop_comparing };
+    items[n++] = (MenuItem){ _("Stop Comparing"), on_stop_comparing };
   if (tab->kind != TAB_VIEW) { /* a plugin's view has no file */
     items[n++] = (MenuItem){ NULL, NULL };
-    items[n++] = (MenuItem){ "Copy Path", on_copy_path };
-    items[n++] = (MenuItem){ "Copy Relative Path", on_copy_relative };
+    items[n++] = (MenuItem){ _("Copy Path"), on_copy_path };
+    items[n++] = (MenuItem){ _("Copy Relative Path"), on_copy_relative };
   }
   if (g_file_test(tab->path, G_FILE_TEST_EXISTS) && !tab->compare.with)
-    items[n++] = (MenuItem){ "Reveal in Files", on_reveal };
+    items[n++] = (MenuItem){ _("Reveal in Files"), on_reveal };
   if (tab->kind == TAB_EDITOR && !tab->compare.with)
-    items[n++] = (MenuItem){ "Save as Template…", on_save_template };
+    items[n++] = (MenuItem){ _("Save as Template…"), on_save_template };
   context_menu(widget, x, y, items, n, target, g_free);
 }

@@ -6,6 +6,7 @@
  */
 #include "window/docks/docks.h"
 
+#include "application/i18n.h"
 #include "editor/tabs.h"
 #include "popups/picker.h"
 #include "project/session.h"
@@ -44,11 +45,11 @@ static const struct {
   const char *action, *label;
   size_t field; /* offsetof(App, settings.<name>), a gboolean */
 } parts[] = {
-  { "ui-menu-bar", "Menu Bar", offsetof(App, settings.menu_bar) },
-  { "ui-status-bar", "Status Bar", offsetof(App, settings.status_bar) },
-  { "ui-build-buttons", "Build and Run Buttons", offsetof(App, settings.build_buttons) },
-  { "ui-side-buttons", "Sidebar Buttons", offsetof(App, settings.side_buttons) },
-  { "ui-search-bar", "Search Bar", offsetof(App, settings.search_bar) },
+  { "ui-menu-bar", N_("Menu Bar"), offsetof(App, settings.menu_bar) },
+  { "ui-status-bar", N_("Status Bar"), offsetof(App, settings.status_bar) },
+  { "ui-build-buttons", N_("Build and Run Buttons"), offsetof(App, settings.build_buttons) },
+  { "ui-side-buttons", N_("Sidebar Buttons"), offsetof(App, settings.side_buttons) },
+  { "ui-search-bar", N_("Search Bar"), offsetof(App, settings.search_bar) },
 };
 
 static gboolean *part_setting(App *t, size_t i)
@@ -149,27 +150,27 @@ static void add_submenu(GMenu *bar, const char *label, GMenu *menu)
 
 GMenu *panels_menu(void)
 {
-  static const char *const labels[PANELS] = { "Files",     "Source Control", "Search",   "Terminal",
-                                              "Debug",     "Run and Debug",  "Problems", "Outline",
-                                              "Hierarchy", "Testing",        "Plugins" };
+  static const char *const labels[PANELS] = { N_("Files"),     N_("Source Control"), N_("Search"),   N_("Terminal"),
+                                              N_("Debug"),     N_("Run and Debug"),  N_("Problems"), N_("Outline"),
+                                              N_("Hierarchy"), N_("Testing"),        N_("Plugins") };
   GMenu *menu = g_menu_new(), *section = g_menu_new();
 
   for (int i = 0; i < PANELS; i++) {
     char *action = g_strconcat("win.panel-", panel_names[i], NULL);
 
-    add_item(section, labels[i], action, NULL, NULL);
+    add_item(section, _(labels[i]), action, NULL, NULL);
     g_free(action);
   }
-  g_menu_append_section(menu, "Panels", G_MENU_MODEL(section));
+  g_menu_append_section(menu, _("Panels"), G_MENU_MODEL(section));
   g_object_unref(section);
   section = g_menu_new();
   for (size_t i = 0; i < G_N_ELEMENTS(parts); i++) {
     char *action = g_strconcat("win.", parts[i].action, NULL);
 
-    add_item(section, parts[i].label, action, NULL, NULL);
+    add_item(section, _(parts[i].label), action, NULL, NULL);
     g_free(action);
   }
-  g_menu_append_section(menu, "Window", G_MENU_MODEL(section));
+  g_menu_append_section(menu, _("Window"), G_MENU_MODEL(section));
   g_object_unref(section);
   return menu;
 }
@@ -177,16 +178,16 @@ GMenu *panels_menu(void)
 /* The menu bar's titles in order, with their icons (title_bar_apply). */
 /* clang-format off */
 static const char *const titles[][2] = {
-  { "Files", "tcode-files-symbolic" },     { "T-Code", "tcode-logo" },     { "Settings", "tcode-settings-symbolic" },
-  { "Plugins", "tcode-plugins-symbolic" }, { "Panels", "tcode-panel-bottom-symbolic" },
-  { "About", "tcode-info-symbolic" },      { "Help", "tcode-help-symbolic" },
+  { NC_("menu bar", "Files"), "tcode-files-symbolic" },     { "T-Code", "tcode-logo" },     { NC_("menu bar", "Settings"), "tcode-settings-symbolic" },
+  { NC_("menu bar", "Plugins"), "tcode-plugins-symbolic" }, { NC_("menu bar", "Panels"), "tcode-panel-bottom-symbolic" },
+  { NC_("menu bar", "About"), "tcode-info-symbolic" },      { NC_("menu bar", "Help"), "tcode-help-symbolic" },
 };
 /* clang-format on */
 
 /* Title i: its name, or nothing when the titles are icons only (names FALSE). */
 static const char *title(int i, gboolean names)
 {
-  return names ? titles[i][0] : "";
+  return names ? i18n_context(titles[i][0]) : "";
 }
 
 /* Files, T-Code, Settings, Plugins, Panels (checked while turned on), About and Help; names FALSE: the titles
@@ -195,9 +196,9 @@ static GMenu *menu_bar_model(App *t, gboolean names)
 {
   GMenu *bar = g_menu_new(), *menu = g_menu_new(), *section = g_menu_new();
 
-  add_command(menu, "Open Folder…", "Open Folder…", "<Control><Shift>o");
-  g_menu_append_submenu(menu, "Recent Folders", G_MENU_MODEL(t->recent_menu));
-  GMenuItem *close = g_menu_item_new("Close Project", "win.close-project");
+  add_command(menu, _("Open Folder…"), "Open Folder…", "<Control><Shift>o");
+  g_menu_append_submenu(menu, _("Recent Folders"), G_MENU_MODEL(t->recent_menu));
+  GMenuItem *close = g_menu_item_new(_("Close Project"), "win.close-project");
   g_menu_item_set_attribute(close, "hidden-when", "s", "action-disabled"); /* files alone: no project */
   g_menu_append_item(section, close);
   g_object_unref(close);
@@ -207,34 +208,34 @@ static GMenu *menu_bar_model(App *t, gboolean names)
   add_submenu(bar, title(0, names), menu);
 
   menu = g_menu_new();
-  add_item(menu, "New Window", "app.new-window", NULL, NULL);
-  add_command(menu, "Command Palette…", "Command Palette…", "<Control><Shift>p");
-  add_command(menu, "Process Monitor…", "Help: Process Monitor", NULL);
-  add_command(menu, "Check for Updates Now", "Check for Updates Now", NULL);
-  add_item(section, "Quit", "win.quit", NULL, NULL);
+  add_item(menu, _("New Window"), "app.new-window", NULL, NULL);
+  add_command(menu, _("Command Palette…"), "Command Palette…", "<Control><Shift>p");
+  add_command(menu, _("Process Monitor…"), "Help: Process Monitor", NULL);
+  add_command(menu, _("Check for Updates Now"), "Check for Updates Now", NULL);
+  add_item(section, _("Quit"), "win.quit", NULL, NULL);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
   add_submenu(bar, title(1, names), menu);
 
   menu = g_menu_new();
   section = g_menu_new();
-  add_command(menu, "Settings…", "Settings…", "<Control>comma");
-  add_command(menu, "Color Theme…", "Preferences: Color Theme…", NULL);
-  add_command(section, "Open Settings File", "Preferences: Open Settings File", NULL);
-  add_command(section, "Open Theme CSS", "Preferences: Open Theme CSS", NULL);
-  add_command(section, "Open Editor Colors", "Preferences: Open Editor Colors", NULL);
+  add_command(menu, _("Settings…"), "Settings…", "<Control>comma");
+  add_command(menu, _("Color Theme…"), "Preferences: Color Theme…", NULL);
+  add_command(section, _("Open Settings File"), "Preferences: Open Settings File", NULL);
+  add_command(section, _("Open Theme CSS"), "Preferences: Open Theme CSS", NULL);
+  add_command(section, _("Open Editor Colors"), "Preferences: Open Editor Colors", NULL);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
   add_submenu(bar, title(2, names), menu);
 
   menu = g_menu_new();
   section = g_menu_new();
-  add_command(menu, "Manage Plugins…", "Plugins: Manage Plugins", NULL);
-  add_command(menu, "Browse the Registry…", "Plugins: Browse the Registry", NULL);
-  add_command(menu, "Plugins Panel", "View: Toggle Plugins", NULL);
-  add_command(section, "Reload Installed Plugins", "Plugins: Reload Installed Plugins", NULL);
-  add_command(section, "Open Plugins Folder", "Plugins: Open Plugins Folder", NULL);
-  add_command(section, "Process Monitor…", "Help: Process Monitor", NULL);
+  add_command(menu, _("Manage Plugins…"), "Plugins: Manage Plugins", NULL);
+  add_command(menu, _("Browse the Registry…"), "Plugins: Browse the Registry", NULL);
+  add_command(menu, _("Plugins Panel"), "View: Toggle Plugins", NULL);
+  add_command(section, _("Reload Installed Plugins"), "Plugins: Reload Installed Plugins", NULL);
+  add_command(section, _("Open Plugins Folder"), "Plugins: Open Plugins Folder", NULL);
+  add_command(section, _("Process Monitor…"), "Help: Process Monitor", NULL);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
   add_submenu(bar, title(3, names), menu);
@@ -242,12 +243,12 @@ static GMenu *menu_bar_model(App *t, gboolean names)
   add_submenu(bar, title(4, names), panels_menu());
 
   menu = g_menu_new();
-  add_item(menu, "About t-code", "win.about", NULL, NULL);
+  add_item(menu, _("About t-code"), "win.about", NULL, NULL);
   add_submenu(bar, title(5, names), menu);
 
   menu = g_menu_new();
-  add_item(menu, "Keyboard Shortcuts", "win.keybinds", NULL, NULL);
-  add_item(menu, "Reset Panel Layout", "win.reset-panels", NULL, NULL);
+  add_item(menu, _("Keyboard Shortcuts"), "win.keybinds", NULL, NULL);
+  add_item(menu, _("Reset Panel Layout"), "win.reset-panels", NULL, NULL);
   add_submenu(bar, title(6, names), menu);
   return bar;
 }
@@ -451,7 +452,7 @@ static void on_header_right_click(GtkGestureClick *gesture, int n_press G_GNUC_U
   pop = g_object_get_data(G_OBJECT(header), "t-code-panels-pop");
   if (!pop) {
     GMenu *menu = panels_menu(), *section = g_menu_new();
-    g_menu_append(section, "Reset Panel Layout", "win.reset-panels");
+    g_menu_append(section, _("Reset Panel Layout"), "win.reset-panels");
     g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
     g_object_unref(section);
     pop = GTK_POPOVER(gtk_popover_menu_new_from_model(G_MENU_MODEL(menu)));
@@ -514,7 +515,7 @@ GtkWidget *title_bar(App *t)
   gtk_menu_button_set_popover(GTK_MENU_BUTTON(logo_menu),
                               gtk_popover_menu_new_from_model_full(G_MENU_MODEL(model), GTK_POPOVER_MENU_NESTED));
   gtk_menu_button_set_has_frame(GTK_MENU_BUTTON(logo_menu), FALSE);
-  gtk_widget_set_tooltip_text(logo_menu, "Menu");
+  gtk_widget_set_tooltip_text(logo_menu, _("Menu"));
   gtk_widget_set_visible(logo_menu, FALSE);
   gtk_header_bar_pack_start(GTK_HEADER_BAR(header), logo_menu);
   gtk_header_bar_pack_start(GTK_HEADER_BAR(header), menu_bar);
@@ -536,15 +537,15 @@ GtkWidget *title_bar(App *t)
   g_object_set_data_full(G_OBJECT(header), "t-code-file-title", g_object_ref_sink(t->layout.file_title),
                          g_object_unref);
 
-  gtk_widget_set_tooltip_text(right_btn, "Toggle Right Sidebar");
+  gtk_widget_set_tooltip_text(right_btn, _("Toggle Right Sidebar"));
   g_signal_connect_swapped(right_btn, "clicked", G_CALLBACK(on_toggle_right), t);
   gtk_header_bar_pack_end(GTK_HEADER_BAR(header), right_btn);
 
-  gtk_widget_set_tooltip_text(bottom_btn, "Toggle Bottom Panel (Ctrl+J)");
+  gtk_widget_set_tooltip_text(bottom_btn, _("Toggle Bottom Panel (Ctrl+J)"));
   g_signal_connect_swapped(bottom_btn, "clicked", G_CALLBACK(on_toggle_bottom), t);
   gtk_header_bar_pack_end(GTK_HEADER_BAR(header), bottom_btn);
 
-  gtk_widget_set_tooltip_text(left_btn, "Toggle Left Sidebar (Ctrl+B)");
+  gtk_widget_set_tooltip_text(left_btn, _("Toggle Left Sidebar (Ctrl+B)"));
   g_signal_connect_swapped(left_btn, "clicked", G_CALLBACK(on_toggle_left), t);
   gtk_header_bar_pack_end(GTK_HEADER_BAR(header), left_btn);
   return header;
@@ -574,7 +575,7 @@ static void apply_menu_titles(App *t)
   g_object_set_data(G_OBJECT(bar), "t-code-titles", GINT_TO_POINTER(mode + 1));
   for (GtkWidget *item = gtk_widget_get_first_child(bar); item && i < (int)G_N_ELEMENTS(titles);
        item = gtk_widget_get_next_sibling(item), i++)
-    gtk_widget_set_tooltip_text(item, mode == 1 ? titles[i][0] : NULL);
+    gtk_widget_set_tooltip_text(item, mode == 1 ? i18n_context(titles[i][0]) : NULL);
   for (i = 0; mode && i < (int)G_N_ELEMENTS(titles); i++)
     g_string_append_printf(css,
                            "headerbar menubar > item:nth-child(%d) { background-image: -gtk-icontheme('%s');"

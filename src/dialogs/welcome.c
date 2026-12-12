@@ -4,6 +4,7 @@
  */
 #include "dialogs/welcome.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 
 #include <string.h>
@@ -73,7 +74,7 @@ static void on_open_folder(GtkButton *button G_GNUC_UNUSED, Welcome *w)
   GtkFileDialog *dialog = gtk_file_dialog_new();
   GFile *start = g_file_new_for_path(g_get_home_dir());
 
-  gtk_file_dialog_set_title(dialog, "Open Folder");
+  gtk_file_dialog_set_title(dialog, _("Open Folder"));
   gtk_file_dialog_set_initial_folder(dialog, start);
   gtk_file_dialog_select_folder(dialog, w->window, NULL, on_folder_chosen, g_object_ref(w->window));
   g_object_unref(start);
@@ -131,7 +132,7 @@ static GtkWidget *recent_side(const char *const *recent, Welcome *w)
   GtkWidget *list = gtk_list_box_new(), *scrolled, *frame;
   int shown = 0;
 
-  gtk_box_append(GTK_BOX(side), label_with("Recent Folders", "title-4", 0));
+  gtk_box_append(GTK_BOX(side), label_with(_("Recent Folders"), "title-4", 0));
   gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(list), TRUE);
   g_signal_connect(list, "row-activated", G_CALLBACK(on_recent_activated), w);
   for (int i = 0; recent && recent[i]; i++)
@@ -140,8 +141,8 @@ static GtkWidget *recent_side(const char *const *recent, Welcome *w)
       shown++;
     }
   if (!shown) {
-    GtkWidget *none = label_with("No recent folders yet.\nOpen a folder to start: t-code remembers it and opens it "
-                                 "again next time.",
+    GtkWidget *none = label_with(_("No recent folders yet.\nOpen a folder to start: t-code remembers it and opens it "
+                                   "again next time."),
                                  "dim-label", 0.5);
     gtk_label_set_wrap(GTK_LABEL(none), TRUE);
     gtk_label_set_justify(GTK_LABEL(none), GTK_JUSTIFY_CENTER);
@@ -167,22 +168,24 @@ static GtkWidget *start_side(Welcome *w, GtkWidget **open_button)
 {
   /* clang-format off */
   static const char *const keys[][2] = {
-    { "Ctrl+Shift+O", "Open another folder" },
-    { "Ctrl+P",       "Go to a file" },
-    { "Ctrl+Shift+P", "All commands" },
+    { "Ctrl+Shift+O", N_("Open another folder") },
+    { "Ctrl+P",       N_("Go to a file") },
+    { "Ctrl+Shift+P", N_("All commands") },
   };
   /* clang-format on */
   GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8), *icon = gtk_image_new_from_icon_name(TCODE_APP_ID);
-  GtkWidget *open = gtk_button_new_with_mnemonic("_Open Folder…"),
-            *home = gtk_button_new_with_mnemonic("Start in _Home Folder");
+  GtkWidget *open = gtk_button_new_with_mnemonic(_("_Open Folder…")),
+            *home = gtk_button_new_with_mnemonic(_("Start in _Home Folder"));
   GtkWidget *grid = gtk_grid_new();
 
   gtk_image_set_pixel_size(GTK_IMAGE(icon), 96);
   gtk_widget_set_halign(icon, GTK_ALIGN_START);
   gtk_box_append(GTK_BOX(side), icon);
   gtk_box_append(GTK_BOX(side), label_with(TCODE_DISPLAY_NAME, "title-1", 0));
-  gtk_box_append(GTK_BOX(side), label_with("A lightweight C/C++ IDE", NULL, 0));
-  gtk_box_append(GTK_BOX(side), label_with("Version " TCODE_VERSION, "dim-label", 0));
+  gtk_box_append(GTK_BOX(side), label_with(_("A lightweight C/C++ IDE"), NULL, 0));
+  char *version = g_strdup_printf(_("Version %s"), TCODE_VERSION);
+  gtk_box_append(GTK_BOX(side), label_with(version, "dim-label", 0));
+  g_free(version);
 
   gtk_widget_add_css_class(open, "suggested-action");
   gtk_widget_set_margin_top(open, 24);
@@ -198,7 +201,7 @@ static GtkWidget *start_side(Welcome *w, GtkWidget **open_button)
   gtk_widget_set_vexpand(grid, TRUE);
   for (guint i = 0; i < G_N_ELEMENTS(keys); i++) {
     gtk_grid_attach(GTK_GRID(grid), label_with(keys[i][0], "monospace", 0), 0, (int)i, 1, 1);
-    gtk_grid_attach(GTK_GRID(grid), label_with(keys[i][1], "dim-label", 0), 1, (int)i, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), label_with(_(keys[i][1]), "dim-label", 0), 1, (int)i, 1, 1);
   }
   gtk_box_append(GTK_BOX(side), grid);
   *open_button = open;
@@ -218,7 +221,9 @@ GtkWindow *show_welcome(GtkApplication *app, const char *const *recent, WelcomeC
     gtk_window_set_application(w->window, app);
   g_object_set_data_full(G_OBJECT(w->window), "t-code-welcome", w, g_free);
   g_signal_connect(w->window, "destroy", G_CALLBACK(on_destroy), w);
-  gtk_window_set_title(w->window, "Welcome to " TCODE_DISPLAY_NAME);
+  char *title = g_strdup_printf(_("Welcome to %s"), TCODE_DISPLAY_NAME);
+  gtk_window_set_title(w->window, title);
+  g_free(title);
   gtk_window_set_icon_name(w->window, TCODE_APP_ID);
   gtk_window_set_default_size(w->window, WELCOME_WIDTH, WELCOME_HEIGHT); /* once unmaximized */
   gtk_window_maximize(w->window);                                        /* full size, as the main window is used */

@@ -39,6 +39,32 @@ APP_DEFS    :=
 all: build/t-code build/compile_commands.json
 endif
 
+# Translations: po/<language>.po (gettext), one line per language in po/LINGUAS, compiled to
+# build/locale/<language>/LC_MESSAGES/t-code.mo. t-code reads them itself (src/application/i18n.h).
+# make pot: po/t-code.pot from the marked text; make update-po: the .po files merged with it.
+LINGUAS := $(shell sed 's/\#.*//' po/LINGUAS 2>/dev/null)
+# Without msgfmt (gettext) t-code still builds, in English only.
+ifneq ($(shell command -v msgfmt 2>/dev/null),)
+MO      := $(foreach l,$(LINGUAS),build/locale/$(l)/LC_MESSAGES/t-code.mo)
+else
+MO      :=
+$(warning msgfmt (gettext) not found: building without translations)
+endif
+all: $(MO)
+build/locale/%/LC_MESSAGES/t-code.mo: po/%.po | build
+	@mkdir -p $(dir $@)
+	msgfmt --check -o $@ $<
+# xgettext 0.23+ prints a "vc-mtime:" line per file it cannot date from git: left out, its other messages kept.
+pot: | build
+	@xgettext --from-code=UTF-8 --language=C --keyword=_ --keyword=N_ --keyword=C_:1c,2 --keyword=NC_:1c,2 \
+	  --keyword=i18n_plural:1,2 --add-comments=TRANSLATORS: --package-name=t-code --package-version=$(VERSION) \
+	  --msgid-bugs-address=https://github.com/suacayipkisi/t-code/issues --sort-by-file \
+	  -o po/t-code.pot $(sort $(APP_SRC)) 2> build/xgettext.log; status=$$?; \
+	  grep -v '^vc-mtime:' build/xgettext.log >&2; exit $$status
+update-po: pot
+	for l in $(LINGUAS); do msgmerge --quiet --update --backup=none --no-fuzzy-matching po/$$l.po po/t-code.pot || exit 1; done
+.PHONY: pot update-po
+
 APP_OBJ := $(patsubst src/%.c,$(OBJ_DIR)/%.o,$(APP_SRC))
 APP_DEP := $(APP_OBJ:.o=.d)
 APP_OBJ += $(OBJ_DIR)/resources.o
@@ -201,8 +227,8 @@ build/test-fileops: tests/test_fileops.c tests/util.h $(FILES_GIO) $(FILES_GIO:.
 	  $(shell pkg-config --libs gio-2.0)
 
 # The Files panel; tests/test_files.c includes src/files/files.c, rows.c and actions.c for their static functions.
-build/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src/files/*.c) src/git/vcs.c src/window/palette.c src/project/templates.c build/resources.c $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_files.c $(FILES_GIO) src/git/vcs.c src/window/palette.c src/project/templates.c build/resources.c \
+build/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src/files/*.c) src/application/i18n.c src/git/vcs.c src/window/palette.c src/project/templates.c build/resources.c $(APP_HDR) | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_files.c $(FILES_GIO) src/git/vcs.c src/window/palette.c src/project/templates.c src/application/i18n.c build/resources.c \
 	  $(shell pkg-config --libs $(PKGS))
 
 # A whole window (every module but main.c): how tabs open and close.
@@ -210,11 +236,11 @@ build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadw
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_window.c \
 	  $(filter-out src/main.c,$(APP_SRC)) build/resources.c $(shell pkg-config --libs $(PKGS))
 
-build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c $(APP_HDR) build/license.h | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c \
+build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c src/application/i18n.c $(APP_HDR) build/license.h | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c src/application/i18n.c \
 	  $(shell pkg-config --libs $(PKGS))
-build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialogs/welcome.c src/dialogs/welcome.h | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_welcome.c \
+build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialogs/welcome.c src/application/i18n.c src/dialogs/welcome.h | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_welcome.c src/application/i18n.c \
 	  $(shell pkg-config --libs $(PKGS))
 build/test-plugins: tests/test_plugins.c tests/util.h src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/plugins/plugins.c src/plugins/plugins.h src/lsp/servers.c src/lsp/servers.h $(wildcard tests/plugins/*/plugin.json) $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs $(PKGS))
@@ -226,6 +252,11 @@ build/test-update: tests/test_update.c tests/util.h tests/ed25519_sign.h $(UPDAT
 
 build/test-templates: tests/test_templates.c tests/util.h src/project/templates.c src/project/templates.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_templates.c src/project/templates.c \
+	  $(shell pkg-config --libs glib-2.0)
+
+# Translations (GLib-only): .mo files made by msgfmt, read back.
+build/test-i18n: tests/test_i18n.c src/application/i18n.c src/application/i18n.h | build
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_i18n.c src/application/i18n.c \
 	  $(shell pkg-config --libs glib-2.0)
 
 build/test-processes: tests/test_processes.c tests/util.h src/application/processes.c src/application/processes.h | build
@@ -253,10 +284,11 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 	  $(shell pkg-config --libs $(PKGS))
 
 
-test: build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
+test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
       build/test-search-panel build/test-editing build/test-scm build/test-gitpatch build/test-repos build/test-vcs build/test-frameworks build/test-testing build/test-files build/test-window build/test-about build/test-welcome \
       build/test-plugins build/test-update build/test-recovery build/test-registry
 	build/test-searchmatch
+	build/test-i18n
 	build/test-log
 	build/test-cli
 	build/test-children
@@ -343,6 +375,9 @@ test-asan: | build
 	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o build/asan/test-log \
 	  tests/test_log.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-log
+	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-i18n \
+	  tests/test_i18n.c src/application/i18n.c $(shell pkg-config --libs glib-2.0)
+	$(ASAN_ENV) build/asan/test-i18n
 	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0) -o build/asan/test-cli \
 	  tests/test_cli.c $(shell pkg-config --libs gio-unix-2.0)
 	$(ASAN_ENV) build/asan/test-cli
@@ -450,7 +485,7 @@ test-asan-gtk: $(addprefix $(ASAN_GTK_DIR)/test-,$(ASAN_GTK_TESTS))
 	for t in $(ASAN_GTK_TESTS); do $(ASAN_GTK_ENV) $(ASAN_GTK_DIR)/test-$$t || exit 1; done
 
 # System-wide install, used by the packages in packaging/ (install.sh installs into ~/.local).
-install: build/t-code
+install: build/t-code $(MO)
 	install -Dm755 build/t-code $(DESTDIR)$(BINDIR)/t-code
 	install -Dm644 styles/dark-classic.xml $(DESTDIR)$(DATADIR)/t-code/styles/dark-classic.xml
 	install -d $(DESTDIR)$(DATADIR)/t-code/snippets
@@ -464,6 +499,8 @@ install: build/t-code
 	install -Dm644 desktop/io.github.suacayipkisi.tcode.metainfo.xml \
 	  $(DESTDIR)$(DATADIR)/metainfo/io.github.suacayipkisi.tcode.metainfo.xml
 	install -Dm644 docs/t-code.1 $(DESTDIR)$(DATADIR)/man/man1/t-code.1
+	for f in $(MO); do l=$${f#build/locale/}; l=$${l%%/*}; install -Dm644 $$f \
+	  $(DESTDIR)$(DATADIR)/locale/$$l/LC_MESSAGES/t-code.mo; done
 
 # One plugin of plugins/builtin into $(DATADIR)/t-code/plugins/<id>, without its tests: the separate
 # packages t-code-matlab and t-code-octave (make install-plugin PLUGIN=matlab).
