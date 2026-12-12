@@ -7422,16 +7422,26 @@ static void test_example_plugins(void)
     char *target = menu_target(gtk_popover_menu_bar_get_menu_model(GTK_POPOVER_MENU_BAR(bar)), "Process Monitor…");
     g_assert_cmpstr(target, ==, "Help: Process Monitor");
     g_free(target);
-    GHashTable *owners = procs_owners_new();
-    GHashTableIter iter;
-    gpointer key, value;
-    int word_count = 0;
-    plugins_own_processes(owners);
-    g_hash_table_iter_init(&iter, owners);
-    while (g_hash_table_iter_next(&iter, &key, &value))
-      if (strcmp(((ProcOwner *)value)->label, "Plugin: Word Count") == 0)
-        word_count = GPOINTER_TO_INT(key);
-    g_hash_table_unref(owners);
+    /* the "count" command ran as a program of its own: wait until only the start program is left,
+     * or the pid taken may be one that has exited and is not yet waited for */
+    int word_count = 0, found = 0;
+    for (int i = 0; i < 100 && found != 1; i++) {
+      GHashTable *owners = procs_owners_new();
+      GHashTableIter iter;
+      gpointer key, value;
+      found = 0;
+      plugins_own_processes(owners);
+      g_hash_table_iter_init(&iter, owners);
+      while (g_hash_table_iter_next(&iter, &key, &value))
+        if (strcmp(((ProcOwner *)value)->label, "Plugin: Word Count") == 0) {
+          word_count = GPOINTER_TO_INT(key);
+          found++;
+        }
+      g_hash_table_unref(owners);
+      if (found != 1)
+        run_for(50);
+    }
+    g_assert_cmpint(found, ==, 1);
     g_assert_cmpint(word_count, >, 0);
 
     run_command(&app, "Help: Process Monitor");
