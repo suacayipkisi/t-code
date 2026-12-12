@@ -23,6 +23,7 @@
 #include "update/update.h"
 
 #include "application/identity.h"
+#include "editor/tabs.h"
 #include "update/install.h"
 
 #include <errno.h>
@@ -195,6 +196,7 @@ static GtkWidget *update_window;
 
 /* Restart: what starts when t-code has closed, and in which folder (its project comes back). */
 static char *restart_exe, *restart_folder;
+static GStrv restart_files; /* files alone (App.project.files_only): they open again, not their folder */
 
 /* The window goes: a download stops, an install through pkexec goes on (ending it halfway would be worse);
  * the steps still running see check->window NULL and touch nothing. */
@@ -626,6 +628,18 @@ static void restart(Check *check)
 {
   g_set_str(&restart_exe, check->install->exe);
   g_set_str(&restart_folder, check->app->project.root);
+  g_clear_pointer(&restart_files, g_strfreev);
+  if (check->app->project.files_only) {
+    GStrvBuilder *files = g_strv_builder_new();
+    g_strv_builder_add(files, restart_exe);
+    for (int i = 0; i < tab_count(check->app); i++) {
+      Tab *tab = tab_nth(check->app, i);
+      if ((tab->kind == TAB_EDITOR || tab->kind == TAB_PREVIEW) && tab->path)
+        g_strv_builder_add(files, tab->path);
+    }
+    restart_files = g_strv_builder_end(files);
+    g_strv_builder_unref(files);
+  }
   GtkWindow *main_window = check->app->window;
 
   g_message("restarting into t-code %s: %s", check->latest, restart_exe);
@@ -1000,6 +1014,6 @@ void updates_restart_if_asked(void)
     return;
   if (restart_folder && chdir(restart_folder) != 0)
     g_printerr("t-code: restart: %s: %s\n", restart_folder, g_strerror(errno));
-  execv(restart_exe, (char *[]){ restart_exe, NULL });
+  execv(restart_exe, restart_files ? restart_files : (char *[]){ restart_exe, NULL });
   g_printerr("t-code: restart: could not start %s: %s\n", restart_exe, g_strerror(errno));
 }

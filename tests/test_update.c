@@ -2,6 +2,7 @@
  * (install.c), with fake package tools first on PATH. */
 #include "update/update.h"
 
+#include "editor/tabs.h"
 #include "update/install.h"
 
 #include "ed25519_sign.h"
@@ -14,6 +15,17 @@
 #include <sys/stat.h>
 #include <sys/utsname.h>
 #include <unistd.h>
+
+/* update.c reopens files alone after a restart from the editor's tabs; none here */
+int tab_count(App *t G_GNUC_UNUSED)
+{
+  return 0;
+}
+
+Tab *tab_nth(App *t G_GNUC_UNUSED, int index G_GNUC_UNUSED)
+{
+  return NULL;
+}
 
 static void test_newer_version(void)
 {
