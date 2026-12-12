@@ -2303,12 +2303,28 @@ static int list_rows(GtkListBox *list)
   return n;
 }
 
-/* Runs the main loop until the list has n rows (it refills on idle) or 5 seconds pass. */
+/* Whether every tab row of the list is a tab open now: rows left from before a refill may hold closed ones. */
+static gboolean rows_are_open_tabs(GtkListBox *list)
+{
+  GtkListBoxRow *row;
+
+  for (int i = 0; (row = gtk_list_box_get_row_at_index(list, i)); i++) {
+    Tab *tab = g_object_get_data(G_OBJECT(row), "t-code-tab");
+    gboolean open = tab == NULL; /* a group heading */
+    for (int j = 0; j < tab_count(&app) && !open; j++)
+      open = tab_nth(&app, j) == tab;
+    if (!open)
+      return FALSE;
+  }
+  return TRUE;
+}
+
+/* Runs the main loop until the list has n rows of open tabs (it refills on idle) or 5 seconds pass. */
 static void wait_rows(GtkListBox *list, int n)
 {
   gint64 end = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
 
-  while (list_rows(list) != n && g_get_monotonic_time() < end)
+  while ((list_rows(list) != n || !rows_are_open_tabs(list)) && g_get_monotonic_time() < end)
     g_main_context_iteration(NULL, FALSE);
   run_for(20);
 }
