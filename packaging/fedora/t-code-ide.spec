@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.4
+Version:        0.5.5
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -109,6 +109,14 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Sun Dec 13 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.5-1
+- Translations read by t-code itself, with Turkish first: Settings > General > Language, English by default; the programs t-code starts keep the user's locale
+- An Interface font for menus, panels, the status bar and dialogs
+- File > Close Project returns to the welcome window
+- Alt+C puts an empty block comment at the cursor, Shift+Alt+C comments whole lines, Enter in a block comment lines up the next star
+- Fixes: an rpm install updates to the release rpm built for its Fedora, a restart with files alone reopens those files, the update window opens with no button focused, menus no longer clip the tops of their glyphs on the GL renderer
+- gettext is a build dependency; the translations are listed with find_lang
+
 * Fri Dec 11 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.4-1
 - Updates from inside t-code: an AppImage replaces itself, a release rpm, deb, xbps or Arch package installs through pkexec, only after the release's Ed25519-signed SHA256SUMS checks out; Copr, the PPA, the Snap Store and Flatpak are named instead, and a release is announced only once that channel has it
 - Plugins: plugin API tapi_1_3 (web views in WebKitGTK, icon menus and attachments in chat views, features), a Coverage plugin, Agy Agent and OpenCode Agent over the Agent Client Protocol, Claude Agent plugin 0.4.0, an Assembly plugin with asm-lsp

@@ -10,29 +10,27 @@ Install on any distribution (x86_64), the right way for it ([what it does](#one-
 curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
 
-### Jump => [Latest Release v0.5.4](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.4) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
+### Jump => [Latest Release v0.5.5](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.5) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
 
 <sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
-**New in 0.5.4:** updates from inside t-code with signed releases, plugin API 1.3 with web views,
-new plugins, and a website with a one-line installer.
+**New in 0.5.5:** translations (Turkish first), an Interface font, Close Project and a new block
+comment key, with fixes to updates and menus.
 
-- Updates from inside t-code: the AppImage replaces itself, a release package installs through
-  `pkexec`, only after the release's Ed25519-signed `SHA256SUMS` checks out; installs from Copr, the
-  PPA, the Snap Store or Flatpak are told which package manager brings it
-- A website, [suacayipkisi.github.io/t-code](https://suacayipkisi.github.io/t-code/), with every way to
-  install and links to every package, and a one-line installer (`curl … install.sh | sh`) that picks
-  the right one for the distribution
-- Plugins: plugin API `tapi_1_3` (web views in WebKitGTK, icon menus and attachments in chat views),
-  a Coverage plugin, Agy Agent and OpenCode Agent over the Agent Client Protocol, the Claude Agent
-  plugin 0.4.0 and an Assembly plugin with asm-lsp
-- Editing: members complete after `.` on a pointer, turning it into `->`; the Problems panel lists
-  the files on screen first
-- Previews: an HTML preview size of its own, faster big Markdown files, the selection drawn row by row
-- Fixes: a file name with `:` opens instead of crashing, a maximized window tiles again, background
-  git status never takes the index lock, chat views keep following their end on GTK 4.25
+- Translations: Settings > General > Language picks Turkish (English stays the default); only t-code
+  changes language, the shells, compilers and language servers it starts keep your locale
+- An Interface font in Settings > Appearance for menus, panels, the status bar and dialogs
+- File > Close Project returns to the welcome window with the closed project first
+- `Alt+C` puts an empty `/*  */` at the cursor, `Shift+Alt+C` comments whole lines, and `Enter` in a
+  `/* */` comment lines up the next `*`
+- Updates: an `.rpm` install takes the release `.rpm` built for its Fedora, a restart with files alone
+  reopens those files, and the update window no longer takes a key meant for the editor
+- Menus no longer clip the tops of their letters with GTK's GL renderer
+
+**0.5.4** added updates from inside t-code with signed releases, plugin API 1.3 with web views, new
+plugins, and a website with a one-line installer.
 
 **0.5.3** added HTML previews, a plain editor for files alone, language servers that stop while
 unused, plugin API 1.2 and brought the AppImage back.
@@ -163,17 +161,17 @@ sudo snap alias t-code-ide t-code    # optional: run it as t-code
 The Snap is strictly confined: it bundles its own compiler, clangd, gdb, CMake and Python, and sees
 the projects in your home folder.
 
-### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.4), x86_64)
+### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.5), x86_64)
 
 ```sh
-sudo dnf install ./t-code-ide-0.5.4-1.fc44.x86_64.rpm        # Fedora 44
-sudo dnf install ./t-code-ide-0.5.4-1.fc45.x86_64.rpm        # Fedora 45
-sudo pacman -U t-code-ide-0.5.4-1-x86_64.pkg.tar.zst         # Arch Linux
-sudo apt install ./t-code-ide_0.5.4-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
-xbps-rindex -a t-code-ide-0.5.4_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
-flatpak install --user ./t-code-0.5.4-x86_64.flatpak         # Flatpak
-sudo snap install --dangerous ./t-code-ide_0.5.4_amd64.snap  # Snap (strict confinement)
-install -Dm755 t-code-0.5.4-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
+sudo dnf install ./t-code-ide-0.5.5-1.fc44.x86_64.rpm        # Fedora 44
+sudo dnf install ./t-code-ide-0.5.5-1.fc45.x86_64.rpm        # Fedora 45
+sudo pacman -U t-code-ide-0.5.5-1-x86_64.pkg.tar.zst         # Arch Linux
+sudo apt install ./t-code-ide_0.5.5-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
+xbps-rindex -a t-code-ide-0.5.5_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
+flatpak install --user ./t-code-0.5.5-x86_64.flatpak         # Flatpak
+sudo snap install --dangerous ./t-code-ide_0.5.5_amd64.snap  # Snap (strict confinement)
+install -Dm755 t-code-0.5.5-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:
