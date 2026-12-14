@@ -13,6 +13,7 @@
 #include "debug/memory.h"
 #include "dialogs/about.h"
 #include "dialogs/keybinds.h"
+#include "dialogs/problem.h"
 #include "dialogs/processes.h"
 #include "dialogs/settings.h"
 #include "dialogs/templates.h"
@@ -472,6 +473,7 @@ static const Command commands[] = {
   { N_("Keyboard Shortcuts"), NULL, NULL, show_keybinds, FALSE, FALSE, FALSE },
   { N_("Help: Open Log File"), NULL, NULL, open_log, FALSE, FALSE, FALSE },
   { N_("Help: Process Monitor"), NULL, NULL, show_processes, FALSE, FALSE, FALSE },
+  { N_("Help: Having a Problem?"), NULL, NULL, show_problem, FALSE, FALSE, FALSE },
   { N_("About t-code"), NULL, NULL, show_about, FALSE, FALSE, FALSE },
   { N_("Check for Updates Now"), NULL, NULL, check_updates_now, FALSE, FALSE, FALSE },
   { N_("Plugins: Manage Plugins"), NULL, NULL, show_plugins_window, FALSE, FALSE, FALSE },

@@ -14,6 +14,7 @@
 #include "debug/disassembly.h"
 #include "debug/memory.h"
 #include "application/processes.h"
+#include "dialogs/problem.h"
 #include "dialogs/settings.h"
 #include "editor/gutter/breakpoints.h"
 #include "editor/gutter/diffgutter.h"
@@ -7062,6 +7063,47 @@ static void test_settings_clangd_presets(void)
   run_for(50);
 }
 
+/* "Help: Having a Problem?": the new issue's address carries the version; the clangd button switches
+ * between the presets, saying which one runs. */
+static void test_problem_window(void)
+{
+  g_autofree char *url = problem_issue_url();
+  GtkWindow *window = NULL;
+  GtkWidget *button;
+
+  g_assert_true(g_str_has_prefix(url, "https://github.com/suacayipkisi/t-code/issues/new?body=t-code%20"));
+  g_assert_nonnull(strstr(url, TCODE_VERSION));
+  g_assert_null(strchr(url, ' '));
+  g_assert_null(strchr(url, '\n'));
+
+  run_command(&app, "Help: Having a Problem?");
+  run_for(50);
+  GList *all = gtk_window_list_toplevels();
+  for (GList *l = all; l; l = l->next)
+    if (gtk_widget_has_css_class(l->data, "tcode-problem"))
+      window = l->data;
+  g_list_free(all);
+  g_assert_nonnull(window);
+  g_assert_nonnull(button_labeled(GTK_WIDGET(window), "Open a New Issue on GitHub"));
+
+  g_assert_cmpint(app.settings.clangd.threads, ==, 2);
+  button = button_labeled(GTK_WIDGET(window), "Use Plain clangd");
+  g_assert_nonnull(button);
+  g_signal_emit_by_name(button, "clicked");
+  run_for(50);
+  g_assert_cmpint(app.settings.clangd.threads, ==, 0);
+  g_assert_false(app.settings.clangd.pch_on_disk);
+  g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(button)), ==, "Back to t-code Defaults");
+
+  g_signal_emit_by_name(button, "clicked");
+  run_for(50);
+  g_assert_cmpint(app.settings.clangd.threads, ==, 2);
+  g_assert_true(app.settings.clangd.pch_on_disk);
+  g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(button)), ==, "Use Plain clangd");
+  gtk_window_destroy(window);
+  run_for(50);
+}
+
 /* The interface font: GTK's font for everything without one of its own; "System" on the Appearance page
  * gives the desktop's back; settings.ini keeps it (empty: the system's). */
 static void test_interface_font(void)
@@ -8491,6 +8533,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/open-user-files", test_open_user_files);
   g_test_add_func("/window/settings-pages", test_settings_pages);
   g_test_add_func("/window/settings-clangd-presets", test_settings_clangd_presets);
+  g_test_add_func("/window/problem-window", test_problem_window);
   g_test_add_func("/window/interface-font", test_interface_font);
   g_test_add_func("/window/language-setting", test_language_setting);
   g_test_add_func("/window/user-shortcuts", test_user_shortcuts);

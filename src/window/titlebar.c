@@ -247,6 +247,7 @@ static GMenu *menu_bar_model(App *t, gboolean names)
   add_submenu(bar, title(5, names), menu);
 
   menu = g_menu_new();
+  add_command(menu, _("Having a Problem?…"), "Help: Having a Problem?", NULL);
   add_item(menu, _("Keyboard Shortcuts"), "win.keybinds", NULL, NULL);
   add_item(menu, _("Reset Panel Layout"), "win.reset-panels", NULL, NULL);
   add_submenu(bar, title(6, names), menu);

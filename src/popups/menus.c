@@ -24,6 +24,7 @@ static const struct { const char *label, *icon; } icons[] = {
   { "Command Palette…", "command" },        { "About t-code", "info" },        { "Quit", "quit" },
   { "New Window", "add" },                  { "Manage Plugins…", "plugins" },  { "Plugins Panel", "plugins" },
   { "Check for Updates Now", "refresh" },   { "Reset Panel Layout", "refresh" },
+  { "Having a Problem?…", "help" },
 };
 /* clang-format on */
 

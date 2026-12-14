@@ -536,14 +536,10 @@ static gboolean show_again(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* "t-code defaults" (data 0): the measured ones in settings.ini's table (project/session.c); "Plain
- * clangd" (1): clangd and glibc as they come. Saved, clangd started again, the window shows them. */
-static void on_clangd_preset(GtkButton *button, gpointer data)
+void settings_clangd_preset(App *t, gboolean plain)
 {
-  App *t = app_of(GTK_WIDGET(button));
-
   session_reset_settings(t, "clangd-");
-  if (GPOINTER_TO_INT(data)) {
+  if (plain) {
     t->settings.clangd.background_index = TRUE;
     t->settings.clangd.threads = 0;
     t->settings.clangd.pch_on_disk = FALSE;
@@ -555,8 +551,23 @@ static void on_clangd_preset(GtkButton *button, gpointer data)
   }
   g_clear_handle_id(&clangd_restart_id, g_source_remove);
   session_save_settings(t);
-  g_set_str(&page_again, last_page);
   settings_changed(t, TRUE); /* closes the window */
+}
+
+gboolean settings_clangd_plain(App *t)
+{
+  return t->settings.clangd.threads == 0 && !t->settings.clangd.pch_on_disk && !t->settings.clangd.preamble_dir &&
+         t->settings.clangd.limit_results == 0 && t->settings.clangd.arenas == 0 &&
+         t->settings.clangd.mmap_threshold_kb == 0;
+}
+
+/* "t-code defaults" (data 0) or "Plain clangd" (1); the window opens again on the same page. */
+static void on_clangd_preset(GtkButton *button, gpointer data)
+{
+  App *t = app_of(GTK_WIDGET(button));
+
+  g_set_str(&page_again, last_page);
+  settings_clangd_preset(t, GPOINTER_TO_INT(data));
   g_idle_add(show_again, t);
 }
 

@@ -148,7 +148,7 @@ The selectors below are stable: t-code's own CSS uses them too. GTK's own node n
 | Testing, Plugins | `.tcode-testing`, `.tcode-plugins-panel` | |
 | Run and Debug | `.tcode-debug-view` | `.tcode-debug-bar` the debug buttons |
 | Markdown preview | `.tcode-preview` | Its text size is a setting (Ctrl+= in the preview) |
-| Settings, Keybinds, Process Monitor | `.tcode-settings`, `.tcode-keybinds`, `.tcode-processes` | Dialogs: `window.tcode-dialog` |
+| Settings, Keybinds, Process Monitor, Having a Problem? | `.tcode-settings`, `.tcode-keybinds`, `.tcode-processes`, `.tcode-problem` | Dialogs: `window.tcode-dialog` |
 
 ## Recipes
 

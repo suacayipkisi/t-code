@@ -767,6 +767,17 @@ file in the system's web browser, also in builds without WebKitGTK.
 Useful when t-code was started from the desktop's menu, where no terminal shows them, or when a
 problem is noticed later.
 
+### Having a Problem?
+
+Help → Having a Problem?… (also "Help: Having a Problem?") helps when something goes wrong.
+
+- **Open a New Issue on GitHub** opens a new issue in the browser, its text already starting with
+  t-code's version, the system and GTK's version.
+- **t-code is slow**: t-code starts clangd with settings measured to use less memory (two worker
+  threads, precompiled headers on disk). **Use Plain clangd** runs clangd as it comes, which can be
+  faster on a big project or a fast machine but uses more memory and CPU. **Back to t-code Defaults**
+  gives the measured ones back; the same presets are in Settings → C / C++.
+
 ### Process Monitor
 
 "Help: Process Monitor" (also T-Code → Process Monitor…, and Process Monitor in the Plugins window's
