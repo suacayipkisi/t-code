@@ -133,8 +133,28 @@ char *toolchain_rust_target(App *t G_GNUC_UNUSED)
 {
   return g_strdup(toolchain_test_target);
 }
+/* A comparison's excerpts (diffgutter.c): no notebook page to show them in, no scrolling together. */
+static void detached_free(Tab *tab)
+{
+  editor_view_free(tab->view);
+  g_free(tab->compare.with);
+  g_free(tab);
+}
+Tab *detached_tab(App *t, TabKind kind, GtkWidget *page)
+{
+  Tab *tab = g_new0(Tab, 1);
+
+  tab->app = t;
+  tab->kind = kind;
+  tab->page = page;
+  g_object_set_data_full(G_OBJECT(page), "t-code-tab", tab, (GDestroyNotify)detached_free);
+  return tab;
+}
 /* clang-format off */
 
+void comparison_show(Tab *left G_GNUC_UNUSED, GtkWidget *start G_GNUC_UNUSED, GtkWidget *end G_GNUC_UNUSED) {}
+void sync_scroll(Tab *left G_GNUC_UNUSED, Tab *right G_GNUC_UNUSED) {}
+void unsync_scroll(Tab *left G_GNUC_UNUSED) {}
 void status_show_indent(App *t G_GNUC_UNUSED) {}
 void status_show_large(App *t G_GNUC_UNUSED) {}
 int tab_count(App *t G_GNUC_UNUSED) { return page_test_tab_count; }

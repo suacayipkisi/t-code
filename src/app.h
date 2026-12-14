@@ -63,6 +63,7 @@ typedef struct Tab {
     char *title;          /* shown instead of the file name (an old version) */
     char *with;           /* old versions only: the working file they are compared with */
     struct Tab *old_side; /* the left side's: the right one, in the same notebook page */
+    struct Tab *folded;   /* the left side's: the folded view's left side shown instead of both (diffgutter.c) */
   } compare;              /* a comparison's two sides (git/compare.c) */
 } Tab;
 

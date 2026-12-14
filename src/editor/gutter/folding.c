@@ -476,14 +476,16 @@ static void query_number(GtkSourceGutterRenderer *renderer, GtkSourceGutterLines
   Folding *f = TCODE_LINE_NUMBERS(renderer)->folding;
   char number[24];
 
-  if (f && (line_hidden(f, (int)line) || diff_gutter_line_hidden(f->tab, (int)line))) {
+  if (f && line_hidden(f, (int)line)) {
     gtk_source_gutter_renderer_text_set_text(text, "", 0);
     return;
   }
+  /* A comparison's excerpt numbers its lines as in the file. */
+  int whole = f ? diff_gutter_whole_line(f->tab, (int)line) : (int)line;
   if (f && f->tab->app->settings.relative_numbers && !gtk_source_gutter_lines_is_cursor(lines, line))
-    g_snprintf(number, sizeof number, "%d", ABS((int)line - cursor_line(f->tab))); /* the cursor's: its own */
+    g_snprintf(number, sizeof number, "%d", ABS(whole - diff_gutter_whole_line(f->tab, cursor_line(f->tab))));
   else
-    g_snprintf(number, sizeof number, "%u", line + 1);
+    g_snprintf(number, sizeof number, "%d", whole + 1);
   if (gtk_source_gutter_lines_is_cursor(lines, line)) { /* Dark Classic's editorLineNumber.activeForeground */
     char *markup = g_strdup_printf("<span foreground=\"%s\">%s</span>", palette_hex(PAL_FG), number);
     gtk_source_gutter_renderer_text_set_markup(text, markup, -1);
@@ -496,7 +498,8 @@ static void query_number(GtkSourceGutterRenderer *renderer, GtkSourceGutterLines
 /* As wide as the last line's number. */
 static void fit_numbers(Folding *f)
 {
-  int lines = gtk_text_buffer_get_line_count(GTK_TEXT_BUFFER(f->tab->buffer)), digits = 1, width = 0;
+  int lines = diff_gutter_whole_line(f->tab, gtk_text_buffer_get_line_count(GTK_TEXT_BUFFER(f->tab->buffer)) - 1) + 1;
+  int digits = 1, width = 0;
   char sample[24];
 
   for (int n = lines; n >= 10; n /= 10)
@@ -558,11 +561,28 @@ static void numbers_css_changed(GtkWidget *widget, GtkCssStyleChange *change)
   }
 }
 
+/* A number goes beside its line's text, below the space a comparison puts above it (the row standing
+ * for unchanged lines): the gutter's line starts at that space. */
+static void snapshot_number(GtkSourceGutterRenderer *renderer, GtkSnapshot *snapshot, GtkSourceGutterLines *lines,
+                            guint line)
+{
+  Folding *f = TCODE_LINE_NUMBERS(renderer)->folding;
+  int above_px = 0, below_px = 0;
+
+  if (f)
+    diff_gutter_line_gaps(f->tab, (int)line, &above_px, &below_px);
+  gtk_snapshot_save(snapshot);
+  gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT(0, (float)above_px));
+  GTK_SOURCE_GUTTER_RENDERER_CLASS(tcode_line_numbers_parent_class)->snapshot_line(renderer, snapshot, lines, line);
+  gtk_snapshot_restore(snapshot);
+}
+
 static void tcode_line_numbers_class_init(TcodeLineNumbersClass *klass)
 {
   GtkSourceGutterRendererClass *renderer = GTK_SOURCE_GUTTER_RENDERER_CLASS(klass);
 
   GTK_WIDGET_CLASS(klass)->css_changed = numbers_css_changed;
+  renderer->snapshot_line = snapshot_number;
   renderer->query_data = query_number;
   renderer->query_activatable = query_number_activatable;
   renderer->activate = activate_number;

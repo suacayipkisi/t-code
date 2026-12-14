@@ -199,8 +199,7 @@ static void on_right_mapped(GtkWidget *right, GtkScrollable *left)
     on_vscroll(from, GTK_SCROLLABLE(right));
 }
 
-/* Keeps a comparison's two sides scrolling together vertically and horizontally. */
-static void sync_scroll(Tab *left, Tab *right)
+void sync_scroll(Tab *left, Tab *right)
 {
   GtkScrollable *a = GTK_SCROLLABLE(left->source), *b = GTK_SCROLLABLE(right->source);
 

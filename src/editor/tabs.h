@@ -55,6 +55,14 @@ void keep_tab(Tab *tab);
  * with left. */
 void join_tabs(Tab *left, Tab *right);
 
+/* A Tab for page that is in no group (a folded comparison's side, editor_detached in editor.h): freed
+ * with the page. */
+Tab *detached_tab(App *t, TabKind kind, GtkWidget *page);
+
+/* A comparison's notebook page (left's) shows start and end in place of its two sides' pages, or its
+ * sides again (start NULL). The sides stay alive meanwhile. */
+void comparison_show(Tab *left, GtkWidget *start, GtkWidget *end);
+
 /* A tab's position in its group, and moving it to another one there. */
 int tab_position(Tab *tab);
 void set_tab_position(Tab *tab, int position);

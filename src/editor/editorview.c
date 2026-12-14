@@ -241,6 +241,8 @@ void editor_view_apply_settings(Tab *tab)
   gtk_widget_queue_draw(GTK_WIDGET(view)); /* the indent guides and the ruler, turned off or on */
   if (tab->compare.old_side)               /* a comparison's right side is in no tab list */
     editor_view_apply_settings(tab->compare.old_side);
+  if (tab->compare.folded) /* nor its folded view */
+    editor_view_apply_settings(tab->compare.folded);
   sticky_apply_settings(tab);
   status_show_indent(t);
   status_show_large(t);
@@ -564,6 +566,25 @@ static void attach_menu(Tab *tab)
   g_object_unref(menu);
   g_object_unref(action);
   g_object_unref(group);
+}
+
+Tab *editor_view_detached(Tab *like, const char *text)
+{
+  Tab *tab = detached_tab(like->app, TAB_EDITOR, g_object_ref_sink(editor_page()));
+  GtkTextIter start;
+
+  editor_view_init(tab, TRUE);
+  tab->compare.with = g_strdup(like->compare.with ? like->compare.with : like->path);
+  tab->view->own_indent = like->view->own_indent;
+  tab->view->own_tabs = like->view->own_tabs;
+  tab->view->own_width = like->view->own_width;
+  tab->view->config = like->view->config;
+  gtk_source_buffer_set_language(tab->buffer, gtk_source_buffer_get_language(like->buffer));
+  gtk_text_buffer_set_text(GTK_TEXT_BUFFER(tab->buffer), text, -1);
+  gtk_text_buffer_get_start_iter(GTK_TEXT_BUFFER(tab->buffer), &start);
+  gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(tab->buffer), &start);
+  editor_view_apply_settings(tab);
+  return tab;
 }
 
 void editor_view_init(Tab *tab, gboolean readonly)

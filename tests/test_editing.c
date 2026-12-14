@@ -1334,7 +1334,7 @@ static void test_wrapped_heights(void)
   for (int margin = 2; margin < 12 && gtk_widget_get_mapped(GTK_WIDGET(tab->source)); margin++) {
     gtk_text_view_set_right_margin(GTK_TEXT_VIEW(tab->source), margin);
     run_for(100);
-    int wrap, *heights = line_heights(tab, text->str, NULL, FALSE, &wrap);
+    int wrap, *heights = line_heights(tab, text->str, &wrap);
     GtkAdjustment *vertical = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(tab->source));
     for (int line = 0; line < 60; line++) {
       GtkTextIter iter;
@@ -1364,30 +1364,9 @@ static void line_yrange(Tab *tab, int line, int *y, int *height)
   gtk_text_view_get_line_yrange(GTK_TEXT_VIEW(tab->source), &iter, y, height);
 }
 
-/* "h" for each line a comparison hides, "." for each shown one. */
-static char *compared_lines(Tab *tab, int lines)
-{
-  GString *out = g_string_new(NULL);
-
-  for (int line = 0; line < lines; line++)
-    g_string_append_c(out, diff_gutter_line_hidden(tab, line) ? 'h' : '.');
-  return g_string_free(out, FALSE);
-}
-
-static void check_compared_lines(Tab *tab, const char *expected)
-{
-  char *lines = compared_lines(tab, (int)strlen(expected));
-
-  g_assert_cmpstr(lines, ==, expected);
-  g_free(lines);
-}
-
-/* A comparison shows its changes with three lines around each: the other unchanged lines are hidden
- * on both sides alike (but the last), a row standing for each stretch, and the sides stay lined up.
- * The toggle, or the cursor going into hidden lines, shows them all. */
 /* Dragging a comparison's middle with word wrap on a long file: each width change made everything
  * again from every line's layout, twice (a second per frame on 3000 lines). Now the gaps follow the
- * width once it rests, once for both sides, without laying out hidden lines, and the sides still line up. */
+ * width once it rests, once for both sides, and the sides still line up. */
 static void test_comparison_resize(void)
 {
   GString *old_text = g_string_new(NULL), *new_text = g_string_new(NULL);
@@ -1419,7 +1398,6 @@ static void test_comparison_resize(void)
     g_test_skip("the window was not shown");
   } else {
     DiffGutter *ng = new_side->view->diff, *og = old_side->view->diff;
-    GtkTextTag *fold_row = g_ptr_array_index(ng->fold_tags, 0);
     int new_width = ng->wrap_width, old_width = og->wrap_width;
     for (int step = 1; step <= 10; step++) { /* dragged: nothing is made again meanwhile */
       int width = gtk_widget_get_width(GTK_WIDGET(new_side->source));
@@ -1436,7 +1414,6 @@ static void test_comparison_resize(void)
     run_for(RESIZE_MS + 400); /* it rests */
     g_assert_cmpint(ng->wrap_width, <, new_width);
     g_assert_cmpint(og->wrap_width, >, old_width);
-    g_assert_true(g_ptr_array_index(ng->fold_tags, 0) == fold_row); /* the folds stay: only the gaps follow */
     for (int line = 5; line < 3000; line += 300) { /* the sides line up at each change, laid out for real */
       int new_y, old_y, height;
       GtkAdjustment *vertical = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(new_side->source));
@@ -1457,10 +1434,30 @@ static void test_comparison_resize(void)
   g_string_free(new_text, TRUE);
 }
 
+static void cursor_to_line(Tab *tab, int line)
+{
+  GtkTextIter at;
+
+  gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &at, line);
+  gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(tab->buffer), &at);
+}
+
+/* The excerpt of tab's comparison (0: the new side's, 1: the old side's), or NULL. */
+static Tab *excerpt_of(Tab *new_side, int side)
+{
+  Tab *left = new_side->compare.folded;
+
+  return left && side ? left->compare.old_side : left;
+}
+
+/* A comparison shows its changes with three lines around each: in place of both sides, an excerpt
+ * of each (read-only), numbered as in the file, with a row standing for each stretch of unchanged
+ * lines left out (but the last line), the sides lined up. The toggle, a side's cursor moving or
+ * typing in an excerpt shows the sides again. Hiding the lines in the sides' own views made each
+ * frame walk them all: scrolling a long file's comparison stuttered. */
 static void test_comparison_folds(void)
 {
   GString *old_text = g_string_new(NULL), *new_text = g_string_new(NULL);
-  const char *folded = "hhhhhhhhhhhh.......hhhhhhhhhh.", *shown = "..............................";
   GtkWidget *window = gtk_window_new(), *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   int row_px;
 
@@ -1469,58 +1466,82 @@ static void test_comparison_folds(void)
     g_string_append_printf(new_text, n == 15 ? "changed\n" : "l%d\n", n);
   }
   Tab *new_side = new_tab(new_text->str), *old_side = new_tab(old_text->str);
-  GtkTextIter at;
   diff_gutter_pair(new_side, old_side);
-  gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(new_side->buffer), &at, 15); /* editor_goto is a stub here */
-  gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(new_side->buffer), &at);
-  check_compared_lines(new_side, folded);
-  check_compared_lines(old_side, folded);
-  g_assert_cmpint(diff_gutter_line_folded(new_side, 12, &row_px), ==, 12);
+  Tab *left = excerpt_of(new_side, 0), *right = excerpt_of(new_side, 1);
+  g_assert_nonnull(left);
+  g_assert_nonnull(right);
+  g_assert_true(left->view->readonly && right->view->readonly);
+  assert_text(left, "l12\nl13\nl14\nchanged\nl16\nl17\nl18\nl29\n");
+  assert_text(right, "l12\nl13\nl14\nl15\nl16\nl17\nl18\nl29\n");
+  g_assert_cmpint(diff_gutter_whole_line(left, 0), ==, 12);
+  g_assert_cmpint(diff_gutter_whole_line(right, 7), ==, 29);
+  g_assert_cmpint(diff_gutter_whole_line(left, 8), ==, 30); /* the empty line after the last break */
+  g_assert_cmpint(diff_gutter_whole_line(new_side, 8), ==, 8);
+  g_assert_true(diff_gutter_whole(left) == new_side);
+  g_assert_true(diff_gutter_line_changed(left, 3));
+  g_assert_true(diff_gutter_line_changed(right, 3));
+  g_assert_false(diff_gutter_line_changed(left, 2));
+  g_assert_cmpint(diff_gutter_line_folded(left, 0, &row_px), ==, 12);
   g_assert_cmpint(row_px, >, 0);
-  g_assert_cmpint(diff_gutter_line_folded(old_side, 29, &row_px), ==, 10);
-  g_assert_cmpint(diff_gutter_line_folded(new_side, 13, &row_px), ==, 0);
+  g_assert_cmpint(diff_gutter_line_folded(right, 7, &row_px), ==, 10);
+  g_assert_cmpint(diff_gutter_line_folded(left, 1, &row_px), ==, 0);
+  g_assert_cmpint(diff_gutter_line_folded(new_side, 12, &row_px), ==, 0); /* the sides hide nothing */
 
-  /* Laid out: hidden lines take no height, the row stands above the next line. */
-  gtk_box_append(GTK_BOX(box), new_side->page);
-  gtk_box_append(GTK_BOX(box), old_side->page);
+  /* Laid out: the rows stand above their lines, the excerpts lined up. */
+  gtk_box_append(GTK_BOX(box), left->page);
+  gtk_box_append(GTK_BOX(box), right->page);
   gtk_window_set_default_size(GTK_WINDOW(window), 800, 600);
   gtk_window_set_child(GTK_WINDOW(window), box);
   gtk_window_present(GTK_WINDOW(window));
   for (gint64 until = g_get_monotonic_time() + 3 * G_USEC_PER_SEC;
-       !gtk_widget_get_mapped(GTK_WIDGET(new_side->source)) && g_get_monotonic_time() < until;)
+       !gtk_widget_get_mapped(GTK_WIDGET(left->source)) && g_get_monotonic_time() < until;)
     g_main_context_iteration(NULL, TRUE);
-  run_for(400); /* the marks are made again too: nothing hidden changes */
-  check_compared_lines(new_side, folded);
-  if (gtk_widget_get_mapped(GTK_WIDGET(new_side->source))) {
-    int y, height, line_px, new_y, old_y;
-    diff_gutter_line_folded(new_side, 12, &row_px);
-    line_yrange(new_side, 13, &y, &line_px);
-    line_yrange(new_side, 12, &y, &height);
+  run_for(400); /* the marks are made again too: the excerpts stay */
+  g_assert_true(excerpt_of(new_side, 0) == left);
+  if (gtk_widget_get_mapped(GTK_WIDGET(left->source))) {
+    int y, height, line_px, left_y, right_y;
+    diff_gutter_line_folded(left, 0, &row_px);
+    line_yrange(left, 1, &y, &line_px);
+    line_yrange(left, 0, &y, &height);
     g_assert_cmpint(y, ==, 0);
     g_assert_cmpint(height, ==, row_px + line_px);
-    line_yrange(new_side, 15, &new_y, &height);
-    line_yrange(old_side, 15, &old_y, &height);
-    g_assert_cmpint(new_y, ==, row_px + 3 * line_px);
-    g_assert_cmpint(old_y, ==, new_y);
-    line_yrange(new_side, 29, &new_y, &height);
-    line_yrange(old_side, 29, &old_y, &height);
-    g_assert_cmpint(new_y, ==, row_px + 7 * line_px); /* its row starts there */
-    g_assert_cmpint(old_y, ==, new_y);
+    line_yrange(left, 3, &left_y, &height);
+    line_yrange(right, 3, &right_y, &height);
+    g_assert_cmpint(left_y, ==, row_px + 3 * line_px);
+    g_assert_cmpint(right_y, ==, left_y);
+    line_yrange(left, 7, &left_y, &height);
+    line_yrange(right, 7, &right_y, &height);
+    g_assert_cmpint(left_y, ==, row_px + 7 * line_px); /* its row starts there */
+    g_assert_cmpint(right_y, ==, left_y);
   }
 
   diff_gutter_toggle_unchanged(old_side); /* either side's tab */
-  check_compared_lines(new_side, shown);
-  check_compared_lines(old_side, shown);
+  g_assert_null(new_side->compare.folded);
   diff_gutter_toggle_unchanged(new_side);
-  check_compared_lines(old_side, folded);
-  gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(old_side->buffer), &at, 3);
-  gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(old_side->buffer), &at);
-  check_compared_lines(new_side, shown);
+  g_assert_nonnull(excerpt_of(new_side, 0));
+  cursor_to_line(old_side, 3); /* a side's cursor moves: the sides show */
+  g_assert_null(new_side->compare.folded);
 
-  diff_gutter_pair(new_side, NULL); /* no comparison: nothing hidden */
+  /* Typing in an excerpt types in the new side, where its cursor is. */
   diff_gutter_toggle_unchanged(new_side);
-  check_compared_lines(new_side, shown);
-  gtk_window_set_child(GTK_WINDOW(window), NULL); /* the tabs keep their pages */
+  g_assert_nonnull(excerpt_of(new_side, 0));
+  cursor_to_line(excerpt_of(new_side, 0), 3);
+  on_excerpt_key(NULL, GDK_KEY_x, 0, 0, excerpt_of(new_side, 0)->view->diff);
+  g_assert_null(new_side->compare.folded);
+  GtkTextIter start, end;
+  gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(new_side->buffer), &start, 15);
+  end = start;
+  gtk_text_iter_forward_to_line_end(&end);
+  char *line = gtk_text_buffer_get_text(GTK_TEXT_BUFFER(new_side->buffer), &start, &end, FALSE);
+  g_assert_cmpstr(line, ==, "xchanged");
+  g_free(line);
+
+  diff_gutter_toggle_unchanged(new_side);
+  diff_gutter_pair(new_side, NULL); /* no comparison: no excerpts */
+  g_assert_null(new_side->compare.folded);
+  diff_gutter_toggle_unchanged(new_side);
+  g_assert_null(new_side->compare.folded);
+  gtk_window_set_child(GTK_WINDOW(window), NULL);
   gtk_window_destroy(GTK_WINDOW(window));
   free_tab(old_side);
   free_tab(new_side);

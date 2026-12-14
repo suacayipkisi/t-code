@@ -150,6 +150,8 @@ gboolean any_unsaved(App *t)
 /* The widget that takes the keyboard in a tab: an editor's text, not the box around it. */
 static GtkWidget *focus_widget(Tab *tab)
 {
+  if (tab->compare.folded)
+    tab = tab->compare.folded;
   return tab->source ? GTK_WIDGET(tab->source) : tab->page;
 }
 
@@ -444,6 +446,38 @@ void join_tabs(Tab *left, Tab *right)
   update_tab_label(left);
   g_object_unref(right->page);
   g_object_unref(left->page);
+}
+
+Tab *detached_tab(App *t, TabKind kind, GtkWidget *page)
+{
+  Tab *tab = g_new0(Tab, 1);
+
+  tab->app = t;
+  tab->kind = kind;
+  tab->page = page;
+  g_object_set_data_full(G_OBJECT(page), "t-code-tab", tab, (GDestroyNotify)tab_free);
+  return tab;
+}
+
+#define SIDES "t-code-sides" /* a comparison's frame: its sides' pages while others show */
+
+void comparison_show(Tab *left, GtkWidget *start, GtkWidget *end)
+{
+  GtkPaned *paned = GTK_PANED(left->frame);
+  GPtrArray *sides = g_object_get_data(G_OBJECT(paned), SIDES);
+
+  if (start && !sides) { /* the frame's references to the sides go with it, or when they come back */
+    sides = g_ptr_array_new_with_free_func(g_object_unref);
+    g_ptr_array_add(sides, g_object_ref(left->page));
+    g_ptr_array_add(sides, g_object_ref(left->compare.old_side->page));
+    g_object_set_data_full(G_OBJECT(paned), SIDES, sides, (GDestroyNotify)g_ptr_array_unref);
+  }
+  if (!start && !sides)
+    return;
+  gtk_paned_set_start_child(paned, start ? start : left->page);
+  gtk_paned_set_end_child(paned, start ? end : left->compare.old_side->page);
+  if (!start)
+    g_object_set_data(G_OBJECT(paned), SIDES, NULL);
 }
 
 /* Moves a tab (with its editor) to the end of another group. */

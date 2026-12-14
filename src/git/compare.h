@@ -50,6 +50,9 @@ void stop_comparing(App *t);
 /* The current tab's comparison shows its unchanged lines, or hides them again (diffgutter.h). */
 void toggle_unchanged_lines(App *t);
 
+/* Keeps a comparison's two sides (left's page and right's) scrolling together. */
+void sync_scroll(Tab *left, Tab *right);
+
 /* A comparison ends (left: its left side): the two sides stop scrolling each other. Their
  * adjustments may outlive them, and would reach a freed view. */
 void unsync_scroll(Tab *left);

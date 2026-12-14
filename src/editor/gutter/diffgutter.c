@@ -7,7 +7,9 @@
 
 #include "editor/editor.h"
 #include "editor/editorview.h"
+#include "editor/gutter/folding.h"
 #include "editor/tabs.h"
+#include "git/compare.h"
 #include "git/linediff.h"
 #include "window/palette.h"
 
@@ -34,32 +36,42 @@ struct DiffGutter {
   gboolean is_old_side;  /* TRUE for the right-hand (older) tab in a comparison */
   GArray *gaps;          /* DiffGap per hunk gap when partner != NULL */
   GPtrArray *gap_tags;   /* GtkTextTag* for each of gaps, in the same order */
-  GPtrArray *fold_tags;  /* GtkTextTag* for the rows standing for folded lines */
+  GPtrArray *fold_tags;  /* GtkTextTag* for rows */
   GArray *hunks;         /* the comparison's DiffHunk list for texts (kept on the new side) */
   int wrap_width;        /* the width the gaps were made for with word wrap (0: no wrap) */
   int pending_width;     /* the width a relayout waits to rest at */
   GArray *changed;       /* guint8 per line: TRUE where the line differs from the other side */
-  GArray *folds;         /* Folded: the unchanged stretches a comparison hides, in line order */
-  int fold_px;           /* the height of the row standing for each of them */
-  gboolean show_all;     /* the comparison hides no unchanged lines (kept on the new side) */
-  char *texts;           /* a checksum of both texts and show_all: the same again keeps folds and colors */
+  int fold_px;           /* the height of each of rows */
+  gboolean show_all;     /* the comparison shows its unchanged lines (kept on the new side) */
+  char *texts;           /* a checksum of both texts: the same again keeps gaps and colors */
   char *paired;          /* a checksum of the lines' heights the gaps were made from */
   guint relayout_id;     /* the gaps are made again (a view's width changed; on the new side) */
   gboolean jumped;       /* a comparison went to its first change once */
   gboolean base_pending; /* git show waits for the tab to be shown */
   guint update_id;
   Loading *loading; /* the git show in flight */
+  /* A comparison hides its unchanged lines by showing excerpts: a read-only editor per side with
+   * only the lines around the changes (editor_view_detached), in place of both sides. Hiding the
+   * lines in the files' own views (invisible text) cost every frame a walk over all the hidden
+   * lines between the top and bottom rows on the screen: scrolling stuttered. */
+  Tab *excerpt[2];   /* the new side's: the excerpts of the new and old side while shown (references
+                      * to their pages), or NULL */
+  gboolean quiet;    /* the new side's: its own cursor moves (the first change) show no lines */
+  DiffGutter *whole; /* an excerpt's: the gutter of the side it is an excerpt of */
+  GArray *lines;     /* an excerpt's: per line (guint), its line in whole's text */
+  GArray *given;     /* the new side excerpt's: its DiffHunk list, from the whole texts' */
+  GArray *rows;      /* an excerpt's: Folded, a row standing for unchanged lines above a line */
 };
 
-/* count lines from line, folded away; a row above line + count stands for them. */
+/* count unchanged lines left out above line (of an excerpt); a row there stands for them. */
 typedef struct {
   int line, count;
 } Folded;
 
 static void sync_pair_gaps(DiffGutter *g);
-static gboolean hidden_in(DiffGutter *g, int line);
 static DiffGutter *new_side(DiffGutter *g);
 static void show_all_lines(DiffGutter *g);
+static void leave_excerpts(DiffGutter *ng, gboolean keep_place);
 
 /* A git show; dropped when gutter is NULL (the editor went, or another base was asked for). */
 struct Loading {
@@ -127,21 +139,16 @@ static gboolean update_marks_now(gpointer data)
   char *text;
 
   g->update_id = 0;
-  g_clear_pointer(&g->marks, g_array_unref);
-  if (g->base) {
+  if (!g->whole) /* an excerpt's come from the whole side's */
+    g_clear_pointer(&g->marks, g_array_unref);
+  if (g->base && !g->whole) {
     gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(g->tab->buffer), &start, &end);
     text = gtk_text_buffer_get_text(GTK_TEXT_BUFFER(g->tab->buffer), &start, &end, TRUE);
     g->marks = line_diff(g->base, text);
     g_free(text);
   }
-  if (g->partner) {
-    DiffGutter *ng = new_side(g);
-    GtkTextBuffer *buffer = GTK_TEXT_BUFFER(ng->tab->buffer);
+  if (g->partner)
     sync_pair_gaps(g);
-    gtk_text_buffer_get_iter_at_mark(buffer, &start, gtk_text_buffer_get_insert(buffer));
-    if (ng->jumped && hidden_in(ng, gtk_text_iter_get_line(&start))) /* an edit put it there (undone) */
-      show_all_lines(ng);
-  }
   gtk_widget_queue_draw(g->renderer);
   editor_view_show_problems(g->tab); /* the strip beside the minimap marks them too */
   return G_SOURCE_REMOVE;
@@ -265,7 +272,6 @@ void diff_gutter_compare_file(Tab *tab, const char *path)
 }
 
 #define CHANGED_WORDS "tcode-changed-words"
-#define UNCHANGED "tcode-unchanged" /* the unchanged lines a comparison hides */
 
 /* Takes the gap rows and the changed lines' and words' colors out of the buffer (the tags that make
  * them). The view is not touched: it may be gone already (the tab closing). */
@@ -277,10 +283,7 @@ static void remove_gap_tags(DiffGutter *g)
   gtk_text_buffer_get_bounds(buffer, &start, &end);
   if (gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer), CHANGED_WORDS))
     gtk_text_buffer_remove_tag_by_name(buffer, CHANGED_WORDS, &start, &end);
-  if (g->folds && gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer), UNCHANGED))
-    gtk_text_buffer_remove_tag_by_name(buffer, UNCHANGED, &start, &end);
   g_clear_pointer(&g->changed, g_array_unref);
-  g_clear_pointer(&g->folds, g_array_unref);
   g_clear_pointer(&g->hunks, g_array_unref);
   g_clear_pointer(&g->texts, g_free);
   g_clear_pointer(&g->paired, g_free);
@@ -351,58 +354,43 @@ static void apply_side_gaps(DiffGutter *g, GArray *gaps)
   gtk_widget_queue_draw(GTK_WIDGET(g->tab->source));
 }
 
-/* Hides the unchanged stretches of folds (this side's lines) and puts a row of one line's height
- * (line_px) above the line after each, where the view draws how many lines it stands for. */
-static void apply_side_folds(DiffGutter *g, GArray *folds, int line_px)
+/* Puts an excerpt's rows (one line's height, line_px) above their lines, where the view draws how
+ * many unchanged lines each stands for. */
+static void apply_side_rows(DiffGutter *g, int line_px)
 {
   GtkTextBuffer *buf = GTK_TEXT_BUFFER(g->tab->buffer);
-  GtkTextTag *hidden = gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buf), UNCHANGED);
 
-  if (!hidden)
-    hidden = gtk_text_buffer_create_tag(buf, UNCHANGED, "invisible", TRUE, NULL);
   if (!g->fold_tags)
     g->fold_tags = g_ptr_array_new();
-  g->folds = g_array_new(FALSE, FALSE, sizeof(Folded));
   g->fold_px = line_px;
-  for (guint i = 0; i < folds->len; i++) {
-    DiffFold *fold = &g_array_index(folds, DiffFold, i);
-    Folded folded = { (int)(g->is_old_side ? fold->old_line : fold->new_line), (int)fold->count };
+  for (guint i = 0; g->rows && i < g->rows->len; i++) {
     GtkTextIter start, end;
-    gtk_text_buffer_get_iter_at_line(buf, &start, folded.line);
-    gtk_text_buffer_get_iter_at_line(buf, &end, folded.line + folded.count);
-    gtk_text_buffer_apply_tag(buf, hidden, &start, &end);
-    start = end;
+    gtk_text_buffer_get_iter_at_line(buf, &start, g_array_index(g->rows, Folded, i).line);
+    end = start;
     if (!gtk_text_iter_ends_line(&end))
       gtk_text_iter_forward_to_line_end(&end);
     GtkTextTag *row = gtk_text_buffer_create_tag(buf, NULL, "pixels-above-lines", line_px, NULL);
     gtk_text_buffer_apply_tag(buf, row, &start, &end);
     g_ptr_array_add(g->fold_tags, row);
-    g_array_append_val(g->folds, folded);
   }
 }
 
-/* The fold that hides line or ends right above it (or the next one), as an index into g->folds. */
-static guint fold_from(DiffGutter *g, int line)
+/* The row above line, or NULL. */
+static Folded *row_at(DiffGutter *g, int line)
 {
-  guint low = 0, high = g->folds ? g->folds->len : 0;
+  if (!g || !g->partner || !g->rows)
+    return NULL;
+  guint low = 0, high = g->rows->len;
 
   while (low < high) {
     guint middle = (low + high) / 2;
-    Folded *f = &g_array_index(g->folds, Folded, middle);
-    if (f->line + f->count < line)
+    if (g_array_index(g->rows, Folded, middle).line < line)
       low = middle + 1;
     else
       high = middle;
   }
-  return low;
-}
-
-static gboolean hidden_in(DiffGutter *g, int line)
-{
-  guint i = fold_from(g, line);
-  Folded *f = g->partner && g->folds && i < g->folds->len ? &g_array_index(g->folds, Folded, i) : NULL;
-
-  return f && line >= f->line && line < f->line + f->count;
+  return low < g->rows->len && g_array_index(g->rows, Folded, low).line == line ? &g_array_index(g->rows, Folded, low)
+                                                                                : NULL;
 }
 
 /* The width view wraps its lines at: its text area without the margins, and without the pixel
@@ -429,10 +417,8 @@ static int row_height(GtkTextView *view)
 
 /* The height in pixels each line of text takes in tab's view, as the view lays it out: with word
  * wrap at its width, font and tab stops (a line's height is rounded once, for all its rows: three
- * rows are not three times one). Lines folds hides (DiffFold, its old side's lines when old_side;
- * NULL: none) take no height in the view and are not laid out: they count as one row, on both sides.
- * *width_out: the wrap width (0: no wrap). */
-static int *line_heights(Tab *tab, const char *text, const GArray *folds, gboolean old_side, int *width_out)
+ * rows are not three times one). *width_out: the wrap width (0: no wrap). */
+static int *line_heights(Tab *tab, const char *text, int *width_out)
 {
   GtkTextView *view = GTK_TEXT_VIEW(tab->source);
   GtkWrapMode mode = gtk_text_view_get_wrap_mode(view);
@@ -459,22 +445,9 @@ static int *line_heights(Tab *tab, const char *text, const GArray *folds, gboole
     pango_layout_set_tabs(layout, tabs);
     pango_tab_array_free(tabs);
   }
-  guint fold = 0;
   for (const char *p = text; i < n; i++) {
     const char *nl = strchr(p, '\n');
     int height;
-    for (; folds && fold < folds->len; fold++) { /* the fold that hides line i or comes after it */
-      const DiffFold *f = &g_array_index(folds, DiffFold, fold);
-      if (i < (old_side ? f->old_line : f->new_line) + f->count)
-        break;
-    }
-    if (folds && fold < folds->len &&
-        i >= (old_side ? g_array_index(folds, DiffFold, fold).old_line
-                       : g_array_index(folds, DiffFold, fold).new_line)) {
-      heights[i] = one;
-      p = nl ? nl + 1 : p + strlen(p);
-      continue;
-    }
     pango_layout_set_text(layout, p, nl ? (int)(nl - p) : -1);
     pango_layout_get_size(layout, NULL, &height);
     heights[i] = pango_layout_get_line_count(layout) > 1 ? PANGO_PIXELS(height) : one;
@@ -544,9 +517,250 @@ static char *pair_key(const void *a, gsize a_size, const void *b, gsize b_size, 
   return key;
 }
 
-/* Both sides' gap rows, changed lines and words, and folded unchanged lines, made again (each tag
- * change lays the views out again: nothing happens when nothing they depend on changed, and only the
- * gaps when only the lines' heights did, as a new width does). */
+/* The line of an excerpt for whole's line: the first shown at or after it (the last one past them). */
+static int excerpt_line(DiffGutter *eg, int whole_line)
+{
+  guint low = 0, high = eg->lines->len;
+
+  while (low < high) {
+    guint middle = (low + high) / 2;
+    if ((int)g_array_index(eg->lines, guint, middle) < whole_line)
+      low = middle + 1;
+    else
+      high = middle;
+  }
+  return (int)MIN(low, eg->lines->len ? eg->lines->len - 1 : 0);
+}
+
+/* The line at the top of tab's view (its first line before it was laid out). */
+static int top_line(Tab *tab)
+{
+  GtkTextView *view = GTK_TEXT_VIEW(tab->source);
+  GdkRectangle visible;
+  GtkTextIter at;
+
+  if (!gtk_widget_get_mapped(GTK_WIDGET(view)))
+    return -1;
+  gtk_text_view_get_visible_rect(view, &visible);
+  gtk_text_view_get_line_at_y(view, &at, visible.y, NULL);
+  return gtk_text_iter_get_line(&at);
+}
+
+static int cursor_line_of(Tab *tab)
+{
+  GtkTextIter at;
+
+  gtk_text_buffer_get_iter_at_mark(GTK_TEXT_BUFFER(tab->buffer), &at,
+                                   gtk_text_buffer_get_insert(GTK_TEXT_BUFFER(tab->buffer)));
+  return gtk_text_iter_get_line(&at);
+}
+
+/* tab's view scrolls line to its top, once it is laid out. */
+static void scroll_line_to_top(Tab *tab, int line)
+{
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GtkTextMark *mark = gtk_text_buffer_get_mark(buffer, "tcode-compared-top");
+  GtkTextIter at;
+
+  gtk_text_buffer_get_iter_at_line(buffer, &at, MAX(line, 0));
+  if (mark)
+    gtk_text_buffer_move_mark(buffer, mark, &at);
+  else
+    mark = gtk_text_buffer_create_mark(buffer, "tcode-compared-top", &at, TRUE);
+  gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(tab->source), mark, 0, TRUE, 0, 0);
+}
+
+/* An excerpt's marks: those of its lines on the whole side. */
+static void map_marks(DiffGutter *eg)
+{
+  GArray *whole = eg->whole->marks;
+
+  g_clear_pointer(&eg->marks, g_array_unref);
+  if (whole) {
+    eg->marks = g_array_new(FALSE, TRUE, sizeof(guint8));
+    g_array_set_size(eg->marks, eg->lines->len);
+    for (guint i = 0; i < eg->lines->len; i++) {
+      guint line = g_array_index(eg->lines, guint, i);
+      g_array_index(eg->marks, guint8, i) = line < whole->len ? g_array_index(whole, guint8, line) : LINE_SAME;
+    }
+  }
+  gtk_widget_queue_draw(eg->renderer);
+  editor_view_show_problems(eg->tab);
+}
+
+/* A key that would change the text, pressed in an excerpt (read-only): the comparison shows its
+ * sides again, the cursor at the same place, and a character typed goes in. */
+static gboolean on_excerpt_key(GtkEventControllerKey *keys G_GNUC_UNUSED, guint keyval, guint keycode G_GNUC_UNUSED,
+                               GdkModifierType state, DiffGutter *eg)
+{
+  gunichar c = gdk_keyval_to_unicode(keyval);
+  gboolean typed = c && !g_unichar_iscntrl(c) && !(state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK));
+  gboolean edit = typed || ((keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter || keyval == GDK_KEY_BackSpace ||
+                             keyval == GDK_KEY_Delete || keyval == GDK_KEY_Tab) &&
+                            !(state & (GDK_CONTROL_MASK | GDK_ALT_MASK)));
+  DiffGutter *whole = eg->whole, *ng = new_side(whole);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(whole->tab->buffer);
+  GtkTextIter at;
+  int line, column;
+
+  if (!edit || !ng->excerpt[0] || !gtk_text_view_get_editable(GTK_TEXT_VIEW(whole->tab->source)))
+    return FALSE; /* a comparison's sides are read-only copies but in tests */
+  gtk_text_buffer_get_iter_at_mark(GTK_TEXT_BUFFER(eg->tab->buffer), &at,
+                                   gtk_text_buffer_get_insert(GTK_TEXT_BUFFER(eg->tab->buffer)));
+  line = (int)g_array_index(eg->lines, guint, gtk_text_iter_get_line(&at));
+  column = gtk_text_iter_get_line_offset(&at);
+  ng->quiet = TRUE;
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &at, line, column);
+  gtk_text_buffer_place_cursor(buffer, &at);
+  ng->quiet = FALSE;
+  ng->show_all = TRUE;
+  leave_excerpts(ng, TRUE);
+  gtk_widget_grab_focus(GTK_WIDGET(whole->tab->source));
+  if (typed) {
+    char utf8[8];
+    gtk_text_buffer_insert_interactive_at_cursor(buffer, utf8, g_unichar_to_utf8(c, utf8), TRUE);
+  }
+  return TRUE;
+}
+
+/* One side's excerpt, standing for whole's lines that folds leave. */
+static Tab *new_excerpt(DiffGutter *whole, const char *text)
+{
+  Tab *tab = editor_view_detached(whole->tab, text);
+  DiffGutter *eg = tab->view->diff;
+  GtkEventController *keys = gtk_event_controller_key_new();
+
+  eg->kind = BASE_NONE;
+  eg->whole = whole;
+  eg->is_old_side = whole->is_old_side;
+  eg->jumped = TRUE; /* the whole sides' first change is where it opens */
+  gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
+  g_signal_connect(keys, "key-pressed", G_CALLBACK(on_excerpt_key), eg);
+  gtk_widget_add_controller(GTK_WIDGET(tab->source), keys);
+  return tab;
+}
+
+/* The comparison of ng's tab (the new side) with og's shows excerpts in place of both sides: its
+ * changes, CONTEXT lines around each and a row for each stretch of unchanged lines between them,
+ * made from the whole texts and hunks; or both sides again when it shows everything or nothing is
+ * left out. opening: the comparison is new (its cursor at its first change). */
+static void show_excerpts(DiffGutter *ng, DiffGutter *og, const char *new_text, const char *old_text,
+                          const GArray *hunks, gboolean opening)
+{
+  GArray *folds = ng->show_all ? NULL : line_diff_folds(hunks, line_count(new_text), CONTEXT, MIN_FOLDED);
+  DiffGutter *wholes[] = { ng, og };
+  const char *texts[] = { new_text, old_text };
+  gboolean entering = !ng->excerpt[0];
+  int at = -1;
+
+  if (!folds || !folds->len) {
+    leave_excerpts(ng, TRUE);
+    if (folds)
+      g_array_unref(folds);
+    return;
+  }
+  if (entering) /* the place the sides showed, or their cursor (the first change) */
+    at = opening || gtk_widget_get_height(GTK_WIDGET(ng->tab->source)) <= 1 ? -1 : top_line(ng->tab);
+  for (int side = 0; side < 2; side++) {
+    GArray *lines;
+    char *text = line_diff_excerpt(texts[side], folds, side == 1, &lines);
+    if (entering)
+      ng->excerpt[side] = new_excerpt(wholes[side], text);
+    DiffGutter *eg = ng->excerpt[side]->view->diff;
+    GtkTextBuffer *buffer = GTK_TEXT_BUFFER(ng->excerpt[side]->buffer);
+    GtkTextIter start, end;
+    gtk_text_buffer_get_bounds(buffer, &start, &end);
+    char *was = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+    if (strcmp(was, text) != 0)
+      gtk_text_buffer_set_text(buffer, text, -1);
+    g_free(was);
+    g_free(text);
+    if (eg->lines)
+      g_array_unref(eg->lines);
+    eg->lines = lines;
+    if (!eg->rows)
+      eg->rows = g_array_new(FALSE, FALSE, sizeof(Folded));
+    g_array_set_size(eg->rows, 0);
+    guint gone = 0;
+    for (guint i = 0; i < folds->len; i++) { /* each row is above the line after its fold */
+      DiffFold *fold = &g_array_index(folds, DiffFold, i);
+      Folded row = { (int)((side ? fold->old_line : fold->new_line) - gone), (int)fold->count };
+      g_array_append_val(eg->rows, row);
+      gone += fold->count;
+    }
+    map_marks(eg);
+    folding_apply_settings(ng->excerpt[side]); /* as wide as the file's numbers */
+  }
+  DiffGutter *eng = ng->excerpt[0]->view->diff, *eog = ng->excerpt[1]->view->diff;
+  if (eng->given)
+    g_array_unref(eng->given);
+  eng->given = line_diff_excerpt_hunks(hunks, folds);
+  g_array_unref(folds);
+  if (entering) {
+    Tab *left = ng->excerpt[0], *right = ng->excerpt[1];
+    gboolean focused =
+        gtk_widget_has_focus(GTK_WIDGET(ng->tab->source)) || gtk_widget_has_focus(GTK_WIDGET(og->tab->source));
+    eng->partner = right;
+    eog->partner = left;
+    left->compare.old_side = right;
+    ng->tab->compare.folded = left;
+    sync_scroll(left, right);
+    comparison_show(ng->tab, left->page, right->page);
+    if (focused)
+      gtk_widget_grab_focus(GTK_WIDGET(left->source));
+  }
+  sync_pair_gaps(eng);
+  if (entering) { /* the cursor's line a few lines down, or the top line at the top */
+    int line = excerpt_line(eng, at >= 0 ? at : cursor_line_of(ng->tab));
+    GtkTextIter cursor;
+    gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(ng->excerpt[0]->buffer), &cursor, line);
+    gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(ng->excerpt[0]->buffer), &cursor);
+    scroll_line_to_top(ng->excerpt[0], at >= 0 ? line : line - CONTEXT);
+  }
+}
+
+/* The excerpts go (their pages, unless shown). */
+static void drop_excerpts(DiffGutter *ng)
+{
+  Tab *left = ng->excerpt[0], *right = ng->excerpt[1];
+
+  if (!left)
+    return;
+  unsync_scroll(left);
+  left->view->diff->partner = NULL;
+  right->view->diff->partner = NULL;
+  left->compare.old_side = NULL;
+  ng->tab->compare.folded = NULL;
+  ng->excerpt[0] = ng->excerpt[1] = NULL;
+  g_object_unref(left->page);
+  g_object_unref(right->page);
+}
+
+/* The comparison shows both sides again, in place of the excerpts; keep_place: at the line the
+ * excerpts showed at the top (else where the sides' own cursor takes them). */
+static void leave_excerpts(DiffGutter *ng, gboolean keep_place)
+{
+  Tab *left = ng->excerpt[0], *right = ng->excerpt[1];
+
+  if (!left)
+    return;
+  int top = keep_place ? diff_gutter_whole_line(left, top_line(left)) : -1;
+  gboolean focused = gtk_widget_has_focus(GTK_WIDGET(left->source)) || gtk_widget_has_focus(GTK_WIDGET(right->source));
+
+  comparison_show(ng->tab, NULL, NULL);
+  drop_excerpts(ng);
+  if (top >= 0) {
+    ng->tab->view->scroll_pending = FALSE; /* not to the cursor once shown: where the excerpts were */
+    scroll_line_to_top(ng->tab, top);
+  }
+  if (focused)
+    gtk_widget_grab_focus(GTK_WIDGET(ng->tab->source));
+}
+
+/* Both sides' gap rows and changed lines and words made again (each tag change lays the views out
+ * again: nothing happens when nothing they depend on changed, and only the gaps when only the lines'
+ * heights did, as a new width does); then the excerpts in place of the sides, or not. Excerpts
+ * take their hunks from the whole sides', and have rows for the lines they leave out. */
 static void sync_pair_gaps(DiffGutter *g)
 {
   if (!g || !g->partner)
@@ -556,6 +770,7 @@ static void sync_pair_gaps(DiffGutter *g)
   if (!new_tab->view || !old_tab->view || new_tab->view->loading || old_tab->view->loading)
     return;
   DiffGutter *ng = new_tab->view->diff, *og = old_tab->view->diff;
+  gboolean excerpt = ng->whole != NULL;
   GtkTextIter s1, e1, s2, e2;
 
   gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(new_tab->buffer), &s1, &e1);
@@ -564,13 +779,13 @@ static void sync_pair_gaps(DiffGutter *g)
   char *old_text = gtk_text_buffer_get_text(GTK_TEXT_BUFFER(old_tab->buffer), &s2, &e2, TRUE);
 
   guint new_lines = line_count(new_text), old_lines = line_count(old_text);
-  char *texts = pair_key(new_text, strlen(new_text) + 1, old_text, strlen(old_text) + 1, ng->show_all);
+  char *texts = pair_key(new_text, strlen(new_text) + 1, old_text, strlen(old_text) + 1, FALSE);
   gboolean same_texts = ng->hunks && g_strcmp0(texts, ng->texts) == 0 && g_strcmp0(texts, og->texts) == 0;
-  GArray *hunks = same_texts ? g_array_ref(ng->hunks) : line_diff_hunks(old_text, new_text);
-  GArray *folds = ng->show_all ? g_array_new(FALSE, FALSE, sizeof(DiffFold))
-                               : line_diff_folds(hunks, new_lines, CONTEXT, MIN_FOLDED);
-  int *new_heights = line_heights(new_tab, new_text, folds, FALSE, &ng->wrap_width);
-  int *old_heights = line_heights(old_tab, old_text, folds, TRUE, &og->wrap_width);
+  GArray *hunks = excerpt && ng->given ? g_array_ref(ng->given)
+                  : same_texts         ? g_array_ref(ng->hunks)
+                                       : line_diff_hunks(old_text, new_text);
+  int *new_heights = line_heights(new_tab, new_text, &ng->wrap_width);
+  int *old_heights = line_heights(old_tab, old_text, &og->wrap_width);
   ng->pending_width = ng->wrap_width;
   og->pending_width = og->wrap_width;
   char *heights = pair_key(new_heights, new_lines * sizeof(int), old_heights, old_lines * sizeof(int), FALSE);
@@ -586,8 +801,8 @@ static void sync_pair_gaps(DiffGutter *g)
     og->paired = g_strdup(heights);
     apply_side_gaps(ng, line_diff_gaps(old_text, new_text, hunks, old_heights, new_heights, FALSE));
     apply_side_gaps(og, line_diff_gaps(old_text, new_text, hunks, old_heights, new_heights, TRUE));
-    apply_side_folds(ng, folds, row);
-    apply_side_folds(og, folds, row);
+    apply_side_rows(ng, row);
+    apply_side_rows(og, row);
     apply_side_changes(ng, line_diff_spans(old_text, new_text, hunks, FALSE));
     apply_side_changes(og, line_diff_spans(old_text, new_text, hunks, TRUE));
   } else if (g_strcmp0(heights, ng->paired) != 0 || g_strcmp0(heights, og->paired) != 0) {
@@ -602,9 +817,8 @@ static void sync_pair_gaps(DiffGutter *g)
     g_free(texts);
     g_free(heights);
   }
-  g_array_unref(folds);
-  g_array_unref(hunks);
-  if (!ng->jumped) { /* a comparison opens at its first change, not at the file's top */
+  gboolean opening = !ng->jumped;
+  if (opening) { /* a comparison opens at its first change, not at the file's top */
     int first = -1;
     for (guint i = 0; ng->changed && i < ng->changed->len && first < 0; i++)
       if (g_array_index(ng->changed, guint8, i))
@@ -615,9 +829,14 @@ static void sync_pair_gaps(DiffGutter *g)
         first = gap->above ? 0 : gap->line;
     }
     ng->jumped = TRUE;
+    ng->quiet = TRUE;
     if (first >= 0)
       editor_goto(new_tab, first + 1, 1);
+    ng->quiet = FALSE;
   }
+  if (!excerpt)
+    show_excerpts(ng, og, new_text, old_text, hunks, opening);
+  g_array_unref(hunks);
   g_free(new_heights);
   g_free(old_heights);
   g_free(new_text);
@@ -628,6 +847,7 @@ void diff_gutter_pair(Tab *new_tab, Tab *old_tab)
 {
   if (new_tab && new_tab->view && new_tab->view->diff) {
     DiffGutter *ng = new_tab->view->diff;
+    leave_excerpts(ng, FALSE);
     if (ng->partner && ng->partner != old_tab && ng->partner->view && ng->partner->view->diff) {
       clear_side_gaps(ng->partner->view->diff);
       ng->partner->view->diff->partner = NULL;
@@ -701,17 +921,28 @@ gboolean diff_gutter_line_gaps(Tab *tab, int line, int *above_px, int *below_px)
 
 int diff_gutter_line_folded(Tab *tab, int line, int *row_px)
 {
-  DiffGutter *g = tab && tab->view ? tab->view->diff : NULL;
-  guint i = g && g->partner ? fold_from(g, line) : 0;
-  Folded *f = g && g->partner && g->folds && i < g->folds->len ? &g_array_index(g->folds, Folded, i) : NULL;
+  Folded *row = row_at(tab && tab->view ? tab->view->diff : NULL, line);
 
-  *row_px = f && f->line + f->count == line ? g->fold_px : 0;
-  return *row_px ? f->count : 0;
+  *row_px = row ? tab->view->diff->fold_px : 0;
+  return row ? row->count : 0;
 }
 
-gboolean diff_gutter_line_hidden(Tab *tab, int line)
+int diff_gutter_whole_line(Tab *tab, int line)
 {
-  return tab && tab->view && tab->view->diff && hidden_in(tab->view->diff, line);
+  DiffGutter *g = tab && tab->view ? tab->view->diff : NULL;
+
+  if (!g || !g->lines || !g->lines->len || line < 0)
+    return line;
+  if ((guint)line >= g->lines->len) /* the empty line after the last line break */
+    return (int)g_array_index(g->lines, guint, g->lines->len - 1) + line - (int)g->lines->len + 1;
+  return (int)g_array_index(g->lines, guint, line);
+}
+
+Tab *diff_gutter_whole(Tab *tab)
+{
+  DiffGutter *g = tab && tab->view ? tab->view->diff : NULL;
+
+  return g && g->whole ? g->whole->tab : NULL;
 }
 
 /* The comparison's new side (the gutter holding whether it shows every line). */
@@ -720,57 +951,64 @@ static DiffGutter *new_side(DiffGutter *g)
   return g->is_old_side && g->partner && g->partner->view ? g->partner->view->diff : g;
 }
 
+/* The comparison of an excerpt or a whole side shows both sides with all their lines. */
 static void show_all_lines(DiffGutter *g)
 {
-  g = new_side(g);
-  if (!g->show_all) {
-    g->show_all = TRUE;
-    sync_pair_gaps(g);
-  }
+  g = new_side(g->whole ? g->whole : g);
+  g->show_all = TRUE;
+  leave_excerpts(g, TRUE);
 }
 
 void diff_gutter_toggle_unchanged(Tab *tab)
 {
   DiffGutter *g = tab && tab->view ? tab->view->diff : NULL;
-  GtkTextIter cursor;
 
+  if (g && g->whole)
+    g = g->whole;
   if (!g || !g->partner)
     return;
   g = new_side(g);
-  g->show_all = !g->show_all;
-  sync_pair_gaps(g);
-  /* The cursor stays in sight: at the line after the lines hidden around it. */
-  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(g->tab->buffer);
-  gtk_text_buffer_get_iter_at_mark(buffer, &cursor, gtk_text_buffer_get_insert(buffer));
-  if (hidden_in(g, gtk_text_iter_get_line(&cursor))) {
-    Folded *f = &g_array_index(g->folds, Folded, fold_from(g, gtk_text_iter_get_line(&cursor)));
-    gtk_text_buffer_get_iter_at_line(buffer, &cursor, f->line + f->count);
-    gtk_text_buffer_place_cursor(buffer, &cursor);
+  if (g->show_all) {
+    g->show_all = FALSE;
+    sync_pair_gaps(g);
+  } else {
+    show_all_lines(g);
   }
 }
 
-/* The cursor went into hidden lines: the comparison shows them all. */
-static void on_cursor_into_folded(GtkTextBuffer *buffer, const GtkTextIter *where, GtkTextMark *mark, DiffGutter *g)
+void diff_gutter_show_sides(Tab *tab)
 {
-  if (mark == gtk_text_buffer_get_insert(buffer) && g->partner && g->folds && g->folds->len &&
-      hidden_in(g, gtk_text_iter_get_line(where)))
+  DiffGutter *g = tab && tab->view ? tab->view->diff : NULL;
+
+  if (g && g->partner && new_side(g)->excerpt[0])
     show_all_lines(g);
 }
 
-/* A click on the row standing for hidden lines shows them all. */
+/* The cursor of a side moved while excerpts show (a search, Go to Line, an edit): the comparison
+ * shows the sides, where the cursor is. */
+static void on_side_cursor_moved(GtkTextBuffer *buffer, const GtkTextIter *where G_GNUC_UNUSED, GtkTextMark *mark,
+                                 DiffGutter *g)
+{
+  DiffGutter *ng = g->partner && !g->whole ? new_side(g) : NULL;
+
+  if (mark == gtk_text_buffer_get_insert(buffer) && ng && ng->excerpt[0] && !ng->quiet) {
+    ng->show_all = TRUE;
+    leave_excerpts(ng, FALSE);
+  }
+}
+
+/* A click on an excerpt's row standing for unchanged lines shows them all. */
 static void on_view_pressed(GtkGestureClick *click, int n G_GNUC_UNUSED, double x, double y, DiffGutter *g)
 {
   GtkTextView *view = GTK_TEXT_VIEW(g->tab->source);
   GtkTextIter at;
   int bx, by, line, top, height, row_px;
 
-  if (!g->partner || !g->folds || !g->folds->len)
+  if (!g->partner || !g->rows || !g->rows->len)
     return;
   gtk_text_view_window_to_buffer_coords(view, GTK_TEXT_WINDOW_WIDGET, (int)x, (int)y, &bx, &by);
   gtk_text_view_get_line_at_y(view, &at, by, NULL);
   line = gtk_text_iter_get_line(&at);
-  while (hidden_in(g, line)) /* hidden lines take no height: the row is the next shown line's */
-    line++;
   if (!diff_gutter_line_folded(g->tab, line, &row_px))
     return;
   gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(g->tab->buffer), &at, line);
@@ -868,7 +1106,7 @@ void diff_gutter_attach(Tab *tab)
   /* Right of the line numbers (-30) and the marks (-20). */
   gtk_source_gutter_insert(gutter, GTK_SOURCE_GUTTER_RENDERER(g->renderer), -10);
   g_signal_connect(tab->buffer, "changed", G_CALLBACK(on_text_changed), g);
-  g_signal_connect(tab->buffer, "mark-set", G_CALLBACK(on_cursor_into_folded), g);
+  g_signal_connect(tab->buffer, "mark-set", G_CALLBACK(on_side_cursor_moved), g);
   g_signal_connect(tab->source, "map", G_CALLBACK(on_source_mapped), g);
   GtkGesture *click = gtk_gesture_click_new();
   gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(click), GTK_PHASE_CAPTURE); /* before the view's */
@@ -881,6 +1119,7 @@ void diff_gutter_free(DiffGutter *g)
 {
   if (!g)
     return;
+  drop_excerpts(g);                                               /* the comparison's page is going too */
   if (g->partner && g->partner->view && g->partner->view->diff) { /* the other side stays: no gaps there */
     clear_side_gaps(g->partner->view->diff);
     g->partner->view->diff->partner = NULL;
@@ -901,6 +1140,9 @@ void diff_gutter_free(DiffGutter *g)
     g->loading->gutter = NULL;
   if (g->marks)
     g_array_unref(g->marks);
+  g_clear_pointer(&g->lines, g_array_unref);
+  g_clear_pointer(&g->given, g_array_unref);
+  g_clear_pointer(&g->rows, g_array_unref);
   g_free(g->base);
   g_free(g->value);
   g_free(g);

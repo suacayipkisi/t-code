@@ -29,6 +29,7 @@
 #include "editor/tabs.h"
 #include "files/fileops.h"
 #include "files/opentabs.h"
+#include "editor/editing/findbar.h"
 #include "git/compare.h"
 #include "git/scm/scm.h"
 #include "ipc/socket.h"
@@ -339,6 +340,72 @@ static void test_comparison_one_tab(void)
   quit_editor(work);
   run_for(50);
   assert_tabs("");
+  g_free(path);
+}
+
+/* A long file's comparison shows excerpts of both sides in its tab (the lines around its changes),
+ * which take the keyboard; Show / Hide Unchanged Lines puts the sides back and the excerpts again,
+ * and the tab closes with either shown. */
+static void test_comparison_excerpts(void)
+{
+  char *path = file("long.txt");
+  GString *text = g_string_new(NULL);
+  Tab *tab;
+
+  for (int n = 0; n < 200; n++)
+    g_string_append_printf(text, "line %d\n", n);
+  g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
+  if (!git((const char *[]){ "init", "-q", NULL }) || !git((const char *[]){ "add", "long.txt", NULL }) ||
+      !git((const char *[]){ "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one", NULL })) {
+    g_test_skip("no git");
+    g_string_free(text, TRUE);
+    g_free(path);
+    return;
+  }
+  g_string_replace(text, "line 100\n", "changed\n", 1);
+  g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
+  app.project.repo_top = g_canonicalize_filename(app.project.root, NULL);
+  g_set_str(&app.project.scm_top, app.project.repo_top);
+
+  compare_with_head(&app, path);
+  run_until(compared, path);
+  tab = comparison_of(path);
+  run_until(loaded, tab);
+  run_until(loaded, tab->compare.old_side);
+  run_for(100);
+  GtkPaned *frame = GTK_PANED(tab->frame);
+  Tab *left = tab->compare.folded;
+  g_assert_nonnull(left);
+  g_assert_true(gtk_paned_get_start_child(frame) == left->page);
+  g_assert_true(gtk_paned_get_end_child(frame) == left->compare.old_side->page);
+  g_assert_cmpint(gtk_text_buffer_get_line_count(GTK_TEXT_BUFFER(left->buffer)), ==, 7 + 2); /* and the last line */
+  focus_current_tab(&app);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(left->source)));
+
+  toggle_unchanged_lines(&app); /* the sides */
+  g_assert_null(tab->compare.folded);
+  g_assert_true(gtk_paned_get_start_child(frame) == tab->page);
+  g_assert_true(gtk_paned_get_end_child(frame) == tab->compare.old_side->page);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(tab->source)));
+  toggle_unchanged_lines(&app); /* the excerpts again */
+  g_assert_nonnull(tab->compare.folded);
+  g_assert_true(gtk_paned_get_start_child(frame) == tab->compare.folded->page);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(tab->compare.folded->source)));
+  editor_goto(tab, 20, 1); /* the side's cursor moves (Go to Line): the sides, to show it */
+  g_assert_null(tab->compare.folded);
+  toggle_unchanged_lines(&app);
+  g_assert_nonnull(tab->compare.folded);
+  findbar_show(tab, FALSE); /* over the side's text */
+  g_assert_null(tab->compare.folded);
+  run_for(50);
+  g_assert_true(gtk_widget_get_mapped(GTK_WIDGET(tab->source)));
+  toggle_unchanged_lines(&app);
+  g_assert_nonnull(tab->compare.folded);
+
+  quit_editor(tab); /* both sides and the excerpts go */
+  run_for(50);
+  assert_tabs("");
+  g_string_free(text, TRUE);
   g_free(path);
 }
 
@@ -8400,6 +8467,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/temporary-per-group", test_temporary_per_group);
   g_test_add_func("/window/opens-at-left-edge", test_opens_at_left_edge);
   g_test_add_func("/window/comparison-one-tab", test_comparison_one_tab);
+  g_test_add_func("/window/comparison-excerpts", test_comparison_excerpts);
   g_test_add_func("/window/comparison-temporary", test_comparison_temporary);
   g_test_add_func("/window/trust-bar", test_trust_bar);
   g_test_add_func("/window/shell-control-chars", test_shell_control_chars);

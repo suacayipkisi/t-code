@@ -40,17 +40,27 @@ int diff_gutter_line_pad(Tab *tab, int line);
  * its changed words are colored by a tag). */
 gboolean diff_gutter_line_changed(Tab *tab, int line);
 
-/* In a comparison, the unchanged lines folded away right above line (0: none); *row_px: the height
- * of the row standing for them, above the line (part of diff_gutter_line_gaps' above_px). */
+/* A comparison hides its unchanged lines but CONTEXT lines around each change (the default): it
+ * shows an excerpt of each side in place of both, read-only editors in no group (the left one is the
+ * left tab's compare.folded). In an excerpt, the unchanged lines left out right above line (0: none);
+ * *row_px: the height of the row standing for them, above the line (part of diff_gutter_line_gaps'
+ * above_px). */
 int diff_gutter_line_folded(Tab *tab, int line, int *row_px);
 
-/* Whether line is one of them (hidden). */
-gboolean diff_gutter_line_hidden(Tab *tab, int line);
+/* An excerpt's line's line in the file it shows (line itself in any other editor). */
+int diff_gutter_whole_line(Tab *tab, int line);
 
-/* A comparison (either side's tab) shows its unchanged lines, or hides them again but CONTEXT
- * lines around each change (the default). The cursor going into hidden lines, or a click on the
- * row standing for them, shows them too. */
+/* The tab of the side an excerpt shows, or NULL (not an excerpt). */
+Tab *diff_gutter_whole(Tab *tab);
+
+/* A comparison (either side's tab, or an excerpt's) shows its unchanged lines: both sides again, in
+ * place of the excerpts; or hides them again. Typing in an excerpt, a click on a row standing for
+ * unchanged lines, or a side's cursor moving (a search, Go to Line) shows them too. */
 void diff_gutter_toggle_unchanged(Tab *tab);
+
+/* A comparison showing excerpts (tab: either side's) shows its sides again, at the same place: for
+ * what opens over a side's text (the find bar). */
+void diff_gutter_show_sides(Tab *tab);
 
 /* Called while drawing a compared view: when its text width or word wrap changed since its gaps
  * were made (a long line now wraps to another number of rows), they are made again. */

@@ -356,9 +356,10 @@ tab ("file ↔ commit") with the file on the left and the old version read-only 
 - both sides scroll together and are lined up (also with word wrap);
 - changed lines are tinted, their changed words colored (green new, red old), and gap rows stand
   for missing lines; it opens at the first change;
-- only the changes show, with three lines around each: a row "⋯ N unchanged lines" stands for the
-  rest (click it, or move the cursor into it, to show them; "Git: Show / Hide Unchanged Lines"
-  toggles);
+- only the changes show, with three lines around each, numbered as in the file: a row "⋯ N
+  unchanged lines" stands for the rest (click it, Find, Go to Line or typing show them all; "Git:
+  Show / Hide Unchanged Lines" toggles). These excerpts are views of their own, so a long file's
+  comparison scrolls as smoothly as a short one;
 - closing the tab closes both sides; "Git: Stop Comparing" in the command palette keeps the file,
   back to comparing with the last commit.
 

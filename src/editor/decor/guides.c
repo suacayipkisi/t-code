@@ -298,7 +298,7 @@ static void draw_diff_gaps(TcodeView *self, GtkSnapshot *snapshot)
     gboolean changed = diff_gutter_line_changed(self->tab, line);
     int row_px, folded = diff_gutter_line_folded(self->tab, line, &row_px);
 
-    if ((above_px <= 0 && below_px <= 0 && !changed) || diff_gutter_line_hidden(self->tab, line))
+    if (above_px <= 0 && below_px <= 0 && !changed)
       continue;
     gtk_text_buffer_get_iter_at_line(buffer, &iter, line);
     gtk_text_view_get_line_yrange(view, &iter, &y, &height);
@@ -357,10 +357,7 @@ static void draw_guides(TcodeView *self, GtkSnapshot *snapshot)
   last = gtk_text_iter_get_line(&iter);
 
   for (int line = first; line <= last; line++) {
-    int y, height, above_px = 0, below_px = 0, count;
-    if (diff_gutter_line_hidden(self->tab, line))
-      continue;
-    count = guide_count(buffer, line, ts);
+    int y, height, above_px = 0, below_px = 0, count = guide_count(buffer, line, ts);
     diff_gutter_line_gaps(self->tab, line, &above_px, &below_px);
     gtk_text_buffer_get_iter_at_line(buffer, &iter, line);
     gtk_text_view_get_line_yrange(view, &iter, &y, &height);
@@ -374,7 +371,7 @@ static void draw_guides(TcodeView *self, GtkSnapshot *snapshot)
     const GdkRGBA *ink = palette_rgba(self->tab->app->settings.plain ? PAL_GUIDE_ACTIVE : PAL_PAIR1 + column / ts % 3);
     for (int line = MAX(open + 1, first); column != G_MAXINT && line < close && line <= last; line++) {
       int y, height, above_px = 0, below_px = 0, indent = indent_of(buffer, line, ts);
-      if ((indent >= 0 && indent <= column) || diff_gutter_line_hidden(self->tab, line))
+      if (indent >= 0 && indent <= column)
         continue;
       diff_gutter_line_gaps(self->tab, line, &above_px, &below_px);
       gtk_text_buffer_get_iter_at_line(buffer, &iter, line);

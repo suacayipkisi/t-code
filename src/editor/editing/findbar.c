@@ -3,6 +3,8 @@
  * searched, a GtkSourceSearchContext finds, counts and highlights it in the buffer.
  */
 #include "editor/editing/findbar.h"
+
+#include "editor/gutter/diffgutter.h"
 #include "window/palette.h"
 
 #include <string.h>
@@ -326,6 +328,7 @@ void findbar_show(Tab *tab, gboolean replace)
   GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
   GtkTextIter start, end;
 
+  diff_gutter_show_sides(tab); /* the bar is over the side's text */
   if (gtk_text_buffer_get_selection_bounds(buffer, &start, &end) &&
       gtk_text_iter_get_line(&start) == gtk_text_iter_get_line(&end)) {
     char *selected = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);

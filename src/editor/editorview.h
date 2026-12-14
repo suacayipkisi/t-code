@@ -89,6 +89,11 @@ GtkWidget *editor_page(void);
  * until editor.c loads the file). */
 void editor_view_init(Tab *tab, gboolean readonly);
 
+/* A read-only editor in no group showing text, in like's language and indentation (a folded
+ * comparison's side): it stands for like's file (compare.with). Its page is a reference of the
+ * caller's; the Tab goes with the page. */
+Tab *editor_view_detached(Tab *like, const char *text);
+
 /* Frees a tab's view: the file, its watch and timers. NULL is fine. */
 void editor_view_free(EditorView *view);
 
