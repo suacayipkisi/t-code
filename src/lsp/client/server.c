@@ -432,8 +432,10 @@ static void dispatch(Lsp *l, JsonNode *message)
 
 /* Parsing a message takes about 80 ms per megabyte, and a big file's symbols or semantic tokens are
  * megabytes: a message this big is parsed in a thread. The ones after it wait in l->inbox for it,
- * so they are still handled in the order they came. */
-#define PARSE_IN_THREAD 65536
+ * so they are still handled in the order they came. Inlay hints for a screen of a hint-heavy file
+ * (55 KB) and a completion list (30 KB) took up to 4 ms each on the main thread while typing; the
+ * many small ones (diagnostics, highlights, a few KB at most) take microseconds and stay there. */
+#define PARSE_IN_THREAD 16384
 
 typedef struct {
   Lsp *lsp; /* NULL once the server stopped: the thread's result is thrown away */

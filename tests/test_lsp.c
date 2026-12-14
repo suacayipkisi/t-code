@@ -390,6 +390,30 @@ static void test_big_message_order(void)
   free_tab(tab);
 }
 
+/* A message of tens of kilobytes (an inlay hint or completion answer) is parsed in a thread too: it
+ * waits in the inbox meanwhile, and is handled once parsed. */
+static void test_mid_message_thread(void)
+{
+  GString *text = g_string_new(NULL);
+  for (int i = 0; text->len < 30000; i++)
+    g_string_append_printf(text, "int value_%d;\n", i);
+  Tab *tab = new_tab("/tmp/t-code-test/mid-message.c", text->str);
+  gint64 deadline = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+  gboolean waited = FALSE;
+
+  lsp_open(tab);
+  while (!waited && g_get_monotonic_time() < deadline) {
+    g_main_context_iteration(NULL, TRUE);
+    waited = doc_of(tab)->lsp && !g_queue_is_empty(&doc_of(tab)->lsp->inbox);
+  }
+  g_assert_true(waited);
+  g_assert_true(server_agrees(tab));
+  g_assert_true(g_queue_is_empty(&doc_of(tab)->lsp->inbox));
+
+  g_string_free(text, TRUE);
+  free_tab(tab);
+}
+
 static void on_populated(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpointer data)
 {
   *(int *)data = g_task_propagate_boolean(G_TASK(result), NULL) ? 1 : -1;
@@ -2856,6 +2880,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/reload", test_reload);
   g_test_add_func("/lsp/hover", test_hover);
   g_test_add_func("/lsp/big-message-order", test_big_message_order);
+  g_test_add_func("/lsp/mid-message-thread", test_mid_message_thread);
   g_test_add_func("/lsp/request-no-reply", test_request_no_reply);
   g_test_add_func("/lsp/edits-reverse", test_edits_reverse);
   g_test_add_func("/lsp/fail-pending-reentrant", test_fail_pending_reentrant);
