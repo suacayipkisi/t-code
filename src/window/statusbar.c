@@ -124,6 +124,7 @@ void update_status(App *t)
   status_show_progress(t);
   status_show_font_scale(t);
   status_show_indent(t);
+  status_show_large(t);
   status_show_position(t);
 }
 
@@ -164,6 +165,15 @@ void status_show_indent(App *t)
   } else {
     gtk_widget_set_visible(t->status.indent, FALSE);
   }
+}
+
+void status_show_large(App *t)
+{
+  Tab *tab = current_tab(t);
+
+  if (!t->status.large || t->closing)
+    return;
+  gtk_widget_set_visible(GTK_WIDGET(t->status.large), tab && tab->kind == TAB_EDITOR && tab->view->large);
 }
 
 /* The indentation picker ---------------------------------------------------------------------- */
@@ -444,6 +454,7 @@ static const struct {
   { "progress", "Language Server Progress" },
   { "no-lsp", "No LSP Warning" },
   { "font-scale", "Text Size" },
+  { "large-file", "Large File" },
   { "indent", "Indentation" },
   { "position", "Line and Column" },
   { "keybinds", "Keybinds Button" },
@@ -621,6 +632,12 @@ GtkWidget *status_bar(App *t)
   t->status.font_scale = status_button(status_slot(bar, "font-scale"), NULL, "", "Reset Text Size (Ctrl + 0)",
                                        G_CALLBACK(on_font_scale_reset), t);
   gtk_widget_set_visible(t->status.font_scale, FALSE);
+  t->status.large = status_label(status_slot(bar, "large-file"), TRUE);
+  gtk_label_set_text(t->status.large, _("Large File"));
+  gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.large),
+                              _("Over 50 000 lines or 2 MB: the minimap, the block around the cursor and line blame "
+                                "are off, so scrolling and typing stay fast"));
+  gtk_widget_set_visible(GTK_WIDGET(t->status.large), FALSE);
   t->status.indent = status_button(status_slot(bar, "indent"), NULL, "", NULL, G_CALLBACK(status_pick_indent), t);
   gtk_widget_set_visible(t->status.indent, FALSE);
   t->status.position = status_label(status_slot(bar, "position"), FALSE);

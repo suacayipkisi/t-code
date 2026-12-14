@@ -515,6 +515,8 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
     v->config = (IndentStyle){ -1, 0 };
     /* Old versions are in a temporary folder, away from the project's files. */
     v->config_from = v->readonly ? NULL : indent_from_config(tab->path, &v->config);
+    v->large = gtk_text_buffer_get_line_count(buffer) >= LARGE_FILE_LINES ||
+               gtk_text_buffer_get_char_count(buffer) >= LARGE_FILE_CHARS;
     editor_view_apply_settings(tab);
     gtk_text_buffer_set_modified(buffer, FALSE);
     g_free(v->etag);

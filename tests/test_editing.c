@@ -1019,6 +1019,10 @@ static void test_guide_pair_big_file(void)
   g_assert_true(cursor_pair(view, &open, &close));
   g_assert_cmpint(open, ==, 7);
   g_assert_cmpint(close, ==, 9);
+  /* A large file (editor.c, on loading) shows no block at all. */
+  tab->view->large = TRUE;
+  g_assert_false(cursor_pair(view, &open, &close));
+  g_assert_cmpint(open, ==, -1);
   brackets_big = saved;
   free_tab(tab);
 }

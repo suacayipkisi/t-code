@@ -198,6 +198,10 @@ static gboolean cursor_pair(TcodeView *self, int *open, int *close)
   GtkTextIter cursor;
   int offset;
 
+  if (self->tab->view->large) { /* listing a large file's brackets stops typing for tens of milliseconds */
+    *open = *close = -1;
+    return FALSE;
+  }
   gtk_text_buffer_get_iter_at_mark(buffer, &cursor, gtk_text_buffer_get_insert(buffer));
   offset = gtk_text_iter_get_offset(&cursor);
   if (!self->brackets || self->brackets_changes != self->tab->view->changes) {

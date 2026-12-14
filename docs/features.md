@@ -101,6 +101,8 @@ the mouse. On top of that:
   results, terminals and the debugger's lists.
 - A minimap, indent guides (the block around the cursor in its bracket color), the git diff gutter
   (green added, blue changed, red deleted).
+- **Large files** (50 000 lines or 2 MB) open without the minimap, the block around the cursor and
+  line blame, so scrolling and typing stay fast; "Large File" in the status bar says so.
 
 ### Saving and crash recovery
 

@@ -8,6 +8,10 @@
 #include "app.h"
 #include "editor/text/indentconf.h"
 
+/* A file this big when loaded is a large file (EditorView.large). */
+#define LARGE_FILE_LINES 50000
+#define LARGE_FILE_CHARS (2 * 1024 * 1024)
+
 typedef void (*EditorSavedFunc)(gpointer data, gboolean ok);
 
 /* A save's caller, told when it is done. */
@@ -53,8 +57,10 @@ struct EditorView {
   gboolean lossy;    /* the buffer cannot become the file's bytes again (not text, compressed): not saved */
   gboolean utf16_be; /* a UTF-16 file whose byte order mark is big-endian */
   gboolean loading;
-  guint changes;               /* counts changes, to know whether a save wrote the latest text */
-  char *etag;                  /* the file on disk as last loaded or saved: other changes reload it */
+  gboolean large; /* LARGE_FILE_LINES or LARGE_FILE_CHARS when loaded: no minimap, no block around the cursor
+                   * in the indent guides, no line blame (each costs a big file's whole text when it changes) */
+  guint changes;  /* counts changes, to know whether a save wrote the latest text */
+  char *etag;     /* the file on disk as last loaded or saved: other changes reload it */
   gboolean saving, save_again; /* a save is in flight; another one is due after it */
   gboolean save_failed;        /* told the user once; quiet until a save works again */
   GtkWidget *conflict;         /* the bar shown when the file changed on disk under unsaved changes */

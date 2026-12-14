@@ -233,7 +233,7 @@ void editor_view_apply_settings(Tab *tab)
   breakpoints_apply_settings(tab);
   gtk_widget_queue_draw(
       GTK_WIDGET(gtk_source_view_get_gutter(view, GTK_TEXT_WINDOW_LEFT))); /* the line numbers, arrows */
-  gtk_widget_set_visible(v->map, t->settings.minimap);
+  gtk_widget_set_visible(v->map, t->settings.minimap && !v->large);
   if (v->overview) /* follows the minimap, or the whole file without it */
     gtk_widget_queue_draw(v->overview);
   if (lsp_has(tab))
@@ -243,6 +243,7 @@ void editor_view_apply_settings(Tab *tab)
     editor_view_apply_settings(tab->compare.old_side);
   sticky_apply_settings(tab);
   status_show_indent(t);
+  status_show_large(t);
 }
 
 /* The problems strip ------------------------------------------------------------------------- */

@@ -30,6 +30,9 @@ void status_show_font_scale(App *t);
 /* The current editor's indentation, "Spaces: 4" or "Tab Size: 4" (hidden without an editor). */
 void status_show_indent(App *t);
 
+/* "Large File" while the current editor is one (EditorView.large), what is off in its tooltip. */
+void status_show_large(App *t);
+
 /* The picker of indentations for the current project (the indentation label's click). */
 void status_pick_indent(App *t);
 

@@ -33,7 +33,7 @@ typedef struct {
 
 static gboolean blame_wanted(Blame *b)
 {
-  return b->tab->app->settings.line_blame && !b->tab->view->readonly && b->tab->path &&
+  return b->tab->app->settings.line_blame && !b->tab->view->readonly && !b->tab->view->large && b->tab->path &&
          git_repo_of(b->tab->path); /* in the project's repository or one nested in it */
 }
 

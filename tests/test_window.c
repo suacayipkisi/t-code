@@ -632,6 +632,42 @@ static void test_save_conflict(void)
   g_free(path);
 }
 
+/* A file of LARGE_FILE_LINES opens as a large one: no minimap, "Large File" in the status bar while it is
+ * the current editor; a small one keeps its minimap and hides the label. */
+static void test_large_file(void)
+{
+  char *big = g_build_filename(app.project.root, "large.c", NULL),
+       *small = g_build_filename(app.project.root, "small.c", NULL);
+  GString *text = g_string_new(NULL);
+  gboolean minimap = app.settings.minimap;
+  Tab *tab, *other;
+
+  app.settings.minimap = TRUE;
+  for (int i = 0; i < LARGE_FILE_LINES; i++)
+    g_string_append(text, "int x;\n");
+  g_assert_true(g_file_set_contents(big, text->str, -1, NULL));
+  g_assert_true(g_file_set_contents(small, "int y;\n", -1, NULL));
+  open_file(&app, big);
+  tab = find_tab(&app, TAB_EDITOR, big);
+  run_until(loaded, tab);
+  g_assert_true(tab->view->large);
+  g_assert_false(gtk_widget_get_visible(tab->view->map));
+  g_assert_true(gtk_widget_get_visible(GTK_WIDGET(app.status.large)));
+
+  open_file(&app, small);
+  other = find_tab(&app, TAB_EDITOR, small);
+  run_until(loaded, other);
+  g_assert_false(other->view->large);
+  g_assert_true(gtk_widget_get_visible(other->view->map));
+  g_assert_false(gtk_widget_get_visible(GTK_WIDGET(app.status.large)));
+
+  app.settings.minimap = minimap;
+  close_everything();
+  g_string_free(text, TRUE);
+  g_free(small);
+  g_free(big);
+}
+
 /* Saving writes the file back as it came: its line ends, encoding and byte order mark, the edit
  * included. */
 static void test_save_keeps_format(void)
@@ -8373,6 +8409,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/comparison-first-change", test_comparison_first_change);
   g_test_add_func("/window/comparisons-in-a-row", test_comparisons_in_a_row);
   g_test_add_func("/window/save-conflict", test_save_conflict);
+  g_test_add_func("/window/large-file", test_large_file);
   g_test_add_func("/window/recovery-journal", test_recovery_journal);
   g_test_add_func("/window/socket-requests", test_socket_requests);
   g_test_add_func("/window/socket-while-closing", test_socket_while_closing);
