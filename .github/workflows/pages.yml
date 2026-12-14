@@ -1,11 +1,14 @@
-# Publishes site/ (one static page, no build step) to GitHub Pages.
+# Publishes site/ (one static page, no build step) to GitHub Pages, with downloads.json for the
+# README's downloads badge (tools/downloads.py), counted again each day.
 # Needs Settings -> Pages -> Source: "GitHub Actions" once.
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "tools/downloads.py", ".github/workflows/pages.yml"]
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v6
+      - name: Count the downloads
+        run: python3 tools/downloads.py site/downloads.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

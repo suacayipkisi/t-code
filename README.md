@@ -2,7 +2,7 @@
 
 A light C/C++ IDE for Linux in one GTK4 window, with a dark look (Dark Classic) and other color themes.
 
-[T-Code Website](https://suacayipkisi.github.io/t-code/)
+[T-Code Website](https://suacayipkisi.github.io/t-code/) [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fsuacayipkisi.github.io%2Ft-code%2Fdownloads.json "GitHub releases, the PPA and Copr, counted each day; the Snap Store publishes no download numbers")](tools/downloads.py)
 
 Install on any distribution (x86_64), the right way for it ([what it does](#one-line-any-distribution-x86_64)):
 
