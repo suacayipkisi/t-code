@@ -6236,8 +6236,8 @@ static void test_panel_resize(void)
     int side = panel_side(&app, panel_names[i]), min = 0;
     GtkWidget *child = gtk_stack_get_child_by_name(panel_stack(&app, panel_names[i]), panel_names[i]);
 
-    if (side == 1) /* the bottom's are as wide as the window */
-      continue;
+    if (side == 1 && strcmp(panel_names[i], "debug") != 0) /* the bottom's are as wide as the window; */
+      continue;                                            /* the Debug panel often moves to a side */
     if (GTK_IS_SCROLLED_WINDOW(child))
       child = gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(child));
     if (GTK_IS_VIEWPORT(child))

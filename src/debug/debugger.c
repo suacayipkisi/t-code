@@ -1623,7 +1623,13 @@ GtkWidget *debug_panel(App *t)
   gtk_widget_set_margin_start(ui.status, 8);
   gtk_widget_add_css_class(ui.status, "dim-label");
   gtk_box_append(GTK_BOX(bar), ui.status);
-  gtk_box_append(GTK_BOX(box), bar);
+  /* Held without asking for the bar's width: moved to a narrow side, the panel would otherwise keep
+   * its whole dock at least as wide as the bar, cutting off the dock's other panels and buttons. */
+  GtkWidget *bar_clip = gtk_scrolled_window_new();
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(bar_clip), GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER);
+  gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(bar_clip), TRUE);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(bar_clip), bar);
+  gtk_box_append(GTK_BOX(box), bar_clip);
 
   t->debug.term = new_terminal(t);
   gtk_widget_add_css_class(GTK_WIDGET(t->debug.term), "tcode-shell");
