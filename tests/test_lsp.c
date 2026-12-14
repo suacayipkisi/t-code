@@ -1153,6 +1153,12 @@ static gboolean inlay_hints_come(Tab *tab)
 
 /* Inlay hints come for the text and sit in gaps: on the space before or after them, or on the
  * character before (hidden, drawn again); an edit asks again; the setting takes them away. */
+static void count_tag(GtkTextBuffer *buffer G_GNUC_UNUSED, GtkTextTag *tag G_GNUC_UNUSED,
+                      const GtkTextIter *start G_GNUC_UNUSED, const GtkTextIter *end G_GNUC_UNUSED, int *count)
+{
+  (*count)++;
+}
+
 static void test_inlay_hints(void)
 {
   Tab *tab = new_tab("/tmp/t-code-test/inlay.c", "int x = f(a, b);\n");
@@ -1186,7 +1192,7 @@ static void test_inlay_hints(void)
             *name = &g_array_index(tab->view->inlay->hints, InlayHint, 1);
   g_assert_cmpint(type->left, ==, 0);
   g_assert_cmpint(name->left, ==, 0);
-  g_assert_cmpint(name->width, ==, inlay_text_width(GTK_WIDGET(tab->source), "p:") + 2 * INLAY_PAD);
+  g_assert_cmpint(name->width, ==, inlay_text_width(tab->view->inlay, "p:") + 2 * INLAY_PAD);
   g_assert_cmpint(spacing_at(tab, 0, 5), >, 0); /* " =": the space after ": int" */
   g_assert_cmpint(spacing_at(tab, 0, 9), >, 0); /* "(a": no space, the "(" holds it */
   g_assert_cmpint(spacing_at(tab, 0, 10), ==, 0);
@@ -1225,6 +1231,49 @@ static void test_inlay_hints(void)
   }
   g_assert_cmpstr(text, ==, "0:5 : int\n0:10 p:\n1:2 p:\n");
   g_free(text);
+  /* The next answer: hints at the same character with the same gap stay (their marks, no gap taken
+   * away and put back: that lays the line out again), the others change or go. */
+  Inlay *in = tab->view->inlay;
+  GtkTextMark *kept = g_array_index(in->hints, InlayHint, 1).cell;
+  const char *answers[] = {
+    "[{\"position\":{\"line\":0,\"character\":5},\"label\":\": int\"},"
+    "{\"position\":{\"line\":0,\"character\":10},\"label\":\"p:\"},"
+    "{\"position\":{\"line\":1,\"character\":2},\"label\":\"longer:\"}]",
+    "[{\"position\":{\"line\":0,\"character\":10},\"label\":\"p:\"}]",
+  };
+  int applied = 0, removed = 0;
+  gulong on_apply = g_signal_connect(tab->buffer, "apply-tag", G_CALLBACK(count_tag), &applied);
+  gulong on_remove = g_signal_connect(tab->buffer, "remove-tag", G_CALLBACK(count_tag), &removed);
+  for (int k = 0; k < 2; k++) {
+    InlayAsking *next = g_new0(InlayAsking, 1);
+    applied = removed = 0;
+    JsonNode *answer = json_from_string(answers[k], NULL);
+    next->inlay = in;
+    next->cancel = g_cancellable_new();
+    next->changes = tab->view->changes;
+    next->from = 0;
+    next->to = 1;
+    inlay_on_hints(answer, next);
+    json_node_unref(answer);
+    if (k == 0) { /* "longer:" has a wider gap: put anew */
+      g_assert_true(g_array_index(in->hints, InlayHint, 1).cell == kept);
+      g_assert_cmpstr(g_array_index(in->hints, InlayHint, 2).text, ==, "longer:");
+      g_assert_cmpint(applied, ==, 1); /* only the changed one */
+      g_assert_cmpint(removed, ==, 1);
+      g_assert_cmpint(spacing_at(tab, 1, 1), ==, inlay_text_width(in, "longer:") + 2 * INLAY_PAD);
+    }
+  }
+  g_signal_handler_disconnect(tab->buffer, on_apply);
+  g_signal_handler_disconnect(tab->buffer, on_remove);
+  g_assert_cmpint(applied, ==, 0); /* the last answer: "p:" stays, the other two go */
+  g_assert_cmpint(removed, ==, 2);
+  text = inlay_text(tab);
+  g_assert_cmpstr(text, ==, "0:10 p:\n");
+  g_free(text);
+  g_assert_true(g_array_index(in->hints, InlayHint, 0).cell == kept);
+  g_assert_cmpint(spacing_at(tab, 0, 5), ==, 0); /* gone */
+  g_assert_cmpint(spacing_at(tab, 0, 9), >, 0);
+  g_assert_cmpint(spacing_at(tab, 1, 1), ==, 0);
 
   char *options = server_options(SERVER_GO, &app); /* gopls and TypeScript give hints only when asked to */
   g_assert_nonnull(strstr(options, "\"parameterNames\":true"));

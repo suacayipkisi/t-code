@@ -37,8 +37,11 @@ struct Inlay {
   GtkTextBuffer *buffer; /* outlives the page: the tab holds a reference */
   GArray *hints;         /* InlayHint */
   GHashTable *tags;      /* width -> its letter-spacing tag */
-  gboolean placing;      /* a gap tag being applied by inlay_place (any other is refused) */
-  gulong apply_id;       /* the buffer's "apply-tag" */
+  GHashTable *widths;    /* a hint's text -> its width in pixels, measured once in the view's font */
+  PangoContext *context; /* the font the widths are for: the view's context, at serial */
+  guint serial;
+  gboolean placing; /* a gap tag being applied by inlay_put (any other is refused) */
+  gulong apply_id;  /* the buffer's "apply-tag" */
   guint update_id;
   GCancellable *asking;
   int asked_from, asked_to; /* the lines the hints shown cover; -1 when none were asked for */
@@ -107,13 +110,29 @@ static GtkTextTag *inlay_gap_tag(Inlay *in, int width)
   return tag;
 }
 
-static int inlay_text_width(GtkWidget *view, const char *text)
+#define MAX_WIDTHS 4096 /* the widths kept, before they are measured anew */
+
+/* text's width in the view's font. An answer has hundreds of hints, mostly the same few parameter
+ * names: laying each out took most of the time an answer took. */
+static int inlay_text_width(Inlay *in, const char *text)
 {
-  PangoLayout *layout = gtk_widget_create_pango_layout(view, text);
+  GtkWidget *view = GTK_WIDGET(in->tab->source);
+  PangoContext *context = gtk_widget_get_pango_context(view);
+  gpointer known;
   int width;
 
+  if (context != in->context || pango_context_get_serial(context) != in->serial ||
+      g_hash_table_size(in->widths) >= MAX_WIDTHS) { /* another font (Settings, zoom) */
+    g_hash_table_remove_all(in->widths);
+    in->context = context;
+    in->serial = pango_context_get_serial(context);
+  }
+  if (g_hash_table_lookup_extended(in->widths, text, NULL, &known))
+    return GPOINTER_TO_INT(known);
+  PangoLayout *layout = gtk_widget_create_pango_layout(view, text);
   pango_layout_get_pixel_size(layout, &width, NULL);
   g_object_unref(layout);
+  g_hash_table_insert(in->widths, g_strdup(text), GINT_TO_POINTER(width));
   return width;
 }
 
@@ -138,47 +157,73 @@ static char *inlay_label_of(JsonNode *hint)
   return g_string_free(text, FALSE);
 }
 
-/* Puts a hint at iter, with a space's width outside its box when it is padded on the left; FALSE when
- * there is no place for it (the last one took the character). */
-static gboolean inlay_place(Inlay *in, GtkTextIter *at, const char *text, gboolean left, int *last_cell)
+/* Where a hint at iter goes (h, its cell's offset in *offset), with a space's width outside its box
+ * when it is padded on the left; FALSE when there is no place for it (the last one took the
+ * character). The buffer is not changed: h->cell is NULL. */
+static gboolean inlay_where(Inlay *in, GtkTextIter *at, const char *text, gboolean left, int *last_cell, InlayHint *h,
+                            int *offset)
 {
-  GtkTextIter before = *at, cell, next;
+  GtkTextIter before = *at, cell;
   gboolean has_before = !gtk_text_iter_starts_line(at) && gtk_text_iter_backward_char(&before);
-  InlayHint h = { 0 };
 
+  *h = (InlayHint){ 0 };
   if (gtk_text_iter_ends_line(at)) {
-    h.where = AT_END;
+    h->where = AT_END;
     cell = *at;
   } else if (has_before && gtk_text_iter_get_char(&before) == ' ') {
-    h.where = ON_SPACE_BEFORE;
+    h->where = ON_SPACE_BEFORE;
     cell = before;
   } else if (gtk_text_iter_get_char(at) == ' ') {
-    h.where = ON_SPACE_AFTER;
+    h->where = ON_SPACE_AFTER;
     cell = *at;
   } else if (has_before && gtk_text_iter_get_char(&before) != '\t') {
-    h.where = REDRAWN;
+    h->where = REDRAWN;
     cell = before;
   } else {
     return FALSE;
   }
-  if (gtk_text_iter_get_offset(&cell) <= *last_cell)
+  *offset = gtk_text_iter_get_offset(&cell);
+  if (*offset <= *last_cell)
     return FALSE; /* one gap per character */
-  h.text = g_strdup(text);
-  h.left = left ? inlay_text_width(GTK_WIDGET(in->tab->source), " ") : 0;
-  h.width = inlay_text_width(GTK_WIDGET(in->tab->source), text) + 2 * INLAY_PAD + h.left;
-  h.cell = gtk_text_buffer_create_mark(in->buffer, NULL, &cell, h.where == AT_END);
-  if (h.where != AT_END) {
-    next = cell;
-    gtk_text_iter_forward_char(&next);
-    in->placing = TRUE;
-    gtk_text_buffer_apply_tag(in->buffer, inlay_gap_tag(in, h.width), &cell, &next);
-    in->placing = FALSE;
-  }
-  *last_cell = gtk_text_iter_get_offset(&cell);
-  g_array_append_val(in->hints, h);
+  h->text = g_strdup(text);
+  h->left = left ? inlay_text_width(in, " ") : 0;
+  h->width = inlay_text_width(in, text) + 2 * INLAY_PAD + h->left;
+  *last_cell = *offset;
   return TRUE;
 }
 
+/* Takes a hint's gap and mark out of the buffer. */
+static void inlay_remove(Inlay *in, InlayHint *h)
+{
+  GtkTextIter cell, next;
+
+  gtk_text_buffer_get_iter_at_mark(in->buffer, &cell, h->cell);
+  next = cell;
+  if (h->where != AT_END && gtk_text_iter_forward_char(&next))
+    gtk_text_buffer_remove_tag(in->buffer, g_hash_table_lookup(in->tags, GINT_TO_POINTER(h->width)), &cell, &next);
+  gtk_text_buffer_delete_mark(in->buffer, h->cell);
+  g_free(h->text);
+}
+
+/* Puts a hint's mark and gap at offset. */
+static void inlay_put(Inlay *in, InlayHint *h, int offset)
+{
+  GtkTextIter cell, next;
+
+  gtk_text_buffer_get_iter_at_offset(in->buffer, &cell, offset);
+  h->cell = gtk_text_buffer_create_mark(in->buffer, NULL, &cell, h->where == AT_END);
+  if (h->where != AT_END) {
+    next = cell;
+    gtk_text_iter_forward_char(&next);
+    in->placing = TRUE;
+    gtk_text_buffer_apply_tag(in->buffer, inlay_gap_tag(in, h->width), &cell, &next);
+    in->placing = FALSE;
+  }
+}
+
+/* The hints of an answer in place of those shown. A hint already shown at the same character with the
+ * same gap stays as it is: most of an answer's hundreds of hints are the ones shown, and taking a gap
+ * away and putting it back lays its line out again. */
 static void inlay_on_hints(JsonNode *result, gpointer data)
 {
   InlayAsking *a = data;
@@ -192,22 +237,48 @@ static void inlay_on_hints(JsonNode *result, gpointer data)
     return;
   }
   g_clear_object(&in->asking);
-  inlay_clear(in);
-  in->asked_from = a->from;
-  in->asked_to = a->to;
+  GArray *hints = g_array_new(FALSE, FALSE, sizeof(InlayHint)), *offsets = g_array_new(FALSE, FALSE, sizeof(int));
   for (guint i = 0; array && i < json_array_get_length(array); i++) {
     JsonNode *hint = json_array_get_element(array, i);
     JsonNode *position = json_at(hint, "position");
     GtkTextIter at;
-    char *text;
+    InlayHint h;
+    int offset;
     if (!position)
       continue;
     lsp_iter_at(in->tab, position, &at);
-    text = g_strstrip(inlay_label_of(hint));
-    if (*text)
-      inlay_place(in, &at, text, inlay_padded(hint, "paddingLeft"), &last_cell);
+    char *text = g_strstrip(inlay_label_of(hint));
+    if (*text && inlay_where(in, &at, text, inlay_padded(hint, "paddingLeft"), &last_cell, &h, &offset)) {
+      g_array_append_val(hints, h);
+      g_array_append_val(offsets, offset);
+    }
     g_free(text);
   }
+  /* Both lists are in the text's order: the shown hints matched in one pass. */
+  guint j = 0;
+  for (guint i = 0; i < in->hints->len; i++) {
+    InlayHint *old = &g_array_index(in->hints, InlayHint, i);
+    GtkTextIter cell;
+    gtk_text_buffer_get_iter_at_mark(in->buffer, &cell, old->cell);
+    int at = gtk_text_iter_get_offset(&cell);
+    while (j < hints->len && g_array_index(offsets, int, j) < at)
+      j++;
+    InlayHint *h = j < hints->len ? &g_array_index(hints, InlayHint, j) : NULL;
+    if (h && !h->cell && g_array_index(offsets, int, j) == at && h->where == old->where && h->width == old->width) {
+      h->cell = old->cell; /* stays */
+      g_free(old->text);
+    } else {
+      inlay_remove(in, old);
+    }
+  }
+  for (guint i = 0; i < hints->len; i++)
+    if (!g_array_index(hints, InlayHint, i).cell)
+      inlay_put(in, &g_array_index(hints, InlayHint, i), g_array_index(offsets, int, i));
+  g_array_unref(in->hints);
+  in->hints = hints;
+  g_array_unref(offsets);
+  in->asked_from = a->from;
+  in->asked_to = a->to;
   gtk_widget_queue_draw(GTK_WIDGET(in->tab->source));
   g_object_unref(a->cancel);
   g_free(a);
@@ -469,6 +540,7 @@ void inlay_attach(Tab *tab)
   in->buffer = GTK_TEXT_BUFFER(tab->buffer);
   in->hints = g_array_new(FALSE, FALSE, sizeof(InlayHint));
   in->tags = g_hash_table_new(NULL, NULL);
+  in->widths = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
   in->asked_from = in->asked_to = -1;
   in->apply_id = g_signal_connect(in->buffer, "apply-tag", G_CALLBACK(inlay_on_apply_tag), in);
   tab->view->inlay = in;
@@ -489,6 +561,7 @@ void inlay_free(Inlay *in)
   while (g_hash_table_iter_next(&iter, NULL, &tag))
     gtk_text_tag_table_remove(gtk_text_buffer_get_tag_table(in->buffer), tag);
   g_hash_table_destroy(in->tags);
+  g_hash_table_destroy(in->widths);
   g_array_free(in->hints, TRUE);
   g_free(in);
 }
