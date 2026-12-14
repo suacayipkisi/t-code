@@ -6,6 +6,8 @@
 # (get-project) every 20 ms, and the longest wait during a step is that step's stall.
 #   tests/big-repo.sh                 a generated repository (BIG_FILES files, 20000 by default)
 #   tests/big-repo.sh <repo>          an existing one instead, only read (no file in it is changed)
+# Each step also gets its frames (the internal "_frames" socket command: the main thread's time per
+# frame, the intervals between frames, a key press to its frame), as a "# frames" line under it.
 # A step fails when the window stopped for longer than BIG_LIMIT_MS (1000 by default). Xvfb draws in
 # software: times are higher than on a desktop, compare runs on the same machine. GTK draws with cairo
 # here (BIG_RENDERER=<renderer>: another): with GL on Xvfb, Mesa's llvmpipe compiles each new shader
@@ -120,12 +122,32 @@ except socket.timeout:
 sys.stdout.write(out.decode().rstrip("\n\0"))
 ' "$XDG_RUNTIME_DIR/t-code-$tcode.sock" "$*"
 }
+# One request on a tapi_1 connection, and its answer line.
+tapi() {
+  python3 -I -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+s.settimeout(30)
+f = s.makefile("rw")
+for request in ("hello tapi_1", sys.argv[2]):
+    f.write(request + "\n")
+    f.flush()
+    answer = f.readline().rstrip("\n")
+print(answer)
+' "$XDG_RUNTIME_DIR/t-code-$tcode.sock" "$*"
+}
 now() { python3 -I -c 'import time; print(time.monotonic())'; }
-steps="$work/steps" stalls="$work/stalls"
+steps="$work/steps" stalls="$work/stalls" frames="$work/frames"
 : > "$steps"
+: > "$frames"
 # <name>: the steps after it are timed apart. BIG_SAMPLE=<file>: the main thread's stacks too, a
 # few times a second (gdb), each under its step's name.
 step() {
+  if [[ -n "${tcode:-}" ]]; then # the step before's frames, and this one's from now on
+    printf '%s\t%s\n' "$(tail -1 "$steps" | cut -d' ' -f2-)" "$(tapi _frames stop)" >> "$frames"
+    [[ $1 != end ]] && tapi _frames start > /dev/null
+  fi
   echo "$(now) $1" >> "$steps"
   [[ -n "${sampler:-}" ]] && kill "$sampler" 2>/dev/null
   if [[ -n "${BIG_SAMPLE:-}" && -n "${tcode:-}" ]]; then
@@ -176,6 +198,7 @@ beat=$!
 
 window=$(xdotool search --sync --onlyvisible --pid "$tcode" | tail -1)
 xdotool windowsize "$window" 1400 900 windowmove "$window" 0 0 windowfocus --sync "$window"
+tapi _frames start > /dev/null
 sleep 8 # the Files panel, git status, the file list for Go to File
 
 if $generated; then
@@ -221,6 +244,10 @@ sleep 2
 keys ctrl+Home
 sleep 2
 
+step "the biggest file scrolls page by page"
+xdotool key --clearmodifiers --delay 30 --repeat 100 Next
+sleep 2
+
 if [[ -n "$markdown" ]]; then
   step "the biggest Markdown file's preview opens"
   send "preview $markdown" > /dev/null
@@ -245,9 +272,10 @@ step end
 sleep 0.5
 
 # Each step's longest stall, as TAP.
-python3 -I - "$steps" "$stalls" "$limit" "$opened" "$target" <<'PY'
+python3 -I - "$steps" "$stalls" "$limit" "$opened" "$target" "$frames" <<'PY'
 import sys
 steps = [line.rstrip("\n").split(" ", 1) for line in open(sys.argv[1])]
+frames = dict(line.rstrip("\n").split("\t", 1) for line in open(sys.argv[6]) if "\t" in line)
 stalls = [tuple(map(float, line.split())) for line in open(sys.argv[2]) if line.strip()]
 limit, opened, target = float(sys.argv[3]), sys.argv[4], sys.argv[5]
 n = failed = 0
@@ -259,6 +287,8 @@ for (start, name), (end, _) in zip(steps, steps[1:]):
     ok = worst <= limit
     failed += not ok
     print(f"{'ok' if ok else 'not ok'} {n} {name}: longest stall {worst:.0f} ms, {total:.0f} ms in all")
+    if frames.get(name, "").startswith("ok "):
+        print(f"# frames {frames[name][3:]}")
     if name.startswith("Go to File"):
         n += 1
         ok = opened == target
