@@ -309,6 +309,47 @@ GArray *line_diff_folds(const GArray *hunks, guint new_lines, guint context, gui
   return folds;
 }
 
+char *line_diff_excerpt(const char *text, const GArray *folds, gboolean old_side, GArray **lines)
+{
+  GString *out = g_string_new(NULL);
+  guint line = 0, fold = 0;
+
+  *lines = g_array_new(FALSE, FALSE, sizeof(guint));
+  for (const char *p = text; *p; line++) {
+    const char *nl = strchr(p, '\n');
+    const char *next = nl ? nl + 1 : p + strlen(p);
+    const DiffFold *f = fold < folds->len ? &g_array_index(folds, DiffFold, fold) : NULL;
+    guint from = f ? (old_side ? f->old_line : f->new_line) : 0;
+    if (f && line >= from) { /* folded away */
+      if (line + 1 == from + f->count)
+        fold++;
+    } else {
+      g_string_append_len(out, p, next - p);
+      g_array_append_val(*lines, line);
+    }
+    p = next;
+  }
+  return g_string_free(out, FALSE);
+}
+
+GArray *line_diff_excerpt_hunks(const GArray *hunks, const GArray *folds)
+{
+  GArray *out = g_array_sized_new(FALSE, FALSE, sizeof(DiffHunk), hunks->len);
+  guint fold = 0, old_gone = 0, new_gone = 0;
+
+  for (guint i = 0; i < hunks->len; i++) {
+    DiffHunk h = g_array_index(hunks, DiffHunk, i);
+    for (; fold < folds->len && g_array_index(folds, DiffFold, fold).new_line < h.new_start; fold++) {
+      old_gone += g_array_index(folds, DiffFold, fold).count;
+      new_gone += g_array_index(folds, DiffFold, fold).count;
+    }
+    h.old_start -= old_gone;
+    h.new_start -= new_gone;
+    g_array_append_val(out, h);
+  }
+  return out;
+}
+
 /* Changed words ------------------------------------------------------------------------------ */
 
 #define MAX_TOKEN_CELLS (400 * 400) /* past it, a line pair is just changed as a whole */

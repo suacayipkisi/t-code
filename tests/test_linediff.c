@@ -273,6 +273,67 @@ static void test_folds(void)
   g_free(same_close);
 }
 
+/* old's and new's excerpts as "<line in the whole text>:<text>" joined by spaces, and the excerpts' hunks
+ * as "<old start>-<deleted>+<new start>+<added>". */
+static void check_excerpt(const char *old, const char *new, const char *old_lines, const char *new_lines,
+                          const char *hunks_expected)
+{
+  GArray *hunks = line_diff_hunks(old, new), *folds = line_diff_folds(hunks, line_count(new), 3, 4);
+  GArray *excerpt_hunks = line_diff_excerpt_hunks(hunks, folds);
+  const char *texts[] = { old, new }, *expected[] = { old_lines, new_lines };
+  GString *out = g_string_new(NULL);
+
+  for (int side = 0; side < 2; side++) {
+    GArray *lines;
+    char *excerpt = line_diff_excerpt(texts[side], folds, side == 0, &lines);
+    char **split = g_strsplit(excerpt, "\n", -1);
+    g_string_truncate(out, 0);
+    g_assert_cmpuint(lines->len, ==, line_count(excerpt));
+    for (guint i = 0; i < lines->len; i++)
+      g_string_append_printf(out, "%s%u:%s", i ? " " : "", g_array_index(lines, guint, i), split[i]);
+    g_assert_cmpstr(out->str, ==, expected[side]);
+    g_strfreev(split);
+    g_array_unref(lines);
+    g_free(excerpt);
+  }
+  g_string_truncate(out, 0);
+  for (guint i = 0; i < excerpt_hunks->len; i++) {
+    DiffHunk *h = &g_array_index(excerpt_hunks, DiffHunk, i);
+    g_string_append_printf(out, "%s%u-%u+%u+%u", i ? " " : "", h->old_start, h->deleted, h->new_start, h->added);
+  }
+  g_assert_cmpstr(out->str, ==, hunks_expected);
+  g_string_free(out, TRUE);
+  g_array_unref(excerpt_hunks);
+  g_array_unref(folds);
+  g_array_unref(hunks);
+}
+
+/* A folded comparison shows excerpts: each side without its folded lines, each line knowing its
+ * number in the file, and the hunks moved up by the lines folded above them. */
+static void test_excerpt(void)
+{
+  char *same = numbered(30, ""), *changed = numbered(30, "15=new"), *deleted = numbered(30, "10=-|11=-");
+  char *same_40 = numbered(40, ""), *two = numbered(40, "8=a|30=b");
+
+  check_excerpt(same, changed, "12:l12 13:l13 14:l14 15:l15 16:l16 17:l17 18:l18 29:l29",
+                "12:l12 13:l13 14:l14 15:new 16:l16 17:l17 18:l18 29:l29", "3-1+3+1");
+  check_excerpt(same, deleted, "7:l7 8:l8 9:l9 10:l10 11:l11 12:l12 13:l13 14:l14 29:l29",
+                "7:l7 8:l8 9:l9 10:l12 11:l13 12:l14 27:l29", "3-2+3+0");
+  check_excerpt(changed, same, "12:l12 13:l13 14:l14 15:new 16:l16 17:l17 18:l18 29:l29",
+                "12:l12 13:l13 14:l14 15:l15 16:l16 17:l17 18:l18 29:l29", "3-1+3+1");
+  /* two changes: the second hunk moves up by both folds before it */
+  check_excerpt(same_40, two,
+                "5:l5 6:l6 7:l7 8:l8 9:l9 10:l10 11:l11 27:l27 28:l28 29:l29 30:l30 31:l31 32:l32 33:l33 39:l39",
+                "5:l5 6:l6 7:l7 8:a 9:l9 10:l10 11:l11 27:l27 28:l28 29:l29 30:b 31:l31 32:l32 33:l33 39:l39",
+                "3-1+3+1 10-1+10+1");
+  check_excerpt("a\nb\n", "a\nb\n", "0:a 1:b", "0:a 1:b", ""); /* nothing changed: everything shown */
+  g_free(same);
+  g_free(same_40);
+  g_free(changed);
+  g_free(deleted);
+  g_free(two);
+}
+
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
@@ -287,5 +348,6 @@ int main(int argc, char **argv)
   g_test_add_func("/linediff/wrapped-gaps", test_wrapped_gaps);
   g_test_add_func("/linediff/spans", test_spans);
   g_test_add_func("/linediff/folds", test_folds);
+  g_test_add_func("/linediff/excerpt", test_excerpt);
   return g_test_run();
 }

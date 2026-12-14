@@ -69,3 +69,10 @@ typedef struct {
  * changes but its context lines next to a change, when that leaves at least min_lines; the file's
  * last line is never folded (a fold is shown on the line after it). Nothing when nothing changed. */
 GArray *line_diff_folds(const GArray *hunks, guint new_lines, guint context, guint min_lines);
+
+/* text (new, or old when old_side) without the lines folds take away: what a folded comparison
+ * shows. *lines (free it): a guint per line of the result, its line in text. */
+char *line_diff_excerpt(const char *text, const GArray *folds, gboolean old_side, GArray **lines);
+
+/* hunks with the lines of both excerpts (line_diff_excerpt): a fold's lines no longer counted. */
+GArray *line_diff_excerpt_hunks(const GArray *hunks, const GArray *folds);
