@@ -23,7 +23,8 @@ typedef enum {
 } InlayWhere;
 
 typedef struct {
-  GtkTextMark *cell; /* the character holding the gap (AT_END: the hint's place) */
+  GtkTextMark *cell; /* the character holding the gap (AT_END: the hint's place); right gravity when it
+                      * holds one: text typed in front of the character leaves the mark at it */
   char *text;
   int width; /* of the gap, in pixels */
   int left;  /* of it, outside the hint's box: the server's paddingLeft (paddingRight is left out:
@@ -35,7 +36,9 @@ struct Inlay {
   Tab *tab;
   GtkTextBuffer *buffer; /* outlives the page: the tab holds a reference */
   GArray *hints;         /* InlayHint */
-  GHashTable *tags;      /* width * 2 + hidden -> its letter-spacing tag */
+  GHashTable *tags;      /* width -> its letter-spacing tag */
+  gboolean placing;      /* a gap tag being applied by inlay_place (any other is refused) */
+  gulong apply_id;       /* the buffer's "apply-tag" */
   guint update_id;
   GCancellable *asking;
   int asked_from, asked_to; /* the lines the hints shown cover; -1 when none were asked for */
@@ -60,18 +63,17 @@ static gboolean inlay_wanted(Inlay *in)
   return in->tab->app->settings.inlay_hints != in->tab->app->editors.inlay_peek && !in->tab->view->readonly;
 }
 
+/* Takes the hints away. Each gap is removed at its own character only: removing a letter-spacing tag
+ * over a range makes GTK lay the whole range out again, and the whole buffer of a big file is slow. */
 static void inlay_clear(Inlay *in)
 {
-  GtkTextIter start, end;
-  GHashTableIter iter;
-  gpointer tag;
-
-  gtk_text_buffer_get_bounds(in->buffer, &start, &end);
-  g_hash_table_iter_init(&iter, in->tags);
-  while (g_hash_table_iter_next(&iter, NULL, &tag))
-    gtk_text_buffer_remove_tag(in->buffer, tag, &start, &end);
   for (guint i = 0; i < in->hints->len; i++) {
     InlayHint *h = &g_array_index(in->hints, InlayHint, i);
+    GtkTextIter cell, next;
+    gtk_text_buffer_get_iter_at_mark(in->buffer, &cell, h->cell);
+    next = cell;
+    if (h->where != AT_END && gtk_text_iter_forward_char(&next))
+      gtk_text_buffer_remove_tag(in->buffer, g_hash_table_lookup(in->tags, GINT_TO_POINTER(h->width)), &cell, &next);
     gtk_text_buffer_delete_mark(in->buffer, h->cell);
     g_free(h->text);
   }
@@ -85,6 +87,12 @@ static void inlay_stop_asking(Inlay *in)
   g_clear_object(&in->asking);
 }
 
+/* Marks the gap tags with their Inlay (one look-up for every tag applied to the buffer). */
+static GQuark inlay_gap_quark(void)
+{
+  return g_quark_from_static_string("tcode-inlay-gap");
+}
+
 /* The tag making a gap of width pixels at its character. Pango splits it around the glyph, which
  * so sits in the middle: the hint's box, drawn over it, hides it there. */
 static GtkTextTag *inlay_gap_tag(Inlay *in, int width)
@@ -93,6 +101,7 @@ static GtkTextTag *inlay_gap_tag(Inlay *in, int width)
 
   if (!tag) {
     tag = gtk_text_buffer_create_tag(in->buffer, NULL, "letter-spacing", width * PANGO_SCALE, NULL);
+    g_object_set_qdata(G_OBJECT(tag), inlay_gap_quark(), in);
     g_hash_table_insert(in->tags, GINT_TO_POINTER(width), tag);
   }
   return tag;
@@ -157,11 +166,13 @@ static gboolean inlay_place(Inlay *in, GtkTextIter *at, const char *text, gboole
   h.text = g_strdup(text);
   h.left = left ? inlay_text_width(GTK_WIDGET(in->tab->source), " ") : 0;
   h.width = inlay_text_width(GTK_WIDGET(in->tab->source), text) + 2 * INLAY_PAD + h.left;
-  h.cell = gtk_text_buffer_create_mark(in->buffer, NULL, &cell, TRUE);
+  h.cell = gtk_text_buffer_create_mark(in->buffer, NULL, &cell, h.where == AT_END);
   if (h.where != AT_END) {
     next = cell;
     gtk_text_iter_forward_char(&next);
+    in->placing = TRUE;
     gtk_text_buffer_apply_tag(in->buffer, inlay_gap_tag(in, h.width), &cell, &next);
+    in->placing = FALSE;
   }
   *last_cell = gtk_text_iter_get_offset(&cell);
   g_array_append_val(in->hints, h);
@@ -441,6 +452,15 @@ char *inlay_text(Tab *tab)
 
 /* Setup ------------------------------------------------------------------------------------ */
 
+/* Text pasted from the same buffer brings its tags along: a gap copied with it would stay where no
+ * hint is (inlay_clear removes only the hints' own), so it is refused. */
+static void inlay_on_apply_tag(GtkTextBuffer *buffer, GtkTextTag *tag, GtkTextIter *start G_GNUC_UNUSED,
+                               GtkTextIter *end G_GNUC_UNUSED, Inlay *in)
+{
+  if (!in->placing && g_object_get_qdata(G_OBJECT(tag), inlay_gap_quark()) == in)
+    g_signal_stop_emission_by_name(buffer, "apply-tag");
+}
+
 void inlay_attach(Tab *tab)
 {
   Inlay *in = g_new0(Inlay, 1);
@@ -450,6 +470,7 @@ void inlay_attach(Tab *tab)
   in->hints = g_array_new(FALSE, FALSE, sizeof(InlayHint));
   in->tags = g_hash_table_new(NULL, NULL);
   in->asked_from = in->asked_to = -1;
+  in->apply_id = g_signal_connect(in->buffer, "apply-tag", G_CALLBACK(inlay_on_apply_tag), in);
   tab->view->inlay = in;
 }
 
@@ -463,6 +484,7 @@ void inlay_free(Inlay *in)
   inlay_stop_asking(in);
   g_clear_handle_id(&in->update_id, g_source_remove);
   inlay_clear(in);
+  g_signal_handler_disconnect(in->buffer, in->apply_id);
   g_hash_table_iter_init(&iter, in->tags);
   while (g_hash_table_iter_next(&iter, NULL, &tag))
     gtk_text_tag_table_remove(gtk_text_buffer_get_tag_table(in->buffer), tag);

@@ -1167,6 +1167,28 @@ static void test_inlay_hints(void)
   g_assert_cmpint(spacing_at(tab, 0, 9), >, 0); /* "(a": no space, the "(" holds it */
   g_assert_cmpint(spacing_at(tab, 0, 10), ==, 0);
 
+  /* A gap copied with its text (pasted from the same buffer) does not come along. */
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GtkTextIter from, to, end_of_line;
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &from, 0, 9);
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &to, 0, 10);
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &end_of_line, 0, 16);
+  gtk_text_buffer_insert_range(buffer, &end_of_line, &from, &to);
+  g_assert_cmpint(spacing_at(tab, 0, 16), ==, 0);
+  /* Text typed right before a gap's character leaves the gap on it, and clearing takes it from there. */
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &from, 0, 9);
+  gtk_text_buffer_insert(buffer, &from, "X", -1);
+  g_assert_cmpint(spacing_at(tab, 0, 10), >, 0);
+  inlay_clear(tab->view->inlay);
+  g_assert_cmpint(spacing_at(tab, 0, 5), ==, 0);
+  g_assert_cmpint(spacing_at(tab, 0, 10), ==, 0);
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &from, 0, 9);
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &to, 0, 10);
+  gtk_text_buffer_delete(buffer, &from, &to);
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &from, 0, 16);
+  gtk_text_buffer_get_iter_at_line_offset(buffer, &to, 0, 17);
+  gtk_text_buffer_delete(buffer, &from, &to);
+
   GtkTextIter end;
   gtk_text_buffer_get_end_iter(GTK_TEXT_BUFFER(tab->buffer), &end);
   gtk_text_buffer_insert(GTK_TEXT_BUFFER(tab->buffer), &end, "g(c);\n", -1);
