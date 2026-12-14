@@ -399,12 +399,20 @@ static void test_comparison_excerpts(void)
   g_assert_null(tab->compare.folded);
   run_for(50);
   g_assert_true(gtk_widget_get_mapped(GTK_WIDGET(tab->source)));
-  toggle_unchanged_lines(&app);
+  toggle_unchanged_lines(&app); /* from the find bar's entry: the focus goes to the excerpt too */
   g_assert_nonnull(tab->compare.folded);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(tab->compare.folded->source)));
 
+  /* A focus left in a side taken out of the window kept it alive after the tab closed (GTK 4.22):
+   * its file, written again, was loaded into a tab whose other side was gone. */
+  gpointer sides[] = { tab->page, tab->compare.old_side->page };
+  g_object_add_weak_pointer(G_OBJECT(sides[0]), &sides[0]);
+  g_object_add_weak_pointer(G_OBJECT(sides[1]), &sides[1]);
   quit_editor(tab); /* both sides and the excerpts go */
   run_for(50);
   assert_tabs("");
+  g_assert_null(sides[0]);
+  g_assert_null(sides[1]);
   g_string_free(text, TRUE);
   g_free(path);
 }

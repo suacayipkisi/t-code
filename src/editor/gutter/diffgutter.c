@@ -698,8 +698,12 @@ static void show_excerpts(DiffGutter *ng, DiffGutter *og, const char *new_text, 
   g_array_unref(folds);
   if (entering) {
     Tab *left = ng->excerpt[0], *right = ng->excerpt[1];
-    gboolean focused =
-        gtk_widget_has_focus(GTK_WIDGET(ng->tab->source)) || gtk_widget_has_focus(GTK_WIDGET(og->tab->source));
+    GtkRoot *root = gtk_widget_get_root(ng->tab->page);
+    GtkWidget *focus = root ? gtk_root_get_focus(root) : NULL;
+    /* Anywhere in a side (its text, its find bar): a focus left in a page taken out of the window
+     * keeps that page alive after its tab is closed (GTK 4.22). */
+    gboolean focused = focus && (gtk_widget_is_ancestor(focus, ng->tab->page) || focus == ng->tab->page ||
+                                 gtk_widget_is_ancestor(focus, og->tab->page) || focus == og->tab->page);
     eng->partner = right;
     eog->partner = left;
     left->compare.old_side = right;

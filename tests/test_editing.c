@@ -1419,9 +1419,15 @@ static void test_comparison_resize(void)
       GtkAdjustment *vertical = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(new_side->source));
       line_yrange(new_side, line, &new_y, &height);
       gtk_adjustment_set_value(vertical, new_y);
-      run_for(30);
-      line_yrange(new_side, line, &new_y, &height);
-      line_yrange(old_side, line, &old_y, &height);
+      /* Until both views have laid out the lines shown (every line is shown and wraps: slow under
+       * a sanitizer), their places are estimates. */
+      for (gint64 until = g_get_monotonic_time() + time_scale() * G_USEC_PER_SEC;;) {
+        run_for(30);
+        line_yrange(new_side, line, &new_y, &height);
+        line_yrange(old_side, line, &old_y, &height);
+        if (new_y == old_y || g_get_monotonic_time() > until)
+          break;
+      }
       g_assert_cmpint(new_y, ==, old_y);
     }
   }
