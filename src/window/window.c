@@ -315,6 +315,25 @@ void apply_interface(App *t)
   status_bar_apply(t);
 }
 
+/* The renderer GTK picked, once per run: drawing in software (cairo) when nothing asked for it means
+ * GL and Vulkan failed (a driver missing or broken), and scrolling a big file then costs several
+ * times the CPU: worth a warning. */
+static void log_renderer(App *t)
+{
+  static gboolean logged;
+  GskRenderer *renderer = gtk_native_get_renderer(GTK_NATIVE(t->window));
+  const char *asked = g_getenv("GSK_RENDERER");
+
+  if (logged || !renderer)
+    return;
+  logged = TRUE;
+  if (GSK_IS_CAIRO_RENDERER(renderer) && g_strcmp0(asked, "cairo") != 0)
+    g_warning("Renderer %s: GL and Vulkan failed, drawing is in software (slower); check the graphics driver",
+              G_OBJECT_TYPE_NAME(renderer));
+  else
+    g_message("Renderer %s%s%s", G_OBJECT_TYPE_NAME(renderer), asked ? ", GSK_RENDERER=" : "", asked ? asked : "");
+}
+
 void build_window(App *t, GtkApplication *app)
 {
   GtkWidget *overlay = gtk_overlay_new();                        /* the picker (Ctrl+P) floats over the content */
@@ -418,6 +437,7 @@ void build_window(App *t, GtkApplication *app)
   if (!shell_env_loading()) /* else once the login shell's environment is there */
     plugins_start_project(t);
   gtk_window_present(t->window);
+  log_renderer(t); /* the window has its renderer once shown */
   files_focus(t);
   updates_start(t);         /* the release check (Settings' "Check for updates") starts from here */
   application_trim_later(); /* what start-up freed (the renderer's set-up, the first frames) */

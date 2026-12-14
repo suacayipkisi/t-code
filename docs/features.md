@@ -757,6 +757,8 @@ file in the system's web browser, also in builds without WebKitGTK.
   `=== crashed (signal N)` in it. With `G_MESSAGES_DEBUG` set the messages show in the terminal too.
 - Notes say which language server and debugger started from which file and what the login shell
   added to `PATH`.
+- A note names the renderer GTK draws with (GL, Vulkan or cairo). Drawing in software with cairo when
+  `GSK_RENDERER` did not ask for it is a warning: GL and Vulkan failed, and scrolling is slower.
 - A server or debugger that did not start or stopped by itself is a warning with the reason and the
   last lines it wrote to stderr (a server that does not answer within two minutes counts too).
 - A server shown as "No LSP" is logged once with the `PATH` it was looked for on.
