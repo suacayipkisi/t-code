@@ -6692,6 +6692,43 @@ static void test_outline(void)
                                    gtk_text_buffer_get_insert(GTK_TEXT_BUFFER(tab->buffer)));
   g_assert_cmpint(gtk_text_iter_get_line(&iter), ==, 4);
   g_assert_cmpint(gtk_text_iter_get_line_offset(&iter), ==, 2);
+
+  /* New symbols after an edit: the rows of the same symbols stay (a file with tens of thousands of
+   * them made every row again on each change) and take their new places; the others are new. */
+  GListModel *model = G_LIST_MODEL(gtk_list_view_get_model(GTK_LIST_VIEW(list)));
+  GObject *first = g_list_model_get_item(model, 0), *third = g_list_model_get_item(model, 2);
+  GObject *last = g_list_model_get_item(model, 3);
+  GPtrArray *edited = g_ptr_array_new_with_free_func((GDestroyNotify)outline_sym_free);
+  Sym *shape2 = outline_sym("Shape", 23, 0, 3);
+  g_ptr_array_add(shape2->children, outline_sym("w", 8, 1, 1));
+  g_ptr_array_add(shape2->children, outline_sym("height", 8, 2, 2));
+  g_ptr_array_add(edited, shape2);
+  g_ptr_array_add(edited, outline_sym("main", 12, 5, 5));
+  g_assert_true(
+      g_file_set_contents(path, "struct Shape {\n  int w;\n  int height;\n};\n\nint main(void) {}\n", -1, NULL));
+  gtk_text_buffer_set_text(GTK_TEXT_BUFFER(tab->buffer),
+                           "struct Shape {\n  int w;\n  int height;\n};\n\nint main(void) {}\n", -1);
+  outline_fill(&app, tab, edited);
+  text = outline_text(&app);
+  g_assert_cmpstr(text, ==, "S Shape\n  · w\n  · height\nƒ main\n");
+  g_free(text);
+  GObject *first2 = g_list_model_get_item(model, 0), *third2 = g_list_model_get_item(model, 2);
+  GObject *last2 = g_list_model_get_item(model, 3);
+  g_assert_true(first2 == first);
+  g_assert_true(last2 == last);
+  g_assert_true(third2 != third);
+  g_object_unref(first);
+  g_object_unref(third);
+  g_object_unref(last);
+  g_object_unref(first2);
+  g_object_unref(third2);
+  g_object_unref(last2);
+  g_signal_emit_by_name(list, "activate", 3); /* main, at its new line */
+  gtk_text_buffer_get_iter_at_mark(GTK_TEXT_BUFFER(tab->buffer), &iter,
+                                   gtk_text_buffer_get_insert(GTK_TEXT_BUFFER(tab->buffer)));
+  g_assert_cmpint(gtk_text_iter_get_line(&iter), ==, 5);
+  gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(tab->buffer), FALSE);
+  g_ptr_array_unref(edited);
   g_ptr_array_unref(roots);
   outline_fill(&app, NULL, NULL);
   text = outline_text(&app);

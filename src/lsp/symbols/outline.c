@@ -45,6 +45,7 @@ static struct {
   GtkListView *list; /* both NULL once the window is gone: tabs switch while it closes */
   GtkLabel *note;    /* "No symbols" and the like, instead of the list */
   GListStore *rows;  /* TcodeOutlineRow, in the list's order */
+  GPtrArray *shown;  /* the same rows (references): looked up without the store's sequence */
   GtkSingleSelection *selection;
   char *path;     /* the editor whose symbols are listed */
   gboolean dirty; /* symbols or tab changed while the panel was hidden */
@@ -66,32 +67,87 @@ static void set_note(const char *text)
   gtk_widget_set_visible(GTK_WIDGET(outline.note), text != NULL);
 }
 
-static void add_rows(GPtrArray *out, GPtrArray *level, int depth)
+/* The symbols of level and below in the list's order (Sym *), with their depths (int). */
+static void flatten(GPtrArray *syms, GArray *depths, GPtrArray *level, int depth)
 {
   for (guint i = 0; level && i < level->len; i++) {
     Sym *sym = level->pdata[i];
-    TcodeOutlineRow *row = g_object_new(TCODE_TYPE_OUTLINE_ROW, NULL);
-
-    row->name = g_strdup(sym->name);
-    row->detail = sym->detail && *sym->detail ? g_strdup(sym->detail) : NULL;
-    row->kind = sym->kind;
-    row->depth = depth;
-    row->line = sym->name_line;
-    row->column = sym->name_column;
-    g_ptr_array_add(out, row);
-    add_rows(out, sym->children, depth + 1);
+    g_ptr_array_add(syms, sym);
+    g_array_append_val(depths, depth);
+    flatten(syms, depths, sym->children, depth + 1);
   }
+}
+
+static TcodeOutlineRow *row_new(Sym *sym, int depth)
+{
+  TcodeOutlineRow *row = g_object_new(TCODE_TYPE_OUTLINE_ROW, NULL);
+
+  row->name = g_strdup(sym->name);
+  row->detail = sym->detail && *sym->detail ? g_strdup(sym->detail) : NULL;
+  row->kind = sym->kind;
+  row->depth = depth;
+  row->line = sym->name_line;
+  row->column = sym->name_column;
+  return row;
+}
+
+/* Whether row shows sym at depth (its place in the file aside); if so, it takes sym's place. */
+static gboolean row_follows(TcodeOutlineRow *row, Sym *sym, int depth)
+{
+  const char *detail = sym->detail && *sym->detail ? sym->detail : NULL;
+
+  if (row->kind != sym->kind || row->depth != depth || g_strcmp0(row->name, sym->name) != 0 ||
+      g_strcmp0(row->detail, detail) != 0)
+    return FALSE;
+  row->line = sym->name_line;
+  row->column = sym->name_column;
+  return TRUE;
+}
+
+/* The rows become syms': the ones that show the same symbol at the start and the end stay (taking
+ * their symbol's new place), only those between are made again. Typing in a file with tens of
+ * thousands of symbols changes few of them, and making every row again took tens of milliseconds. */
+static void update_rows(GPtrArray *syms, GArray *depths)
+{
+  GPtrArray *shown = outline.shown;
+  guint old_n = shown->len, new_n = syms->len, head = 0, tail = 0;
+
+  while (head < old_n && head < new_n &&
+         row_follows(shown->pdata[head], syms->pdata[head], g_array_index(depths, int, head)))
+    head++;
+  while (tail < old_n - head && tail < new_n - head &&
+         row_follows(shown->pdata[old_n - 1 - tail], syms->pdata[new_n - 1 - tail],
+                     g_array_index(depths, int, new_n - 1 - tail)))
+    tail++;
+  if (head == old_n && head == new_n)
+    return;
+  GPtrArray *rows = g_ptr_array_new_with_free_func(g_object_unref);
+  for (guint i = head; i < new_n - tail; i++)
+    g_ptr_array_add(rows, row_new(syms->pdata[i], g_array_index(depths, int, i)));
+  GPtrArray *next = g_ptr_array_new_full(head + rows->len + tail, g_object_unref);
+  for (guint i = 0; i < head; i++)
+    g_ptr_array_add(next, g_object_ref(shown->pdata[i]));
+  for (guint i = 0; i < rows->len; i++)
+    g_ptr_array_add(next, g_object_ref(rows->pdata[i]));
+  for (guint i = old_n - tail; i < old_n; i++)
+    g_ptr_array_add(next, g_object_ref(shown->pdata[i]));
+  g_ptr_array_unref(shown);
+  outline.shown = next;
+  g_list_store_splice(outline.rows, head, old_n - head - tail, rows->pdata, rows->len); /* one change */
+  g_ptr_array_unref(rows);
 }
 
 static App *outline_app;
 
 void outline_fill(App *t, Tab *tab, GPtrArray *roots)
 {
-  GPtrArray *rows = g_ptr_array_new_with_free_func(g_object_unref);
+  GPtrArray *syms = g_ptr_array_new();
+  GArray *depths = g_array_new(FALSE, FALSE, sizeof(int));
 
   outline_app = t;
-  if (!outline.list || !outline.note) {
-    g_ptr_array_unref(rows);
+  if (!outline.list || !outline.note || !outline.shown) {
+    g_ptr_array_unref(syms);
+    g_array_unref(depths);
     return;
   }
   g_set_str(&outline.path, tab ? tab->path : NULL);
@@ -102,10 +158,10 @@ void outline_fill(App *t, Tab *tab, GPtrArray *roots)
   else
     set_note(roots->len == 0 ? "No symbols in this file." : NULL);
   if (tab)
-    add_rows(rows, roots, 0);
-  /* One change for the whole list. */
-  g_list_store_splice(outline.rows, 0, g_list_model_get_n_items(G_LIST_MODEL(outline.rows)), rows->pdata, rows->len);
-  g_ptr_array_unref(rows);
+    flatten(syms, depths, roots, 0);
+  update_rows(syms, depths);
+  g_ptr_array_unref(syms);
+  g_array_unref(depths);
   outline.dirty = FALSE;
   if (tab && roots)
     outline_cursor_moved(tab);
@@ -159,7 +215,7 @@ void outline_cursor_moved(Tab *tab)
   int line = -1, column = -1;
   guint found = GTK_INVALID_LIST_POSITION, n;
 
-  if (!outline.list || tab != current_tab(tab->app) || g_strcmp0(tab->path, outline.path) != 0)
+  if (!outline.list || !outline.shown || tab != current_tab(tab->app) || g_strcmp0(tab->path, outline.path) != 0)
     return;
   gtk_text_buffer_get_iter_at_mark(GTK_TEXT_BUFFER(tab->buffer), &cursor,
                                    gtk_text_buffer_get_insert(GTK_TEXT_BUFFER(tab->buffer)));
@@ -169,12 +225,11 @@ void outline_cursor_moved(Tab *tab)
     column = ((Sym *)chain->pdata[chain->len - 1])->name_column;
   }
   g_ptr_array_unref(chain);
-  n = g_list_model_get_n_items(G_LIST_MODEL(outline.rows));
+  n = outline.shown->len;
   for (guint i = 0; line >= 0 && i < n && found == GTK_INVALID_LIST_POSITION; i++) {
-    TcodeOutlineRow *row = g_list_model_get_item(G_LIST_MODEL(outline.rows), i);
+    TcodeOutlineRow *row = outline.shown->pdata[i];
     if (row->line == line && row->column == column)
       found = i;
-    g_object_unref(row);
   }
   gtk_single_selection_set_selected(outline.selection, found);
 }
@@ -247,6 +302,7 @@ char *outline_text(App *t)
 static void on_panel_destroyed(GtkWidget *panel G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
 {
   g_clear_object(&outline.rows);
+  g_clear_pointer(&outline.shown, g_ptr_array_unref);
   outline.selection = NULL;
   g_clear_pointer(&outline.path, g_free);
 }
@@ -265,6 +321,7 @@ GtkWidget *outline_panel(App *t)
   gtk_label_set_xalign(outline.note, 0);
   gtk_box_append(GTK_BOX(panel), GTK_WIDGET(outline.note));
   outline.rows = g_list_store_new(TCODE_TYPE_OUTLINE_ROW);
+  outline.shown = g_ptr_array_new_with_free_func(g_object_unref);
   outline.selection = gtk_single_selection_new(G_LIST_MODEL(g_object_ref(outline.rows)));
   gtk_single_selection_set_autoselect(outline.selection, FALSE);
   gtk_single_selection_set_can_unselect(outline.selection, TRUE);
