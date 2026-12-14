@@ -15,7 +15,10 @@
 
 #define FOLD_WIDTH 16 /* pixels */
 #define CHECK_MS 300  /* after a change: folds whose block went are dropped */
-#define BLOCKS_MS 250 /* after the last change the blocks are listed again (a big file takes ms) */
+#define BLOCKS_MS 250 /* after a change the blocks are listed again (a big file takes ms) */
+/* Characters: a text this big has its blocks listed once it rests (each change starts the wait
+ * again). A smaller one has them at most BLOCKS_MS after its first change, also while typing. */
+static int blocks_big = 200000;
 #define HIDDEN "tcode-folded"
 
 typedef struct {
@@ -33,7 +36,8 @@ struct Folding {
   GArray *folds;  /* Fold */
   gboolean hover; /* the pointer is over the gutter */
   guint check_id;
-  guint blocks_id; /* the blocks are listed again shortly */
+  guint blocks_id;      /* the blocks are listed again shortly */
+  guint blocks_waiting; /* the change count blocks_id waits after */
 };
 
 /* Blocks ------------------------------------------------------------------------------------- */
@@ -70,15 +74,21 @@ static gboolean list_blocks_now(gpointer data)
 }
 
 /* While typing, the last list: the arrows and the sticky lines are drawn after every key, and
- * listing a big file's blocks each time made typing in it four times slower. */
+ * listing a big file's blocks each time made typing in it four times slower. A big text's are listed
+ * once it rests (a change since the wait began starts it again): listing them every 250 ms while
+ * typing went on stopped it there. */
 GArray *folding_blocks(Tab *tab)
 {
   Folding *f = tab->view->folding;
 
   if (!f->blocks)
     return fresh_blocks(tab);
-  if (f->blocks_changes != tab->view->changes && !f->blocks_id)
+  gboolean big = gtk_text_buffer_get_char_count(GTK_TEXT_BUFFER(tab->buffer)) >= blocks_big;
+  if (f->blocks_changes != tab->view->changes && (!f->blocks_id || (big && f->blocks_waiting != tab->view->changes))) {
+    g_clear_handle_id(&f->blocks_id, g_source_remove);
     f->blocks_id = g_timeout_add(BLOCKS_MS, list_blocks_now, f);
+    f->blocks_waiting = tab->view->changes;
+  }
   return f->blocks;
 }
 

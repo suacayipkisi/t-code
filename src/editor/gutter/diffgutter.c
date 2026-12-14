@@ -15,7 +15,10 @@
 
 #include <string.h>
 
-#define UPDATE_MS 300 /* after the last change */
+#define UPDATE_MS 300 /* after a change */
+/* Characters: a text this big has its marks made once it rests (each change starts the wait again).
+ * A smaller one has them at most UPDATE_MS after its first change, also while typing goes on. */
+static int marks_big = 200000;
 #define WIDTH 4       /* pixels */
 #define CONTEXT 3     /* unchanged lines a comparison keeps around a change */
 #define MIN_FOLDED 4  /* fewer unchanged lines than this stay shown */
@@ -154,10 +157,14 @@ static gboolean update_marks_now(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
+/* A big text waits until it rests: copying and comparing all of it every 300 ms while typing went on
+ * was what stopped typing in it longest. A smaller one is marked while typing goes on. */
 static void update_marks_later(DiffGutter *g)
 {
-  if (!g->update_id)
-    g->update_id = g_timeout_add(UPDATE_MS, update_marks_now, g);
+  if (g->update_id && gtk_text_buffer_get_char_count(GTK_TEXT_BUFFER(g->tab->buffer)) < marks_big)
+    return;
+  g_clear_handle_id(&g->update_id, g_source_remove);
+  g->update_id = g_timeout_add(UPDATE_MS, update_marks_now, g);
 }
 
 static void on_text_changed(GtkTextBuffer *buffer G_GNUC_UNUSED, DiffGutter *g)

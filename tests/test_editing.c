@@ -1043,6 +1043,47 @@ static void test_guide_blank_lines(void)
 
 /* Diff gutter -------------------------------------------------------------------------------- */
 
+/* Typing on: a small text's marks and blocks come at most a moment after its first change; a big
+ * one's once it rests (copying and going through all of it on each wait stopped typing there). */
+static void test_gutter_waits(void)
+{
+  char *base = g_build_filename(g_get_tmp_dir(), "t-code-test-waits.c", NULL);
+  Tab *tab = new_tab("void f(void)\n{\n  a();\n}\n");
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  DiffGutter *g = tab->view->diff;
+  Folding *f = tab->view->folding;
+  int saved_marks = marks_big, saved_blocks = blocks_big;
+
+  g_file_set_contents(base, "void f(void)\n{\n}\n", -1, NULL);
+  diff_gutter_compare_file(tab, base);
+  run_for(50);
+  folding_blocks(tab); /* the first list */
+  for (int big = 0; big < 2; big++) {
+    marks_big = blocks_big = big ? 1 : saved_marks;
+    gtk_text_buffer_insert_at_cursor(buffer, "x", -1);
+    tab->view->changes++;
+    folding_blocks(tab);
+    guint marks = g->update_id, blocks = f->blocks_id;
+    g_assert_cmpuint(marks, !=, 0);
+    g_assert_cmpuint(blocks, !=, 0);
+    gtk_text_buffer_insert_at_cursor(buffer, "y", -1);
+    tab->view->changes++;
+    folding_blocks(tab);
+    if (big) { /* waiting again */
+      g_assert_cmpuint(g->update_id, !=, marks);
+      g_assert_cmpuint(f->blocks_id, !=, blocks);
+    } else { /* the same wait */
+      g_assert_cmpuint(g->update_id, ==, marks);
+      g_assert_cmpuint(f->blocks_id, ==, blocks);
+    }
+  }
+  marks_big = saved_marks;
+  blocks_big = saved_blocks;
+  g_remove(base);
+  g_free(base);
+  free_tab(tab);
+}
+
 /* The gutter compares with a file; typing changes the marks a moment later. */
 static void test_diff_gutter(void)
 {
@@ -1994,6 +2035,7 @@ int main(int argc, char **argv)
   g_test_add_func("/find/option", test_find_option);
   g_test_add_func("/find/big-file", test_find_big_file);
   g_test_add_func("/diff-gutter/marks", test_diff_gutter);
+  g_test_add_func("/diff-gutter/waits", test_gutter_waits);
   g_test_add_func("/diff-gutter/trailing-newline", test_trailing_newline);
   g_test_add_func("/diff-gutter/comparison-gaps", test_comparison_gaps);
   g_test_add_func("/diff-gutter/comparison-folds", test_comparison_folds);
