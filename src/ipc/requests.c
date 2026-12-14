@@ -10,7 +10,8 @@
  * connection (no hello) is answered as before the API had a version.
  *
  * "_debug <program>" and "_debug-failed <dir>" are internal (F5's build, through t-code --send); a
- * legacy connection may still call them "debug" and "debug-failed".
+ * legacy connection may still call them "debug" and "debug-failed". "_frames start|stop" is internal
+ * too (measuring: window/frames.h).
  */
 #include "ipc/client.h"
 
@@ -30,6 +31,7 @@
 #include "plugins/webview.h"
 #include "popups/picker.h"
 #include "project/project.h"
+#include "window/frames.h"
 #include "window/secondwindow.h"
 #include "window/statusbar.h"
 #include "window/terminal.h"
@@ -413,6 +415,29 @@ static gboolean do_scm_message(Client *c, const char *arg) { scm_set_message(arg
 static gboolean do_lsp_refresh(Client *c, const char *arg G_GNUC_UNUSED) { lsp_reattach(c->app); answer_ok(c, NULL); return TRUE; }
 static gboolean do_lsp_restart(Client *c, const char *arg G_GNUC_UNUSED) { lsp_restart(c->app); answer_ok(c, NULL); return TRUE; }
 /* clang-format on */
+
+/* "_frames start" records the window's frame times, "_frames stop" answers them (window/frames.h). */
+static gboolean do_frames(Client *c, const char *arg)
+{
+  GtkWindow *window = GTK_WINDOW(c->app->window);
+
+  if (g_strcmp0(arg, "start") == 0) {
+    if (frames_start(window))
+      answer_ok(c, NULL);
+    else
+      answer_error(c, "failed", "the window is not shown yet");
+  } else if (g_strcmp0(arg, "stop") == 0) {
+    char *line = frames_stop(window);
+    if (line)
+      answer_ok(c, line);
+    else
+      answer_error(c, "failed", "not recording: send \"_frames start\" first");
+    g_free(line);
+  } else {
+    answer_error(c, "bad-argument", "_frames takes start or stop");
+  }
+  return TRUE;
+}
 
 /* Views ------------------------------------------------------------------------------------- */
 
@@ -1239,6 +1264,7 @@ static const Request requests[] = {
   { "debug-start",        NEEDS_NOTHING, 0,               FALSE, do_debug_start },
   { "_debug",             NEEDS_PATH,    0,               FALSE, do_debug },
   { "_debug-failed",      NEEDS_NOTHING, 0,               FALSE, do_debug_failed },
+  { "_frames",            NEEDS_NOTHING, 0,               FALSE, do_frames },
   { "debug",              NEEDS_PATH,    0,               TRUE,  do_debug },
   { "debug-failed",       NEEDS_NOTHING, 0,               TRUE,  do_debug_failed },
 };

@@ -742,8 +742,9 @@ API had a version, so old plugins and scripts keep working:
 ### Internal commands
 
 `_debug <program>` and `_debug-failed <dir>` are how F5's build hands its program to the debugger
-(through `t-code --send`). Commands starting with `_` are internal: they may change or disappear in
-any version. Plugins must not use them.
+(through `t-code --send`). `_frames start` and `_frames stop` record the window's frame times for
+measuring (`stop` answers them in milliseconds). Commands starting with `_` are internal: they may
+change or disappear in any version. Plugins must not use them.
 
 ---
 

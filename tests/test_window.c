@@ -1128,6 +1128,87 @@ static void tapi_close(TapiConn *c)
   g_object_unref(c->client);
 }
 
+/* widget's key controllers (unref the array). */
+static GPtrArray *key_controllers(GtkWidget *widget)
+{
+  GListModel *controllers = gtk_widget_observe_controllers(widget);
+  GPtrArray *found = g_ptr_array_new();
+
+  for (guint i = 0; i < g_list_model_get_n_items(controllers); i++) {
+    GObject *controller = g_list_model_get_item(controllers, i);
+    if (GTK_IS_EVENT_CONTROLLER_KEY(controller))
+      g_ptr_array_add(found, controller);
+    g_object_unref(controller);
+  }
+  g_object_unref(controllers);
+  return found;
+}
+
+/* "_frames start" / "_frames stop" (internal): the window's frames while recording, the main thread's
+ * time per frame, the intervals between frames that follow each other, a key press to its frame. */
+static void test_frames(void)
+{
+  TapiConn c = tapi_connect("hello tapi_1");
+  GtkWidget *window = GTK_WIDGET(app.window);
+  GPtrArray *before = key_controllers(window), *after;
+  GtkEventController *keys = NULL;
+  gboolean handled = TRUE;
+  char *answer, **fields;
+
+  answer = tapi(&c, "_frames stop");
+  g_assert_true(g_str_has_prefix(answer, "error failed "));
+  g_free(answer);
+  answer = tapi(&c, "_frames go");
+  g_assert_true(g_str_has_prefix(answer, "error bad-argument "));
+  g_free(answer);
+
+  tapi_expect(&c, "_frames start", "ok");
+  after = key_controllers(window);
+  g_assert_cmpuint(after->len, ==, before->len + 1);
+  for (guint i = 0; i < after->len && !keys; i++)
+    if (!g_ptr_array_find(before, after->pdata[i], NULL))
+      keys = after->pdata[i];
+  g_assert_nonnull(keys);
+  g_ptr_array_unref(after);
+  g_signal_emit_by_name(keys, "key-pressed", GDK_KEY_a, 38, 0, &handled);
+  g_assert_false(handled); /* only watched: the key still reaches the editor */
+  /* Broadway paints no frames without a browser: the frame clock's phases are given by hand, 2 ms each,
+   * 3 ms apart; the last one long after, not counted as an interval */
+  GdkFrameClock *clock = gtk_widget_get_frame_clock(window);
+  for (int i = 0; i < 10; i++) {
+    if (i == 9)
+      g_usleep(150 * 1000);
+    g_signal_emit_by_name(clock, "before-paint");
+    g_usleep(2000);
+    g_signal_emit_by_name(clock, "after-paint");
+    g_usleep(1000);
+  }
+  answer = tapi(&c, "_frames stop");
+  g_assert_true(g_str_has_prefix(answer, "ok frames="));
+  fields = g_strsplit(answer + 3, " ", -1);
+  g_assert_cmpuint(g_strv_length(fields), ==, 15); /* three counts, four numbers each */
+  g_assert_true(g_str_has_prefix(fields[1], "work_p50="));
+  g_assert_nonnull(strchr(fields[1], '.')); /* milliseconds with a point, whatever the locale */
+  g_assert_cmpstr(fields[0], ==, "frames=10");
+  g_assert_cmpfloat(g_ascii_strtod(strchr(fields[1], '=') + 1, NULL), >=, 2.0);
+  g_assert_cmpstr(fields[5], ==, "intervals=8");
+  g_assert_cmpfloat(g_ascii_strtod(strchr(fields[6], '=') + 1, NULL), >=, 3.0);
+  g_assert_cmpfloat(g_ascii_strtod(strchr(fields[9], '=') + 1, NULL), <, 100.0);
+  g_assert_cmpstr(fields[10], ==, "keys=1");
+  g_assert_true(g_str_has_prefix(fields[14], "key_max="));
+  g_strfreev(fields);
+  g_free(answer);
+  after = key_controllers(window); /* its key controller went with it */
+  g_assert_cmpuint(after->len, ==, before->len);
+  g_ptr_array_unref(after);
+  g_ptr_array_unref(before);
+
+  answer = tapi(&c, "_frames stop"); /* once: the numbers went with the recording */
+  g_assert_true(g_str_has_prefix(answer, "error failed "));
+  g_free(answer);
+  tapi_close(&c);
+}
+
 /* The active editor through tapi_1: open at a place, the cursor, the selection, edits as one undo
  * step, a lasting status item, the commit message box. */
 static void test_socket_tapi_editing(void)
@@ -8296,6 +8377,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-requests", test_socket_requests);
   g_test_add_func("/window/socket-while-closing", test_socket_while_closing);
   g_test_add_func("/window/socket-tapi", test_socket_tapi);
+  g_test_add_func("/window/frames", test_frames);
   g_test_add_func("/window/socket-tapi-editing", test_socket_tapi_editing);
   g_test_add_func("/window/socket-tapi-pick", test_socket_tapi_pick);
   g_test_add_func("/window/socket-tapi-diagnostics", test_socket_tapi_diagnostics);
