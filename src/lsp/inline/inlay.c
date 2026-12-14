@@ -37,8 +37,8 @@ struct Inlay {
   GtkTextBuffer *buffer; /* outlives the page: the tab holds a reference */
   GArray *hints;         /* InlayHint */
   GHashTable *tags;      /* width -> its letter-spacing tag */
-  GHashTable *widths;    /* a hint's text -> its width in pixels, measured once in the view's font */
-  PangoContext *context; /* the font the widths are for: the view's context, at serial */
+  GHashTable *layouts;   /* a hint's text -> its PangoLayout in the view's font, made once */
+  PangoContext *context; /* the font the layouts are for: the view's context, at serial */
   guint serial;
   gboolean placing; /* a gap tag being applied by inlay_put (any other is refused) */
   gulong apply_id;  /* the buffer's "apply-tag" */
@@ -110,29 +110,36 @@ static GtkTextTag *inlay_gap_tag(Inlay *in, int width)
   return tag;
 }
 
-#define MAX_WIDTHS 4096 /* the widths kept, before they are measured anew */
+#define MAX_LAYOUTS 1024 /* the layouts kept, before they are made anew */
 
-/* text's width in the view's font. An answer has hundreds of hints, mostly the same few parameter
- * names: laying each out took most of the time an answer took. */
-static int inlay_text_width(Inlay *in, const char *text)
+/* text laid out in the view's font. An answer has hundreds of hints, mostly the same few parameter
+ * names, and each frame draws those shown: laying each out every time took most of an answer's time
+ * and much of a frame's while typing. */
+static PangoLayout *inlay_layout(Inlay *in, const char *text)
 {
   GtkWidget *view = GTK_WIDGET(in->tab->source);
   PangoContext *context = gtk_widget_get_pango_context(view);
-  gpointer known;
-  int width;
+  PangoLayout *layout;
 
   if (context != in->context || pango_context_get_serial(context) != in->serial ||
-      g_hash_table_size(in->widths) >= MAX_WIDTHS) { /* another font (Settings, zoom) */
-    g_hash_table_remove_all(in->widths);
+      g_hash_table_size(in->layouts) >= MAX_LAYOUTS) { /* another font (Settings, zoom) */
+    g_hash_table_remove_all(in->layouts);
     in->context = context;
     in->serial = pango_context_get_serial(context);
   }
-  if (g_hash_table_lookup_extended(in->widths, text, NULL, &known))
-    return GPOINTER_TO_INT(known);
-  PangoLayout *layout = gtk_widget_create_pango_layout(view, text);
-  pango_layout_get_pixel_size(layout, &width, NULL);
-  g_object_unref(layout);
-  g_hash_table_insert(in->widths, g_strdup(text), GINT_TO_POINTER(width));
+  layout = g_hash_table_lookup(in->layouts, text);
+  if (!layout) {
+    layout = gtk_widget_create_pango_layout(view, text);
+    g_hash_table_insert(in->layouts, g_strdup(text), layout);
+  }
+  return layout;
+}
+
+static int inlay_text_width(Inlay *in, const char *text)
+{
+  int width;
+
+  pango_layout_get_pixel_size(inlay_layout(in, text), &width, NULL);
   return width;
 }
 
@@ -437,10 +444,10 @@ void inlay_peek_keys(App *t, GtkWindow *window)
 
 /* Drawing ---------------------------------------------------------------------------------- */
 
-static void inlay_draw_text(GtkSnapshot *snapshot, GtkWidget *view, const char *text, int x, const GdkRectangle *line,
+static void inlay_draw_text(GtkSnapshot *snapshot, Inlay *in, const char *text, int x, const GdkRectangle *line,
                             const GdkRGBA *color)
 {
-  PangoLayout *layout = gtk_widget_create_pango_layout(view, text);
+  PangoLayout *layout = inlay_layout(in, text);
   int height;
 
   pango_layout_get_pixel_size(layout, NULL, &height);
@@ -448,7 +455,30 @@ static void inlay_draw_text(GtkSnapshot *snapshot, GtkWidget *view, const char *
   gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT((float)x, (float)(line->y + (line->height - height) / 2)));
   gtk_snapshot_append_layout(snapshot, layout, color);
   gtk_snapshot_restore(snapshot);
-  g_object_unref(layout);
+}
+
+static int inlay_line_of(Inlay *in, guint i)
+{
+  GtkTextIter cell;
+
+  gtk_text_buffer_get_iter_at_mark(in->buffer, &cell, g_array_index(in->hints, InlayHint, i).cell);
+  return gtk_text_iter_get_line(&cell);
+}
+
+/* The first hint on line or after it: the hints are in the text's order (their marks keep it), and a
+ * frame draws only the few of the hundreds kept that are on the lines shown. */
+static guint inlay_first_at(Inlay *in, int line)
+{
+  guint low = 0, high = in->hints->len;
+
+  while (low < high) {
+    guint middle = low + (high - low) / 2;
+    if (inlay_line_of(in, middle) < line)
+      low = middle + 1;
+    else
+      high = middle;
+  }
+  return low;
 }
 
 void inlay_draw(Tab *tab, GtkTextView *view, GtkSnapshot *snapshot)
@@ -469,14 +499,16 @@ void inlay_draw(Tab *tab, GtkTextView *view, GtkSnapshot *snapshot)
   const GdkRGBA *panel = palette_rgba(PAL_PANEL), *dim = palette_rgba(PAL_FG_DIM);
   GdkRGBA fill = { panel->red + (dim->red - panel->red) * 0.15f, panel->green + (dim->green - panel->green) * 0.15f,
                    panel->blue + (dim->blue - panel->blue) * 0.15f, 1 };
-  for (guint i = 0; i < in->hints->len; i++) {
+  for (guint i = inlay_first_at(in, first); i < in->hints->len; i++) {
     InlayHint *h = &g_array_index(in->hints, InlayHint, i);
     GtkTextIter cell, next;
     GdkRectangle at, after;
     int x, line;
     gtk_text_buffer_get_iter_at_mark(in->buffer, &cell, h->cell);
     line = gtk_text_iter_get_line(&cell);
-    if (line < first || line > last)
+    if (line > last)
+      break;
+    if (line < first)
       continue;
     gtk_text_view_get_iter_location(view, &cell, &at);
     next = cell;
@@ -489,7 +521,7 @@ void inlay_draw(Tab *tab, GtkTextView *view, GtkSnapshot *snapshot)
       case ON_SPACE_AFTER: x = at.x; break;
       case REDRAWN: {
         char *ch = gtk_text_iter_get_text(&cell, &next);
-        inlay_draw_text(snapshot, GTK_WIDGET(view), ch, at.x, &at, palette_rgba(PAL_FG));
+        inlay_draw_text(snapshot, in, ch, at.x, &at, palette_rgba(PAL_FG));
         x = after.x - h->width;
         g_free(ch);
         break;
@@ -500,7 +532,7 @@ void inlay_draw(Tab *tab, GtkTextView *view, GtkSnapshot *snapshot)
     gtk_snapshot_append_color(
         snapshot, &fill,
         &GRAPHENE_RECT_INIT((float)x + 1, (float)at.y + 1, (float)(h->width - h->left) - 2, (float)at.height - 2));
-    inlay_draw_text(snapshot, GTK_WIDGET(view), h->text, x + INLAY_PAD, &at, palette_rgba(PAL_FG_DIM));
+    inlay_draw_text(snapshot, in, h->text, x + INLAY_PAD, &at, palette_rgba(PAL_FG_DIM));
   }
 }
 
@@ -540,7 +572,7 @@ void inlay_attach(Tab *tab)
   in->buffer = GTK_TEXT_BUFFER(tab->buffer);
   in->hints = g_array_new(FALSE, FALSE, sizeof(InlayHint));
   in->tags = g_hash_table_new(NULL, NULL);
-  in->widths = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  in->layouts = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
   in->asked_from = in->asked_to = -1;
   in->apply_id = g_signal_connect(in->buffer, "apply-tag", G_CALLBACK(inlay_on_apply_tag), in);
   tab->view->inlay = in;
@@ -561,7 +593,7 @@ void inlay_free(Inlay *in)
   while (g_hash_table_iter_next(&iter, NULL, &tag))
     gtk_text_tag_table_remove(gtk_text_buffer_get_tag_table(in->buffer), tag);
   g_hash_table_destroy(in->tags);
-  g_hash_table_destroy(in->widths);
+  g_hash_table_destroy(in->layouts);
   g_array_free(in->hints, TRUE);
   g_free(in);
 }

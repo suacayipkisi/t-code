@@ -1234,6 +1234,11 @@ static void test_inlay_hints(void)
   /* The next answer: hints at the same character with the same gap stay (their marks, no gap taken
    * away and put back: that lays the line out again), the others change or go. */
   Inlay *in = tab->view->inlay;
+  /* A frame draws only the hints on the lines shown, found by halving; each text is laid out once. */
+  g_assert_cmpuint(inlay_first_at(in, 0), ==, 0);
+  g_assert_cmpuint(inlay_first_at(in, 1), ==, 2);
+  g_assert_cmpuint(inlay_first_at(in, 2), ==, 3);
+  g_assert_true(inlay_layout(in, "p:") == inlay_layout(in, "p:"));
   GtkTextMark *kept = g_array_index(in->hints, InlayHint, 1).cell;
   const char *answers[] = {
     "[{\"position\":{\"line\":0,\"character\":5},\"label\":\": int\"},"
