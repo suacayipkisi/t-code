@@ -11,6 +11,7 @@
 #include "application/processes.h"
 #include "editor/tabs.h"
 #include "files/fileops.h"
+#include "ipc/socket.h"
 #include "plugins/tapi.h"
 #include "lsp/client/client.h"
 #include "popups/picker.h"
@@ -1023,8 +1024,7 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   char **env = g_get_environ();
   GError *error = NULL;
 
-  if (t->paths.socket)
-    env = g_environ_setenv(env, "TCODE_SOCKET", t->paths.socket, TRUE);
+  env = socket_environ(t, env);
   env = g_environ_setenv(env, "TCODE_PLUGIN_ID", p->id, TRUE);
   env = g_environ_setenv(env, "TCODE_API", api, TRUE);
   env = g_environ_setenv(env, "TCODE_PLUGIN_TOKEN", p->token, TRUE);

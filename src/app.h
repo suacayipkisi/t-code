@@ -169,6 +169,8 @@ struct App {
     char *icons;    /* desktop/ in the build tree, holding the app icon */
     char *temp;     /* old file versions for comparisons */
     char *socket;   /* $TCODE_SOCKET (ipc/socket.c) */
+    char *tcp;      /* Windows: $TCODE_TCP, host:port of the socket's TCP side, and ... */
+    char *tcp_key;  /* ... $TCODE_TCP_KEY, the first line a TCP connection sends */
   } paths;
 
   GSocketService *service;

@@ -347,6 +347,8 @@ static void app_free(App *t)
   plugins_stop(t);
   g_clear_pointer(&t->plugin_diagnostics, g_hash_table_unref);
   g_free(t->paths.socket);
+  g_free(t->paths.tcp);
+  g_free(t->paths.tcp_key);
   g_free(t->paths.styles);
   g_free(t->paths.icons);
   g_free(t->paths.temp);

@@ -11,6 +11,7 @@
 #include "editor/editor.h"
 #include "editor/editorview.h"
 #include "files/files.h"
+#include "ipc/socket.h"
 #include "window/window.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
@@ -230,7 +231,7 @@ static void spawn_program(App *t, VteTerminal *term, const char *dir, char **pro
   const char *var = g_getenv("SHELL");
   char *path = program ? NULL : var && *var ? g_strdup(var) : vte_get_user_shell();
   char *shell[] = { path ? path : "/bin/sh", NULL };
-  char **env = g_environ_setenv(g_get_environ(), "TCODE_SOCKET", t->paths.socket, TRUE);
+  char **env = socket_environ(t, g_get_environ());
 
   vte_terminal_spawn_async(term, VTE_PTY_DEFAULT, dir ? dir : t->project.root, program ? program : shell, env,
                            G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, -1, NULL, spawn_done, NULL);

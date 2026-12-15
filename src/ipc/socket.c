@@ -17,6 +17,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef G_OS_WIN32
+#include <windows.h>
+#include <bcrypt.h>
+#endif
 
 /* did_change waits until typing pauses this long. */
 #define CHANGE_MS 300
@@ -390,6 +394,23 @@ static void on_request(GObject *source, GAsyncResult *result, gpointer data)
   }
   g_clear_error(&error);
 
+  if (c->locked) { /* TCP: the key first, else the connection ends */
+    char *space = strchr(request, ' ');
+    gboolean ok = space && space - request == 3 && strncmp(request, "key", 3) == 0 && c->app->paths.tcp_key &&
+                  strcmp(space + 1, c->app->paths.tcp_key) == 0;
+    g_free(request);
+    if (!ok) {
+      g_warning("socket: a TCP connection without the key was closed");
+      g_io_stream_close(G_IO_STREAM(c->conn), NULL, NULL);
+      g_object_unref(in);
+      client_unref(c);
+      return;
+    }
+    c->locked = FALSE;
+    read_request(in, c);
+    return;
+  }
+
   /* While the window closes its groups and panels go: a request read then (a script's, a build's
    * t-code --send) is dropped. */
   if (!c->app->closing && g_utf8_validate(request, length, NULL)) {
@@ -454,8 +475,9 @@ static void read_request(GDataInputStream *in, Client *c)
 }
 
 /* A client connected; its lines are read until it closes the connection. */
-static gboolean on_incoming(GSocketService *service G_GNUC_UNUSED, GSocketConnection *conn,
-                            GObject *source G_GNUC_UNUSED, App *t)
+static GObject *tcp_side; /* the source object of the TCP listener's connections */
+
+static gboolean on_incoming(GSocketService *service G_GNUC_UNUSED, GSocketConnection *conn, GObject *source, App *t)
 {
   GDataInputStream *in = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(conn)));
   Client *c = g_new0(Client, 1);
@@ -464,9 +486,53 @@ static gboolean on_incoming(GSocketService *service G_GNUC_UNUSED, GSocketConnec
   c->in = in;
   c->conn = g_object_ref(conn);
   c->refs = 1; /* the reader's */
+  c->locked = source && source == tcp_side;
   g_debug("socket client connected");
   read_request(in, c);
   return TRUE;
+}
+
+#ifdef G_OS_WIN32
+/* 127.0.0.1 on a port Windows picks, and a key from the system's random numbers. */
+static void start_tcp(App *t)
+{
+  GInetAddress *loopback = g_inet_address_new_loopback(G_SOCKET_FAMILY_IPV4);
+  GSocketAddress *address = g_inet_socket_address_new(loopback, 0), *effective = NULL;
+  GError *error = NULL;
+  guchar random[24];
+
+  if (!BCRYPT_SUCCESS(BCryptGenRandom(NULL, random, sizeof random, BCRYPT_USE_SYSTEM_PREFERRED_RNG))) {
+    g_warning("socket: no random numbers for the TCP key: plugins cannot connect");
+    goto out;
+  }
+  tcp_side = g_object_new(G_TYPE_OBJECT, NULL);
+  if (!g_socket_listener_add_address(G_SOCKET_LISTENER(t->service), address, G_SOCKET_TYPE_STREAM,
+                                     G_SOCKET_PROTOCOL_TCP, tcp_side, &effective, &error)) {
+    g_warning("socket: cannot listen on TCP: %s", error->message);
+    g_clear_error(&error);
+    goto out;
+  }
+  GString *key = g_string_new(NULL);
+  for (gsize i = 0; i < sizeof random; i++)
+    g_string_append_printf(key, "%02x", random[i]);
+  t->paths.tcp_key = g_string_free(key, FALSE);
+  t->paths.tcp = g_strdup_printf("127.0.0.1:%u", g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(effective)));
+  g_object_unref(effective);
+out:
+  g_object_unref(address);
+  g_object_unref(loopback);
+}
+#endif
+
+char **socket_environ(App *t, char **env)
+{
+  if (t->paths.socket)
+    env = g_environ_setenv(env, "TCODE_SOCKET", t->paths.socket, TRUE);
+  if (t->paths.tcp && t->paths.tcp_key) {
+    env = g_environ_setenv(env, "TCODE_TCP", t->paths.tcp, TRUE);
+    env = g_environ_setenv(env, "TCODE_TCP_KEY", t->paths.tcp_key, TRUE);
+  }
+  return env;
 }
 
 void start_socket(App *t)
@@ -489,6 +555,9 @@ void start_socket(App *t)
   umask(mask);
   g_chmod(t->paths.socket, 0600);
   g_object_unref(address);
+#ifdef G_OS_WIN32
+  start_tcp(t);
+#endif
   g_signal_connect(t->service, "incoming", G_CALLBACK(on_incoming), t);
   g_socket_service_start(t->service);
 }

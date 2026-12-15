@@ -7,7 +7,7 @@ PKGS    := gtk4 gtksourceview-5 json-glib-1.0 md4c vterm
 WEBKIT  := 0
 EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
-WIN32_LIBS   := -lws2_32 -lshlwapi
+WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt
 else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
 EXE     :=
