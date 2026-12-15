@@ -308,6 +308,20 @@ char *win32_slashes(char *path)
   return path;
 }
 
+#undef g_file_read_link
+char *win32_read_link(const char *path, GError **error)
+{
+  if (g_strcmp0(path, "/proc/self/exe") == 0) {
+    wchar_t buf[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameW(NULL, buf, G_N_ELEMENTS(buf));
+    char *exe = n > 0 && n < G_N_ELEMENTS(buf) ? g_utf16_to_utf8((const gunichar2 *)buf, n, NULL, NULL, NULL) : NULL;
+    if (!exe)
+      g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_NOENT, "cannot find the program's own path");
+    return win32_slashes(exe);
+  }
+  return win32_slashes(g_file_read_link(path, error));
+}
+
 /* GLib's directories live for good and are asked for often: each gets one copy with '/'. */
 const char *win32_dir_slashes(const char *dir)
 {

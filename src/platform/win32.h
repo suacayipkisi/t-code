@@ -246,4 +246,9 @@ const char *win32_dir_slashes(const char *dir); /* a copy kept for good, for GLi
 #define g_get_user_state_dir() win32_dir_slashes(g_get_user_state_dir())
 #define g_get_user_runtime_dir() win32_dir_slashes(g_get_user_runtime_dir())
 
+/* /proc/self/exe, which t-code reads to find itself and the files installed next to it, is the
+ * running program's path here too. */
+char *win32_read_link(const char *path, GError **error);
+#define g_file_read_link(path, error) win32_read_link((path), (error))
+
 #endif /* _WIN32 */

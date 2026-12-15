@@ -1573,6 +1573,11 @@ static void on_panel_destroyed(GtkWidget *box G_GNUC_UNUSED, App *t)
  * held open here, so the terminal stays between programs. */
 static void open_pty(App *t)
 {
+#ifdef G_OS_WIN32
+  /* no pty: gdb gives the program a console window of its own (debug/adapters.c) */
+  (void)t;
+  return;
+#endif
   GError *error = NULL;
   VtePty *pty = vte_pty_new_sync(VTE_PTY_DEFAULT, NULL, &error);
   const char *name = pty ? ptsname(vte_pty_get_fd(pty)) : NULL;

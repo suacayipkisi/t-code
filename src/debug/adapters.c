@@ -177,7 +177,14 @@ char **adapter_argv(AdapterKind kind, const char *tty, const char *python, char 
   switch (kind) {
     case ADAPTER_GDB:
       if ((program = g_find_program_in_path("gdb"))) {
+#ifdef G_OS_WIN32
+        /* no terminal device to give it: the program gets a console window of its own, else its
+         * output would go into gdb's DAP stream */
+        (void)tty;
+        char *inferior = g_strdup("set new-console on");
+#else
         char *inferior = g_strdup_printf("set inferior-tty %s", tty ? tty : "");
+#endif
         /* Intel's syntax ("mov eax, 1"), as most teaching material has it */
         const char *const args[] = { program, "-q",
                                      "-iex",  "set debuginfod enabled off",
