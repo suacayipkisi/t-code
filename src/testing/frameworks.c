@@ -3,13 +3,11 @@
  */
 #include "testing/frameworks.h"
 
-#include <arpa/inet.h>
 #include <glib/gstdio.h>
+#include <gio/gio.h>
 #include <json-glib/json-glib.h>
-#include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/socket.h>
 #include <unistd.h>
 
 #define SOURCE_MAX_BYTES (2 * 1024 * 1024) /* bigger files are not where tests are defined */
@@ -393,15 +391,18 @@ char **test_debug_argv(const TestSource *source, GPtrArray *tests, const char *r
 
 int test_free_port(void)
 {
-  struct sockaddr_in address = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
-  socklen_t size = sizeof address;
-  int fd = socket(AF_INET, SOCK_STREAM, 0), port = 0;
+  GSocket *socket = g_socket_new(G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL);
+  GSocketAddress *any = g_inet_socket_address_new_from_string("127.0.0.1", 0), *bound = NULL;
+  int port = 0;
 
-  if (fd >= 0 && bind(fd, (struct sockaddr *)&address, sizeof address) == 0 &&
-      getsockname(fd, (struct sockaddr *)&address, &size) == 0)
-    port = ntohs(address.sin_port);
-  if (fd >= 0)
-    close(fd);
+  if (socket && g_socket_bind(socket, any, FALSE, NULL) && (bound = g_socket_get_local_address(socket, NULL)))
+    port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(bound));
+  g_clear_object(&bound);
+  g_object_unref(any);
+  if (socket) {
+    g_socket_close(socket, NULL);
+    g_object_unref(socket);
+  }
   return port;
 }
 
