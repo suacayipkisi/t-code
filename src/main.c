@@ -9,6 +9,16 @@ int main(int argc, char **argv)
   /* GTK's OpenGL through WGL crashed in AMD's driver as the window was shown (Radeon 780M next to an
    * NVIDIA GPU): without WGL GTK draws with Cairo. GDK_DISABLE set by the user is kept. */
   g_setenv("GDK_DISABLE", "wgl", FALSE);
+  /* GLib's cache folder on Windows is Internet Explorer's (INetCache), and its runtime folder, where
+   * the control sockets go, is that cache too: t-code's cache (with crash recovery) goes to
+   * %LOCALAPPDATA%/cache instead and its sockets to %TEMP%. Its programs and plugins get the same. */
+  const char *local = g_getenv("LOCALAPPDATA");
+  if (local && *local && !g_getenv("XDG_CACHE_HOME")) {
+    char *cache = g_build_filename(local, "cache", NULL);
+    g_setenv("XDG_CACHE_HOME", cache, TRUE);
+    g_free(cache);
+  }
+  g_setenv("XDG_RUNTIME_DIR", g_get_tmp_dir(), FALSE);
 #endif
   return application_run(argc, argv);
 }
