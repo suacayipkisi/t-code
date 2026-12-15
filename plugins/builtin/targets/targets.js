@@ -25,13 +25,19 @@ class TcodeError extends Error {
 }
 
 class Tcode {
-  // A tapi_1 connection, said hello to with the plugin's token.
+  // A tapi_1 connection, said hello to with the plugin's token. On Windows, where Node's sockets
+  // are named pipes, t-code also listens on TCP ($TCODE_TCP): there the key goes first.
   static async connect(socketPath = process.env.TCODE_SOCKET, token = process.env.TCODE_PLUGIN_TOKEN || '') {
-    const t = new Tcode(net.createConnection(socketPath));
+    const tcp = socketPath === process.env.TCODE_SOCKET ? process.env.TCODE_TCP : undefined;
+    const at = tcp ? tcp.lastIndexOf(':') : -1;
+    const t = new Tcode(
+      tcp ? net.createConnection(Number(tcp.slice(at + 1)), tcp.slice(0, at)) : net.createConnection(socketPath),
+    );
     await new Promise((resolve, reject) => {
       t.sock.once('connect', resolve);
       t.sock.once('error', reject);
     });
+    if (tcp) t.sock.write(`key ${process.env.TCODE_TCP_KEY || ''}\0`);
     await t.request('hello', `tapi_1 ${token}`.trim());
     return t;
   }

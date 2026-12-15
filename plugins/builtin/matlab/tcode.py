@@ -23,9 +23,17 @@ class TcodeError(Exception):
 
 class Tcode:
     def __init__(self, path=None, token=None):
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.connect(path or os.environ["TCODE_SOCKET"])
+        # On Windows Python has no Unix sockets: t-code listens on TCP there too, $TCODE_TCP.
+        tcp = os.environ.get("TCODE_TCP") if path is None else None
+        if tcp:
+            host, port = tcp.rsplit(":", 1)
+            self.sock = socket.create_connection((host, int(port)))
+        else:
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.connect(path or os.environ["TCODE_SOCKET"])
         self.file = self.sock.makefile("rb")
+        if tcp:  # a TCP connection's first request is the key
+            self.send("key", os.environ.get("TCODE_TCP_KEY", ""))
         token = os.environ.get("TCODE_PLUGIN_TOKEN", "") if token is None else token
         self.request("hello", f"tapi_1 {token}".strip())
 

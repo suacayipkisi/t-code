@@ -95,7 +95,7 @@ exec "$target/release/<program>" "$@"
 - Name the compiler (and every program the plugin runs) in [`requires`](#what-a-plugin-needs-requires),
   with the commands that install it: the Plugins window shows them before the first run fails.
 
-`plugins/builtin/todos/` is such a plugin: Rust's standard library only, a `UnixStream` that says
+`plugins/builtin/todos/` is such a plugin: Rust's standard library only, a `UnixStream` (on Windows a `TcpStream`) that says
 `hello`, sends NUL-ended requests and reads one answer line each. `plugins/builtin/word-count/` is
 another, in C++: its `run.sh` compiles one file with `c++` and names the program after the source's
 `cksum`, so an update builds again.
@@ -344,11 +344,15 @@ Its `<metadata>` can say more, each a `<property>` t-code reads and GtkSourceVie
 1. The user runs one of the plugin's commands, from the palette or with its shortcut.
 2. t-code starts the plugin's program in the plugin's folder and does not wait for it. The program
    gets two arguments: the command id, and the active file (empty when the active tab is not an
-   editor). Its environment holds:
+   editor). On Windows, which runs no `#!` line, t-code reads the program's first line and runs the
+   program it names: `sh` and `bash` from MSYS2 or Git for Windows, `python3` through the `py`
+   launcher, `perl`, `node` and the others from `PATH` (`#!/usr/bin/env` is followed too). Its
+   environment holds:
 
    | Variable | Value |
    |---|---|
    | `TCODE_SOCKET` | The control socket's path. |
+   | `TCODE_TCP`, `TCODE_TCP_KEY` | Windows only: where the socket also listens on TCP (`127.0.0.1:<port>`), and the key a TCP connection sends first. See [Connecting and framing](#connecting-and-framing). |
    | `TCODE_API` | The newest API version this t-code speaks, e.g. `tapi_1`. |
    | `TCODE_PLUGIN_ID` | The plugin's id. |
    | `TCODE_PLUGIN_TOKEN` | A secret for `hello tapi_1 <token>`, new each time t-code loads its plugins. |
@@ -396,6 +400,14 @@ The socket is a UNIX stream socket at `$TCODE_SOCKET`. A plugin sends requests, 
 The argument is everything after the first space, and may be empty. When an argument can contain line
 breaks (a buffer's text, an odd file name), end each request with a NUL byte instead of `\n`.
 A connection that sends a NUL byte ends all its requests that way. Paths are always absolute.
+
+**Windows:** Python, Rust's standard library, Node and Perl have no UNIX sockets there, so t-code
+also listens on TCP at `$TCODE_TCP` (`127.0.0.1:<port>`; other users of the machine can reach a
+port, hence the key). A TCP connection's first request has to be `key <$TCODE_TCP_KEY>`, ended like
+the ones after it; without it t-code closes the connection. Then everything is as on the UNIX
+socket. Connect by TCP when `$TCODE_TCP` is set (never on Linux), else to `$TCODE_SOCKET`; the
+built-in plugins' clients (`tcode.py`, `tcode.go`, `tcode.rs`, `targets.js`, `forge_link.pl`,
+`word_count.cpp`) all do.
 
 "The active tab" is the current tab of the focused editor group.
 

@@ -104,7 +104,9 @@ test('run: pick, then the target in a terminal tab, then its errors as diagnosti
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't-code-targets-'));
   fs.writeFileSync(path.join(dir, 'Makefile'), 'ok:\n\ttrue\nbad:\n\tprintf "x.c:2:3: error: broken\\n"; false\n');
   const sock = path.join(dir, 't-code.sock');
+  const tcp = process.platform === 'win32'; // no Unix sockets for Node there: t-code's TCP and its key
   const requests = [];
+  const keys = [];
   const server = net.createServer((conn) => {
     let pending = '';
     conn.on('data', (data) => {
@@ -115,6 +117,10 @@ test('run: pick, then the target in a terminal tab, then its errors as diagnosti
         pending = pending.slice(end + 1);
         requests.push(request);
         const command = request.split(' ')[0];
+        if (command === 'key') {
+          keys.push(requests.pop()); // answered by nothing; not one of the plugin's requests
+          continue;
+        }
         if (command === 'hello') conn.write('ok tapi_1 t-code test\n');
         else if (command === 'pick') conn.write('ok 1 make bad\n');
         else if (command === 'terminal-send') conn.write('error bad-argument no such tab\n');
@@ -127,15 +133,17 @@ test('run: pick, then the target in a terminal tab, then its errors as diagnosti
       }
     });
   });
-  await new Promise((resolve) => server.listen(sock, resolve));
+  await new Promise((resolve) => (tcp ? server.listen(0, '127.0.0.1', resolve) : server.listen(sock, resolve)));
+  const where = tcp ? { TCODE_TCP: `127.0.0.1:${server.address().port}`, TCODE_TCP_KEY: 'k3y' } : {};
   assert.deepEqual(targets.findTargets(dir).map((x) => x.name), ['ok', 'bad']);
   // the whole command, as t-code starts it (asynchronously: this process is the fake t-code)
   await new Promise((resolve, reject) =>
     execFile(process.execPath, [path.join(__dirname, 'targets.js'), 'run'], {
-      env: { ...process.env, TCODE_SOCKET: sock, TCODE_PLUGIN_TOKEN: 'secret', TCODE_PROJECT_ROOT: dir, XDG_RUNTIME_DIR: dir },
+      env: { ...process.env, TCODE_SOCKET: sock, ...where, TCODE_PLUGIN_TOKEN: 'secret', TCODE_PROJECT_ROOT: dir, XDG_RUNTIME_DIR: dir },
     }, (error, stdout, stderr) => (error ? reject(new Error(stderr || error.message)) : resolve())),
   );
   server.close();
+  assert.deepEqual(keys, tcp ? ['key k3y', 'key k3y'] : []); // each connection's first request
   assert.equal(requests[0], 'hello tapi_1 secret');
   assert.match(requests[1], /^pick \{"title":"Run a target","items":\[\{"label":"make ok","detail":"Makefile"\},\{"label":"make bad"/);
   assert.equal(requests[2], 'diagnostics-clear ');

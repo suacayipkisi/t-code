@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -169,15 +168,35 @@ fn quote(text: &str) -> String {
 }
 
 struct Tcode {
-    reader: BufReader<UnixStream>,
-    writer: UnixStream,
+    reader: BufReader<Box<dyn io::Read + Send>>,
+    writer: Box<dyn io::Write + Send>,
+}
+
+/// The connection's two ends: on Windows, where t-code also listens on TCP ($TCODE_TCP), there, the
+/// key ($TCODE_TCP_KEY) sent first; else the Unix socket.
+type Ends = (Box<dyn io::Read + Send>, Box<dyn io::Write + Send>);
+
+fn open(socket: &str) -> io::Result<Ends> {
+    if let Ok(tcp) = std::env::var("TCODE_TCP") {
+        let mut stream = std::net::TcpStream::connect(tcp.as_str())?;
+        let key = std::env::var("TCODE_TCP_KEY").unwrap_or_default();
+        stream.write_all(format!("key {key}\0").as_bytes())?;
+        return Ok((Box::new(stream.try_clone()?), Box::new(stream)));
+    }
+    #[cfg(unix)]
+    {
+        let stream = std::os::unix::net::UnixStream::connect(socket)?;
+        Ok((Box::new(stream.try_clone()?), Box::new(stream)))
+    }
+    #[cfg(not(unix))]
+    Err(io::Error::new(io::ErrorKind::Unsupported, format!("no $TCODE_TCP, and no Unix sockets here for {socket}")))
 }
 
 impl Tcode {
     /// A tapi_1 connection, said hello to with the plugin's token.
     fn connect(socket: &str, token: &str) -> io::Result<Tcode> {
-        let stream = UnixStream::connect(socket)?;
-        let mut tcode = Tcode { reader: BufReader::new(stream.try_clone()?), writer: stream };
+        let (reader, writer) = open(socket)?;
+        let mut tcode = Tcode { reader: BufReader::new(reader), writer };
         let answer = tcode.request(format!("hello tapi_1 {token}").trim_end())?;
         if !answer.starts_with("ok") {
             return Err(io::Error::other(format!("t-code said {answer:?} to hello")));
@@ -299,8 +318,11 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::io::Read;
+    #[cfg(unix)]
     use std::os::unix::net::UnixListener;
+    #[cfg(unix)]
     use std::thread;
 
     fn temp_dir(name: &str) -> PathBuf {
@@ -348,6 +370,7 @@ mod tests {
 
     /// A t-code that answers like the real one: hello, then pick (the second item), then open.
     #[test]
+    #[cfg(unix)] // t-code on a Unix socket
     fn list_opens_the_pick() {
         let dir = temp_dir("list");
         fs::write(dir.join("a.c"), "// TODO: one\nint x; // FIXME: two\n").unwrap();

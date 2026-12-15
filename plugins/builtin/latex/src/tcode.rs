@@ -2,11 +2,30 @@
 //! of JSON the plugin needs. See t-code's docs/plugins.md for the protocol.
 
 use std::io::{self, BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 
 pub struct Tcode {
-    reader: BufReader<UnixStream>,
-    writer: UnixStream,
+    reader: BufReader<Box<dyn io::Read + Send>>,
+    writer: Box<dyn io::Write + Send>,
+}
+
+/// The connection's two ends: on Windows, where t-code also listens on TCP ($TCODE_TCP), there, the
+/// key ($TCODE_TCP_KEY) sent first; else the Unix socket.
+type Ends = (Box<dyn io::Read + Send>, Box<dyn io::Write + Send>);
+
+fn open(socket: &str) -> io::Result<Ends> {
+    if let Ok(tcp) = std::env::var("TCODE_TCP") {
+        let mut stream = std::net::TcpStream::connect(tcp.as_str())?;
+        let key = std::env::var("TCODE_TCP_KEY").unwrap_or_default();
+        stream.write_all(format!("key {key}\0").as_bytes())?;
+        return Ok((Box::new(stream.try_clone()?), Box::new(stream)));
+    }
+    #[cfg(unix)]
+    {
+        let stream = std::os::unix::net::UnixStream::connect(socket)?;
+        Ok((Box::new(stream.try_clone()?), Box::new(stream)))
+    }
+    #[cfg(not(unix))]
+    Err(io::Error::new(io::ErrorKind::Unsupported, format!("no $TCODE_TCP, and no Unix sockets here for {socket}")))
 }
 
 /// An "error <code> <message>" answer becomes an io::Error with this text; "closed" when t-code
@@ -18,8 +37,8 @@ pub fn is_closed(e: &io::Error) -> bool {
 impl Tcode {
     /// A tapi_1 connection, said hello to with the plugin's token.
     pub fn connect(socket: &str, token: &str) -> io::Result<Tcode> {
-        let stream = UnixStream::connect(socket)?;
-        let mut t = Tcode { reader: BufReader::new(stream.try_clone()?), writer: stream };
+        let (reader, writer) = open(socket)?;
+        let mut t = Tcode { reader: BufReader::new(reader), writer };
         t.request(format!("hello tapi_1 {token}").trim_end())?;
         Ok(t)
     }
