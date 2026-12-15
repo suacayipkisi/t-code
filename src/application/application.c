@@ -30,6 +30,7 @@
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
+#include <glib/gstdio.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -44,8 +45,23 @@ static gboolean already_running(void)
 
   while (dir && !found && (name = g_dir_read_name(dir))) {
     int pid = 0;
-    if (sscanf(name, TCODE_NAME "-%d.sock", &pid) == 1 && pid > 0 && pid != getpid() && kill(pid, 0) == 0)
-      found = TRUE;
+    if (sscanf(name, TCODE_NAME "-%d.sock", &pid) != 1 || pid <= 0 || pid == getpid())
+      continue;
+#ifdef G_OS_WIN32
+    /* %TEMP% outlives a session, and Windows soon gives a gone t-code's pid to another program: the
+     * process has to be a t-code, and a socket left by one that was killed goes. */
+    Win32Proc proc = { 0 };
+    gboolean ours = win32_proc_read(pid, &proc) && g_strcmp0(proc.name, TCODE_NAME) == 0;
+    g_free(proc.name);
+    if (!ours) {
+      char *path = g_build_filename(g_get_user_runtime_dir(), name, NULL);
+      g_unlink(path);
+      g_free(path);
+    }
+    found = ours;
+#else
+    found = kill(pid, 0) == 0;
+#endif
   }
   if (dir)
     g_dir_close(dir);
