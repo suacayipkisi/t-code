@@ -334,19 +334,42 @@ static char *find_sh(void)
   return sh;
 }
 
-/* The commands use sh syntax, and cmd quotes nothing the way sh does: the command goes into a script
- * (one per t-code, written again each time) that sh runs, and cmd gets only the two paths. */
+/* The shell the terminal runs, as start_shell() picks it: its name in lower case, without .exe. */
+static char *user_shell_name(void)
+{
+  const char *env = g_getenv("SHELL");
+  char *path = env && *env ? g_strdup(env) : vte_get_user_shell();
+  char *name = g_ascii_strdown(path ? path : "cmd", -1), *base = g_path_get_basename(name);
+
+  if (g_str_has_suffix(base, ".exe"))
+    base[strlen(base) - 4] = '\0';
+  g_free(name);
+  g_free(path);
+  return base;
+}
+
+/* The command after clearing the terminal, as its shell reads it. A Unix shell (Git Bash, MSYS2)
+ * gets it as on Linux. cmd and PowerShell quote nothing the way sh does: the command goes into a
+ * script (one per t-code, written again each time) that sh runs, and they get only the two paths. */
 static char *for_user_shell(const char *command)
 {
+  static const char *const posix[] = { "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "yash", NULL };
+  char *shell = user_shell_name();
+  gboolean posix_shell = g_strv_contains(posix, shell);
+  gboolean powershell = g_str_equal(shell, "pwsh") || g_str_equal(shell, "powershell");
+
+  g_free(shell);
+  if (posix_shell)
+    return g_strconcat("clear; ", command, NULL);
   char *sh = find_sh();
   if (!sh)
     return g_strdup("echo t-code: Build and Run need sh: install Git for Windows or MSYS2");
   char *script = g_strdup_printf("%s/" TCODE_NAME "-run-%d.sh", g_get_user_runtime_dir(), getpid());
   char *text = g_strconcat(command, "\n", NULL);
   GError *error = NULL;
-  char *line = g_file_set_contents(script, text, -1, &error)
-                   ? g_strdup_printf("\"%s\" \"%s\"", sh, script)
-                   : g_strdup_printf("echo t-code: %s", error->message);
+  char *line = !g_file_set_contents(script, text, -1, &error) ? g_strdup_printf("echo t-code: %s", error->message)
+               : powershell ? g_strdup_printf("Clear-Host; & \"%s\" \"%s\"", sh, script)
+                            : g_strdup_printf("cls & \"%s\" \"%s\"", sh, script);
 
   g_clear_error(&error);
   g_free(text);
@@ -383,7 +406,8 @@ static void run_saved(App *t, gpointer data)
     g_message("run: %s", command);
     char *line = for_user_shell(command);
 #ifdef G_OS_WIN32
-    char *with_clear = g_strdup_printf("cls & %s", line);
+    char *with_clear = line; /* for_user_shell() put the shell's own clear before it */
+    line = NULL;
 #else
     char *with_clear = g_strdup_printf("clear; %s", line);
 #endif
