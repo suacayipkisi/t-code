@@ -719,7 +719,7 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
   GSubprocessLauncher *launcher;
   GPtrArray *argv;
   GError *failed = NULL;
-  char **environ;
+  char **envp;
 
   if (strcmp(command, "runInTerminal") != 0 || !args || !JSON_NODE_HOLDS_ARRAY(args) || !ui.tty) {
     *error = g_strdup("not supported");
@@ -733,19 +733,19 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
   for (guint i = 0; i < json_array_get_length(json_node_get_array(args)); i++)
     g_ptr_array_add(argv, (gpointer)json_array_get_string_element(json_node_get_array(args), i));
   g_ptr_array_add(argv, NULL);
-  environ = sanitizer_env(g_get_environ());
+  envp = sanitizer_env(g_get_environ());
   if (env && JSON_NODE_HOLDS_OBJECT(env)) {
     JsonObjectIter iter;
     const char *name;
     JsonNode *value;
     json_object_iter_init(&iter, json_node_get_object(env));
     while (json_object_iter_next(&iter, &name, &value))
-      environ = JSON_NODE_HOLDS_VALUE(value) && json_node_get_value_type(value) == G_TYPE_STRING
-                    ? g_environ_setenv(environ, name, json_node_get_string(value), TRUE)
-                    : g_environ_unsetenv(environ, name);
+      envp = JSON_NODE_HOLDS_VALUE(value) && json_node_get_value_type(value) == G_TYPE_STRING
+                    ? g_environ_setenv(envp, name, json_node_get_string(value), TRUE)
+                    : g_environ_unsetenv(envp, name);
   }
   launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE);
-  g_subprocess_launcher_set_environ(launcher, environ);
+  g_subprocess_launcher_set_environ(launcher, envp);
   if (cwd && *cwd)
     g_subprocess_launcher_set_cwd(launcher, cwd);
   g_subprocess_launcher_set_stdin_file_path(launcher, ui.tty);
@@ -754,7 +754,7 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
   g_subprocess_launcher_set_child_setup(launcher, in_terminal, NULL, NULL);
   s->child = argv->len > 1 ? g_subprocess_launcher_spawnv(launcher, (const char *const *)argv->pdata, &failed) : NULL;
   g_object_unref(launcher);
-  g_strfreev(environ);
+  g_strfreev(envp);
   g_ptr_array_free(argv, TRUE);
   if (!s->child) {
     *error = g_strdup(failed ? failed->message : "no program");
