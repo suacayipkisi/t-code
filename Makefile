@@ -3,7 +3,7 @@ VERSION := 0.5.5
 # VTE, and src/platform/win32.h, put before every file, gives the POSIX names t-code uses.
 ifneq ($(filter Windows_NT,$(OS))$(findstring _NT,$(shell uname -s 2>/dev/null)),)
 WIN32   := 1
-PKGS    := gtk4 gtksourceview-5 json-glib-1.0 md4c
+PKGS    := gtk4 gtksourceview-5 json-glib-1.0 md4c vterm
 WEBKIT  := 0
 EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1

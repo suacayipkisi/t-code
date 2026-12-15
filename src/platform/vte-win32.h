@@ -1,8 +1,8 @@
 /*
- * The part of VTE's API t-code uses, for Windows, where there is no VTE. VteTerminal is a text view
- * that shows what its program writes and sends it the lines typed: the program runs with pipes, not a
- * terminal, so programs that draw on the screen (editors, pagers) do not work in it. Escape
- * sequences are left out of the text. Only built on Windows: app.h includes <vte/vte.h> elsewhere.
+ * The part of VTE's API t-code uses, for Windows, where there is no VTE. VteTerminal draws libvterm's
+ * screen and runs its program in a pseudo console (ConPTY), so editors and pagers work in it. There
+ * is no pseudo terminal device to hand to another program (the VtePty calls). Only built on Windows:
+ * app.h includes <vte/vte.h> elsewhere.
  */
 #pragma once
 
@@ -54,7 +54,7 @@ void vte_terminal_match_set_cursor_name(VteTerminal *terminal, int tag, const ch
 char *vte_terminal_check_match_at(VteTerminal *terminal, double x, double y, int *tag);
 GUri *vte_terminal_ref_termprop_uri(VteTerminal *terminal, const char *prop);
 
-/* No pseudo terminals on Windows (yet): vte_pty_new_sync fails, the others do nothing. */
+/* No pseudo terminal devices on Windows: vte_pty_new_sync fails, the others do nothing. */
 VtePty *vte_pty_new_sync(VtePtyFlags flags, GCancellable *cancellable, GError **error);
 int vte_pty_get_fd(VtePty *pty);
 VtePty *vte_terminal_get_pty(VteTerminal *terminal);
