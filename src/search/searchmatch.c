@@ -50,6 +50,11 @@ char **search_argv(const SearchQuery *q, gboolean ripgrep)
     /* clang-format on */
     for (gsize i = 0; i < G_N_ELEMENTS(fixed); i++)
       add(argv, fixed[i]);
+#ifdef G_OS_WIN32
+    /* t-code's paths have '/' between their parts there too (platform/win32.h) */
+    add(argv, "--path-separator");
+    add(argv, "/");
+#endif
     add(argv, q->match_case ? "--case-sensitive" : "--ignore-case");
     if (!q->regex)
       add(argv, "--fixed-strings");

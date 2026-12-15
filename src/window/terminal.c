@@ -685,13 +685,24 @@ void cd_in_shell(App *t, const char *dir)
 #define PCRE2_MULTILINE 0x00000400u /* VTE wants its match patterns multiline */
 
 /* path/to/file.ext:line or path/to/file.ext:line:column */
+#ifdef G_OS_WIN32 /* also C:/dir/file.c:12 and dir\file.c:12 */
+static const char *const location_pattern =
+    "(?:[A-Za-z]:[/\\\\])?(?:[A-Za-z0-9_.~+-]*[/\\\\])*[A-Za-z0-9_.+-]+\\.[A-Za-z0-9]+:[0-9]+(?::[0-9]+)?";
+#else
 static const char *const location_pattern = "(?:[A-Za-z0-9_.~+-]*/)*[A-Za-z0-9_.+-]+\\.[A-Za-z0-9]+:[0-9]+(?::[0-9]+)?";
+#endif
 
 /* Opens a "file.c:12:5" location from the shell (relative to the shell's folder or the project). */
 static void open_location(App *t, VteTerminal *term, const char *location)
 {
+#ifdef G_OS_WIN32
+  gboolean drive = g_ascii_isalpha(location[0]) && location[1] == ':';
+  const char *colon = strchr(location + (drive ? 2 : 0), ':');
+  char *name = win32_slashes(g_strndup(location, colon - location));
+#else
   const char *colon = strchr(location, ':');
   char *name = g_strndup(location, colon - location);
+#endif
   int line = 0, column = 0;
   char *dir = shell_directory(t, term);
   const char *const bases[] = { dir, t->project.root };
