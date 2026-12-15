@@ -297,8 +297,11 @@ int win32_kill(intptr_t pid, int sig)
 
 /* Paths ------------------------------------------------------------------------------------------ */
 
+/* Also the drive in capitals: language servers write file:///c:/..., Windows itself C:\... */
 char *win32_slashes(char *path)
 {
+  if (path && g_ascii_isalpha(path[0]) && path[1] == ':')
+    path[0] = g_ascii_toupper(path[0]);
   for (char *p = path; p && *p; p++)
     if (*p == '\\')
       *p = '/';
