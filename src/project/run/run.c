@@ -21,6 +21,7 @@
  */
 #include "project/run/run.h"
 
+#include "application/identity.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "plugins/plugins.h"
@@ -31,9 +32,15 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
+#ifdef G_OS_WIN32 /* MinGW's gcc has no sanitizers */
+#define C_FLAGS "-std=c17 -Wall -Wextra -g"
+#define CXX_FLAGS "-std=c++20 -Wall -Wextra -g"
+#else
 #define C_FLAGS "-std=c17 -Wall -Wextra -g -fsanitize=address,undefined"
 #define CXX_FLAGS "-std=c++20 -Wall -Wextra -g -fsanitize=address,undefined"
+#endif
 
 static void project_clear(Project *p)
 {
@@ -313,6 +320,41 @@ char *project_summary(App *t)
   return text;
 }
 
+#ifdef G_OS_WIN32
+/* sh from Git for Windows or MSYS2: on PATH, else where their installers put it. */
+static char *find_sh(void)
+{
+  static const char *const known[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe",
+                                       "C:/Program Files/Git/bin/sh.exe", NULL };
+  char *sh = g_find_program_in_path("sh");
+
+  for (int i = 0; !sh && known[i]; i++)
+    if (g_file_test(known[i], G_FILE_TEST_IS_EXECUTABLE))
+      sh = g_strdup(known[i]);
+  return sh;
+}
+
+/* The commands use sh syntax, and cmd quotes nothing the way sh does: the command goes into a script
+ * (one per t-code, written again each time) that sh runs, and cmd gets only the two paths. */
+static char *for_user_shell(const char *command)
+{
+  char *sh = find_sh();
+  if (!sh)
+    return g_strdup("echo t-code: Build and Run need sh: install Git for Windows or MSYS2");
+  char *script = g_strdup_printf("%s/" TCODE_NAME "-run-%d.sh", g_get_user_runtime_dir(), getpid());
+  char *text = g_strconcat(command, "\n", NULL);
+  GError *error = NULL;
+  char *line = g_file_set_contents(script, text, -1, &error)
+                   ? g_strdup_printf("\"%s\" \"%s\"", sh, script)
+                   : g_strdup_printf("echo t-code: %s", error->message);
+
+  g_clear_error(&error);
+  g_free(text);
+  g_free(script);
+  g_free(sh);
+  return line;
+}
+#else
 /* The commands use sh syntax (if/fi, var=$(...)); a shell that speaks something else (fish,
  * tcsh) gets them through sh -c. */
 static char *for_user_shell(const char *command)
@@ -330,6 +372,7 @@ static char *for_user_shell(const char *command)
   g_free(path);
   return line;
 }
+#endif
 
 /* The editors are saved: the command runs in the shell, after clearing it. */
 static void run_saved(App *t, gpointer data)
@@ -339,7 +382,11 @@ static void run_saved(App *t, gpointer data)
   if (!t->closing) {
     g_message("run: %s", command);
     char *line = for_user_shell(command);
+#ifdef G_OS_WIN32
+    char *with_clear = g_strdup_printf("cls & %s", line);
+#else
     char *with_clear = g_strdup_printf("clear; %s", line);
+#endif
     run_in_shell(t, with_clear);
     g_free(with_clear);
     g_free(line);

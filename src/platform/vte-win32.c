@@ -133,7 +133,10 @@ static void feed_text(VteTerminal *term, const char *text, gsize len)
       case OSC: term->escape = c == 7 ? PLAIN : c == 0x1b ? OSC_ESC : OSC; continue;
       case OSC_ESC: term->escape = PLAIN; continue;
     }
-    if (c == 0x1b)
+    if (c == 0x0c) { /* form feed: cls */
+      g_string_truncate(out, 0);
+      gtk_text_buffer_set_text(term->buffer, "", 0);
+    } else     if (c == 0x1b)
       term->escape = ESC;
     else if (c == '\n' || c == '\t' || c >= 0x20)
       g_string_append_c(out, (char)c);
@@ -196,6 +199,8 @@ void vte_terminal_reset(VteTerminal *term, gboolean clear_tabstops G_GNUC_UNUSED
 
 /* Input ------------------------------------------------------------------------------------------ */
 
+static void erase_char(VteTerminal *term);
+
 void vte_terminal_feed_child(VteTerminal *term, const char *text, gssize length)
 {
   if (!term->in)
@@ -206,7 +211,13 @@ void vte_terminal_feed_child(VteTerminal *term, const char *text, gssize length)
     vte_terminal_reset(term, TRUE, TRUE);
     return;
   }
+  /* Ctrl+U (t-code sends it before a command): the half-typed line goes; cmd has no such key */
+  if (memchr(text, 0x15, len)) {
+    while (term->line->len)
+      erase_char(term);
+  }
   GString *s = g_string_new_len(text, (gssize)len);
+  g_string_replace(s, "\x15", "", 0);
   g_string_replace(s, "\r\n", "\n", 0);
   g_string_replace(s, "\r", "\n", 0);
   g_string_replace(s, "\n", "\r\n", 0);
@@ -395,8 +406,7 @@ void vte_terminal_spawn_async(VteTerminal *term, VtePtyFlags pty_flags G_GNUC_UN
   for (int i = 1; argv[i]; i++)
     g_ptr_array_add(args, g_strdup(argv[i]));
   if (!argv[1] && (g_ascii_strcasecmp(name, "cmd.exe") == 0 || g_ascii_strcasecmp(name, "cmd") == 0)) {
-    /* UTF-8 both ways, like everything else t-code reads */
-    g_ptr_array_add(args, g_strdup("/Q"));
+    /* UTF-8 both ways, like everything else t-code reads; cmd echoes the lines it is sent */
     g_ptr_array_add(args, g_strdup("/K"));
     g_ptr_array_add(args, g_strdup("chcp 65001>nul"));
   }

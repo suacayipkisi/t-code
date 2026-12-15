@@ -19,7 +19,8 @@ static void add_descendants(HANDLE snap, DWORD pid, GArray *out, int depth)
     return;
   GArray *children = g_array_new(FALSE, FALSE, sizeof(DWORD));
   do {
-    if (e.th32ParentProcessID == pid && e.th32ProcessID != pid)
+    /* a console host ends with its console process: the shell keeps its own */
+    if (e.th32ParentProcessID == pid && e.th32ProcessID != pid && _wcsicmp(e.szExeFile, L"conhost.exe") != 0)
       g_array_append_val(children, e.th32ProcessID);
   } while (Process32NextW(snap, &e));
   for (guint i = 0; i < children->len; i++) {
@@ -51,6 +52,21 @@ static void kill_descendants(DWORD pid)
   for (guint i = all->len; i-- > 0;) /* the deepest first, so none starts a new one meanwhile */
     end_process(g_array_index(all, DWORD, i));
   g_array_unref(all);
+}
+
+int win32_first_child(int pid)
+{
+  HANDLE snap = pid > 0 ? CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) : INVALID_HANDLE_VALUE;
+  PROCESSENTRY32W e = { .dwSize = sizeof e };
+  int found = 0;
+
+  if (snap == INVALID_HANDLE_VALUE)
+    return 0;
+  for (BOOL more = Process32FirstW(snap, &e); more && !found; more = Process32NextW(snap, &e))
+    if (e.th32ParentProcessID == (DWORD)pid && _wcsicmp(e.szExeFile, L"conhost.exe") != 0)
+      found = (int)e.th32ProcessID;
+  CloseHandle(snap);
+  return found;
 }
 
 void win32_kill_children(int pid)

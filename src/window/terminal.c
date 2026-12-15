@@ -548,8 +548,14 @@ void shell_restore(App *t, char **folders, char **names)
  * else the program it runs. 0 when unknown. */
 static int shell_foreground(VteTerminal *term)
 {
+#ifdef G_OS_WIN32
+  /* no process groups: the program the shell started, if one runs */
+  Shell *shell = shell_of(term);
+  int group = shell && shell->pid > 0 ? win32_first_child(shell->pid) : 0;
+#else
   VtePty *pty = vte_terminal_get_pty(term);
   int group = pty ? tcgetpgrp(vte_pty_get_fd(pty)) : -1;
+#endif
 
   return group > 0 ? group : 0;
 }
@@ -661,8 +667,13 @@ void run_in_shell(App *t, const char *command)
 
 void cd_in_shell(App *t, const char *dir)
 {
+#ifdef G_OS_WIN32
+  char *quoted = g_strdup_printf("\"%s\"", dir);
+  char *command = g_strdup_printf("cd /d %s", quoted); /* cmd: /d changes the drive too */
+#else
   char *quoted = g_shell_quote(dir);
   char *command = g_strdup_printf(" cd -- %s", quoted); /* the leading space keeps it out of history */
+#endif
 
   run_in(t, current_shell(t), command);
   g_free(command);

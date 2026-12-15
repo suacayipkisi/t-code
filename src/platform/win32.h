@@ -172,6 +172,8 @@ int win32_kill(intptr_t pid, int sig);
 void win32_kill_tree(int pid);
 /* Ends the processes pid started, not pid itself (Ctrl+C in a shell). */
 void win32_kill_children(int pid);
+/* A process pid started that still runs (not its console host), 0 when there is none. */
+int win32_first_child(int pid);
 
 /* pid may be an int or a GPid holding a process id */
 #define kill(pid, sig) win32_kill((intptr_t)(pid), (sig))
