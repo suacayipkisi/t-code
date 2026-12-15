@@ -15,6 +15,7 @@ KNOWN_ISSUES.md
 Plan.md
 __pycache__/
 t-code-plugins/
+WINDOWS_PORT_PLAN.md
 
 # Raw generator sources and binary intermediate files
 *.bin
