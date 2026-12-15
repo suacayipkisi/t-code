@@ -324,14 +324,7 @@ char *project_summary(App *t)
 /* sh from Git for Windows or MSYS2: on PATH, else where their installers put it. */
 static char *find_sh(void)
 {
-  static const char *const known[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe",
-                                       "C:/Program Files/Git/bin/sh.exe", NULL };
-  char *sh = g_find_program_in_path("sh");
-
-  for (int i = 0; !sh && known[i]; i++)
-    if (g_file_test(known[i], G_FILE_TEST_IS_EXECUTABLE))
-      sh = g_strdup(known[i]);
-  return sh;
+  return win32_find_program("sh");
 }
 
 /* The shell the terminal runs, as start_shell() picks it: its name in lower case, without .exe. */

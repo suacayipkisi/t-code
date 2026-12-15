@@ -132,6 +132,17 @@ static gboolean inside_plugin(const char *plugin_dir, const char *relative)
   return inside;
 }
 
+/* Whether t-code can run path: executable, or on Windows a script with a "#!" line too (see
+ * win32_script_argv()). */
+static gboolean runnable(const char *path)
+{
+#ifdef G_OS_WIN32
+  if (g_file_test(path, G_FILE_TEST_IS_REGULAR) && win32_is_script(path))
+    return TRUE;
+#endif
+  return g_file_test(path, G_FILE_TEST_IS_EXECUTABLE);
+}
+
 /* The program a plugin runs: plugin.json's "executable" (relative to its folder and inside it, or
  * absolute), else run.sh, plugin or a file named like its folder; NULL when it is not there or cannot run. */
 static char *plugin_executable(const char *plugin_dir, const char *dir_name, const char *configured)
@@ -144,14 +155,14 @@ static char *plugin_executable(const char *plugin_dir, const char *dir_name, con
       return NULL;
     }
     char *path = g_path_is_absolute(configured) ? g_strdup(configured) : g_build_filename(plugin_dir, configured, NULL);
-    if (g_file_test(path, G_FILE_TEST_IS_EXECUTABLE))
+    if (runnable(path))
       return path;
     g_free(path);
     return NULL;
   }
   for (int i = 0; defaults[i]; i++) {
     char *path = g_build_filename(plugin_dir, defaults[i], NULL);
-    if (inside_plugin(plugin_dir, defaults[i]) && g_file_test(path, G_FILE_TEST_IS_EXECUTABLE))
+    if (inside_plugin(plugin_dir, defaults[i]) && runnable(path))
       return path;
     g_free(path);
   }
@@ -1045,8 +1056,25 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   g_strfreev(env);
   g_free(api);
 
-  const char *argv[] = { p->executable, command_id, active_file, NULL };
-  GSubprocess *proc = g_subprocess_launcher_spawnv(launcher, argv, &error);
+  GPtrArray *argv = g_ptr_array_new();
+#ifdef G_OS_WIN32
+  /* Windows runs no "#!" line: the program it names runs the script */
+  char **interpreter = win32_is_script(p->executable) ? win32_script_argv(p->executable) : NULL;
+  if (win32_is_script(p->executable) && !interpreter)
+    g_set_error(&error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT, "%s: the program on its #! line is not installed",
+                p->executable);
+  for (int i = 0; interpreter && interpreter[i]; i++)
+    g_ptr_array_add(argv, interpreter[i]);
+#endif
+  g_ptr_array_add(argv, p->executable);
+  g_ptr_array_add(argv, (gpointer)command_id);
+  g_ptr_array_add(argv, (gpointer)active_file);
+  g_ptr_array_add(argv, NULL);
+  GSubprocess *proc = error ? NULL : g_subprocess_launcher_spawnv(launcher, (const char *const *)argv->pdata, &error);
+  g_ptr_array_unref(argv);
+#ifdef G_OS_WIN32
+  g_strfreev(interpreter);
+#endif
   g_object_unref(launcher);
   if (!proc) {
     g_warning("Plugin '%s' launch failed: %s", p->name, error->message);

@@ -352,6 +352,7 @@ const char *win32_dir_slashes(const char *dir)
 #undef realpath
 
 #include <errno.h>
+#include <glib/gstdio.h>
 #include <io.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -445,6 +446,105 @@ char *win32_realpath(const char *path, char *resolved)
   char *out = strdup(utf8); /* freed with free(), as realpath's is */
   g_free(utf8);
   return out;
+}
+
+/* Programs and scripts ------------------------------------------------------------------------------ */
+
+static char *first_existing(const char *const *paths)
+{
+  for (int i = 0; paths[i]; i++)
+    if (g_file_test(paths[i], G_FILE_TEST_IS_EXECUTABLE))
+      return g_strdup(paths[i]);
+  return NULL;
+}
+
+char *win32_find_program(const char *name)
+{
+  static const char *const sh[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe",
+                                    "C:/Program Files/Git/bin/sh.exe", NULL };
+  static const char *const bash[] = { "C:/msys64/usr/bin/bash.exe", "C:/Program Files/Git/bin/bash.exe",
+                                      "C:/Program Files/Git/usr/bin/bash.exe", NULL };
+  static const char *const perl[] = { "C:/msys64/usr/bin/perl.exe", "C:/Program Files/Git/usr/bin/perl.exe", NULL };
+  char *found;
+
+  if (g_str_equal(name, "python3") || g_str_equal(name, "python")) {
+    if ((found = g_find_program_in_path("py")))
+      return found;
+    found = g_find_program_in_path("python");
+    if (found && strstr(found, "/WindowsApps/")) /* opens the Store when Python is not installed */
+      g_clear_pointer(&found, g_free);
+    return found;
+  }
+  if ((found = g_find_program_in_path(name)))
+    return found;
+  if (g_str_equal(name, "sh"))
+    return first_existing(sh);
+  if (g_str_equal(name, "bash"))
+    return first_existing(bash);
+  if (g_str_equal(name, "perl"))
+    return first_existing(perl);
+  return NULL;
+}
+
+/* The "#!" line, without "#!" and the line break; NULL when there is none. */
+static char *shebang(const char *path)
+{
+  FILE *f = g_fopen(path, "rb");
+  char line[512];
+
+  if (!f)
+    return NULL;
+  gboolean ok = fgets(line, sizeof line, f) && line[0] == '#' && line[1] == '!';
+  fclose(f);
+  return ok ? g_strstrip(g_strdup(line + 2)) : NULL;
+}
+
+gboolean win32_is_script(const char *path)
+{
+  char *line = shebang(path);
+  gboolean script = line != NULL;
+
+  g_free(line);
+  return script;
+}
+
+char **win32_script_argv(const char *path)
+{
+  char *line = shebang(path);
+  char **words = line ? g_strsplit_set(line, " \t", -1) : NULL;
+  GPtrArray *argv = g_ptr_array_new_with_free_func(g_free);
+  int i = 0;
+
+  g_free(line);
+  while (words && words[i] && !*words[i])
+    i++;
+  if (!words || !words[i])
+    goto fail;
+  char *name = g_path_get_basename(words[i++]);
+  if (g_str_equal(name, "env")) { /* #!/usr/bin/env [-S] program args */
+    g_free(name);
+    while (words[i] && (!*words[i] || g_str_equal(words[i], "-S")))
+      i++;
+    if (!words[i])
+      goto fail;
+    name = g_strdup(words[i++]);
+  }
+  char *program = win32_find_program(name);
+  g_free(name);
+  if (!program)
+    goto fail;
+  g_ptr_array_add(argv, program);
+  for (; words[i]; i++)
+    if (*words[i])
+      g_ptr_array_add(argv, g_strdup(words[i]));
+  g_ptr_array_add(argv, NULL);
+  g_strfreev(words);
+  return (char **)g_ptr_array_free(argv, FALSE);
+
+fail:
+  g_strfreev(words);
+  g_ptr_array_unref(argv);
+  return NULL;
 }
 
 #endif /* G_OS_WIN32 */

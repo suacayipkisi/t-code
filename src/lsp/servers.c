@@ -372,7 +372,11 @@ static char *find_program(const char *name)
 
 static char *look_for_program(const char *name)
 {
+#ifdef G_OS_WIN32
+  char *path = win32_find_program(name); /* sh, python3 and perl where Windows has them */
+#else
   char *path = g_find_program_in_path(name);
+#endif
   const char *gopath = g_getenv("GOPATH"), *gobin = g_getenv("GOBIN"), *cargo = g_getenv("CARGO_HOME");
   char **gopaths = gopath && *gopath ? g_strsplit(gopath, ":", 2) : NULL;
   char *folders[] = {

@@ -251,4 +251,16 @@ const char *win32_dir_slashes(const char *dir); /* a copy kept for good, for GLi
 char *win32_read_link(const char *path, GError **error);
 #define g_file_read_link(path, error) win32_read_link((path), (error))
 
+/* Programs Unix has in known places. sh and bash: PATH's, else MSYS2's or Git for Windows'. python3
+ * and python: the py launcher, else a python.exe that is not the Microsoft Store's stand-in. perl:
+ * PATH's, else MSYS2's or Git's. Anything else: PATH's. NULL when it is nowhere. */
+char *win32_find_program(const char *name);
+/* Windows runs no script by its "#!" line: for a file that has one, the program it names (found as
+ * above; "/usr/bin/env python3" is python3) and that line's arguments, as the argv to put before
+ * the file (free it with g_strfreev). NULL when the file has no "#!" line or its program is not
+ * here. */
+char **win32_script_argv(const char *path);
+/* Whether the file starts with "#!". */
+gboolean win32_is_script(const char *path);
+
 #endif /* _WIN32 */
