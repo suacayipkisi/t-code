@@ -79,7 +79,8 @@ struct _VteTerminal {
   double press_x, press_y;
 
   Pty *pty;
-  gboolean cmd;   /* the program is cmd.exe: see feed_child() */
+  gboolean cmd;        /* the program is cmd.exe: see feed_child() */
+  gboolean no_ctrl_u;  /* cmd or PowerShell: Ctrl+U does not empty the line there */
   char *cwd;      /* what the shell said its folder is (OSC 7 or 9;9) */
   GString *osc;   /* an OSC being read */
 
@@ -955,6 +956,9 @@ static gboolean start_program(VteTerminal *term, const char *dir, char **argv, c
   detach(term);
   term->pty = pty; /* the terminal's reference */
   term->cmd = cmd;
+  term->no_ctrl_u = cmd || g_ascii_strcasecmp(name, "powershell.exe") == 0 ||
+                    g_ascii_strcasecmp(name, "pwsh.exe") == 0 || g_ascii_strcasecmp(name, "powershell") == 0 ||
+                    g_ascii_strcasecmp(name, "pwsh") == 0;
   g_thread_unref(g_thread_new("t-code-pty", read_output, g_atomic_rc_box_acquire(pty)));
   g_child_watch_add_full(G_PRIORITY_DEFAULT, pty->process, on_exit, g_atomic_rc_box_acquire(pty), pty_unref);
   ok = TRUE;
@@ -1009,7 +1013,8 @@ static void scroll_to_bottom(VteTerminal *term)
  * lone ESC byte would wait for the rest of a sequence. */
 #define WIN32_ESCAPE_KEY "\x1b[27;1;27;1;0;1_\x1b[27;1;27;0;0;1_"
 
-/* cmd at its prompt has no Ctrl+L or Ctrl+U: Escape empties the line and cls clears the screen. */
+/* cmd at its prompt has no Ctrl+L or Ctrl+U: Escape empties the line and cls clears the screen.
+ * PowerShell has Ctrl+L, and Escape for Ctrl+U too. */
 static gboolean cmd_waits(VteTerminal *term)
 {
   return term->cmd && term->pty && win32_first_child((int)term->pty->pid) == 0;
@@ -1024,7 +1029,7 @@ void vte_terminal_feed_child(VteTerminal *term, const char *text, gssize length)
     pty_write(term, WIN32_ESCAPE_KEY "cls\r", strlen(WIN32_ESCAPE_KEY "cls\r"));
     return;
   }
-  if (term->cmd && memchr(text, 0x15, len)) { /* t-code sends Ctrl+U before a command */
+  if (term->no_ctrl_u && memchr(text, 0x15, len)) { /* t-code sends Ctrl+U before a command */
     for (const char *p = text, *end = text + len; p < end;) {
       const char *u = memchr(p, 0x15, (gsize)(end - p));
       pty_write(term, p, (gsize)((u ? u : end) - p));
