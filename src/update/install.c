@@ -11,7 +11,9 @@
 #include <glib/gstdio.h>
 #include <json-glib/json-glib.h>
 #include <string.h>
+#ifndef G_OS_WIN32
 #include <sys/utsname.h>
+#endif
 
 #define PACKAGE_NAME "t-code-ide" /* every distribution's package is called so */
 #define SNAP_INFO "https://api.snapcraft.io/v2/snaps/info/" PACKAGE_NAME
@@ -357,9 +359,13 @@ char *install_source_version(const Install *install, GBytes *answer)
 
 static gboolean x86_64(void)
 {
+#ifdef G_OS_WIN32
+  return sizeof(void *) == 8 && !g_getenv("PROCESSOR_ARCHITEW6432") && g_strcmp0(g_getenv("PROCESSOR_ARCHITECTURE"), "AMD64") == 0;
+#else
   struct utsname name;
 
   return uname(&name) == 0 && strcmp(name.machine, "x86_64") == 0;
+#endif
 }
 
 gboolean install_wants(const Install *install, const char *name)

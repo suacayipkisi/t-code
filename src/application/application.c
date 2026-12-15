@@ -24,7 +24,9 @@
 #include "window/theme.h"
 #include "window/window.h"
 
+#ifdef G_OS_UNIX
 #include <glib-unix.h>
+#endif
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -238,13 +240,20 @@ static void on_shell_env(gboolean changed, gpointer data)
 }
 
 /* "startup": this process really is t-code. Inside Flatpak and Snap the user's shell is not the
- * one their programs run with, and its folders are not there. */
+ * one their programs run with, and its folders are not there. On Windows programs get their PATH
+ * from the system, not from a login shell: a $SHELL there is Git Bash's or MSYS2's, whose PATH is
+ * written the Unix way. */
 static void on_startup(GApplication *app G_GNUC_UNUSED, App *t)
 {
+#ifdef G_OS_WIN32
+  (void)t;
+  (void)on_shell_env;
+#else
   const char *shell = g_getenv("SHELL");
 
   if (shell && *shell && !g_getenv("FLATPAK_ID") && !g_getenv("SNAP"))
     shell_env_load(shell, 5000, on_shell_env, t);
+#endif
 }
 
 /* "shutdown": the window is gone. The sockets' files and the old file versions are removed, and the
@@ -261,6 +270,7 @@ static void on_shutdown(GApplication *app G_GNUC_UNUSED, App *t)
   g_clear_pointer(&t->plugin_diagnostics, g_hash_table_unref);
 }
 
+#ifdef G_OS_UNIX /* the signals t-code ends on: none on Windows */
 static gboolean ending; /* the plugins' programs end, the window is hidden but still there */
 
 static void quit_now(App *t)
@@ -292,6 +302,7 @@ static gboolean on_signal(gpointer data)
   quit_now(t);
   return G_SOURCE_REMOVE;
 }
+#endif
 
 void application_new_window(void)
 {
@@ -358,8 +369,10 @@ int application_run(int argc, char **argv)
   g_signal_connect(app, "activate", G_CALLBACK(on_activate), &t);
   g_signal_connect(app, "open", G_CALLBACK(on_open), &t);
   g_signal_connect(app, "shutdown", G_CALLBACK(on_shutdown), &t);
+#ifdef G_OS_UNIX
   g_unix_signal_add(SIGTERM, on_signal, &t);
   g_unix_signal_add(SIGINT, on_signal, &t);
+#endif
   char **spelled = cli_spelled(argc, argv);
   status = g_application_run(G_APPLICATION(app), argc, spelled);
   g_strfreev(spelled);

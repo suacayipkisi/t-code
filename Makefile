@@ -1,5 +1,17 @@
 VERSION := 0.5.5
+# Windows (MSYS2 UCRT64): no VTE, gio-unix or WebKitGTK there. src/platform/vte-win32.c stands in for
+# VTE, and src/platform/win32.h, put before every file, gives the POSIX names t-code uses.
+ifneq ($(filter Windows_NT,$(OS))$(findstring _NT,$(shell uname -s 2>/dev/null)),)
+WIN32   := 1
+PKGS    := gtk4 gtksourceview-5 json-glib-1.0 md4c
+WEBKIT  := 0
+EXE     := .exe
+WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
+WIN32_LIBS   := -lws2_32 -lshlwapi
+else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
+EXE     :=
+endif
 # t-code: src/main.c and the feature folders (src/window, src/editor, ...).
 APP_SRC := $(wildcard src/*.c src/*/*.c src/*/*/*.c)
 APP_HDR := $(wildcard src/*.h src/*/*.h src/*/*/*.h)
@@ -18,7 +30,7 @@ WEBKIT  ?= $(shell pkg-config --exists webkitgtk-6.0 2>/dev/null && echo 1 || ec
 ifeq ($(WEBKIT),1)
 PKGS    += webkitgtk-6.0
 endif
-APP_CFLAGS := $(shell pkg-config --cflags $(PKGS) 2>/dev/null) -Isrc -Ibuild $(if $(filter 1,$(WEBKIT)),-DHAVE_WEBKIT)
+APP_CFLAGS := $(shell pkg-config --cflags $(PKGS) 2>/dev/null) -Isrc -Ibuild $(if $(filter 1,$(WEBKIT)),-DHAVE_WEBKIT) $(WIN32_CFLAGS)
 
 # make DEV=1: the dev variant, to try the latest changes next to an installed t-code. It is
 # build/t-code-dev (objects in build/dev/), named t-code-dev for its config, state, cache, socket
@@ -26,17 +38,17 @@ APP_CFLAGS := $(shell pkg-config --cflags $(PKGS) 2>/dev/null) -Isrc -Ibuild $(i
 # packaging/install.sh --dev installs it.
 ifeq ($(DEV),1)
 OBJ_DIR     := build/dev/obj
-APP_BIN     := build/t-code-dev
+APP_BIN     := build/t-code-dev$(EXE)
 APP_VERSION := $(VERSION)-dev+$(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)$(shell git diff --quiet HEAD 2>/dev/null || echo .dirty)
 APP_DEFS    := -DTCODE_NAME='"t-code-dev"' -DTCODE_DISPLAY_NAME='"t-code Dev"' \
                -DTCODE_APP_ID='"io.github.suacayipkisi.tcode.Devel"' -DTCODE_DEV=1
 all: $(APP_BIN)
 else
 OBJ_DIR     := build/obj
-APP_BIN     := build/t-code
+APP_BIN     := build/t-code$(EXE)
 APP_VERSION := $(VERSION)
 APP_DEFS    :=
-all: build/t-code build/compile_commands.json
+all: $(APP_BIN) build/compile_commands.json
 endif
 
 # Translations: po/<language>.po (gettext), one line per language in po/LINGUAS, compiled to
@@ -84,7 +96,7 @@ $(OBJ_DIR)/%.o: src/%.c build/license.h $(OBJ_DIR)/defines Makefile | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(APP_VERSION)"' -DG_LOG_DOMAIN='"$(call log_domain,$<)"' $(APP_DEFS) -MMD -MP -c -o $@ $<
 
 $(APP_BIN): $(APP_OBJ) Makefile | build
-	$(CC) $(CFLAGS) -o $@ $(APP_OBJ) $(LDFLAGS) $(shell pkg-config --libs $(PKGS))
+	$(CC) $(CFLAGS) -o $@ $(APP_OBJ) $(LDFLAGS) $(shell pkg-config --libs $(PKGS)) $(WIN32_LIBS)
 
 -include $(APP_DEP)
 

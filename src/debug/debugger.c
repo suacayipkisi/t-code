@@ -38,7 +38,9 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdarg.h>
+#ifndef G_OS_WIN32
 #include <sys/ioctl.h>
+#endif
 #include <glib/gstdio.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -128,7 +128,7 @@ typedef struct ShellRun ShellRun;
 /* What t-code keeps about a terminal tab (its "t-code-shell" data; term_clear() checks for it). */
 typedef struct {
   App *app;
-  GPid pid;           /* its shell; 0 until it started and once it exited */
+  int pid;            /* its shell; 0 until it started and once it exited */
   gboolean first;     /* the first tab: never closed, its shell starts again when it exits */
   gboolean program;   /* a plugin's tab: not kept in session.ini, ended with its helpers on closing */
   Children *children; /* a plugin's program and its helpers, once it started */
@@ -200,7 +200,7 @@ static void spawn_done(VteTerminal *term, GPid pid, GError *error, gpointer data
   Shell *shell = term ? shell_of(term) : NULL;
 
   if (!term) {
-    if (!error && pid > 0)
+    if (!error && (intptr_t)pid > 0)
       kill(pid, SIGHUP);
     return;
   }
@@ -211,10 +211,10 @@ static void spawn_done(VteTerminal *term, GPid pid, GError *error, gpointer data
     return;
   }
   if (shell)
-    shell->pid = pid;
+    shell->pid = (int)(intptr_t)pid;
   if (shell && shell->program) {
     children_free(shell->children);
-    shell->children = children_new(pid);
+    shell->children = children_new((int)(intptr_t)pid);
   }
   if (shell && shell->pending) { /* what a plugin typed meanwhile */
     vte_terminal_feed_child(term, shell->pending->str, (gssize)shell->pending->len);
@@ -546,10 +546,10 @@ void shell_restore(App *t, char **folders, char **names)
 
 /* The process group in the foreground of a terminal: the shell itself when it waits at its prompt,
  * else the program it runs. 0 when unknown. */
-static pid_t shell_foreground(VteTerminal *term)
+static int shell_foreground(VteTerminal *term)
 {
   VtePty *pty = vte_terminal_get_pty(term);
-  pid_t group = pty ? tcgetpgrp(vte_pty_get_fd(pty)) : -1;
+  int group = pty ? tcgetpgrp(vte_pty_get_fd(pty)) : -1;
 
   return group > 0 ? group : 0;
 }
@@ -569,7 +569,7 @@ static void type_in_shell(VteTerminal *term, const char *command)
 }
 
 /* A program in the shell did not stop on Ctrl+C: says which, instead of typing into it. */
-static void show_shell_busy(App *t, pid_t group)
+static void show_shell_busy(App *t, int group)
 {
   char *path = g_strdup_printf("/proc/%d/comm", group), *name = NULL;
   GtkAlertDialog *dialog = gtk_alert_dialog_new("The terminal is busy");
@@ -595,7 +595,7 @@ static gboolean run_when_idle(gpointer data)
   Shell *shell = shell_of(run->term);
   App *t = shell->app;
   gboolean open = !t->closing && gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(run->term)) >= 0;
-  pid_t group = shell_foreground(run->term);
+  int group = shell_foreground(run->term);
   gboolean busy = group && group != shell->pid;
 
   if (busy && open && ++run->tries < 40)
@@ -617,7 +617,7 @@ static gboolean run_when_idle(gpointer data)
 static void run_in(App *t, VteTerminal *term, const char *command)
 {
   Shell *shell;
-  pid_t group;
+  int group;
   gboolean busy;
 
   /* g_shell_quote keeps them: a file name holding Ctrl+C, Ctrl+U or a carriage return would act on the

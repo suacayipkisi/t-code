@@ -9,7 +9,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef G_OS_WIN32
 #include <sys/syscall.h>
+#endif
 #include <unistd.h>
 
 struct Children {

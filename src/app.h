@@ -21,7 +21,11 @@
 
 #include <gtk/gtk.h>
 #include <gtksourceview/gtksource.h>
+#ifdef G_OS_WIN32
+#include "platform/vte-win32.h" /* no VTE on Windows: a text view in its place */
+#else
 #include <vte/vte.h>
+#endif
 
 #include "git/vcs.h"
 

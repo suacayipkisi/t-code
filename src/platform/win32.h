@@ -1,0 +1,227 @@
+/*
+ * What t-code's POSIX code needs on Windows. The Makefile puts this header before every source file
+ * on Windows (-include), so the code calling kill() or naming SIGTERM builds unchanged; it does
+ * nothing elsewhere. It does not include <windows.h>, whose macros (ERROR, DELETE, near, ...) would
+ * clash with t-code's names: win32.c does.
+ *
+ * Signals become what Windows has: SIGINT, SIGTERM, SIGHUP and SIGKILL end the process and the ones
+ * it started (a tree: Windows has no process groups); signal 0 asks whether it still runs. A
+ * negative pid means the same tree, as a process group would.
+ */
+#pragma once
+
+#ifdef _WIN32
+
+#include <signal.h>
+#include <stdint.h>
+#include <sys/types.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef SIGHUP
+#define SIGHUP 1
+#endif
+#ifndef SIGQUIT
+#define SIGQUIT 3
+#endif
+#ifndef SIGKILL
+#define SIGKILL 9
+#endif
+#ifndef SIGUSR1
+#define SIGUSR1 10
+#endif
+#ifndef SIGUSR2
+#define SIGUSR2 12
+#endif
+#ifndef SIGPIPE
+#define SIGPIPE 13
+#endif
+#ifndef SIGALRM
+#define SIGALRM 14
+#endif
+#ifndef SIGCHLD
+#define SIGCHLD 17
+#endif
+#ifndef SIGCONT
+#define SIGCONT 18
+#endif
+#ifndef SIGSTOP
+#define SIGSTOP 19
+#endif
+
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0 /* Windows' handles are not inherited unless asked for */
+#endif
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef O_NOCTTY
+#define O_NOCTTY 0
+#endif
+#ifndef O_NONBLOCK
+#define O_NONBLOCK 0
+#endif
+
+#ifndef SIGBUS
+#define SIGBUS 7
+#endif
+#define SA_NODEFER 0x40000000
+#define SA_RESTART 0x10000000
+
+#define LOCK_SH 1
+#define LOCK_EX 2
+#define LOCK_NB 4
+#define LOCK_UN 8
+
+#define F_GETFD 1
+#define F_SETFD 2
+#define F_GETFL 3
+#define F_SETFL 4
+#define F_DUPFD_CLOEXEC 1030
+#define FD_CLOEXEC 1
+
+#ifndef S_ISLNK
+#define S_ISLNK(m) 0
+#endif
+#ifndef S_ISSOCK
+#define S_ISSOCK(m) 0
+#endif
+#ifndef S_IFLNK
+#define S_IFLNK 0
+#endif
+
+typedef short uid_t; /* like struct stat's st_uid here */
+typedef int sigset_t_win32;
+struct sigaction {
+  void (*sa_handler)(int);
+  sigset_t_win32 sa_mask;
+  int sa_flags;
+};
+
+int win32_sigaction(int sig, const struct sigaction *act, struct sigaction *old);
+int win32_flock(int fd, int op);
+long long win32_pwrite(int fd, const void *buf, size_t n, long long offset);
+int win32_dprintf(int fd, const char *format, ...) __attribute__((format(gnu_printf, 2, 3)));
+int win32_fcntl(int fd, int cmd, ...);
+char *win32_realpath(const char *path, char *resolved);
+
+#define sigaction(sig, act, old) win32_sigaction((sig), (act), (old))
+static inline int sigemptyset(sigset_t_win32 *set)
+{
+  *set = 0;
+  return 0;
+}
+#define flock(fd, op) win32_flock((fd), (op))
+#define pwrite(fd, buf, n, off) win32_pwrite((fd), (buf), (n), (off))
+#define dprintf win32_dprintf
+#define fcntl win32_fcntl
+#define realpath(path, resolved) win32_realpath((path), (resolved))
+/* No symbolic links, FIFOs or controlling terminals here: these fail as POSIX says they may. */
+#define lstat(path, st) stat((path), (st))
+static inline int symlink(const char *target, const char *path)
+{
+  (void)target;
+  (void)path;
+  return -1;
+}
+static inline int mkfifo(const char *path, int mode)
+{
+  (void)path;
+  (void)mode;
+  return -1;
+}
+static inline int tcgetpgrp(int fd)
+{
+  (void)fd;
+  return -1;
+}
+static inline char *ptsname(int fd)
+{
+  (void)fd;
+  return 0;
+}
+#define TIOCSCTTY 0x540E
+static inline int ioctl(int fd, unsigned long request, ...)
+{
+  (void)fd;
+  (void)request;
+  return -1;
+}
+
+#define _SC_CLK_TCK 2
+#define _SC_PAGESIZE 30
+static inline long sysconf(int name)
+{
+  return name == _SC_CLK_TCK ? 100 : name == _SC_PAGESIZE ? 4096 : -1;
+}
+
+/* GLib has these only on Unix; t-code passes them terminals (a tty's path), which Windows has none of:
+ * the program keeps the streams it would have had. */
+#define g_subprocess_launcher_set_stdin_file_path(launcher, path) ((void)(launcher), (void)(path))
+#define g_subprocess_launcher_set_stdout_file_path(launcher, path) ((void)(launcher), (void)(path))
+#define g_subprocess_launcher_set_stderr_file_path(launcher, path) ((void)(launcher), (void)(path))
+
+/* GLib runs no child setup function on Windows (there is no fork): the call is left out. */
+#define g_subprocess_launcher_set_child_setup(launcher, func, data, destroy)                                           \
+  ((void)(launcher), (void)(func), (void)(data), (void)(destroy))
+
+int win32_kill(intptr_t pid, int sig);
+/* Ends pid and every process it started. */
+void win32_kill_tree(int pid);
+/* Ends the processes pid started, not pid itself (Ctrl+C in a shell). */
+void win32_kill_children(int pid);
+
+/* pid may be an int or a GPid holding a process id */
+#define kill(pid, sig) win32_kill((intptr_t)(pid), (sig))
+static inline int setsid(void)
+{
+  return -1;
+}
+static inline int setpgid(int pid, int pgid)
+{
+  (void)pid;
+  (void)pgid;
+  return 0;
+}
+static inline uid_t getuid(void)
+{
+  return 0;
+}
+static inline uid_t geteuid(void)
+{
+  return 0;
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+/* Paths: t-code's code joins and splits paths at '/'. On Windows its paths are written that way too
+ * (C:/dev/project/main.c), which Windows and the tools t-code runs take as well: the GLib calls a
+ * path comes from give it with '/' between its parts. GLib's own headers come first, so these
+ * macros do not touch its declarations. */
+#include <glib.h>
+#include <gio/gio.h>
+
+char *win32_slashes(char *path);
+const char *win32_dir_slashes(const char *dir); /* a copy kept for good, for GLib's const dirs */
+
+#define g_file_get_path(file) win32_slashes(g_file_get_path(file))
+#define g_build_filename(...) win32_slashes(g_build_filename(__VA_ARGS__))
+#define g_build_filenamev(parts) win32_slashes(g_build_filenamev(parts))
+#define g_build_path(...) win32_slashes(g_build_path(__VA_ARGS__))
+#define g_canonicalize_filename(name, base) win32_slashes(g_canonicalize_filename((name), (base)))
+#define g_filename_from_uri(uri, host, error) win32_slashes(g_filename_from_uri((uri), (host), (error)))
+#define g_get_current_dir() win32_slashes(g_get_current_dir())
+#define g_find_program_in_path(name) win32_slashes(g_find_program_in_path(name))
+#define g_get_home_dir() win32_dir_slashes(g_get_home_dir())
+#define g_get_tmp_dir() win32_dir_slashes(g_get_tmp_dir())
+#define g_get_user_config_dir() win32_dir_slashes(g_get_user_config_dir())
+#define g_get_user_data_dir() win32_dir_slashes(g_get_user_data_dir())
+#define g_get_user_cache_dir() win32_dir_slashes(g_get_user_cache_dir())
+#define g_get_user_state_dir() win32_dir_slashes(g_get_user_state_dir())
+#define g_get_user_runtime_dir() win32_dir_slashes(g_get_user_runtime_dir())
+
+#endif /* _WIN32 */
