@@ -172,6 +172,26 @@ int win32_kill(intptr_t pid, int sig);
 void win32_kill_tree(int pid);
 /* Ends the processes pid started, not pid itself (Ctrl+C in a shell). */
 void win32_kill_children(int pid);
+/* A process as the Process Monitor and the end of a terminal's programs need it. Times are in
+ * hundredths of a second (sysconf(_SC_CLK_TCK) here): start since 1601, used of CPU. */
+typedef struct {
+  int pid, ppid, threads;
+  unsigned long long start, used;
+  unsigned long long rss, private_bytes; /* bytes: working set, and memory only it uses */
+  char *name;                            /* "clangd" (without .exe); free it */
+} Win32Proc;
+
+/* FALSE when pid does not run (or cannot be read). */
+int win32_proc_read(int pid, Win32Proc *out);
+/* Puts t-code in a job object that the processes it starts join too: GLib starts them through a
+ * helper process that exits at once, so their parent is gone, but the job still tells them as
+ * t-code's. Nothing ends with the job. */
+void win32_job_init(void);
+/* The processes pid started that still run (console hosts left out), as ints in a GArray. */
+struct _GArray *win32_proc_children(int pid);
+/* pid's command line, NULL when it cannot be read. */
+char *win32_proc_command(int pid);
+
 /* A process pid started that still runs (not its console host), 0 when there is none. */
 int win32_first_child(int pid);
 

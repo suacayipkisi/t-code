@@ -26,6 +26,22 @@ typedef struct {
   guint64 start; /* clock ticks after boot */
 } Stat;
 
+#ifdef G_OS_WIN32
+/* Windows has no sessions: a process is only in the leader's tree (see platform/win32.c). */
+static gboolean read_stat(int pid, Stat *out)
+{
+  Win32Proc p;
+
+  if (!win32_proc_read(pid, &p))
+    return FALSE;
+  g_free(p.name);
+  out->ppid = p.ppid;
+  out->session = 0;
+  out->state = 'R';
+  out->start = p.start;
+  return TRUE;
+}
+#else
 /* /proc/<pid>/stat: the fields after the command name (which may hold spaces and parentheses). */
 static gboolean read_stat(int pid, Stat *out)
 {
@@ -48,6 +64,7 @@ static gboolean read_stat(int pid, Stat *out)
   g_free(text);
   return ok;
 }
+#endif
 
 /* The signal goes through a pidfd opened before the start time is checked: the pid cannot stand for
  * another process by the time it arrives. */
@@ -91,6 +108,23 @@ static void remember(GHashTable *found, int pid, guint64 start)
   g_hash_table_replace(found, GINT_TO_POINTER(pid), value);
 }
 
+#ifdef G_OS_WIN32
+static void add_descendants(Children *c, GHashTable *found, int pid, int depth)
+{
+  if (depth > 64)
+    return;
+  GArray *kids = win32_proc_children(pid);
+  for (guint i = 0; i < kids->len; i++) {
+    int child = g_array_index(kids, int, i);
+    Stat st;
+    if (!g_hash_table_contains(found, GINT_TO_POINTER(child)) && read_stat(child, &st) && st.start >= c->leader_start) {
+      remember(found, child, st.start);
+      add_descendants(c, found, child, depth + 1);
+    }
+  }
+  g_array_unref(kids);
+}
+#else
 /* pid's children (every thread's), and theirs, into found. */
 static void add_descendants(Children *c, GHashTable *found, int pid, int depth)
 {
@@ -121,6 +155,7 @@ static void add_descendants(Children *c, GHashTable *found, int pid, int depth)
   }
   g_dir_close(tasks);
 }
+#endif
 
 int children_signal(Children *c, int sig)
 {
@@ -131,6 +166,14 @@ int children_signal(Children *c, int sig)
   const char *name;
   int count = 0;
 
+#ifdef G_OS_WIN32
+  /* no sessions: the leader, while it is still the process started then */
+  Stat leader;
+  if (read_stat(c->leader, &leader) && leader.start == c->leader_start)
+    remember(found, c->leader, leader.start);
+  (void)proc;
+  (void)name;
+#else
   /* the session: the kernel keeps its id from being reused while any process is in it */
   while (proc && (name = g_dir_read_name(proc))) {
     int pid = atoi(name);
@@ -140,6 +183,7 @@ int children_signal(Children *c, int sig)
   }
   if (proc)
     g_dir_close(proc);
+#endif
   /* the ones seen before, orphaned since (their start time tells them apart from a reused pid) */
   g_hash_table_iter_init(&iter, c->seen);
   while (g_hash_table_iter_next(&iter, &key, &value)) {

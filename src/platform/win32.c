@@ -54,6 +54,192 @@ static void kill_descendants(DWORD pid)
   g_array_unref(all);
 }
 
+/* Reading processes ------------------------------------------------------------------------------ */
+
+#include <psapi.h>
+#include <string.h>
+
+typedef struct {
+  DWORD ppid, threads;
+  char *name;
+} Entry;
+
+static void entry_free(gpointer data)
+{
+  Entry *e = data;
+
+  g_free(e->name);
+  g_free(e);
+}
+
+/* Every process (pid -> Entry *) from one Toolhelp snapshot, taken again when it is over 200 ms old:
+ * the Process Monitor reads each process and its children, all from the same moment. */
+static GHashTable *snapshot(void)
+{
+  /* one per thread: the Process Monitor reads its first look in a thread of its own */
+  static thread_local GHashTable *table;
+  static thread_local gint64 taken;
+  gint64 now = g_get_monotonic_time();
+
+  if (table && now - taken < 200 * 1000)
+    return table;
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snap == INVALID_HANDLE_VALUE)
+    return table;
+  g_clear_pointer(&table, g_hash_table_unref);
+  table = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, entry_free);
+  PROCESSENTRY32W pe = { .dwSize = sizeof pe };
+  for (BOOL more = Process32FirstW(snap, &pe); more; more = Process32NextW(snap, &pe)) {
+    Entry *e = g_new(Entry, 1);
+    e->ppid = pe.th32ParentProcessID;
+    e->threads = pe.cntThreads;
+    e->name = g_utf16_to_utf8((const gunichar2 *)pe.szExeFile, -1, NULL, NULL, NULL);
+    if (e->name && strlen(e->name) > 4 && g_ascii_strcasecmp(e->name + strlen(e->name) - 4, ".exe") == 0)
+      e->name[strlen(e->name) - 4] = '\0';
+    g_hash_table_insert(table, GINT_TO_POINTER((int)pe.th32ProcessID), e);
+  }
+  CloseHandle(snap);
+  taken = now;
+  return table;
+}
+
+static unsigned long long hundredths(FILETIME t)
+{
+  return (((unsigned long long)t.dwHighDateTime << 32) | t.dwLowDateTime) / 100000;
+}
+
+int win32_proc_read(int pid, Win32Proc *out)
+{
+  GHashTable *table = snapshot();
+  Entry *e = table ? g_hash_table_lookup(table, GINT_TO_POINTER(pid)) : NULL;
+  HANDLE h = e ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : NULL;
+  FILETIME created, exited, kernel, user;
+  DWORD code = 0;
+
+  if (!h)
+    return FALSE;
+  gboolean ok =
+      GetExitCodeProcess(h, &code) && code == STILL_ACTIVE && GetProcessTimes(h, &created, &exited, &kernel, &user);
+  if (ok) {
+    PROCESS_MEMORY_COUNTERS_EX mem = { .cb = sizeof mem };
+    out->pid = pid;
+    out->ppid = (int)e->ppid;
+    out->threads = (int)e->threads;
+    out->start = hundredths(created);
+    out->used = hundredths(kernel) + hundredths(user);
+    gboolean counted = K32GetProcessMemoryInfo(h, (PROCESS_MEMORY_COUNTERS *)&mem, sizeof mem);
+    out->rss = counted ? mem.WorkingSetSize : 0;
+    out->private_bytes = counted ? mem.PrivateUsage : 0;
+    out->name = g_strdup(e->name ? e->name : "?");
+  }
+  CloseHandle(h);
+  return ok;
+}
+
+static HANDLE job;
+
+void win32_job_init(void)
+{
+  job = CreateJobObjectW(NULL, NULL);
+  if (job && !AssignProcessToJobObject(job, GetCurrentProcess())) {
+    CloseHandle(job);
+    job = NULL;
+  }
+}
+
+/* The pids in t-code's job (t-code among them), NULL without one. */
+static GHashTable *job_members(void)
+{
+  if (!job)
+    return NULL;
+  DWORD room = 1024;
+  JOBOBJECT_BASIC_PROCESS_ID_LIST *list = NULL;
+  for (int tries = 0; tries < 4; tries++, room *= 4) {
+    DWORD size = sizeof *list + room * sizeof(ULONG_PTR);
+    g_free(list);
+    list = g_malloc0(size);
+    if (QueryInformationJobObject(job, JobObjectBasicProcessIdList, list, size, NULL) ||
+        GetLastError() != ERROR_MORE_DATA)
+      break;
+  }
+  GHashTable *members = g_hash_table_new(g_direct_hash, g_direct_equal);
+  for (DWORD i = 0; i < list->NumberOfProcessIdsInList; i++)
+    g_hash_table_add(members, GINT_TO_POINTER((int)list->ProcessIdList[i]));
+  g_free(list);
+  return members;
+}
+
+/* A process whose parent's pid was taken by a newer process is not that one's child: it started
+ * before it. t-code's own children are also those in its job whose parent is not: GLib started them
+ * through its helper, which is gone. */
+GArray *win32_proc_children(int pid)
+{
+  GArray *pids = g_array_new(FALSE, FALSE, sizeof(int));
+  GHashTable *table = snapshot();
+  Win32Proc parent = { 0 };
+  GHashTableIter iter;
+  gpointer key, value;
+
+  if (!table || !win32_proc_read(pid, &parent))
+    return pids;
+  g_free(parent.name);
+  GHashTable *members = pid == (int)GetCurrentProcessId() ? job_members() : NULL;
+  g_hash_table_iter_init(&iter, table);
+  while (g_hash_table_iter_next(&iter, &key, &value)) {
+    Entry *e = value;
+    int child = GPOINTER_TO_INT(key);
+    Win32Proc c = { 0 };
+    gboolean orphan = members && g_hash_table_contains(members, key) &&
+                      !g_hash_table_contains(members, GINT_TO_POINTER((int)e->ppid));
+    if (((int)e->ppid != pid && !orphan) || child == pid || (e->name && g_ascii_strcasecmp(e->name, "conhost") == 0))
+      continue;
+    if (win32_proc_read(child, &c) && c.start >= parent.start)
+      g_array_append_val(pids, child);
+    g_free(c.name);
+  }
+  if (members)
+    g_hash_table_unref(members);
+  return pids;
+}
+
+typedef struct {
+  USHORT Length, MaximumLength;
+  PWSTR Buffer;
+} UNICODE_STRING_LIKE;
+
+/* The command line through NtQueryInformationProcess (ProcessCommandLineInformation, Windows 8.1 and
+ * later), which needs no more access than reading the process's times. */
+char *win32_proc_command(int pid)
+{
+  typedef LONG(NTAPI * Query)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+  static Query query;
+  static gboolean looked;
+
+  if (!looked) {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    query = ntdll ? (Query)(void *)GetProcAddress(ntdll, "NtQueryInformationProcess") : NULL;
+    looked = TRUE;
+  }
+  HANDLE h = query ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : NULL;
+  if (!h)
+    return NULL;
+  ULONG size = 0;
+  char *text = NULL;
+  query(h, 60, NULL, 0, &size);
+  if (size > 0 && size < 1024 * 1024) {
+    guint8 *buf = g_malloc0(size);
+    if (query(h, 60, buf, size, &size) >= 0) {
+      /* a UNICODE_STRING: its length in bytes, then a pointer to the text right after it */
+      const UNICODE_STRING_LIKE *us = (const UNICODE_STRING_LIKE *)buf;
+      if (us->Buffer && us->Length > 0)
+        text = g_utf16_to_utf8((const gunichar2 *)us->Buffer, us->Length / 2, NULL, NULL, NULL);
+    }
+    g_free(buf);
+  }
+  CloseHandle(h);
+  return text;
+}
+
 int win32_first_child(int pid)
 {
   HANDLE snap = pid > 0 ? CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) : INVALID_HANDLE_VALUE;
