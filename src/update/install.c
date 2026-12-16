@@ -360,7 +360,8 @@ char *install_source_version(const Install *install, GBytes *answer)
 static gboolean x86_64(void)
 {
 #ifdef G_OS_WIN32
-  return sizeof(void *) == 8 && !g_getenv("PROCESSOR_ARCHITEW6432") && g_strcmp0(g_getenv("PROCESSOR_ARCHITECTURE"), "AMD64") == 0;
+  return sizeof(void *) == 8 && !g_getenv("PROCESSOR_ARCHITEW6432") &&
+         g_strcmp0(g_getenv("PROCESSOR_ARCHITECTURE"), "AMD64") == 0;
 #else
   struct utsname name;
 

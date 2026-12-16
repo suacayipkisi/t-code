@@ -49,6 +49,14 @@ void picker_add(App *t G_GNUC_UNUSED, guint generation G_GNUC_UNUSED, const char
   g_ptr_array_add(test_picker_rows, g_strdup_printf("%s|%s|%s", label, detail ? detail : "", payload));
 }
 
+/* The control socket's variables, as ipc/socket.c gives them (Unix: only the socket's path). */
+char **socket_environ(App *t, char **env)
+{
+  if (t->paths.socket)
+    env = g_environ_setenv(env, "TCODE_SOCKET", t->paths.socket, TRUE);
+  return env;
+}
+
 /* The picker's scoring stands in as a match when the query is in the text, ignoring case. */
 int fuzzy_score(const char *query, const char *text)
 {

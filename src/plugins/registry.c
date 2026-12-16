@@ -639,7 +639,8 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
   g_object_unref(gunzip);
   g_object_unref(raw);
   executables = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-  while (good && (good = g_input_stream_read_all(in, header, sizeof header, &got, NULL, error)) && got == sizeof header) {
+  while (good && (good = g_input_stream_read_all(in, header, sizeof header, &got, NULL, error)) &&
+         got == sizeof header) {
     if (header[0] == '\0') /* the end: blocks of zeros */
       break;
     guint64 size = tar_number(header + 124, 12);
@@ -666,7 +667,7 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
       } else {
         char *short_name = g_strndup(header, 100), *prefix = g_strndup(header + 345, 155);
         char *joined = memcmp(header + 257, "ustar", 5) == 0 && *prefix ? g_strconcat(prefix, "/", short_name, NULL)
-                                                                         : g_strdup(short_name);
+                                                                        : g_strdup(short_name);
         name = tar_path(joined);
         g_free(joined);
         g_free(prefix);
@@ -714,8 +715,8 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
     }
   }
   if (good && (!first || !found)) {
-    g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, first ? "No plugin.json at \"%s\" in that commit" : "the archive is empty",
-                path ? path : "");
+    g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
+                first ? "No plugin.json at \"%s\" in that commit" : "the archive is empty", path ? path : "");
     good = FALSE;
   }
   g_free(next_name);

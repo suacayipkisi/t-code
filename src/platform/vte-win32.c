@@ -58,7 +58,7 @@ struct _VteTerminal {
   VTermScreen *screen;
   VTermState *state;
   int rows, cols;
-  double cw, ch, ascent; /* a cell's size in pixels, and the text's baseline in it */
+  double cw, ch, ascent;                 /* a cell's size in pixels, and the text's baseline in it */
   PangoFontDescription *font, *fonts[4]; /* fonts: regular, bold, italic, bold italic (scaled) */
   double scale;
   GdkRGBA fg, bg, palette[16];
@@ -79,10 +79,10 @@ struct _VteTerminal {
   double press_x, press_y;
 
   Pty *pty;
-  gboolean cmd;        /* the program is cmd.exe: see feed_child() */
-  gboolean no_ctrl_u;  /* cmd or PowerShell: Ctrl+U does not empty the line there */
-  char *cwd;      /* what the shell said its folder is (OSC 7 or 9;9) */
-  GString *osc;   /* an OSC being read */
+  gboolean cmd;       /* the program is cmd.exe: see feed_child() */
+  gboolean no_ctrl_u; /* cmd or PowerShell: Ctrl+U does not empty the line there */
+  char *cwd;          /* what the shell said its folder is (OSC 7 or 9;9) */
+  GString *osc;       /* an OSC being read */
 
   GtkIMContext *im;
   GtkWidget *menu;
@@ -403,8 +403,8 @@ void vte_terminal_get_cursor_position(VteTerminal *term, glong *column, glong *r
 
 static void update_fonts(VteTerminal *term)
 {
-  PangoFontDescription *base = term->font ? pango_font_description_copy(term->font)
-                                          : pango_font_description_from_string("monospace 10");
+  PangoFontDescription *base =
+      term->font ? pango_font_description_copy(term->font) : pango_font_description_from_string("monospace 10");
   int size = pango_font_description_get_size(base);
 
   if (size <= 0)
@@ -521,8 +521,8 @@ static void draw_text(VteTerminal *term, GtkSnapshot *snapshot, PangoLayout *lay
   gtk_snapshot_append_layout(snapshot, layout, color);
   gtk_snapshot_restore(snapshot);
   if (attrs & ATTR_UNDERLINE)
-    gtk_snapshot_append_color(snapshot, color,
-                              &GRAPHENE_RECT_INIT((float)x, (float)(y + term->ascent + 1), (float)(cells * term->cw), 1));
+    gtk_snapshot_append_color(
+        snapshot, color, &GRAPHENE_RECT_INIT((float)x, (float)(y + term->ascent + 1), (float)(cells * term->cw), 1));
   if (attrs & ATTR_STRIKE)
     gtk_snapshot_append_color(snapshot, color,
                               &GRAPHENE_RECT_INIT((float)x, (float)(y + term->ch / 2), (float)(cells * term->cw), 1));
@@ -548,9 +548,9 @@ static void draw_row(VteTerminal *term, GtkSnapshot *snapshot, PangoLayout *layo
            (reverse ? cells[end].fg : cells[end].bg) == bg)
       end++;
     GdkRGBA color = color_of(term, bg, reverse);
-    gtk_snapshot_append_color(snapshot, &color,
-                              &GRAPHENE_RECT_INIT((float)(c * term->cw), (float)y, (float)((end - c) * term->cw),
-                                                  (float)term->ch));
+    gtk_snapshot_append_color(
+        snapshot, &color,
+        &GRAPHENE_RECT_INIT((float)(c * term->cw), (float)y, (float)((end - c) * term->cw), (float)term->ch));
     for (int i = c + 1; i < end; i++)
       fgs[i] = color_of(term, reverse ? cells[i].bg : cells[i].fg, !reverse);
     c = end - 1;
@@ -564,9 +564,9 @@ static void draw_row(VteTerminal *term, GtkSnapshot *snapshot, PangoLayout *layo
       int end = c + 1;
       while (end < term->cols && selected(term, row, end))
         end++;
-      gtk_snapshot_append_color(snapshot, &shade,
-                                &GRAPHENE_RECT_INIT((float)(c * term->cw), (float)y, (float)((end - c) * term->cw),
-                                                    (float)term->ch));
+      gtk_snapshot_append_color(
+          snapshot, &shade,
+          &GRAPHENE_RECT_INIT((float)(c * term->cw), (float)y, (float)((end - c) * term->cw), (float)term->ch));
       c = end - 1;
     }
   }
@@ -583,8 +583,7 @@ static void draw_row(VteTerminal *term, GtkSnapshot *snapshot, PangoLayout *layo
 
     if (run->len && !same) {
       if (run_ink || run_attrs & (ATTR_UNDERLINE | ATTR_STRIKE))
-        draw_text(term, snapshot, layout, run->str, run_attrs, &run_color, run_start * term->cw, y,
-                  (int)run->len);
+        draw_text(term, snapshot, layout, run->str, run_attrs, &run_color, run_start * term->cw, y, (int)run->len);
       g_string_truncate(run, 0);
       run_ink = FALSE;
     }
@@ -937,8 +936,8 @@ static gboolean start_program(VteTerminal *term, const char *dir, char **argv, c
   wline = g_utf8_to_utf16(line->str, -1, NULL, NULL, NULL);
   wdir = dir ? g_utf8_to_utf16(dir, -1, NULL, NULL, NULL) : NULL;
   wenv = environment_block(envv, cmd);
-  if (!CreateProcessW(NULL, wline, NULL, NULL, FALSE, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
-                      wenv, wdir, &si.StartupInfo, &pi)) {
+  if (!CreateProcessW(NULL, wline, NULL, NULL, FALSE, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, wenv,
+                      wdir, &si.StartupInfo, &pi)) {
     g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Failed to run %s: %s", path,
                 g_win32_error_message((int)GetLastError()));
     goto out;
@@ -1349,9 +1348,9 @@ static void on_motion(GtkEventControllerMotion *motion, double x, double y, VteT
     gtk_widget_queue_draw(GTK_WIDGET(term));
     return;
   }
-  if (mouse_to_program(term, state) &&
-      (term->mouse_mode == VTERM_PROP_MOUSE_MOVE ||
-       (term->mouse_mode == VTERM_PROP_MOUSE_DRAG && (state & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK | GDK_BUTTON3_MASK))))) {
+  if (mouse_to_program(term, state) && (term->mouse_mode == VTERM_PROP_MOUSE_MOVE ||
+                                        (term->mouse_mode == VTERM_PROP_MOUSE_DRAG &&
+                                         (state & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK | GDK_BUTTON3_MASK))))) {
     VTermPos at = cell_at(term, x, y);
     vterm_mouse_move(term->vt, at.row, MIN(at.col, term->cols - 1), modifiers(state));
     return;
@@ -1578,9 +1577,9 @@ static void vte_terminal_class_init(VteTerminalClass *klass)
 static void vte_terminal_init(VteTerminal *term)
 {
   static const guint8 xterm[16][3] = {
-    { 0, 0, 0 },       { 205, 0, 0 },   { 0, 205, 0 },   { 205, 205, 0 }, { 0, 0, 238 },     { 205, 0, 205 },
-    { 0, 205, 205 },   { 229, 229, 229 }, { 127, 127, 127 }, { 255, 0, 0 }, { 0, 255, 0 },     { 255, 255, 0 },
-    { 92, 92, 255 },   { 255, 0, 255 }, { 0, 255, 255 }, { 255, 255, 255 },
+    { 0, 0, 0 },     { 205, 0, 0 },     { 0, 205, 0 },     { 205, 205, 0 },   { 0, 0, 238 }, { 205, 0, 205 },
+    { 0, 205, 205 }, { 229, 229, 229 }, { 127, 127, 127 }, { 255, 0, 0 },     { 0, 255, 0 }, { 255, 255, 0 },
+    { 92, 92, 255 }, { 255, 0, 255 },   { 0, 255, 255 },   { 255, 255, 255 },
   };
 
   term->rows = 24;

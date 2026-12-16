@@ -743,8 +743,8 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
     json_object_iter_init(&iter, json_node_get_object(env));
     while (json_object_iter_next(&iter, &name, &value))
       envp = JSON_NODE_HOLDS_VALUE(value) && json_node_get_value_type(value) == G_TYPE_STRING
-                    ? g_environ_setenv(envp, name, json_node_get_string(value), TRUE)
-                    : g_environ_unsetenv(envp, name);
+                 ? g_environ_setenv(envp, name, json_node_get_string(value), TRUE)
+                 : g_environ_unsetenv(envp, name);
   }
   launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE);
   g_subprocess_launcher_set_environ(launcher, envp);

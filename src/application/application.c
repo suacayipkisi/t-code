@@ -286,7 +286,8 @@ static void on_shutdown(GApplication *app G_GNUC_UNUSED, App *t)
   g_clear_pointer(&t->plugin_diagnostics, g_hash_table_unref);
 }
 
-#ifdef G_OS_UNIX /* the signals t-code ends on: none on Windows */
+/* The signals t-code ends on: none on Windows. */
+#ifdef G_OS_UNIX
 static gboolean ending; /* the plugins' programs end, the window is hidden but still there */
 
 static void quit_now(App *t)
