@@ -34,3 +34,23 @@ graphics drivers and the font stack come from the host. Snap smoke requires a di
 confinement and passwordless sudo; it installs the unsigned package and leaves it installed for
 inspection. The package build also runs tests that do not need a display.
 
+
+## Windows
+
+The Windows build is a folder that runs where it is put, and a zip of it. It is built in
+[MSYS2](https://www.msys2.org/)'s UCRT64 shell, with the packages `make` and
+`mingw-w64-ucrt-x86_64-{gcc,pkgconf,gtk4,gtksourceview5,json-glib,md4c,libvterm,librsvg,gettext-tools}`
+(and `mingw-w64-ucrt-x86_64-ripgrep`, which goes into it when installed):
+
+```sh
+packaging/windows/build.sh         # build/windows/t-code/ and build/windows/t-code-<version>-windows-x86_64.zip
+```
+
+The folder holds `bin/t-code.exe` with the DLLs it loads, GLib's spawn helpers, gdk-pixbuf's
+loaders, GTK's settings schemas, the Adwaita icons, t-code's styles, snippets and built-in plugins,
+the translations, and the licenses of the MSYS2 packages its files come from (`licenses/`).
+git, clangd, gdb, compilers and `sh` are not in it: t-code finds them on PATH, or in MSYS2
+(`C:\msys64`) and Git for Windows where they are installed by default.
+
+Windows Defender scans each DLL the first time it is loaded, so the first start of a freshly
+unpacked folder takes about 15 seconds; later ones take a second or two.

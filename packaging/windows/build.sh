@@ -1,0 +1,116 @@
+#!/bin/sh
+# t-code for Windows as one folder that runs where it is put: build/windows/t-code, and a zip of it
+# beside it. Run it in MSYS2's UCRT64 shell from anywhere: packaging/windows/build.sh
+#
+# The folder is laid out like an installed prefix, which is where GLib, GTK and t-code look for their
+# files when they run on Windows (next to bin/, the folder t-code.exe is in):
+#
+#   bin/        t-code.exe, the DLLs it and its helpers load, GLib's spawn helpers and gdbus.exe,
+#               ripgrep (rg.exe) when it is installed
+#   lib/        gdk-pixbuf's image loaders and their cache
+#   share/      GTK's settings schemas, the Adwaita icons, t-code's styles, snippets and plugins,
+#               the translations (t-code's, GTK's, GtkSourceView's, GLib's)
+#   licenses/   t-code's, and those of the MSYS2 packages whose files are in the folder
+#
+# Not in it: git, clangd, gdb, compilers and sh. t-code finds them on PATH (MSYS2's, Git for Windows'
+# or their own installers), as on Linux.
+set -eu
+
+top=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$top"
+prefix=${MINGW_PREFIX:-/ucrt64}
+out=build/windows/t-code
+version=$(sed -n 's/^VERSION := //p' Makefile)
+
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) ;;
+  *) echo "build.sh: run this in MSYS2's UCRT64 shell" >&2; exit 1 ;;
+esac
+
+echo "Building t-code $version"
+make -j"${JOBS:-2}" build/t-code.exe
+languages=$(sed 's/#.*//' po/LINGUAS)
+for l in $languages; do make "build/locale/$l/LC_MESSAGES/t-code.mo"; done
+
+rm -rf "$out"
+mkdir -p "$out/bin" "$out/lib" "$out/share" "$out/licenses"
+
+# Programs ---------------------------------------------------------------------------------------------
+cp build/t-code.exe "$out/bin/"
+for p in gspawn-win64-helper.exe gspawn-win64-helper-console.exe gdbus.exe rg.exe; do
+  if [ -f "$prefix/bin/$p" ]; then
+    cp "$prefix/bin/$p" "$out/bin/"
+  elif [ "$p" != rg.exe ]; then
+    echo "build.sh: $prefix/bin/$p is missing" >&2
+    exit 1
+  fi
+done
+
+loaders=lib/gdk-pixbuf-2.0/2.10.0
+mkdir -p "$out/$loaders/loaders"
+cp "$prefix/$loaders/loaders/"*.dll "$out/$loaders/loaders/"
+cp "$prefix/$loaders/loaders.cache" "$out/$loaders/" # its paths are relative to the folder above bin/
+
+# The DLLs all of them load: the prefix's (ldd also lists Windows' own, which stay out)
+for f in "$out"/bin/*.exe "$out/$loaders/loaders/"*.dll; do
+  ldd "$f" | sed -n "s|.* => \($prefix/bin/[^ ]*\.dll\) .*|\1|p"
+done | sort -u | while read -r dll; do
+  cp "$dll" "$out/bin/"
+done
+
+# Data -------------------------------------------------------------------------------------------------
+mkdir -p "$out/share/glib-2.0/schemas"
+cp "$prefix"/share/glib-2.0/schemas/org.gtk.gtk4.*.gschema.xml "$out/share/glib-2.0/schemas/"
+glib-compile-schemas "$out/share/glib-2.0/schemas"
+
+mkdir -p "$out/share/icons"
+cp -r "$prefix/share/icons/Adwaita" "$out/share/icons/"
+mkdir -p "$out/share/icons/hicolor/scalable/apps"
+cp "$prefix/share/icons/hicolor/index.theme" "$out/share/icons/hicolor/"
+cp desktop/io.github.suacayipkisi.tcode.svg "$out/share/icons/hicolor/scalable/apps/"
+
+mkdir -p "$out/share/t-code/styles" "$out/share/t-code/snippets" "$out/share/t-code/plugins"
+cp styles/*.xml "$out/share/t-code/styles/"
+cp snippets/*.snippets "$out/share/t-code/snippets/"
+# the built-in plugins without their tests and what building or testing them left
+for d in plugins/builtin/*/; do
+  id=$(basename "$d")
+  mkdir -p "$out/share/t-code/plugins/$id"
+  (cd "$d" && find . \( -name target -o -name node_modules -o -name __pycache__ -o -name build \) -prune -o \
+    -type f ! -name 'test_*' ! -name '*_test.go' ! -name '*.pyc' -print) | while read -r f; do
+    mkdir -p "$out/share/t-code/plugins/$id/$(dirname "$f")"
+    cp "$d/$f" "$out/share/t-code/plugins/$id/$f"
+  done
+done
+
+for l in $languages; do
+  dir="$out/share/locale/$l/LC_MESSAGES"
+  mkdir -p "$dir"
+  cp "build/locale/$l/LC_MESSAGES/t-code.mo" "$dir/"
+  for domain in gtk40 gtksourceview-5 glib20 gdk-pixbuf; do
+    if [ -f "$prefix/share/locale/$l/LC_MESSAGES/$domain.mo" ]; then
+      cp "$prefix/share/locale/$l/LC_MESSAGES/$domain.mo" "$dir/"
+    fi
+  done
+done
+
+# Licenses: t-code's, and each MSYS2 package's whose file is in the folder ----------------------------
+cp LICENSE "$out/licenses/t-code-LICENSE.txt"
+cp THIRD-PARTY.md "$out/licenses/t-code-THIRD-PARTY.md"
+for f in "$out"/bin/*.dll "$out"/bin/*.exe "$out/$loaders/loaders/"*.dll; do
+  case "$f" in */t-code.exe) continue ;; esac
+  pacman -Qqo "$prefix/${f#"$out"/}" 2>/dev/null || true
+done | sort -u | while read -r package; do
+  name=${package#"${MINGW_PACKAGE_PREFIX:-mingw-w64-ucrt-x86_64}"-}
+  if [ -d "$prefix/share/licenses/$name" ]; then
+    cp -r "$prefix/share/licenses/$name" "$out/licenses/"
+  fi
+  echo "$package $(pacman -Q "$package" | cut -d ' ' -f 2)"
+done > "$out/licenses/packages.txt"
+
+# The zip ----------------------------------------------------------------------------------------------
+zip="build/windows/t-code-$version-windows-x86_64.zip"
+rm -f "$zip"
+(cd build/windows && powershell -NoProfile -Command \
+  "Compress-Archive -Path 't-code' -DestinationPath 't-code-$version-windows-x86_64.zip'")
+echo "Done: $out ($(du -sh "$out" | cut -f 1)), $zip ($(du -sh "$zip" | cut -f 1))"
