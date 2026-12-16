@@ -45,6 +45,9 @@ char *const *plugin_systems(void);
 /* The install command of need that fits systems best, or NULL when it gives none for them. */
 const char *plugin_need_command(const PluginNeed *need, char *const *systems);
 
+/* t-code's own repository: its plugins in the registry are built-in ones (see RegistryEntry.builtin). */
+#define REGISTRY_TCODE_REPOSITORY "https://github.com/suacayipkisi/t-code"
+
 typedef struct {
   char *id, *name, *description, *version, *api;
   char *provider;   /* who publishes it; the repository's owner when the index does not say */
@@ -55,6 +58,9 @@ typedef struct {
   char **permissions, **categories;
   GPtrArray *needs; /* PluginNeed *: "requires", as in its plugin.json */
   gboolean reviewed;
+  /* One of t-code's own plugins ("builtin" in the entry, from t-code's repository): written by t-code's
+   * maintainers, so reviewed, with no warnings, and shown as built-in rather than reviewed. */
+  gboolean builtin;
   /* Its newest commit when this t-code cannot load it (its "versions" row asks for a newer plugin API:
    * the fields above are then the newest one it can), else NULL. */
   char *newer_version, *newer_api;

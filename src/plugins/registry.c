@@ -410,6 +410,11 @@ static RegistryEntry *entry_from(JsonObject *obj)
     return NULL;
   }
   pick_version(e, obj);
+  JsonNode *builtin = json_object_get_member(obj, "builtin");
+  e->builtin = builtin && JSON_NODE_HOLDS_VALUE(builtin) && json_node_get_value_type(builtin) == G_TYPE_BOOLEAN &&
+               json_node_get_boolean(builtin) && g_strcmp0(repository, REGISTRY_TCODE_REPOSITORY) == 0;
+  if (e->builtin)
+    e->reviewed = TRUE; /* every commit of it: t-code's maintainers wrote it */
   return e;
 }
 

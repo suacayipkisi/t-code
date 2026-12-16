@@ -668,7 +668,12 @@ static GtkWidget *facts(Plugin *p)
   add_fact(grid, &row, "Folder", p->dir, TRUE);
   if (p->record) {
     char *short_commit = g_strndup(p->record->commit, 12);
-    char *registry = g_strdup_printf("%s at %s", p->record->reviewed ? "reviewed" : "not reviewed yet", short_commit);
+    gboolean builtin = g_strcmp0(p->record->repository, REGISTRY_TCODE_REPOSITORY) == 0 && p->record->reviewed;
+    char *registry = g_strdup_printf("%s at %s",
+                                     builtin               ? "built-in (t-code's own)"
+                                     : p->record->reviewed ? "reviewed"
+                                                           : "not reviewed yet",
+                                     short_commit);
     add_fact(grid, &row, "Registry", registry, FALSE);
     g_free(registry);
     g_free(short_commit);
@@ -933,6 +938,7 @@ static RegistryEntry *entry_copy(const RegistryEntry *e)
   c->permissions = g_strdupv(e->permissions);
   c->categories = g_strdupv(e->categories);
   c->reviewed = e->reviewed;
+  c->builtin = e->builtin;
   c->newer_version = g_strdup(e->newer_version);
   c->newer_api = g_strdup(e->newer_api);
   return c;
@@ -1061,7 +1067,9 @@ static GtkWidget *entry_row(RegistryEntry *e)
   line = by_line(e->version, e->provider, categories);
   gtk_box_append(GTK_BOX(texts), label(line, "note"));
   g_free(line);
-  badge = label(e->reviewed ? "Reviewed by a maintainer" : "Not reviewed yet: checks passed, no human has read it",
+  badge = label(e->builtin    ? "Built-in: t-code's own plugin"
+                : e->reviewed ? "Reviewed by a maintainer"
+                              : "Not reviewed yet: checks passed, no human has read it",
                 e->reviewed ? "reviewed" : "unreviewed");
   gtk_box_append(GTK_BOX(texts), badge);
   if (*e->description)

@@ -97,6 +97,43 @@ static void test_parse(void)
   g_clear_error(&error);
 }
 
+/* "builtin": t-code's own plugins are reviewed at every commit; from any other repository it means nothing. */
+static void test_builtin(void)
+{
+  const char *json =
+      "{\"format\": 1, \"plugins\": [\n"
+      " {\"id\": \"own\", \"repository\": \"" REGISTRY_TCODE_REPOSITORY "\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\", \"builtin\": true},\n"
+      " {\"id\": \"own-row\", \"repository\": \"" REGISTRY_TCODE_REPOSITORY "\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\", \"builtin\": true, "
+      "\"versions\": [{\"commit\": \"fedcba9876543210fedcba9876543210fedcba98\", \"tree-sha256\": \"" FIXTURE_TREE
+      "\", \"api\": \"tapi_1\"}]},\n"
+      " {\"id\": \"claims\", \"repository\": \"https://github.com/a/b\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\", \"builtin\": true},\n"
+      " {\"id\": \"plain\", \"repository\": \"" REGISTRY_TCODE_REPOSITORY "\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\"}\n"
+      "]}";
+  GError *error = NULL;
+  GPtrArray *entries = registry_parse(json, &error);
+  RegistryEntry *e;
+
+  g_assert_no_error(error);
+  g_assert_cmpuint(entries->len, ==, 4);
+  e = g_ptr_array_index(entries, 0);
+  g_assert_true(e->builtin);
+  g_assert_true(e->reviewed);
+  e = g_ptr_array_index(entries, 1); /* a versions row: still t-code's own, still reviewed */
+  g_assert_true(e->builtin);
+  g_assert_true(e->reviewed);
+  e = g_ptr_array_index(entries, 2); /* another repository saying it is built-in */
+  g_assert_false(e->builtin);
+  g_assert_false(e->reviewed);
+  e = g_ptr_array_index(entries, 3); /* t-code's repository without the mark (an index from before it) */
+  g_assert_false(e->builtin);
+  g_assert_false(e->reviewed);
+  g_ptr_array_unref(entries);
+}
+
 /* "requires": a program or several, what for, optional, install commands by system; broken entries
  * left out with a warning. The command that fits a system: its ID, then its ID_LIKE, then "any". */
 static void test_needs(void)
@@ -724,6 +761,7 @@ int main(int argc, char **argv)
   g_free(cache);
   g_test_init(&argc, &argv, NULL);
   g_test_add_func("/registry/parse", test_parse);
+  g_test_add_func("/registry/builtin", test_builtin);
   g_test_add_func("/registry/needs", test_needs);
   g_test_add_func("/registry/tapi", test_tapi);
   g_test_add_func("/registry/versions", test_versions);
