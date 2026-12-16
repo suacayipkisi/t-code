@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -136,11 +139,26 @@ func fakeTcode(t *testing.T, text string) (string, func() []string) {
 	}
 }
 
+// The fake gofmt on Windows, which runs no "#!/bin/sh" script: this test program again.
+func TestMain(m *testing.M) {
+	if os.Getenv("FAKE_GOFMT") == "1" {
+		text, _ := io.ReadAll(os.Stdin)
+		os.Stdout.WriteString(strings.ToUpper(string(text)))
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
 // A fake gofmt (upper case) on PATH: the file is formatted with one edit, then saved.
 func TestFormatActive(t *testing.T) {
 	bin := t.TempDir()
-	write(t, filepath.Join(bin, "gofmt"), "#!/bin/sh\ntr a-z A-Z\n", 0o755)
-	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	if runtime.GOOS == "windows" {
+		write(t, filepath.Join(bin, "gofmt.bat"), fmt.Sprintf("@set FAKE_GOFMT=1\r\n@\"%s\"\r\n", os.Args[0]), 0o755)
+		t.Setenv("PATH", bin+";"+os.Getenv("SystemRoot")+"\\system32")
+	} else {
+		write(t, filepath.Join(bin, "gofmt"), "#!/bin/sh\ntr a-z A-Z\n", 0o755)
+		t.Setenv("PATH", bin+":/usr/bin:/bin")
+	}
 	sock, requests := fakeTcode(t, "package main\n")
 	t.Setenv("TCODE_SOCKET", sock)
 	t.Setenv("TCODE_PLUGIN_TOKEN", "secret")
