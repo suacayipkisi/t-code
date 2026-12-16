@@ -159,8 +159,67 @@ static void test_needs(void)
   json_node_unref(root);
 }
 
+static void run_in(const char *dir, const char *const *argv)
+{
+  int status = 0;
+  g_assert_true(g_spawn_sync(dir, (char **)argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, &status, NULL));
+  g_assert_true(g_spawn_check_wait_status(status, NULL));
+}
+
+/* The executable bits as a .tar.gz keeps them (Windows' files keep none): run.sh's alone, in GNU tar's
+ * and pax's formats, long names too; with them the unpacked tree hashes as on Linux. */
+static void test_archive_executables(void)
+{
+  static const char *const formats[] = { "gnu", "pax", NULL };
+  char *dir = fixture("arch/top"), *parent = g_build_filename(tmp_dir, "arch", NULL);
+  char *long_name = g_strconcat("top/", "deep/", "a-name-long-enough-that-ustar-cannot-hold-it-in-its-hundred-bytes-",
+                                "of-name-field-and-then-some/tool", NULL);
+  GError *error = NULL;
+
+  g_free(write_at(parent, long_name, "#!/bin/sh\n", -1, 0755));
+  for (int i = 0; formats[i]; i++) {
+    char *format = g_strconcat("--format=", formats[i], NULL);
+    run_in(parent, (const char *const[]){ "tar", "-cf", "a.tar", format, "--mode=0644", "--exclude=run.sh",
+                                          "--exclude=tool", "top", NULL });
+    run_in(parent, (const char *const[]){ "tar", "-rf", "a.tar", format, "--mode=0755", "top/run.sh", long_name, NULL });
+    run_in(parent, (const char *const[]){ "gzip", "-f", "a.tar", NULL });
+    char *archive = g_build_filename(parent, "a.tar.gz", NULL);
+    GHashTable *executables = registry_archive_executables(archive, &error);
+    g_assert_no_error(error);
+    g_assert_cmpuint(g_hash_table_size(executables), ==, 2);
+    g_assert_true(g_hash_table_contains(executables, "top/run.sh"));
+    g_assert_true(g_hash_table_contains(executables, long_name));
+    g_assert_false(g_hash_table_contains(executables, "top/plugin.json"));
+
+    char *deep = g_build_filename(parent, "top", "deep", NULL), *moved = g_build_filename(tmp_dir, "deep-aside", NULL);
+    g_assert_cmpint(g_rename(deep, moved), ==, 0); /* the fixture's own files only, for its hash */
+    char *hash = registry_tree_hash_with(dir, executables, "top", &error);
+    g_assert_no_error(error);
+    g_assert_cmpstr(hash, ==, FIXTURE_TREE);
+    g_assert_cmpint(g_rename(moved, deep), ==, 0);
+    g_free(hash);
+    g_free(moved);
+    g_free(deep);
+    g_hash_table_unref(executables);
+    g_unlink(archive);
+    g_free(archive);
+    g_free(format);
+  }
+
+  char *broken = g_build_filename(parent, "broken.tar.gz", NULL);
+  g_assert_true(g_file_set_contents(broken, "not gzip", -1, NULL));
+  g_assert_null(registry_archive_executables(broken, &error));
+  g_assert_nonnull(error);
+  g_clear_error(&error);
+  g_free(broken);
+  g_free(long_name);
+  g_free(parent);
+  g_free(dir);
+}
+
 /* The tree hash: the fixed value, another one when the executable bit or a byte changes, and no hash
- * for a folder with a symbolic link. */
+ * for a folder with a symbolic link. Not on Windows, whose files keep no executable bits. */
+#ifndef G_OS_WIN32
 static void test_tree_hash(void)
 {
   char *dir = fixture("tree"), *hash, *path;
@@ -188,6 +247,8 @@ static void test_tree_hash(void)
   g_free(path);
   g_free(dir);
 }
+
+#endif
 
 /* plugins.json's "registry": a record comes back as it was kept, the file's other members stay, and
  * NULL removes it. */
@@ -256,7 +317,7 @@ static char *install(RegistryEntry *entry, const char *plugins)
  * the cache. */
 static void test_install(void)
 {
-  char *repo = g_build_filename(tmp_dir, "repo", NULL), *repository = g_strconcat("file://", repo, NULL);
+  char *repo = g_build_filename(tmp_dir, "repo", NULL), *repository = g_filename_to_uri(repo, NULL, NULL);
   char *plugins = g_build_filename(tmp_dir, "plugins", NULL), *installed, *error, *top;
   char *cache = g_build_filename(tmp_dir, "cache", "t-code", NULL);
   const char *commit = "0123456789abcdef0123456789abcdef01234567";
@@ -270,7 +331,12 @@ static void test_install(void)
   char *script = g_build_filename(from, "b-0123456789abcdef0123456789abcdef01234567", "plugins", "fix", "run.sh", NULL);
   run((const char *const[]){ "touch", "-d", "@1000000000", script, NULL }); /* its commit's time: 2001 */
   g_free(script);
+#ifdef G_OS_WIN32 /* MSYS2's GNU tar reads "C:/..." as a host named C otherwise */
+  run((const char *const[]){ "tar", "--force-local", "-czf", top, "-C", from, "b-0123456789abcdef0123456789abcdef01234567",
+                             NULL });
+#else
   run((const char *const[]){ "tar", "-czf", top, "-C", from, "b-0123456789abcdef0123456789abcdef01234567", NULL });
+#endif
   g_free(from);
   g_free(top);
 
@@ -278,9 +344,13 @@ static void test_install(void)
   e.tree = FIXTURE_TREE;
   g_free(write_at(plugins, "fix/old-file", "from before\n", -1, 0644));
   error = install(&e, plugins);
-  g_assert_null(error);
+  g_assert_cmpstr(error, ==, NULL);
   installed = g_build_filename(plugins, "fix", "run.sh", NULL);
+#ifdef G_OS_WIN32
+  g_assert_true(g_file_test(installed, G_FILE_TEST_IS_REGULAR)); /* Windows keeps no executable bit */
+#else
   g_assert_true(g_file_test(installed, G_FILE_TEST_IS_EXECUTABLE));
+#endif
   GStatBuf st;
   g_assert_cmpint(g_stat(installed, &st), ==, 0);
   g_assert_cmpint(st.st_mtime, >, (gint64)time(NULL) - 600); /* dated now: a build going by times sees it new */
@@ -322,16 +392,26 @@ static void test_install(void)
   char *link = g_build_filename(link_root, "fix", NULL), *linked_from = g_build_filename(tmp_dir, "linked", NULL);
   g_mkdir_with_parents(link_root, 0755);
   GFile *link_file = g_file_new_for_path(link);
-  g_assert_true(g_file_make_symbolic_link(link_file, target, NULL, NULL));
+  gboolean made = g_file_make_symbolic_link(link_file, target, NULL, NULL);
+#ifndef G_OS_WIN32
+  g_assert_true(made);
+#endif
   g_object_unref(link_file);
   top = g_strdup_printf("%s/%s.tar.gz", repo, linked);
-  run((const char *const[]){ "tar", "-czf", top, "-C", linked_from, "b-2222222222222222222222222222222222222222",
-                             NULL });
-  e.commit = (char *)linked;
-  e.path = "plugins/fix";
-  error = install(&e, plugins);
-  g_assert_nonnull(strstr(error, "is a link"));
-  g_free(error);
+  if (made) { /* Windows makes links only for an administrator or in developer mode */
+#ifdef G_OS_WIN32
+    run((const char *const[]){ "tar", "--force-local", "-czf", top, "-C", linked_from,
+                               "b-2222222222222222222222222222222222222222", NULL });
+#else
+    run((const char *const[]){ "tar", "-czf", top, "-C", linked_from, "b-2222222222222222222222222222222222222222",
+                               NULL });
+#endif
+    e.commit = (char *)linked;
+    e.path = "plugins/fix";
+    error = install(&e, plugins);
+    g_assert_nonnull(strstr(error, "is a link"));
+    g_free(error);
+  }
 
   /* outside the tests only https: a file:// repository is not downloaded */
   g_unsetenv("TCODE_TESTING");
@@ -647,7 +727,10 @@ int main(int argc, char **argv)
   g_test_add_func("/registry/needs", test_needs);
   g_test_add_func("/registry/tapi", test_tapi);
   g_test_add_func("/registry/versions", test_versions);
+#ifndef G_OS_WIN32
   g_test_add_func("/registry/tree-hash", test_tree_hash);
+#endif
+  g_test_add_func("/registry/archive-executables", test_archive_executables);
   g_test_add_func("/registry/records", test_records);
   g_test_add_func("/registry/install", test_install);
   g_test_add_func("/registry/ed25519", test_ed25519);

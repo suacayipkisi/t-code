@@ -73,6 +73,15 @@ GPtrArray *registry_parse(const char *json, GError **error);
 /* The tree hash of dir (see above), or NULL with error. */
 char *registry_tree_hash(const char *dir, GError **error);
 
+/* The tree hash of dir unpacked from a tar archive, whose executable bits come from executables (see
+ * registry_archive_executables) instead of the files: on Windows, which keeps none. inside is dir's
+ * path in the archive ("repo-commit/sub"). */
+char *registry_tree_hash_with(const char *dir, GHashTable *executables, const char *inside, GError **error);
+
+/* The paths of the regular files a .tar.gz holds with an executable bit (a set: path → path), or NULL
+ * with error when it cannot be read. Names come from ustar, pax ("path=") and GNU long-name headers. */
+GHashTable *registry_archive_executables(const char *archive, GError **error);
+
 /* Where entry's commit can be downloaded: GitHub's archive of it, or <repository>/<commit>.tar.gz. */
 char *registry_archive_url(const RegistryEntry *entry);
 

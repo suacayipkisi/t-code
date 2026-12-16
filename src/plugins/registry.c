@@ -15,6 +15,9 @@
 #include <json-glib/json-glib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef G_OS_WIN32
+#include <windows.h>
+#endif
 
 #define FETCH_SECONDS "20"        /* the index */
 #define DOWNLOAD_SECONDS "90"     /* a plugin's archive */
@@ -487,7 +490,8 @@ static int by_bytes(gconstpointer a, gconstpointer b)
   return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
-char *registry_tree_hash(const char *dir, GError **error)
+/* The tree hash; executables NULL: the bits come from the files' modes. */
+static char *tree_hash(const char *dir, GHashTable *executables, const char *inside_archive, GError **error)
 {
   GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
   GChecksum *tree = g_checksum_new(G_CHECKSUM_SHA256);
@@ -506,7 +510,15 @@ char *registry_tree_hash(const char *dir, GError **error)
     }
     if (good) {
       char *file_hash = g_compute_checksum_for_data(G_CHECKSUM_SHA256, (const guchar *)contents, length);
-      line = g_strdup_printf("%s %c %s\n", file_hash, info.st_mode & 0111 ? 'x' : '-', inside);
+      gboolean executable;
+      if (executables) {
+        char *in_archive = g_strconcat(inside_archive, "/", inside, NULL);
+        executable = g_hash_table_contains(executables, in_archive);
+        g_free(in_archive);
+      } else {
+        executable = (info.st_mode & 0111) != 0;
+      }
+      line = g_strdup_printf("%s %c %s\n", file_hash, executable ? 'x' : '-', inside);
       g_checksum_update(tree, (const guchar *)line, -1);
       g_free(line);
       g_free(file_hash);
@@ -519,6 +531,133 @@ char *registry_tree_hash(const char *dir, GError **error)
   g_checksum_free(tree);
   g_ptr_array_free(files, TRUE);
   return hash;
+}
+
+char *registry_tree_hash(const char *dir, GError **error)
+{
+  return tree_hash(dir, NULL, NULL, error);
+}
+
+char *registry_tree_hash_with(const char *dir, GHashTable *executables, const char *inside, GError **error)
+{
+  return tree_hash(dir, executables, inside, error);
+}
+
+/* A tar header's number: octal digits, spaces and NULs around them. */
+static guint64 tar_number(const char *field, gsize width)
+{
+  guint64 n = 0;
+
+  for (gsize i = 0; i < width && field[i]; i++)
+    if (field[i] >= '0' && field[i] <= '7')
+      n = n * 8 + (guint64)(field[i] - '0');
+  return n;
+}
+
+/* A path as tar may write it: "./" in front and "/" at the end go. */
+static char *tar_path(const char *path)
+{
+  while (path[0] == '.' && path[1] == '/')
+    path += 2;
+  char *clean = g_strdup(path);
+  gsize length = strlen(clean);
+  while (length && clean[length - 1] == '/')
+    clean[--length] = '\0';
+  return clean;
+}
+
+/* The "path" of a pax header's records ("<length> path=<value>\n"), or NULL. */
+static char *pax_path(const char *records, gsize size)
+{
+  gsize at = 0;
+
+  while (at < size) {
+    char *end = NULL;
+    guint64 length = g_ascii_strtoull(records + at, &end, 10);
+    if (!end || *end != ' ' || length == 0 || at + length > size)
+      return NULL;
+    const char *key = end + 1, *stop = records + at + length - 1; /* the record's "\n" */
+    if (stop > key + 5 && memcmp(key, "path=", 5) == 0)
+      return g_strndup(key + 5, (gsize)(stop - key - 5));
+    at += length;
+  }
+  return NULL;
+}
+
+GHashTable *registry_archive_executables(const char *archive, GError **error)
+{
+  GFile *file = g_file_new_for_path(archive);
+  GFileInputStream *raw = g_file_read(file, NULL, error);
+  GHashTable *executables = NULL;
+
+  g_object_unref(file);
+  if (!raw)
+    return NULL;
+  GZlibDecompressor *gunzip = g_zlib_decompressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP);
+  GInputStream *in = g_converter_input_stream_new(G_INPUT_STREAM(raw), G_CONVERTER(gunzip));
+  char header[512];
+  char *next_name = NULL; /* from a pax or GNU long-name header, for the entry after it */
+  gsize got;
+  gboolean good = TRUE;
+
+  g_object_unref(gunzip);
+  g_object_unref(raw);
+  executables = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  while (good && (good = g_input_stream_read_all(in, header, sizeof header, &got, NULL, error)) && got == sizeof header) {
+    if (header[0] == '\0') /* the end: blocks of zeros */
+      break;
+    guint64 size = tar_number(header + 124, 12);
+    char type = header[156];
+    gsize padded = (gsize)((size + 511) / 512 * 512);
+    if (size > 100000000) { /* more than the download may be */
+      g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive is broken");
+      good = FALSE;
+      break;
+    }
+    if (type == 'x' || type == 'L') { /* the next entry's name */
+      char *data = g_malloc(padded + 1);
+      good = g_input_stream_read_all(in, data, padded, &got, NULL, error) && got == padded;
+      data[size] = '\0';
+      g_free(next_name);
+      next_name = !good ? NULL : type == 'L' ? g_strdup(data) : pax_path(data, (gsize)size);
+      g_free(data);
+      continue;
+    }
+    if (type == '0' || type == '\0') {
+      char *name;
+      if (next_name) {
+        name = tar_path(next_name);
+      } else {
+        char *short_name = g_strndup(header, 100), *prefix = g_strndup(header + 345, 155);
+        char *joined = memcmp(header + 257, "ustar", 5) == 0 && *prefix ? g_strconcat(prefix, "/", short_name, NULL)
+                                                                         : g_strdup(short_name);
+        name = tar_path(joined);
+        g_free(joined);
+        g_free(prefix);
+        g_free(short_name);
+      }
+      if (tar_number(header + 100, 8) & 0111)
+        g_hash_table_add(executables, name);
+      else
+        g_free(name);
+    }
+    g_clear_pointer(&next_name, g_free);
+    for (gsize left = padded; good && left;) { /* the file's data: read past it */
+      char skip[8192];
+      gsize want = MIN(left, sizeof skip);
+      good = g_input_stream_read_all(in, skip, want, &got, NULL, error);
+      if (good && got != want) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive ends early");
+        good = FALSE;
+      }
+      left -= got;
+    }
+  }
+  g_free(next_name);
+  g_object_unref(in);
+  if (!good)
+    g_clear_pointer(&executables, g_hash_table_unref);
+  return executables;
 }
 
 char *registry_archive_url(const RegistryEntry *entry)
@@ -888,6 +1027,28 @@ static void put_in_place(Install *in, const char *plugin)
   g_free(target);
 }
 
+/* The unpacked plugin's tree hash. Windows keeps no executable bits: there they come from the archive. */
+static char *unpacked_hash(const char *archive, const char *top, const char *path, const char *plugin, GError **error)
+{
+#ifdef G_OS_WIN32
+  GHashTable *executables = registry_archive_executables(archive, error);
+  if (!executables)
+    return NULL;
+  char *top_name = g_path_get_basename(top);
+  char *inside = *path ? g_strconcat(top_name, "/", path, NULL) : g_strdup(top_name);
+  char *hash = registry_tree_hash_with(plugin, executables, inside, error);
+  g_free(inside);
+  g_free(top_name);
+  g_hash_table_unref(executables);
+  return hash;
+#else
+  (void)archive;
+  (void)top;
+  (void)path;
+  return registry_tree_hash(plugin, error);
+#endif
+}
+
 static void on_unpacked(GObject *source, GAsyncResult *result, gpointer data)
 {
   Install *in = data;
@@ -906,7 +1067,7 @@ static void on_unpacked(GObject *source, GAsyncResult *result, gpointer data)
       error = g_strdup_printf("\"%s\" in that commit is a link, not a folder: not installed", in->entry.path);
     else if (!g_file_test(manifest, G_FILE_TEST_IS_REGULAR))
       error = g_strdup_printf("No plugin.json at \"%s\" in that commit", in->entry.path);
-    else if (!(hash = registry_tree_hash(plugin, &problem)))
+    else if (!(hash = unpacked_hash(in->archive, top, in->entry.path, plugin, &problem)))
       error = g_strdup_printf("The plugin's files cannot be checked: %s", problem->message);
     else if (strcmp(hash, in->entry.tree) != 0)
       error = g_strdup("The download does not match the registry's tree-sha256: not installed");
@@ -926,6 +1087,25 @@ static void on_unpacked(GObject *source, GAsyncResult *result, gpointer data)
   g_free(unpacked);
 }
 
+/* tar: on Windows the one Windows brings (System32's bsdtar, in every Windows 10 and 11). A GNU tar
+ * first on PATH (MSYS2's, Git's) reads "C:/..." as a file on a host named C. */
+static char *tar_program(void)
+{
+#ifdef G_OS_WIN32
+  wchar_t system[MAX_PATH];
+  UINT length = GetSystemDirectoryW(system, MAX_PATH);
+  if (length && length < MAX_PATH) {
+    char *dir = g_utf16_to_utf8((const gunichar2 *)system, length, NULL, NULL, NULL);
+    char *tar = dir ? g_build_filename(dir, "tar.exe", NULL) : NULL;
+    g_free(dir);
+    if (tar && g_file_test(tar, G_FILE_TEST_IS_REGULAR))
+      return tar;
+    g_free(tar);
+  }
+#endif
+  return g_strdup("tar");
+}
+
 static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
 {
   Install *in = data;
@@ -938,8 +1118,10 @@ static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
     g_mkdir_with_parents(unpacked, 0700);
     /* --no-same-owner / -permissions: the user's own files; -m: the files dated now, not at their commit
      * (a build that goes by times, like cargo's, sees an update as new); GNU tar refuses ".." and leading "/" */
-    tar = g_subprocess_new(G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "tar", "-xzmf", in->archive, "-C", unpacked,
+    char *program = tar_program();
+    tar = g_subprocess_new(G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, program, "-xzmf", in->archive, "-C", unpacked,
                            "--no-same-owner", "--no-same-permissions", NULL);
+    g_free(program);
     if (tar) {
       g_subprocess_wait_check_async(tar, NULL, on_unpacked, in);
       g_object_unref(tar);
