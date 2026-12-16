@@ -8,21 +8,36 @@
  *
  * The commands share a small state file in $XDG_RUNTIME_DIR/t-code-pomodoro/; the process counting
  * down reads it each second. Durations: ~/.config/t-code-pomodoro/settings, lines like "focus=50",
- * "break=10", "long=20" (minutes). It speaks tapi_1 over $TCODE_SOCKET (t-code's docs/plugins.md);
- * run.sh builds it. */
+ * "break=10", "long=20" (minutes). It speaks tapi_1 over $TCODE_SOCKET, or on Windows $TCODE_TCP
+ * (t-code's docs/plugins.md); run.sh builds it. */
 #define _DEFAULT_SOURCE
-#include <errno.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <process.h>
+typedef SOCKET socket_t;
+#define close_socket closesocket
+#define MSG_NOSIGNAL 0
+#define SOCK_CLOEXEC 0
+#define getpid _getpid
+#else
 #include <fcntl.h>
+#include <netdb.h>
 #include <signal.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <unistd.h>
+typedef int socket_t;
+#define close_socket close
+#endif
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/un.h>
-#include <sys/wait.h>
 #include <time.h>
-#include <unistd.h>
 
 /* The state ------------------------------------------------------------------------------------ */
 
@@ -147,23 +162,46 @@ static char *read_file(const char *path)
 }
 
 /* In the user's runtime folder, else in /tmp under a name of the user's own (another user could have made a
- * shared one first). */
+ * shared one first); on Windows in the temp folder, which is the user's own. */
 static void state_dir(char *out, size_t size)
 {
   const char *runtime = getenv("XDG_RUNTIME_DIR");
   if (runtime && *runtime)
     snprintf(out, size, "%s/t-code-pomodoro", runtime);
   else
+#ifdef _WIN32
+    snprintf(out, size, "%s/t-code-pomodoro", getenv("TEMP") ? getenv("TEMP") : ".");
+#else
     snprintf(out, size, "/tmp/t-code-pomodoro-%ld", (long)getuid());
+#endif
 }
 
-/* Whether dir is a folder of the user's own, no link (made 0700 when it is not there). */
+/* Whether dir is a folder of the user's own, no link (made 0700 when it is not there). Windows has no
+ * modes: a folder that is no link (nor junction) is enough there. */
 static int own_dir(const char *dir)
 {
+#ifdef _WIN32
+  if (!CreateDirectoryA(dir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+    return 0;
+  DWORD attributes = GetFileAttributesA(dir);
+  return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
+         !(attributes & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
   struct stat info;
   if (mkdir(dir, 0700) != 0 && errno != EEXIST)
     return 0;
   return lstat(dir, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid() && chmod(dir, 0700) == 0;
+#endif
+}
+
+/* rename(), which on Windows does not replace a file that is there. */
+static int replace_file(const char *from, const char *to)
+{
+#ifdef _WIN32
+  return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
+#else
+  return rename(from, to);
+#endif
 }
 
 static void load_state(struct state *s)
@@ -192,7 +230,7 @@ static int save_state(const struct state *s)
   fputs(text, f);
   if (fclose(f) != 0)
     return -1;
-  return rename(temporary, path);
+  return replace_file(temporary, path);
 }
 
 static void load_settings(struct settings *s)
@@ -201,8 +239,10 @@ static void load_settings(struct settings *s)
   const char *config = getenv("XDG_CONFIG_HOME");
   if (config && *config)
     snprintf(path, sizeof path, "%s/t-code-pomodoro/settings", config);
-  else
-    snprintf(path, sizeof path, "%s/.config/t-code-pomodoro/settings", getenv("HOME") ? getenv("HOME") : "");
+  else {
+    const char *home = getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE");
+    snprintf(path, sizeof path, "%s/.config/t-code-pomodoro/settings", home ? home : "");
+  }
   char *text = read_file(path);
   parse_settings(text ? text : "", s);
   free(text);
@@ -211,6 +251,16 @@ static void load_settings(struct settings *s)
 /* Whether pid is a running Pomodoro (not another program that got the number since). */
 static int ticker_alive(long pid)
 {
+#ifdef _WIN32
+  HANDLE process = pid > 0 ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : NULL;
+  char name[MAX_PATH];
+  DWORD size = sizeof name, code = 0;
+  int ours = process && GetExitCodeProcess(process, &code) && code == STILL_ACTIVE &&
+             QueryFullProcessImageNameA(process, 0, name, &size) && strstr(name, "pomodoro") != NULL;
+  if (process)
+    CloseHandle(process);
+  return ours;
+#else
   if (pid <= 0 || kill((pid_t)pid, 0) != 0)
     return 0;
   char path[64];
@@ -219,12 +269,13 @@ static int ticker_alive(long pid)
   int ours = cmdline && strstr(cmdline, "pomodoro") != NULL;
   free(cmdline);
   return ours;
+#endif
 }
 
 /* Talking to t-code ----------------------------------------------------------------------------- */
 
 struct tcode {
-  int fd;
+  socket_t fd;
   char buffer[4096];
   size_t length;
 };
@@ -243,7 +294,7 @@ static int read_line(struct tcode *t, char *line, size_t size)
     }
     if (t->length == sizeof t->buffer)
       t->length = 0; /* a line longer than the buffer: none of ours */
-    ssize_t got = read(t->fd, t->buffer + t->length, sizeof t->buffer - t->length);
+    int got = (int)recv(t->fd, t->buffer + t->length, (int)(sizeof t->buffer - t->length), 0);
     if (got < 0 && errno == EINTR)
       continue;
     if (got <= 0)
@@ -260,7 +311,7 @@ static int request(struct tcode *t, const char *command, const char *argument)
   if (n < 0 || (size_t)n >= sizeof message)
     return 1;
   for (size_t sent = 0; sent < (size_t)n + 1;) { /* the NUL too */
-    ssize_t w = send(t->fd, message + sent, (size_t)n + 1 - sent, MSG_NOSIGNAL);
+    int w = (int)send(t->fd, message + sent, (int)((size_t)n + 1 - sent), MSG_NOSIGNAL);
     if (w < 0 && errno == EINTR)
       continue;
     if (w <= 0)
@@ -272,13 +323,71 @@ static int request(struct tcode *t, const char *command, const char *argument)
   return strncmp(answer, "ok", 2) == 0 ? 0 : 1;
 }
 
+/* Over TCP, to $TCODE_TCP ("127.0.0.1:port"), whose first request is the key: what t-code offers on
+ * Windows. -1 when it cannot be reached. */
+static int tcp_connect(struct tcode *t, const char *where)
+{
+  char host[256];
+  const char *colon = strrchr(where, ':');
+  struct addrinfo hints = { 0 }, *found = NULL;
+#ifdef _WIN32
+  WSADATA wsa;
+  if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+    return -1;
+#endif
+  if (!colon || (size_t)(colon - where) >= sizeof host)
+    return -1;
+  snprintf(host, sizeof host, "%.*s", (int)(colon - where), where);
+  hints.ai_family = AF_UNSPEC;
+  hints.ai_socktype = SOCK_STREAM;
+  if (getaddrinfo(host, colon + 1, &hints, &found) != 0)
+    return -1;
+  t->fd = socket(found->ai_family, found->ai_socktype, found->ai_protocol);
+  int ok = t->fd != (socket_t)-1 && connect(t->fd, found->ai_addr, (int)found->ai_addrlen) == 0;
+  freeaddrinfo(found);
+  if (!ok)
+    return -1;
+  const char *key = getenv("TCODE_TCP_KEY");
+  char message[256];
+  int n = snprintf(message, sizeof message, "key %s", key ? key : "");
+  return n > 0 && (size_t)n < sizeof message && send(t->fd, message, n + 1, MSG_NOSIGNAL) == n + 1 ? 0 : -1;
+}
+
+#ifndef _WIN32
+static int unix_connect(struct tcode *t, const char *path);
+#endif
+
 static int tcode_connect(struct tcode *t)
 {
-  const char *path = getenv("TCODE_SOCKET");
-  struct sockaddr_un address = { .sun_family = AF_UNIX };
+  const char *path = getenv("TCODE_SOCKET"), *tcp = getenv("TCODE_TCP");
   char hello[512];
 
   memset(t, 0, sizeof *t);
+  if (tcp && *tcp) {
+    if (tcp_connect(t, tcp) < 0) {
+      fprintf(stderr, "pomodoro: cannot reach t-code at %s\n", tcp);
+      return -1;
+    }
+  } else {
+#ifdef _WIN32
+    (void)path;
+    fprintf(stderr, "pomodoro: no $TCODE_TCP: t-code runs this plugin\n");
+    return -1;
+#else
+    if (unix_connect(t, path) < 0)
+      return -1;
+#endif
+  }
+  const char *token = getenv("TCODE_PLUGIN_TOKEN");
+  snprintf(hello, sizeof hello, "tapi_1%s%s", token && *token ? " " : "", token ? token : "");
+  return request(t, "hello", hello) == 0 ? 0 : -1;
+}
+
+#ifndef _WIN32
+static int unix_connect(struct tcode *t, const char *path)
+{
+  struct sockaddr_un address = { .sun_family = AF_UNIX };
+
   if (!path || strlen(path) >= sizeof address.sun_path) {
     fprintf(stderr, "pomodoro: no usable $TCODE_SOCKET: t-code runs this plugin\n");
     return -1;
@@ -289,14 +398,17 @@ static int tcode_connect(struct tcode *t)
     fprintf(stderr, "pomodoro: cannot reach t-code: %s\n", strerror(errno));
     return -1;
   }
-  const char *token = getenv("TCODE_PLUGIN_TOKEN");
-  snprintf(hello, sizeof hello, "tapi_1%s%s", token && *token ? " " : "", token ? token : "");
-  return request(t, "hello", hello) == 0 ? 0 : -1;
+  return 0;
 }
+#endif
 
-/* A desktop notification, when notify-send is there; never waited for long. */
+/* A desktop notification, when notify-send is there; never waited for long. On Windows t-code's own
+ * message is the only one. */
 static void notify(const char *text)
 {
+#ifdef _WIN32
+  (void)text;
+#else
   pid_t child = fork();
   if (child == 0) {
     int null = open("/dev/null", 0);
@@ -307,6 +419,7 @@ static void notify(const char *text)
   }
   if (child > 0)
     waitpid(child, NULL, 0);
+#endif
 }
 
 /* Counting down ---------------------------------------------------------------------------------- */
@@ -342,7 +455,11 @@ static int tick(struct tcode *t, const struct settings *set)
         return 0; /* t-code went away */
       snprintf(shown, sizeof shown, "%s", text);
     }
+#ifdef _WIN32
+    Sleep(250);
+#else
     usleep(250 * 1000);
+#endif
   }
 }
 

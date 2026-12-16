@@ -68,25 +68,84 @@ static void test_phases(void)
   CHECK(s.phase == LONG_BREAK && s.end == 3000 + 900 && s.done == 4); /* every fourth */
 }
 
+/* Two connected sockets: a socket pair, on Windows (which has none) a connection over 127.0.0.1. */
+static int socket_pair(socket_t fds[2])
+{
+#ifdef _WIN32
+  WSADATA wsa;
+  if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+    return 0;
+  struct sockaddr_in address = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+  int size = sizeof address;
+  socket_t listener = socket(AF_INET, SOCK_STREAM, 0);
+  int ok = listener != INVALID_SOCKET && bind(listener, (struct sockaddr *)&address, size) == 0 &&
+           listen(listener, 1) == 0 && getsockname(listener, (struct sockaddr *)&address, &size) == 0 &&
+           (fds[0] = socket(AF_INET, SOCK_STREAM, 0)) != INVALID_SOCKET &&
+           connect(fds[0], (struct sockaddr *)&address, size) == 0 &&
+           (fds[1] = accept(listener, NULL, NULL)) != INVALID_SOCKET;
+  closesocket(listener);
+  return ok;
+#else
+  return socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0;
+#endif
+}
+
 /* Answers written ahead into the other end of a socket pair; the requests come out NUL-ended. */
 static void test_requests(void)
 {
-  int fds[2];
-  CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+  socket_t fds[2];
+  CHECK(socket_pair(fds));
   const char answers[] = "ok\nerror no-editor nope\n";
-  CHECK(write(fds[1], answers, sizeof answers - 1) == (ssize_t)(sizeof answers - 1));
+  CHECK(send(fds[1], answers, sizeof answers - 1, 0) == (int)(sizeof answers - 1));
   struct tcode t = { .fd = fds[0] };
   CHECK(request(&t, "status-set", "pomodoro 🍅 25:00") == 0);
   CHECK(request(&t, "get-cursor", NULL) == 1);
   char sent[128] = { 0 };
-  ssize_t n = read(fds[1], sent, sizeof sent);
-  CHECK(n == (ssize_t)sizeof "status-set pomodoro 🍅 25:00" + (ssize_t)sizeof "get-cursor ");
+  int n = (int)recv(fds[1], sent, sizeof sent, 0);
+  CHECK(n == (int)sizeof "status-set pomodoro 🍅 25:00" + (int)sizeof "get-cursor ");
   CHECK(!memcmp(sent, "status-set pomodoro 🍅 25:00\0get-cursor \0", (size_t)n));
-  close(fds[1]);
+  close_socket(fds[1]);
   CHECK(request(&t, "say", "x") == -1); /* t-code went away */
-  close(fds[0]);
+  close_socket(fds[0]);
 }
 
+#ifdef _WIN32
+/* The state file goes whole through its folder in $XDG_RUNTIME_DIR, also over an older one. */
+static void test_files(void)
+{
+  char dir[MAX_PATH], made[MAX_PATH + 16], link[MAX_PATH + 16], target[3 * MAX_PATH];
+  snprintf(dir, sizeof dir, "%s/t-code-pomodoro-test-%d", getenv("TEMP"), getpid());
+  CHECK(CreateDirectoryA(dir, NULL));
+  _putenv_s("XDG_RUNTIME_DIR", dir);
+  struct state s = { SHORT_BREAK, 5, 0, 2, 7 }, back;
+  CHECK(save_state(&s) == 0);
+  s.done = 3;
+  CHECK(save_state(&s) == 0); /* replaces the first */
+  load_state(&back);
+  CHECK(back.phase == SHORT_BREAK && back.done == 3 && back.ticker == 7);
+  CHECK(!ticker_alive(0));
+  CHECK(!ticker_alive(getpid())); /* running, but not a Pomodoro */
+
+  /* a link to elsewhere is refused (when Windows lets this user make one: developer mode or admin) */
+  snprintf(made, sizeof made, "%s/made", dir);
+  snprintf(link, sizeof link, "%s/link", dir);
+  CHECK(own_dir(made));
+  int linked = CreateSymbolicLinkA(link, made, SYMBOLIC_LINK_FLAG_DIRECTORY | 0x2 /* unprivileged */);
+  CHECK(!linked || !own_dir(link));
+  _putenv_s("XDG_RUNTIME_DIR", "");
+  char shared[300], expected[300];
+  state_dir(shared, sizeof shared);
+  snprintf(expected, sizeof expected, "%s/t-code-pomodoro", getenv("TEMP"));
+  CHECK(strcmp(shared, expected) == 0);
+
+  snprintf(target, sizeof target, "%s/t-code-pomodoro/state", dir);
+  CHECK(DeleteFileA(target));
+  snprintf(target, sizeof target, "%s/t-code-pomodoro", dir);
+  CHECK(RemoveDirectoryA(target));
+  CHECK(!linked || RemoveDirectoryA(link));
+  CHECK(RemoveDirectoryA(made) && RemoveDirectoryA(dir));
+}
+#else
 /* The state file goes whole through its folder in $XDG_RUNTIME_DIR. */
 static void test_files(void)
 {
@@ -120,6 +179,7 @@ static void test_files(void)
   snprintf(cleanup, sizeof cleanup, "rm -rf %s", dir);
   CHECK(system(cleanup) == 0);
 }
+#endif
 
 int main(void)
 {
