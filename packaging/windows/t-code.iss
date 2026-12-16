@@ -51,6 +51,12 @@ en.Integration=Windows integration:
 tr.Integration=Windows ile bütünleşme:
 en.AddPath=Add t-code to PATH (start it from a terminal: t-code <folder>)
 tr.AddPath=t-code'u PATH'e ekle (terminalden açmak için: t-code <klasör>)
+en.ViewReadme=Show README.txt (what else to install, the source code)
+tr.ViewReadme=README.txt'yi göster (başka neler kurulmalı, kaynak kodu)
+en.DeleteData=Also delete T-Code's settings, session, log, user plugins and cache?%n%n%1%n%nChoose No to keep them for a later install.
+tr.DeleteData=T-Code'un ayarları, oturumu, günlüğü, kullanıcı eklentileri ve önbelleği de silinsin mi?%n%n%1%n%nSonraki bir kurulumda kullanmak için saklamak isterseniz Hayır deyin.
+en.NotEmpty=%1 already holds other files.%n%nUninstalling deletes T-Code's folder with all it holds, so it goes into an empty folder or one T-Code is in. Pick another, or add \T-Code to it.
+tr.NotEmpty=%1 klasöründe başka dosyalar var.%n%nKaldırma T-Code'un klasörünü içindekilerle birlikte siler; bu yüzden boş bir klasöre ya da T-Code'un olduğu bir klasöre kurulur. Başka bir klasör seçin ya da sonuna \T-Code ekleyin.
 en.FolderMenu="Open with T-Code" on folders in Explorer
 tr.FolderMenu=Explorer'da klasörlere "T-Code ile aç"
 
@@ -66,6 +72,10 @@ Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 ; an older version's built-in plugins and DLLs that this one no longer has
 Type: filesandordirs; Name: "{app}\share\t-code\plugins"
 Type: files; Name: "{app}\bin\*.dll"
+
+[UninstallDelete]
+; what t-code put in its own folder after installing (an older version's files, built plugins)
+Type: filesandordirs; Name: "{app}"
 
 [Icons]
 Name: "{autoprograms}\T-Code"; Filename: "{app}\bin\t-code.exe"; AppUserModelID: "io.github.suacayipkisi.tcode"
@@ -89,6 +99,7 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\t-code\command";
 
 [Run]
 Filename: "{app}\bin\t-code.exe"; Description: "{cm:LaunchProgram,T-Code}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\README.txt"; Description: "{cm:ViewReadme}"; Flags: postinstall shellexec skipifsilent unchecked
 
 [Code]
 { PATH is the user's (HKCU\Environment) for a user install, the system's for an install for everyone. }
@@ -144,14 +155,89 @@ begin
   RegWriteExpandStringValue(EnvRoot, EnvKey, 'Path', Path);
 end;
 
+{ Whether folder has anything in it. }
+function HasFiles(Folder: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := False;
+  if FindFirst(Folder + '\*', Found) then
+    try
+      repeat
+        if (Found.Name <> '.') and (Found.Name <> '..') then begin
+          Result := True;
+          exit;
+        end;
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+end;
+
+{ The folder picked: empty, new, or T-Code's (an update), since uninstalling deletes all of it. }
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir: String;
+begin
+  Result := True;
+  if CurPageID = wpSelectDir then begin
+    Dir := WizardDirValue;
+    if DirExists(Dir) and HasFiles(Dir) and not FileExists(Dir + '\bin\t-code.exe') then begin
+      MsgBox(FmtMessage(CustomMessage('NotEmpty'), [Dir]), mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('path') then
     AddToPath(ExpandConstant('{app}\bin'));
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+{ The files of folder whose names match pattern go (folders with what they hold). }
+procedure DeleteMatching(Folder, Pattern: String);
+var
+  Found: TFindRec;
 begin
-  if CurUninstallStep = usPostUninstall then
+  if FindFirst(Folder + '\' + Pattern, Found) then
+    try
+      repeat
+        if (Found.Name <> '.') and (Found.Name <> '..') then
+          DelTree(Folder + '\' + Found.Name, True, True, True);
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+end;
+
+{ The user's T-Code data, which installing does not put there and so uninstalling keeps unless
+  asked: settings, session, log, plugins installed by the user (%LOCALAPPDATA%\t-code), the cache
+  (%LOCALAPPDATA%\cache\t-code, the plugins built there as t-code-<plugin>, GTK's own there), and
+  what a running t-code leaves in %TEMP%. README.txt lists the same. }
+procedure DeleteUserData;
+var
+  Local, Cache: String;
+begin
+  Local := ExpandConstant('{localappdata}');
+  Cache := Local + '\cache';
+  DelTree(Local + '\t-code', True, True, True);
+  DelTree(Cache + '\t-code', True, True, True);
+  DeleteMatching(Cache, 't-code-*');
+  DelTree(Cache + '\gtk-4.0', True, True, True);
+  RemoveDir(Cache); { only when nothing else is in it: t-code made it, others may use it too }
+  DeleteMatching(GetEnv('TEMP'), 't-code-*');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Where: String;
+begin
+  if CurUninstallStep = usPostUninstall then begin
     RemoveFromPath(ExpandConstant('{app}\bin'));
+    Where := ExpandConstant('{localappdata}\t-code') + #13#10 + ExpandConstant('{localappdata}\cache\t-code');
+    if not UninstallSilent and
+       (MsgBox(FmtMessage(CustomMessage('DeleteData'), [Where]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+      DeleteUserData;
+  end;
 end;

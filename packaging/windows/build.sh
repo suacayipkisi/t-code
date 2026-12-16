@@ -10,6 +10,7 @@
 #   lib/        gdk-pixbuf's image loaders and their cache
 #   share/      GTK's settings schemas, the Adwaita icons, t-code's styles, snippets and plugins,
 #               the translations (t-code's, GTK's, GtkSourceView's, GLib's)
+#   README.txt  the SmartScreen warning an unsigned program gets, what else to install, the source
 #   licenses/   t-code's, and those of the MSYS2 packages whose files are in the folder
 #
 # Not in it: git, clangd, gdb, compilers and sh. t-code finds them on PATH (MSYS2's, Git for Windows'
@@ -73,15 +74,9 @@ mkdir -p "$out/share/t-code/styles" "$out/share/t-code/snippets" "$out/share/t-c
 cp styles/*.xml "$out/share/t-code/styles/"
 cp snippets/*.snippets "$out/share/t-code/snippets/"
 # the built-in plugins without their tests and what building or testing them left
-for d in plugins/builtin/*/; do
-  id=$(basename "$d")
-  mkdir -p "$out/share/t-code/plugins/$id"
-  (cd "$d" && find . \( -name target -o -name node_modules -o -name __pycache__ -o -name build \) -prune -o \
-    -type f ! -name 'test_*' ! -name '*_test.go' ! -name '*.pyc' -print) | while read -r f; do
-    mkdir -p "$out/share/t-code/plugins/$id/$(dirname "$f")"
-    cp "$d/$f" "$out/share/t-code/plugins/$id/$f"
-  done
-done
+# (one tar: a cp for each file took minutes in MSYS2)
+tar -C plugins/builtin --exclude=target --exclude=node_modules --exclude=__pycache__ --exclude=build \
+  --exclude='test_*' --exclude='*_test.go' --exclude='*.pyc' -cf - . | tar -C "$out/share/t-code/plugins" -xf -
 
 for l in $languages; do
   dir="$out/share/locale/$l/LC_MESSAGES"
@@ -93,6 +88,9 @@ for l in $languages; do
     fi
   done
 done
+
+# What to know: the unsigned program's SmartScreen warning, what to install, the source
+cp packaging/windows/README.txt "$out/README.txt"
 
 # Licenses: t-code's, and each MSYS2 package's whose file is in the folder ----------------------------
 cp LICENSE "$out/licenses/t-code-LICENSE.txt"
@@ -128,3 +126,8 @@ if [ -n "$iscc" ]; then
 else
   echo "No installer: Inno Setup 6 is not installed (winget install JRSoftware.InnoSetup)"
 fi
+
+# The checksums README.txt tells to compare the downloads with (attached to the release with them)
+(cd build/windows && sha256sum t-code-"$version"-windows-x86_64*.zip t-code-"$version"-windows-x86_64*-setup.exe \
+  2>/dev/null > SHA256SUMS.txt || true)
+echo "Done: build/windows/SHA256SUMS.txt"

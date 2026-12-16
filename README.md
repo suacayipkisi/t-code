@@ -197,6 +197,9 @@ UCRT64 shell with `packaging/windows/build.sh` into a folder that runs where it 
 `gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-clang-tools-extra` and `-gdb`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash
 or MSYS2.
+The Windows build is not code-signed, so SmartScreen may say "Windows protected your PC": "More info", then
+"Run anyway". [packaging/windows/README.txt](packaging/windows/README.txt), which comes with it, says why and
+how to check the download's SHA-256 against the release's `SHA256SUMS.txt`.
 
 ### From the source
 

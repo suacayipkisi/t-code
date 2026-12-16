@@ -59,5 +59,10 @@ the translations, and the licenses of the MSYS2 packages its files come from (`l
 git, clangd, gdb, compilers and `sh` are not in it: t-code finds them on PATH, or in MSYS2
 (`C:\msys64`) and Git for Windows where they are installed by default.
 
+`build/windows/SHA256SUMS.txt` has the checksums of the zip and the installer, to attach to the
+release with them. `packaging/windows/README.txt` goes into the folder (and so into both): the
+program is not code-signed, and it says what SmartScreen's warning means, how to check a download
+against the checksums, what else to install, and where the source is.
+
 Windows Defender scans each DLL the first time it is loaded, so the first start of a freshly
 unpacked folder takes about 15 seconds; later ones take a second or two.
