@@ -114,3 +114,17 @@ rm -f "$zip"
 (cd build/windows && powershell -NoProfile -Command \
   "Compress-Archive -Path 't-code' -DestinationPath 't-code-$version-windows-x86_64.zip'")
 echo "Done: $out ($(du -sh "$out" | cut -f 1)), $zip ($(du -sh "$zip" | cut -f 1))"
+
+# The installer, when Inno Setup 6 is installed (winget install JRSoftware.InnoSetup) ---------------
+iscc=$(command -v iscc || command -v ISCC || true)
+# where winget puts it for the user, and for everyone (cygpath -F: the folders' Windows IDs)
+for dir in "$(cygpath -F 28)/Programs/Inno Setup 6" "$(cygpath -F 38)/Inno Setup 6" "$(cygpath -F 42)/Inno Setup 6"; do
+  [ -z "$iscc" ] && [ -f "$dir/ISCC.exe" ] && iscc="$dir/ISCC.exe"
+done
+if [ -n "$iscc" ]; then
+  "$iscc" -Q "-DAppVersion=$version" packaging/windows/t-code.iss
+  setup="build/windows/t-code-$version-windows-x86_64-setup.exe"
+  echo "Done: $setup ($(du -sh "$setup" | cut -f 1))"
+else
+  echo "No installer: Inno Setup 6 is not installed (winget install JRSoftware.InnoSetup)"
+fi

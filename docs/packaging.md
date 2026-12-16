@@ -38,13 +38,20 @@ inspection. The package build also runs tests that do not need a display.
 ## Windows
 
 The Windows build is a folder that runs where it is put, and a zip of it. It is built in
-[MSYS2](https://www.msys2.org/)'s UCRT64 shell, with the packages `make` and
+[MSYS2](https://www.msys2.org/)'s UCRT64 shell, with the packages `make`, `diffutils` and
 `mingw-w64-ucrt-x86_64-{gcc,pkgconf,gtk4,gtksourceview5,json-glib,md4c,libvterm,librsvg,gettext-tools}`
 (and `mingw-w64-ucrt-x86_64-ripgrep`, which goes into it when installed):
 
 ```sh
-packaging/windows/build.sh         # build/windows/t-code/ and build/windows/t-code-<version>-windows-x86_64.zip
+packaging/windows/build.sh         # build/windows/t-code/, its zip and, with Inno Setup 6, the installer
 ```
+
+With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed (`winget install JRSoftware.InnoSetup`)
+it also makes `build/windows/t-code-<version>-windows-x86_64-setup.exe` from
+`packaging/windows/t-code.iss`. The installer asks whether to install for the user alone (no
+administrator) or for everyone; it adds T-Code to the Start menu and to "Open with", and optionally
+puts `t-code` on PATH, a desktop shortcut and "Open with T-Code" on folders in Explorer. Uninstalling
+takes all of them away again. Its pages are in English or Turkish.
 
 The folder holds `bin/t-code.exe` with the DLLs it loads, GLib's spawn helpers, gdk-pixbuf's
 loaders, GTK's settings schemas, the Adwaita icons, t-code's styles, snippets and built-in plugins,
