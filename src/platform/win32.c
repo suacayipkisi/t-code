@@ -486,22 +486,38 @@ char *win32_find_program(const char *name)
   return NULL;
 }
 
-void win32_path_add_unix_tools(void)
+/* PATH gets the folder of the first of programs that exists, at its end. */
+static void path_add_folder_of(const char *const *programs)
 {
-  static const char *const tools[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe", NULL };
-  char *found = g_find_program_in_path("sh");
-  char *sh = found ? NULL : first_existing(tools);
+  char *program = first_existing(programs);
 
-  if (sh) {
-    char *dir = g_path_get_dirname(sh);
+  if (program) {
+    char *dir = g_path_get_dirname(program);
     const char *path = g_getenv("PATH");
     char *longer = path && *path ? g_strconcat(path, ";", dir, NULL) : g_strdup(dir);
     g_setenv("PATH", longer, TRUE);
     g_free(longer);
     g_free(dir);
+    g_free(program);
   }
-  g_free(sh);
-  g_free(found);
+}
+
+void win32_path_add_unix_tools(void)
+{
+  /* a Windows git first: MSYS2's usr/bin has a git of its own, whose paths (/c/...) Windows
+   * programs, t-code too, cannot use */
+  static const char *const git[] = { "C:/Program Files/Git/cmd/git.exe", "C:/msys64/ucrt64/bin/git.exe",
+                                     "C:/msys64/mingw64/bin/git.exe", "C:/msys64/clang64/bin/git.exe", NULL };
+  static const char *const sh[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe", NULL };
+  char *found_git = g_find_program_in_path("git");
+  char *found_sh = g_find_program_in_path("sh");
+
+  if (!found_git)
+    path_add_folder_of(git);
+  if (!found_sh)
+    path_add_folder_of(sh);
+  g_free(found_git);
+  g_free(found_sh);
 }
 
 /* The "#!" line, without "#!" and the line break; NULL when there is none. */
