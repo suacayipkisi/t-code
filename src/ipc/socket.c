@@ -374,6 +374,22 @@ void send_line(Client *c, const char *text)
 
 static void read_request(GDataInputStream *in, Client *c);
 
+/* Whether given is the TCP key, in a time that does not depend on where they differ (a program
+ * timing wrong guesses learns nothing from it). */
+static gboolean same_key(const char *given, const char *key)
+{
+  gsize length = strlen(key); /* 48 hex digits: no secret in it */
+  gboolean ended = FALSE;
+  guchar differ = 0;
+
+  for (gsize i = 0; i < length; i++) {
+    char g = ended ? '\0' : given[i]; /* past given's end: NULs, which no key holds */
+    ended = ended || g == '\0';
+    differ |= (guchar)(g ^ key[i]);
+  }
+  return !differ && !ended && given[length] == '\0';
+}
+
 /* A request came on a connection: handle it and read the next one; the connection ends at EOF. */
 static void on_request(GObject *source, GAsyncResult *result, gpointer data)
 {
@@ -397,7 +413,7 @@ static void on_request(GObject *source, GAsyncResult *result, gpointer data)
   if (c->locked) { /* TCP: the key first, else the connection ends */
     char *space = strchr(request, ' ');
     gboolean ok = space && space - request == 3 && strncmp(request, "key", 3) == 0 && c->app->paths.tcp_key &&
-                  strcmp(space + 1, c->app->paths.tcp_key) == 0;
+                  same_key(space + 1, c->app->paths.tcp_key);
     g_free(request);
     if (!ok) {
       g_warning("socket: a TCP connection without the key was closed");
