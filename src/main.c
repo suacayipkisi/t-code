@@ -19,6 +19,7 @@ int main(int argc, char **argv)
     g_free(cache);
   }
   g_setenv("XDG_RUNTIME_DIR", g_get_tmp_dir(), FALSE);
+  win32_path_add_unix_tools();
   win32_job_init(); /* before anything starts a program: see platform/win32.h */
 #endif
   return application_run(argc, argv);

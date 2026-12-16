@@ -262,5 +262,8 @@ char *win32_find_program(const char *name);
 char **win32_script_argv(const char *path);
 /* Whether the file starts with "#!". */
 gboolean win32_is_script(const char *path);
+/* When PATH has no sh but MSYS2 or Git for Windows is installed, adds its usr/bin to the end of
+ * PATH: the sh scripts plugins and builds run also want cat, tee, sed and the rest from there. */
+void win32_path_add_unix_tools(void);
 
 #endif /* _WIN32 */

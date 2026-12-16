@@ -849,13 +849,16 @@ static void append_argument(GString *line, const char *arg)
   g_string_append_c(line, '"');
 }
 
-/* A Unix shell's path ($SHELL from Git Bash or MSYS2: /usr/bin/bash) is looked up by its name. */
+/* A Unix shell's path ($SHELL from Git Bash or MSYS2: /usr/bin/bash) is looked up by its name, as
+ * sh is when PATH has none (a plugin's "terminal-open Tab -- sh -c ..."). */
 static char *program_path(const char *program)
 {
   if (g_path_is_absolute(program) && program[0] != '/')
     return g_strdup(program);
   char *name = g_path_get_basename(program);
   char *found = g_find_program_in_path(name);
+  if (!found)
+    found = win32_find_program(name);
   g_free(name);
   return found ? found : g_strdup(program);
 }

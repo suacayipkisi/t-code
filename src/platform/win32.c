@@ -486,6 +486,24 @@ char *win32_find_program(const char *name)
   return NULL;
 }
 
+void win32_path_add_unix_tools(void)
+{
+  static const char *const tools[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe", NULL };
+  char *found = g_find_program_in_path("sh");
+  char *sh = found ? NULL : first_existing(tools);
+
+  if (sh) {
+    char *dir = g_path_get_dirname(sh);
+    const char *path = g_getenv("PATH");
+    char *longer = path && *path ? g_strconcat(path, ";", dir, NULL) : g_strdup(dir);
+    g_setenv("PATH", longer, TRUE);
+    g_free(longer);
+    g_free(dir);
+  }
+  g_free(sh);
+  g_free(found);
+}
+
 /* The "#!" line, without "#!" and the line break; NULL when there is none. */
 static char *shebang(const char *path)
 {
