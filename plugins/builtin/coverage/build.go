@@ -79,18 +79,6 @@ func jobsFor(processors int, available int64) int {
 	return max(jobs, 1)
 }
 
-// memAvailable: /proc/meminfo's MemAvailable in bytes, 0 when it cannot be read.
-func memAvailable() int64 {
-	text, _ := os.ReadFile("/proc/meminfo")
-	for _, line := range strings.Split(string(text), "\n") {
-		if f := strings.Fields(line); len(f) >= 2 && f[0] == "MemAvailable:" {
-			kb, _ := strconv.ParseInt(f[1], 10, 64)
-			return kb << 10
-		}
-	}
-	return 0
-}
-
 // testOption: an option() in a CMakeLists.txt that turns a project's tests on (FOO_BUILD_TESTS, ENABLE_TESTING).
 var testOption = regexp.MustCompile(`(?im)^\s*option\s*\(\s*([A-Za-z0-9_]*TEST(?:S|ING))\b`)
 
@@ -112,9 +100,10 @@ func TestOptions(root string) []string {
 func Steps(system System, root, build string, fresh bool, set Settings) []Step {
 	switch system {
 	case CMake:
-		configure := append([]string{"cmake", "-S", root, "-B", build, "-DCMAKE_BUILD_TYPE=Debug",
+		configure := append(append([]string{"cmake", "-S", root, "-B", build}, generator()...), "-DCMAKE_BUILD_TYPE=Debug",
 			"-DCMAKE_C_FLAGS=--coverage", "-DCMAKE_CXX_FLAGS=--coverage",
-			"-DCMAKE_EXE_LINKER_FLAGS=--coverage", "-DCMAKE_SHARED_LINKER_FLAGS=--coverage"}, TestOptions(root)...)
+			"-DCMAKE_EXE_LINKER_FLAGS=--coverage", "-DCMAKE_SHARED_LINKER_FLAGS=--coverage")
+		configure = append(configure, TestOptions(root)...)
 		test := []string{"ctest", "--test-dir", build, "--output-on-failure"}
 		if set.Filter != "" {
 			test = append(test, "-R", set.Filter)

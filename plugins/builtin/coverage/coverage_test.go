@@ -177,7 +177,7 @@ func TestCMakeProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := c[filepath.Join(root, "t.c")]
+	f := c[tidy(filepath.Join(root, "t.c"))]
 	if f == nil {
 		t.Fatalf("no t.c in %v", c)
 	}

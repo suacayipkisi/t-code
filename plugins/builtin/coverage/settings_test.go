@@ -101,7 +101,7 @@ func TestSettingsInSteps(t *testing.T) {
 	if a := m[2].Argv; a[len(a)-1] != "Unit" {
 		t.Errorf("meson test: %v", a)
 	}
-	root := t.TempDir()
+	root := filepath.ToSlash(t.TempDir()) // as t-code gives it, also on Windows
 	os.Mkdir(filepath.Join(root, "tests"), 0o755)
 	d := Settings{Exclude: DefaultExclude}
 	if got := d.LeftOut(root); got != "tests/" {
@@ -111,7 +111,7 @@ func TestSettingsInSteps(t *testing.T) {
 	c.Add([]byte(`{"current_working_directory": "`+root+`", "files": [`+
 		`{"file": "src/a.c", "functions": [], "lines": [{"line_number": 1, "count": 1}]},`+
 		`{"file": "tests/t.c", "functions": [], "lines": [{"line_number": 1, "count": 1}]}]}`), root, d.Skip(root)...)
-	if len(c) != 1 || c[filepath.Join(root, "src/a.c")] == nil {
+	if len(c) != 1 || c[root+"/src/a.c"] == nil {
 		t.Errorf("collected: %v", c)
 	}
 }

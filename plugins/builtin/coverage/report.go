@@ -70,7 +70,7 @@ func ParseOpenLink(link string) (path string, line int, ok bool) {
 		return "", 0, false
 	}
 	path, err = url.PathUnescape(escaped)
-	if err != nil || !filepath.IsAbs(path) {
+	if err != nil || !isAbs(path) {
 		return "", 0, false
 	}
 	return path, line, true
@@ -110,7 +110,7 @@ func onlyGaps(from, to int, code map[int]int64) bool {
 
 func rel(root, path string) string {
 	if r, err := filepath.Rel(root, path); err == nil {
-		return r
+		return filepath.ToSlash(r)
 	}
 	return path
 }

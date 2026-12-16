@@ -87,10 +87,10 @@ func (c Coverage) Add(output []byte, root string, skip ...string) error {
 		}
 		for _, f := range doc.Files {
 			path := f.File
-			if !filepath.IsAbs(path) {
+			if !isAbs(path) {
 				path = filepath.Join(doc.Cwd, path)
 			}
-			path = filepath.Clean(path)
+			path = tidy(path)
 			if !inside(path, root) || insideAny(path, skip) {
 				continue
 			}
@@ -122,6 +122,16 @@ func (c Coverage) Sorted() []*File {
 	}
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	return files
+}
+
+// isAbs: an absolute path, also "/like/this" on Windows (a path on the current drive).
+func isAbs(path string) bool {
+	return filepath.IsAbs(path) || strings.HasPrefix(filepath.ToSlash(path), "/")
+}
+
+// tidy is filepath.Clean with '/': t-code writes paths so on Windows too (C:/like/this).
+func tidy(path string) string {
+	return filepath.ToSlash(filepath.Clean(path))
 }
 
 func inside(path, dir string) bool {

@@ -19,7 +19,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 const viewID = "report"
@@ -94,10 +93,9 @@ func replaceListener(folder, name string) {
 	pidfile := filepath.Join(folder, name)
 	if data, err := os.ReadFile(pidfile); err == nil {
 		if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && pid != os.Getpid() {
-			if cmdline, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid)); err == nil &&
-				strings.Contains(string(cmdline), "/coverage-") {
+			if strings.Contains(programOf(pid), "/coverage-") {
 				if p, err := os.FindProcess(pid); err == nil {
-					p.Signal(syscall.SIGTERM)
+					end(p)
 				}
 			}
 		}
@@ -125,7 +123,7 @@ func listen(requests *Tcode) error {
 				requests.Request("open", fmt.Sprintf("%s:%d", path, line))
 			}
 		case e.Event == "view_activated": // the text report: a line "path:line"
-			if i := strings.LastIndexByte(e.Text, ':'); i > 0 && filepath.IsAbs(e.Text) {
+			if i := strings.LastIndexByte(e.Text, ':'); i > 0 && isAbs(e.Text) {
 				requests.Request("open", e.Text[:i]+":"+e.Text[i+1:])
 			}
 		}
