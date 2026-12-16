@@ -755,6 +755,7 @@ static void test_save_keeps_format(void)
     gssize after_len;
   } cases[] = {
     { "crlf.txt", "one\r\ntwo\r\n", -1, "one\r\ntwo\r\nx", -1 },
+    { "mixed.txt", "one\r\ntwo\nthree\r\n", -1, "one\r\ntwo\nthree\r\nx", -1 },
     { "latin1.txt", "caf\xe9\n", -1, "caf\xe9\nx", -1 },
     { "bom.txt", "\xef\xbb\xbfhi\n", -1, "\xef\xbb\xbfhi\nx", -1 },
     { "utf16le.txt", "\xff\xfeh\0i\0\n\0", 8, "\xff\xfeh\0i\0\n\0x\0", 10 },

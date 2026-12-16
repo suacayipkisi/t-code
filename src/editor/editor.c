@@ -328,8 +328,18 @@ static char *with_crlf(char *text)
   return joined;
 }
 
-/* A file whose lines end in "\r\n" comes into the buffer with "\n" (see EditorView's crlf), in one step
- * that is not undone. */
+/* Whether every "\n" in text comes after a "\r". */
+static gboolean all_crlf(const char *text)
+{
+  for (const char *n = strchr(text, '\n'); n; n = strchr(n + 1, '\n'))
+    if (n == text || n[-1] != '\r')
+      return FALSE;
+  return TRUE;
+}
+
+/* A file whose lines all end in "\r\n" comes into the buffer with "\n" (see EditorView's crlf), in one step
+ * that is not undone. GtkSourceView names the line ends after the first one: a file that mixes them stays
+ * as it is, so saving it changes no line but the edited ones. */
 static void take_crlf(Tab *tab)
 {
   EditorView *v = tab->view;
@@ -341,7 +351,8 @@ static void take_crlf(Tab *tab)
     return;
   gtk_text_buffer_get_bounds(buffer, &start, &end);
   char *text = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
-  if (strstr(text, "\r\n")) {
+  v->crlf = all_crlf(text);
+  if (v->crlf && strstr(text, "\r\n")) {
     char *to = text;
     for (const char *from = text; *from; from++)
       if (!(from[0] == '\r' && from[1] == '\n'))
