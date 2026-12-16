@@ -337,4 +337,3 @@ MIT, see [LICENSE](LICENSE). The color themes' and language servers' sources and
 Thanks for all contributers.
 
 - [@suacayipkisi](https://github.com/suacayipkisi) — Creator & Lead Maintainer (Ufuk Deniz Konuk, government name: Abdurrahman Konuk but call me as Ufuk)
-- [@dontworryplz](https://github.com/dontworryplz) — one PR for helping packaging and some problems
