@@ -213,8 +213,15 @@ build/test-log: tests/test_log.c tests/util.h src/application/log.c src/applicat
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_log.c $(shell pkg-config --libs glib-2.0)
 
 # The command line (GIO-only).
-build/test-cli: tests/test_cli.c src/application/cli.c src/application/application.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0) -o $@ tests/test_cli.c $(shell pkg-config --libs gio-unix-2.0)
+build/test-cli: tests/test_cli.c src/application/cli.c src/application/application.h src/project/run/programs.c src/project/run/programs.h | build
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0 json-glib-1.0) -o $@ tests/test_cli.c src/project/run/programs.c \
+	  $(shell pkg-config --libs gio-unix-2.0 json-glib-1.0)
+
+# Build / Run / Test on Windows without sh: the cmd scripts, and the programs a build made (text only).
+BATCH_SRC := src/project/run/batch.c src/project/run/tasks.c src/project/run/languages.c src/project/run/programs.c \
+             src/project/langenv.c src/lsp/json.c
+build/test-batch: tests/test_batch.c tests/util.h $(BATCH_SRC) src/project/run/runner.h src/project/run/programs.h $(APP_HDR) | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_batch.c $(BATCH_SRC) $(shell pkg-config --libs $(PKGS))
 
 # The debugger's protocol client against gdb (skipped without one).
 DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c
@@ -315,7 +322,7 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 	  $(shell pkg-config --libs $(PKGS))
 
 
-test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
+test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-batch build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
       build/test-search-panel build/test-editing build/test-scm build/test-gitpatch build/test-repos build/test-vcs build/test-frameworks build/test-testing build/test-files build/test-window build/test-about build/test-welcome \
       build/test-plugins build/test-update build/test-recovery build/test-registry
 	build/test-searchmatch
@@ -329,6 +336,7 @@ test: build/test-i18n build/test-log build/test-cli build/test-children build/te
 	build/test-templates
 	build/test-detect
 	build/test-langenv
+	build/test-batch
 	build/test-trust
 	build/test-lspinstall
 	build/test-linediff
@@ -409,8 +417,8 @@ test-asan: | build
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-i18n \
 	  tests/test_i18n.c src/application/i18n.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-i18n
-	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0) -o build/asan/test-cli \
-	  tests/test_cli.c $(shell pkg-config --libs gio-unix-2.0)
+	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0 json-glib-1.0) -o build/asan/test-cli \
+	  tests/test_cli.c src/project/run/programs.c $(shell pkg-config --libs gio-unix-2.0 json-glib-1.0)
 	$(ASAN_ENV) build/asan/test-cli
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-children \
 	  tests/test_children.c src/application/children.c $(shell pkg-config --libs glib-2.0)
@@ -443,6 +451,9 @@ test-asan: | build
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags json-glib-1.0) -o build/asan/test-langenv \
 	  tests/test_langenv.c src/project/langenv.c $(shell pkg-config --libs json-glib-1.0)
 	$(ASAN_ENV) build/asan/test-langenv
+	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o build/asan/test-batch tests/test_batch.c $(BATCH_SRC) \
+	  $(shell pkg-config --libs $(PKGS) 2>/dev/null)
+	$(ASAN_ENV) build/asan/test-batch
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags gio-2.0) -o build/asan/test-trust \
 	  tests/test_trust.c src/project/trust.c $(shell pkg-config --libs gio-2.0)
 	$(ASAN_ENV) build/asan/test-trust

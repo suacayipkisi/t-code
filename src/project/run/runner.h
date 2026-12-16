@@ -44,6 +44,8 @@ typedef struct {
   char *python;         /* a Python file's project root, or NULL */
   char *interpreter;    /* the Python it runs with (toolchain_python), or NULL: python3 */
   char *cargo_flags;    /* PROJECT_CARGO: the picked features and target (" --features a") */
+  char *features;       /* PROJECT_CARGO: the picked features ("all": every one), or NULL */
+  char *target;         /* PROJECT_CARGO: the picked target triple, or NULL */
   char *task_name;      /* PROJECT_TASKS: profile or task name */
 } Project;
 
@@ -72,8 +74,32 @@ char *rustc_command(const char *file, Goal goal);
 char *language_command(const Project *p, Goal goal);
 const char *node_manager(const char *root);
 
+/* languages.c: where cargo runs for a crate (it, or its workspace's root when it has nothing to run);
+ * a file's target in src/bin/ or examples/ (*example: which), NULL: none; the first of names that
+ * package.json's "scripts" has (NULL: none); a Java file's class name ("com.example.App"). */
+char *cargo_root(const char *crate);
+char *cargo_target_name(const char *root, const char *file, gboolean *example);
+char *node_script(const char *root, const char *const *names);
+char *java_class(const char *file);
+
+/* batch.c: Build / Run / F5 / Test on Windows without sh, as a cmd script (a .cmd file's text): for
+ * p and goal, with tcode (t-code's own path) for "--send" and "--find-program", and find, which finds
+ * a program (NULL: not installed; the caller frees it). The pieces tasks.c's script is made of: the
+ * start, a word in quotes ('%' kept), a path in quotes (with '\\'), an echo of text, the end (failed:
+ * a line run when a step failed, or NULL) and t-code's "--send" line. */
+typedef char *(*FindProgram)(const char *name);
+char *batch_command(const Project *p, Goal goal, const char *tcode, FindProgram find);
+GString *batch_begin(void);
+char *batch_quote(const char *word);
+char *batch_path(const char *path);
+char *batch_echo(const char *text);
+char *batch_send(const char *tcode, const char *verb, const char *what);
+char *batch_end(GString *script, const char *failed);
+
 /* tasks.c: .t-code/tasks.json's (or t-code.json's) profile in root: its name (NULL when it cannot
  * be read), the folder its commands run in (its cwd, else root), and the command for goal. */
 char *tasks_name(const char *root);
 char *tasks_folder(const char *root);
 char *tasks_command(const char *root, Goal goal);
+/* tasks.c: the same profile's commands as a cmd script for Windows (see batch_command()). */
+char *tasks_batch(const char *root, Goal goal, const char *tcode);
