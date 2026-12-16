@@ -147,6 +147,13 @@ static gboolean update_marks_now(gpointer data)
   if (g->base && !g->whole) {
     gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(g->tab->buffer), &start, &end);
     text = gtk_text_buffer_get_text(GTK_TEXT_BUFFER(g->tab->buffer), &start, &end, TRUE);
+    if (g->tab->view->crlf) { /* the buffer has "\n" for the file's "\r\n" (editorview.h): the base too */
+      char *to = g->base;
+      for (const char *from = g->base; *from; from++)
+        if (!(from[0] == '\r' && from[1] == '\n'))
+          *to++ = *from;
+      *to = '\0';
+    }
     g->marks = line_diff(g->base, text);
     g_free(text);
   }

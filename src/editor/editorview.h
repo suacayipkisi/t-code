@@ -56,6 +56,8 @@ struct EditorView {
   gboolean readonly;
   gboolean lossy;    /* the buffer cannot become the file's bytes again (not text, compressed): not saved */
   gboolean utf16_be; /* a UTF-16 file whose byte order mark is big-endian */
+  gboolean crlf;     /* the file's lines end in "\r\n": the buffer has "\n" (what Enter types, what git show
+                      * and the language server compare it with), a save writes "\r\n" again */
   gboolean loading;
   gboolean large; /* LARGE_FILE_LINES or LARGE_FILE_CHARS when loaded: no minimap, no block around the cursor
                    * in the indent guides, no line blame (each costs a big file's whole text when it changes) */
