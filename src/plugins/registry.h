@@ -88,6 +88,13 @@ char *registry_tree_hash_with(const char *dir, GHashTable *executables, const ch
  * with error when it cannot be read. Names come from ustar, pax ("path=") and GNU long-name headers. */
 GHashTable *registry_archive_executables(const char *archive, GError **error);
 
+/* Reads a .tar.gz before anything of it is unpacked: NULL with error when a name leaves the archive
+ * (absolute, "..", a drive, "\\"), when it holds more than one top folder, when the plugin's folder path
+ * ("" for the top; NULL: every file) is missing, holds anything but files and folders, or has a link on
+ * the way to it. Else its executables (as registry_archive_executables), and top gets the top folder's
+ * name. */
+GHashTable *registry_archive_scan(const char *archive, const char *path, char **top, GError **error);
+
 /* Where entry's commit can be downloaded: GitHub's archive of it, or <repository>/<commit>.tar.gz. */
 char *registry_archive_url(const RegistryEntry *entry);
 

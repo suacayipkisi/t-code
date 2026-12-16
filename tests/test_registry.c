@@ -254,6 +254,115 @@ static void test_archive_executables(void)
   g_free(dir);
 }
 
+/* A .tar.gz written by hand, with what tar would not make: names, types ('0' a file, '2' a link) and
+ * contents as given. */
+typedef struct {
+  const char *name;
+  char type;
+  const char *text;
+} TarItem;
+
+static char *hand_archive(const char *file, const TarItem *items)
+{
+  GByteArray *tar = g_byte_array_new();
+
+  for (const TarItem *item = items; item->name; item++) {
+    guchar header[512] = { 0 }, zeros[512] = { 0 };
+    gsize size = item->type == '0' && item->text ? strlen(item->text) : 0;
+    unsigned sum = 0;
+    memcpy(header, item->name, MIN(strlen(item->name), 99));
+    g_snprintf((char *)header + 100, 8, "%07o", item->type == '5' ? 0755 : 0644);
+    g_snprintf((char *)header + 124, 12, "%011o", (unsigned)size);
+    header[156] = (guchar)item->type;
+    if (item->type == '2')
+      memcpy(header + 157, "/etc", 4); /* where the link points */
+    memcpy(header + 257, "ustar\00000", 8);
+    memset(header + 148, ' ', 8);
+    for (int i = 0; i < 512; i++)
+      sum += header[i];
+    g_snprintf((char *)header + 148, 8, "%06o", sum);
+    g_byte_array_append(tar, header, 512);
+    if (size) {
+      g_byte_array_append(tar, (const guchar *)item->text, (guint)size);
+      g_byte_array_append(tar, zeros, (guint)((512 - size % 512) % 512));
+    }
+  }
+  guchar end[1024] = { 0 };
+  g_byte_array_append(tar, end, sizeof end);
+
+  GZlibCompressor *gzip = g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, -1);
+  GOutputStream *memory = g_memory_output_stream_new_resizable();
+  GOutputStream *out = g_converter_output_stream_new(memory, G_CONVERTER(gzip));
+  g_assert_true(g_output_stream_write_all(out, tar->data, tar->len, NULL, NULL, NULL));
+  g_assert_true(g_output_stream_close(out, NULL, NULL));
+  char *path = g_build_filename(tmp_dir, file, NULL);
+  g_assert_true(g_file_set_contents(path, g_memory_output_stream_get_data(G_MEMORY_OUTPUT_STREAM(memory)),
+                                    (gssize)g_memory_output_stream_get_data_size(G_MEMORY_OUTPUT_STREAM(memory)),
+                                    NULL));
+  g_object_unref(out);
+  g_object_unref(memory);
+  g_object_unref(gzip);
+  g_byte_array_unref(tar);
+  return path;
+}
+
+/* What the scan says of an archive for the plugin folder path: NULL when it passes, else its error. */
+static char *scan_problem(const TarItem *items, const char *path, char **top)
+{
+  char *archive = hand_archive("hand.tar.gz", items), *problem = NULL;
+  GError *error = NULL;
+  GHashTable *executables = registry_archive_scan(archive, path, top, &error);
+
+  if (executables)
+    g_hash_table_unref(executables);
+  else
+    problem = g_strdup(error->message);
+  g_clear_error(&error);
+  g_unlink(archive);
+  g_free(archive);
+  return problem;
+}
+
+/* An archive is read before tar writes anything: a name that leaves the folder it is unpacked in, a
+ * link inside the plugin or on the way to it, two top folders and a missing plugin folder are refused;
+ * links elsewhere in the repository are no concern (only the plugin's folder is unpacked). */
+static void test_archive_scan(void)
+{
+  char *top = NULL, *problem;
+
+#define REFUSED(items, path, words)                                                                                    \
+  do {                                                                                                                 \
+    problem = scan_problem(items, path, NULL);                                                                         \
+    g_assert_nonnull(problem);                                                                                         \
+    g_assert_nonnull(strstr(problem, words));                                                                          \
+    g_free(problem);                                                                                                   \
+  } while (0)
+
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/../evil", '0', "x" }, { NULL } }), "", "outside");
+  REFUSED(((TarItem[]){ { "/etc/evil", '0', "x" }, { NULL } }), "", "outside");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/a\\..\\..\\evil", '0', "x" }, { NULL } }), "",
+          "outside");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "C:/evil", '0', "x" }, { NULL } }), "", "outside");
+  /* a link, then a file written through it */
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/out", '2', NULL }, { "top/out/x", '0', "x" },
+                        { NULL } }),
+          "", "is a link");
+  REFUSED(((TarItem[]){ { "top/plugins", '2', NULL }, { "top/plugins/fix/plugin.json", '0', "{}" }, { NULL } }),
+          "plugins/fix", "is a link, not a folder");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "other/x", '0', "x" }, { NULL } }), "", "one folder");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { NULL } }), "plugins/fix", "No plugin.json");
+
+  problem = scan_problem((TarItem[]){ { "top/", '5', NULL },
+                                      { "top/docs/link", '2', NULL },
+                                      { "top/plugins/fix/plugin.json", '0', "{}" },
+                                      { NULL } },
+                         "plugins/fix", &top);
+  g_assert_null(problem);
+  g_assert_cmpstr(top, ==, "top");
+  g_free(top);
+#undef REFUSED
+}
+
 /* The tree hash: the fixed value, another one when the executable bit or a byte changes, and no hash
  * for a folder with a symbolic link. Not on Windows, whose files keep no executable bits. */
 #ifndef G_OS_WIN32
@@ -769,6 +878,7 @@ int main(int argc, char **argv)
   g_test_add_func("/registry/tree-hash", test_tree_hash);
 #endif
   g_test_add_func("/registry/archive-executables", test_archive_executables);
+  g_test_add_func("/registry/archive-scan", test_archive_scan);
   g_test_add_func("/registry/records", test_records);
   g_test_add_func("/registry/install", test_install);
   g_test_add_func("/registry/ed25519", test_ed25519);

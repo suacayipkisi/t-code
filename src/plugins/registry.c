@@ -589,19 +589,50 @@ static char *pax_path(const char *records, gsize size)
   return NULL;
 }
 
-GHashTable *registry_archive_executables(const char *archive, GError **error)
+/* Whether name may be unpacked: relative, no "..", no drive and no "\\" (a folder break to Windows' tar). */
+static gboolean safe_name(const char *name)
+{
+  if (!*name || name[0] == '/' || strchr(name, '\\') || (g_ascii_isalpha(name[0]) && name[1] == ':'))
+    return FALSE;
+  char **parts = g_strsplit(name, "/", -1);
+  gboolean safe = TRUE;
+  for (int i = 0; parts[i] && safe; i++)
+    safe = strcmp(parts[i], "..") != 0;
+  g_strfreev(parts);
+  return safe;
+}
+
+/* How name (without the top folder) stands to the plugin's folder path: inside it (or it), one of the
+ * folders on the way to it, or elsewhere in the repository. */
+typedef enum { PLACE_ELSEWHERE, PLACE_ON_THE_WAY, PLACE_INSIDE } Place;
+
+static Place place_of(const char *name, const char *path)
+{
+  gsize n = strlen(name), p = strlen(path);
+  if (!*path || (g_str_has_prefix(name, path) && (n == p || name[p] == '/')))
+    return PLACE_INSIDE;
+  if (n < p && g_str_has_prefix(path, name) && path[n] == '/')
+    return PLACE_ON_THE_WAY;
+  return PLACE_ELSEWHERE;
+}
+
+GHashTable *registry_archive_scan(const char *archive, const char *path, char **top, GError **error)
 {
   GFile *file = g_file_new_for_path(archive);
   GFileInputStream *raw = g_file_read(file, NULL, error);
   GHashTable *executables = NULL;
 
   g_object_unref(file);
+  if (top)
+    *top = NULL;
   if (!raw)
     return NULL;
   GZlibDecompressor *gunzip = g_zlib_decompressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP);
   GInputStream *in = g_converter_input_stream_new(G_INPUT_STREAM(raw), G_CONVERTER(gunzip));
   char header[512];
   char *next_name = NULL; /* from a pax or GNU long-name header, for the entry after it */
+  char *first = NULL;     /* the top folder every name is in */
+  gboolean found = path == NULL;
   gsize got;
   gboolean good = TRUE;
 
@@ -628,7 +659,7 @@ GHashTable *registry_archive_executables(const char *archive, GError **error)
       g_free(data);
       continue;
     }
-    if (type == '0' || type == '\0') {
+    if (type != 'g') { /* a pax global header (GitHub's: the commit) names no file */
       char *name;
       if (next_name) {
         name = tar_path(next_name);
@@ -641,7 +672,31 @@ GHashTable *registry_archive_executables(const char *archive, GError **error)
         g_free(prefix);
         g_free(short_name);
       }
-      if (tar_number(header + 100, 8) & 0111)
+      const char *slash = strchr(name, '/');
+      char *its_top = slash ? g_strndup(name, (gsize)(slash - name)) : g_strdup(name);
+      const char *below = slash ? slash + 1 : "";
+      gboolean plain = type == '0' || type == '\0' || type == '5';
+      Place place = path ? place_of(below, path) : PLACE_INSIDE;
+      if (!safe_name(name)) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive names a file outside it (%s)", name);
+        good = FALSE;
+      } else if (first && strcmp(first, its_top) != 0) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive does not hold one folder");
+        good = FALSE;
+      } else if (place == PLACE_ON_THE_WAY && type != '5') {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE, "\"%s\" in that commit is a link, not a folder",
+                    below);
+        good = FALSE;
+      } else if (place == PLACE_INSIDE && !plain) {
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
+                    "%s is a link or a special file: plugins hold plain files only", name);
+        good = FALSE;
+      }
+      if (!first)
+        first = g_strdup(its_top);
+      found = found || (path && place == PLACE_INSIDE && *below);
+      g_free(its_top);
+      if (good && (type == '0' || type == '\0') && (tar_number(header + 100, 8) & 0111))
         g_hash_table_add(executables, name);
       else
         g_free(name);
@@ -658,11 +713,24 @@ GHashTable *registry_archive_executables(const char *archive, GError **error)
       left -= got;
     }
   }
+  if (good && (!first || !found)) {
+    g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, first ? "No plugin.json at \"%s\" in that commit" : "the archive is empty",
+                path ? path : "");
+    good = FALSE;
+  }
   g_free(next_name);
   g_object_unref(in);
   if (!good)
     g_clear_pointer(&executables, g_hash_table_unref);
+  else if (top)
+    *top = g_steal_pointer(&first);
+  g_free(first);
   return executables;
+}
+
+GHashTable *registry_archive_executables(const char *archive, GError **error)
+{
+  return registry_archive_scan(archive, NULL, NULL, error);
 }
 
 char *registry_archive_url(const RegistryEntry *entry)
@@ -858,6 +926,8 @@ void registry_fetch(RegistryFetched done, gpointer data)
 typedef struct {
   RegistryEntry entry; /* its own copy of the strings it needs */
   char *plugins_dir, *work, *archive;
+  char *top;               /* the archive's top folder, read before unpacking (registry_archive_scan) */
+  GHashTable *executables; /* its files with an executable bit: Windows keeps none */
   RegistryInstalled done;
   gpointer data;
 } Install;
@@ -897,6 +967,9 @@ static void finish(Install *in, const char *error)
   g_free(in->plugins_dir);
   g_free(in->work);
   g_free(in->archive);
+  g_free(in->top);
+  if (in->executables)
+    g_hash_table_unref(in->executables);
   g_free(in);
 }
 
@@ -1033,23 +1106,15 @@ static void put_in_place(Install *in, const char *plugin)
 }
 
 /* The unpacked plugin's tree hash. Windows keeps no executable bits: there they come from the archive. */
-static char *unpacked_hash(const char *archive, const char *top, const char *path, const char *plugin, GError **error)
+static char *unpacked_hash(Install *in, const char *plugin, GError **error)
 {
 #ifdef G_OS_WIN32
-  GHashTable *executables = registry_archive_executables(archive, error);
-  if (!executables)
-    return NULL;
-  char *top_name = g_path_get_basename(top);
-  char *inside = *path ? g_strconcat(top_name, "/", path, NULL) : g_strdup(top_name);
-  char *hash = registry_tree_hash_with(plugin, executables, inside, error);
+  char *inside = *in->entry.path ? g_strconcat(in->top, "/", in->entry.path, NULL) : g_strdup(in->top);
+  char *hash = registry_tree_hash_with(plugin, in->executables, inside, error);
   g_free(inside);
-  g_free(top_name);
-  g_hash_table_unref(executables);
   return hash;
 #else
-  (void)archive;
-  (void)top;
-  (void)path;
+  (void)in;
   return registry_tree_hash(plugin, error);
 #endif
 }
@@ -1072,7 +1137,7 @@ static void on_unpacked(GObject *source, GAsyncResult *result, gpointer data)
       error = g_strdup_printf("\"%s\" in that commit is a link, not a folder: not installed", in->entry.path);
     else if (!g_file_test(manifest, G_FILE_TEST_IS_REGULAR))
       error = g_strdup_printf("No plugin.json at \"%s\" in that commit", in->entry.path);
-    else if (!(hash = unpacked_hash(in->archive, top, in->entry.path, plugin, &problem)))
+    else if (!(hash = unpacked_hash(in, plugin, &problem)))
       error = g_strdup_printf("The plugin's files cannot be checked: %s", problem->message);
     else if (strcmp(hash, in->entry.tree) != 0)
       error = g_strdup("The download does not match the registry's tree-sha256: not installed");
@@ -1117,15 +1182,25 @@ static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
   char *unpacked = g_build_filename(in->work, "unpacked", NULL);
   GSubprocess *tar;
 
+  GError *problem = NULL;
+
   if (!g_subprocess_wait_check_finish(G_SUBPROCESS(source), result, NULL)) {
     finish(in, "Could not download the plugin: offline, or that commit is gone");
+  } else if (!(in->executables = registry_archive_scan(in->archive, in->entry.path, &in->top, &problem))) {
+    /* read before tar writes anything: a name outside the folder, a link to write through, ... */
+    char *said = g_strdup_printf("Not installed: %s", problem->message);
+    finish(in, said);
+    g_free(said);
   } else {
     g_mkdir_with_parents(unpacked, 0700);
     /* --no-same-owner / -permissions: the user's own files; -m: the files dated now, not at their commit
      * (a build that goes by times, like cargo's, sees an update as new); GNU tar refuses ".." and leading "/" */
     char *program = tar_program();
+    /* only the plugin's folder: the rest of the repository never reaches the disk */
+    char *member = *in->entry.path ? g_strconcat(in->top, "/", in->entry.path, NULL) : g_strdup(in->top);
     tar = g_subprocess_new(G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, program, "-xzmf", in->archive, "-C", unpacked,
-                           "--no-same-owner", "--no-same-permissions", NULL);
+                           "--no-same-owner", "--no-same-permissions", member, NULL);
+    g_free(member);
     g_free(program);
     if (tar) {
       g_subprocess_wait_check_async(tar, NULL, on_unpacked, in);
@@ -1134,6 +1209,7 @@ static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
       finish(in, "Could not unpack the plugin: tar is not installed");
     }
   }
+  g_clear_error(&problem);
   g_free(unpacked);
 }
 
