@@ -336,10 +336,10 @@ test: build/test-i18n build/test-log build/test-cli build/test-children build/te
 	  (cd $$d && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q) || exit 1; done
 	# plugins in C (pomodoro): their test_*.c, built and run
 	for t in plugins/builtin/*/test_*.c; do test -f $$t || continue; \
-	  $(CC) -std=c11 -Wall -Wextra -Werror -o build/$$(basename $$t .c) $$t && build/$$(basename $$t .c) || exit 1; done
+	  $(CC) -std=c11 -Wall -Wextra -Werror -o build/$$(basename $$t .c) $$t $(if $(WIN32),-lws2_32) && build/$$(basename $$t .c) || exit 1; done
 	# plugins in C++ (word-count): their test_*.cpp, built and run
 	for t in plugins/builtin/*/test_*.cpp; do test -f $$t || continue; \
-	  $(CXX) -std=c++17 -Wall -Wextra -Werror -o build/$$(basename $$t .cpp) $$t && build/$$(basename $$t .cpp) || exit 1; done
+	  $(CXX) -std=c++17 -Wall -Wextra -Werror -o build/$$(basename $$t .cpp) $$t $(if $(WIN32),-lws2_32) && build/$$(basename $$t .cpp) || exit 1; done
 	# plugins in Go (format-on-save): go test, when go is there
 	for d in plugins/builtin/*/; do test -f $$d/go.mod || continue; \
 	  if command -v go >/dev/null; then (cd $$d && GOTOOLCHAIN=local GOPROXY=off go test ./...) || exit 1; \

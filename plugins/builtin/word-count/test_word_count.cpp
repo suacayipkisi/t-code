@@ -3,7 +3,9 @@
 #define WORD_COUNT_NO_MAIN
 #include "word_count.cpp"
 
+#ifndef _WIN32
 #include <sys/socket.h>
+#endif
 
 #include <cstdio>
 
@@ -43,13 +45,37 @@ static void test_events()
   CHECK(json_member(R"({"path":"unterminated)", "path").empty());
 }
 
+// Two connected sockets: a socket pair, on Windows (which has none) a connection over 127.0.0.1.
+static bool socket_pair(socket_t fds[2])
+{
+#ifdef _WIN32
+  WSADATA wsa;
+  if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+    return false;
+  sockaddr_in address = {};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  int size = sizeof address;
+  socket_t listener = socket(AF_INET, SOCK_STREAM, 0);
+  bool ok = listener != INVALID_SOCKET && bind(listener, reinterpret_cast<sockaddr *>(&address), size) == 0 &&
+            listen(listener, 1) == 0 && getsockname(listener, reinterpret_cast<sockaddr *>(&address), &size) == 0 &&
+            (fds[0] = socket(AF_INET, SOCK_STREAM, 0)) != INVALID_SOCKET &&
+            connect(fds[0], reinterpret_cast<sockaddr *>(&address), size) == 0 &&
+            (fds[1] = accept(listener, nullptr, nullptr)) != INVALID_SOCKET;
+  closesocket(listener);
+  return ok;
+#else
+  return socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0;
+#endif
+}
+
 // Answers written ahead into the other end of a socket pair: values, a text with its NUL, an error.
 static void test_answers()
 {
-  int fds[2];
-  CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+  socket_t fds[2];
+  CHECK(socket_pair(fds));
   const char answers[] = "ok /p/a.c\nok\nline one\nline two\0ok\nerror no-editor nothing open here\n";
-  CHECK(write(fds[1], answers, sizeof answers - 1) == static_cast<ssize_t>(sizeof answers - 1));
+  CHECK(send(fds[1], answers, sizeof answers - 1, 0) == static_cast<int>(sizeof answers - 1));
   {
     Tcode t(fds[0]);
     CHECK(t.request("get-file") == "/p/a.c");
@@ -62,11 +88,11 @@ static void test_answers()
       CHECK(e.code == "no-editor");
     }
     char sent[256] = { 0 };
-    ssize_t n = read(fds[1], sent, sizeof sent - 1);
+    auto n = recv(fds[1], sent, sizeof sent - 1, 0);
     CHECK(n > 0 && std::string(sent, static_cast<size_t>(n)) ==
                        std::string("get-file \0get-text \0say hi\0get-selection \0", 42));
   }
-  close(fds[1]);
+  close_socket(fds[1]);
 }
 
 int main()
