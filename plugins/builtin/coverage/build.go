@@ -145,13 +145,14 @@ func RunStep(step Step, root string) Outcome {
 	return Outcome{string(out), err != nil}
 }
 
-var ctestSummary = regexp.MustCompile(`(\d+)% tests passed, (\d+) tests? failed out of (\d+)`)
+// CTest 4 leaves ", 0 tests failed" out: "100% tests passed out of 3".
+var ctestSummary = regexp.MustCompile(`(\d+)% tests passed(?:, (\d+) tests? failed)? out of (\d+)`)
 var mesonSummary = regexp.MustCompile(`(?m)^Ok:\s+(\d+)\s*$[\s\S]*?^Fail:\s+(\d+)\s*$`)
 
 // TestSummary is what a test run's output says about it ("3 tests passed", "1 of 4 tests failed"), or "".
 func TestSummary(output string) string {
 	if m := ctestSummary.FindStringSubmatch(output); m != nil {
-		if m[2] == "0" {
+		if m[2] == "" || m[2] == "0" {
 			return plural(m[3], "test") + " passed"
 		}
 		return fmt.Sprintf("%s of %s failed", m[2], plural(m[3], "test"))
