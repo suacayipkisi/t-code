@@ -11,6 +11,12 @@ const test = require('node:test');
 
 const targets = require('./targets.js');
 
+const WINDOWS = process.platform === 'win32';
+// t-code's paths: C:/like/this on Windows
+const slash = (p) => (WINDOWS ? p.replace(/\\/g, '/') : p);
+const P = WINDOWS ? 'C:/p' : '/p';
+const tempDir = () => slash(fs.mkdtempSync(path.join(os.tmpdir(), 't-code-targets-')));
+
 const MAKEFILE = `CC ?= cc
 .PHONY: all clean test
 # Builds everything
@@ -54,20 +60,20 @@ test('compiler messages become diagnostics, relative to make -C folders', () => 
   const log = [
     'cc -c main.c',
     'main.c:3:5: error: unknown type name ‘foo’',
-    'make[1]: Entering directory \'/p/lib\'',
+    `make[1]: Entering directory '${P}/lib'`,
     'util.c:10:1: warning: unused variable',
     'util.c:12: error: old style',
     'In file included from x.h:1,',
     'random text: not a message',
   ].join('\n');
-  const found = targets.parseProblems(log, '/p');
-  assert.deepEqual(found.get('/p/main.c'), [{ range: [3, 5], severity: 'error', message: 'unknown type name ‘foo’', source: 'build' }]);
-  assert.deepEqual(found.get('/p/lib/util.c').map((d) => [d.range, d.severity]), [[[10, 1], 'warning'], [[12, 1], 'error']]);
+  const found = targets.parseProblems(log, P);
+  assert.deepEqual(found.get(`${P}/main.c`), [{ range: [3, 5], severity: 'error', message: 'unknown type name ‘foo’', source: 'build' }]);
+  assert.deepEqual(found.get(`${P}/lib/util.c`).map((d) => [d.range, d.severity]), [[[10, 1], 'warning'], [[12, 1], 'error']]);
   assert.equal(found.size, 2);
 });
 
 test('the run script keeps the output and the exit status', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't-code-targets-'));
+  const dir = tempDir();
   fs.writeFileSync(path.join(dir, 'run.sh'), targets.scriptText(dir, "printf 'a.c:1:2: error: nope\\n'; exit 3", dir));
   execFileSync('sh', [path.join(dir, 'run.sh')], { stdio: 'ignore' });
   assert.equal(fs.readFileSync(path.join(dir, 'status'), 'utf8').trim(), '3');
@@ -78,16 +84,19 @@ test('the run script keeps the output and the exit status', () => {
 test('the run folder is the user\'s own: 0700, never a link or a shared name', () => {
   const saved = process.env.XDG_RUNTIME_DIR;
   delete process.env.XDG_RUNTIME_DIR;
-  assert.ok(targets.runDir('/p').startsWith(path.join(os.tmpdir(), `t-code-targets-${process.getuid()}`)));
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't-code-targets-'));
+  const own = WINDOWS ? 't-code-targets' : `t-code-targets-${process.getuid()}`;
+  assert.ok(targets.runDir(P).startsWith(slash(path.join(os.tmpdir(), own))));
+  const dir = tempDir();
   process.env.XDG_RUNTIME_DIR = dir;
-  const run = targets.runDir('/p');
+  const run = targets.runDir(P);
   targets.makeOwnDir(run);
-  assert.equal(fs.statSync(run).mode & 0o777, 0o700);
-  assert.equal(fs.statSync(path.dirname(run)).mode & 0o777, 0o700);
+  if (!WINDOWS) { // no modes there
+    assert.equal(fs.statSync(run).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(path.dirname(run)).mode & 0o777, 0o700);
+  }
   fs.rmSync(path.dirname(run), { recursive: true });
   fs.mkdirSync(path.join(dir, 'elsewhere'));
-  fs.symlinkSync(path.join(dir, 'elsewhere'), path.dirname(run)); /* planted: a link */
+  fs.symlinkSync(path.join(dir, 'elsewhere'), path.dirname(run), 'junction'); /* planted: a link */
   assert.throws(() => targets.makeOwnDir(run), /not your own folder/);
   fs.rmSync(dir, { recursive: true });
   if (saved === undefined) delete process.env.XDG_RUNTIME_DIR;
@@ -100,8 +109,8 @@ test('quote leaves plain words alone', () => {
 });
 
 // A t-code answering on a real socket: hello, then a pick of the second target, then the tab.
-test('run: pick, then the target in a terminal tab, then its errors as diagnostics', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't-code-targets-'));
+test('run: pick, then the target in a terminal tab, then its errors as diagnostics', { timeout: 60000 }, async () => {
+  const dir = tempDir();
   fs.writeFileSync(path.join(dir, 'Makefile'), 'ok:\n\ttrue\nbad:\n\tprintf "x.c:2:3: error: broken\\n"; false\n');
   const sock = path.join(dir, 't-code.sock');
   const tcp = process.platform === 'win32'; // no Unix sockets for Node there: t-code's TCP and its key
@@ -150,7 +159,7 @@ test('run: pick, then the target in a terminal tab, then its errors as diagnosti
   // no tab yet: straight to terminal-open; then a second connection for the results
   assert.match(requests[3], /^terminal-open Targets -- sh -c 'sh \S+run\.sh; exec "\$\{SHELL:-sh\}"'$/);
   assert.equal(requests[4], 'hello tapi_1 secret');
-  assert.equal(requests[5], `diagnostics-set {"path":"${path.join(dir, 'x.c')}","items":[{"range":[2,3],"severity":"error","message":"broken","source":"build"}]}`);
+  assert.equal(requests[5], `diagnostics-set {"path":"${dir}/x.c","items":[{"range":[2,3],"severity":"error","message":"broken","source":"build"}]}`);
   assert.equal(requests[6], 'say Targets: make bad failed, 1 error in Problems');
   assert.equal(requests.length, 7);
   fs.rmSync(dir, { recursive: true });
