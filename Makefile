@@ -7,7 +7,9 @@ PKGS    := gtk4 gtksourceview-5 json-glib-1.0 md4c vterm
 WEBKIT  := 0
 EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
-WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt
+# -mwindows: a GUI program, no console window opens with it (src/platform/win32.h: win32_console_init)
+WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -mwindows
+comma   := ,
 else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
 EXE     :=
@@ -80,6 +82,23 @@ update-po: pot
 APP_OBJ := $(patsubst src/%.c,$(OBJ_DIR)/%.o,$(APP_SRC))
 APP_DEP := $(APP_OBJ:.o=.d)
 APP_OBJ += $(OBJ_DIR)/resources.o
+ifdef WIN32
+APP_OBJ += $(OBJ_DIR)/t-code-rc.o
+
+# t-code.exe's icon, manifest and version (packaging/windows/t-code.rc). The icon is the SVG drawn at
+# the sizes Explorer and the taskbar use, packed by tools/png2ico.c.
+ICO_SIZES := 16 20 24 32 40 48 64 128 256
+build/png2ico.exe: tools/png2ico.c | build
+	$(CC) -std=c11 -O2 -Wall -Wextra -o $@ $<
+build/t-code.ico: desktop/io.github.suacayipkisi.tcode.svg build/png2ico.exe | build
+	@mkdir -p build/ico
+	for s in $(ICO_SIZES); do rsvg-convert -w $$s -h $$s -o build/ico/$$s.png $< || exit 1; done
+	build/png2ico.exe $@ $(foreach s,$(ICO_SIZES),build/ico/$(s).png)
+$(OBJ_DIR)/t-code-rc.o: packaging/windows/t-code.rc packaging/windows/t-code.manifest build/t-code.ico $(OBJ_DIR)/defines
+	@mkdir -p $(dir $@)
+	windres -DTCODE_VERSION_RC='$(subst .,$(comma),$(VERSION)),0' -DTCODE_VERSION_STR='\"$(APP_VERSION)\"' \
+	  -I. -o $@ $<
+endif
 
 # Rewritten only when the defines change (a new commit changes the dev version): the objects rebuild then.
 $(OBJ_DIR)/defines: FORCE | build

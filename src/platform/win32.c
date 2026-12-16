@@ -486,6 +486,50 @@ char *win32_find_program(const char *name)
   return NULL;
 }
 
+/* The output of a command line answer (--version) goes to the console t-code was started from, unless
+ * it is redirected already. */
+static void use_parent_console(void)
+{
+  if (!AttachConsole(ATTACH_PARENT_PROCESS))
+    return;
+  if (!GetStdHandle(STD_OUTPUT_HANDLE) || GetStdHandle(STD_OUTPUT_HANDLE) == INVALID_HANDLE_VALUE)
+    (void)!freopen("CONOUT$", "w", stdout);
+  if (!GetStdHandle(STD_ERROR_HANDLE) || GetStdHandle(STD_ERROR_HANDLE) == INVALID_HANDLE_VALUE)
+    (void)!freopen("CONOUT$", "w", stderr);
+}
+
+/* AllocConsoleWithOptions (Windows 11 24H2 and later) and what it takes, declared here for older SDKs. */
+typedef struct {
+  int mode; /* 2: ALLOC_CONSOLE_MODE_NO_WINDOW */
+  BOOL use_show_window;
+  WORD show_window;
+} AllocOptions;
+typedef HRESULT(WINAPI *AllocConsoleWithOptionsFunc)(AllocOptions *options, int *result);
+
+void win32_console_init(int argc, char **argv)
+{
+  for (int i = 1; i < argc; i++)
+    if (g_str_equal(argv[i], "--version") || g_str_equal(argv[i], "-v") || g_str_has_prefix(argv[i], "--help") ||
+        g_str_equal(argv[i], "-h") || g_str_equal(argv[i], "-?") || g_str_equal(argv[i], "--send")) {
+      use_parent_console();
+      return;
+    }
+  if (GetConsoleWindow()) /* one was given (a console build, or a parent's) */
+    return;
+  AllocConsoleWithOptionsFunc alloc_with_options =
+      (AllocConsoleWithOptionsFunc)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "AllocConsoleWithOptions");
+  AllocOptions options = { .mode = 2 };
+  int result = 0;
+  if (alloc_with_options && SUCCEEDED(alloc_with_options(&options, &result)))
+    return;
+  /* older Windows: a console window, hidden at once */
+  if (AllocConsole()) {
+    HWND window = GetConsoleWindow();
+    if (window)
+      ShowWindow(window, SW_HIDE);
+  }
+}
+
 /* PATH gets the folder of the first of programs that exists, at its end. */
 static void path_add_folder_of(const char *const *programs)
 {

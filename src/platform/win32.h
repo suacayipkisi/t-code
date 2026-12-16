@@ -267,5 +267,10 @@ gboolean win32_is_script(const char *path);
  * Without git on PATH, an installed Windows git's folder comes before it (Git for Windows' cmd,
  * MSYS2's ucrt64/bin), not usr/bin's MSYS git. */
 void win32_path_add_unix_tools(void);
+/* t-code.exe is a GUI program (no console window opens with it). With --version, --help or --send it
+ * writes to the console it was started from; otherwise it takes a console nobody sees, which the
+ * console programs it starts (git, clangd, compilers) share instead of each opening a window: GLib
+ * starts them through a helper that would give each one its own. */
+void win32_console_init(int argc, char **argv);
 
 #endif /* _WIN32 */
