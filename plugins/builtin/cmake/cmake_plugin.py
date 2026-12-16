@@ -27,6 +27,18 @@ TRAILERS = ("Call Stack (most recent call first):", "This warning is for project
             "This error is for project developers.")
 
 
+def join(*parts):
+    """os.path.join with '/' on Windows too: t-code's paths are C:/like/this."""
+    return os.path.join(*parts).replace(os.sep, "/")
+
+
+def quote(word):
+    """A word for the terminal's shell, which on Windows may be PowerShell or cmd as well as sh."""
+    if os.name != "nt":
+        return shlex.quote(word)
+    return f'"{word}"' if re.search(r'[\s&;|<>()^%$`\'"]', word) else word
+
+
 def state_file(project):
     folder = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "t-code-cmake")
     os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -72,9 +84,9 @@ def parse_output(text, source_dir):
             if part:
                 body.append(part)
         kind, path, number, command = header.groups()
-        path = path if os.path.isabs(path) else os.path.join(source_dir, path)
+        path = path if os.path.isabs(path) else join(source_dir, path)
         message = " ".join(body) or (f"{command}() failed" if command else kind)
-        found.setdefault(os.path.normpath(path), []).append(
+        found.setdefault(os.path.normpath(path).replace(os.sep, "/"), []).append(
             {"range": [int(number), 1], "severity": "error" if "Error" in kind else "warning", "message": message,
              "source": "cmake"})
     return found, general
@@ -88,12 +100,12 @@ def parse_presets(text):
 def configure_argv(project, state):
     if state.get("preset"):
         return ["cmake", "-S", project, "--preset", state["preset"]]
-    return ["cmake", "-S", project, "-B", os.path.join(project, "build"), "-DCMAKE_BUILD_TYPE=Debug",
+    return ["cmake", "-S", project, "-B", join(project, "build"), "-DCMAKE_BUILD_TYPE=Debug",
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
 
 
 def build_dir(project, state):
-    return state.get("build_dir") or os.path.join(project, "build")
+    return state.get("build_dir") or join(project, "build")
 
 
 def has_cmake_project(t, project):
@@ -181,7 +193,7 @@ def build(t, project, target=None):
         folder = build_dir(project, state)
         if not os.path.exists(os.path.join(folder, "CMakeCache.txt")):
             return
-    command = f"cmake --build {shlex.quote(folder)}" + (f" --target {target}" if target else "")
+    command = f"cmake --build {quote(folder)}" + (f" --target {target}" if target else "")
     in_terminal(t, project, command)
 
 

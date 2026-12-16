@@ -35,6 +35,8 @@ sys.dont_write_bytecode = True  # no __pycache__ in the plugin's folder
 import jdtls_launcher as launcher  # noqa: E402
 from tcode import Tcode, TcodeError  # noqa: E402
 
+join, slash = launcher.join, launcher.slash
+
 MILESTONES = "https://download.eclipse.org/jdtls/milestones/"
 DEBUG_REPOSITORY = "https://repo1.maven.org/maven2/com/microsoft/java/com.microsoft.java.debug.plugin/"
 GRADLE_FILES = ("build.gradle", "build.gradle.kts")
@@ -75,13 +77,13 @@ allprojects {
 
 
 def runtime_dir():
-    folder = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "t-code-java")
+    folder = join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "t-code-java")
     os.makedirs(folder, mode=0o700, exist_ok=True)
     return folder
 
 
 def state_file(project):
-    return os.path.join(runtime_dir(), hashlib.sha256(project.encode()).hexdigest()[:16] + ".json")
+    return join(runtime_dir(), hashlib.sha256(project.encode()).hexdigest()[:16] + ".json")
 
 
 def load_state(project):
@@ -100,7 +102,7 @@ def save_state(project, state):
 
 def settings_file():
     config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(config, "t-code-java", "settings.json")
+    return join(config, "t-code-java", "settings.json")
 
 
 def load_settings():
@@ -150,7 +152,7 @@ def source_root(path, text):
     com.example; the file's own folder when the folders do not match the package."""
     folder = os.path.dirname(path)
     package = package_of(text)
-    tail = os.sep + package.replace(".", os.sep)
+    tail = "/" + package.replace(".", "/")
     return folder[: -len(tail)] if package and folder.endswith(tail) else folder
 
 
@@ -158,8 +160,9 @@ def java_files(top):
     """The .java files under top, build outputs and hidden folders left out (at most MAX_FILES)."""
     found = []
     for folder, dirs, files in os.walk(top):
+        folder = slash(folder)
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
-        found += [os.path.join(folder, f) for f in sorted(files) if f.endswith(".java")]
+        found += [join(folder, f) for f in sorted(files) if f.endswith(".java")]
         if len(found) >= MAX_FILES:
             break
     return found
@@ -169,7 +172,7 @@ def find_up(start, names, stop=None):
     """The nearest folder from start upwards holding one of names (not above stop), or None."""
     folder = start
     while True:
-        if any(os.path.exists(os.path.join(folder, n)) for n in names):
+        if any(os.path.exists(join(folder, n)) for n in names):
             return folder
         parent = os.path.dirname(folder)
         if parent == folder or folder == stop:
@@ -191,12 +194,12 @@ class Build:
 def detect(path, project):
     """The Build of a .java file (or of the project, path empty)."""
     folder = os.path.dirname(path) if path else project
-    stop = project if (folder + os.sep).startswith(project.rstrip(os.sep) + os.sep) else None
-    test = (os.sep + os.path.join("src", "test") + os.sep) in path
+    stop = project if (folder + "/").startswith(project.rstrip("/") + "/") else None
+    test = "/src/test/" in path
     pom, gradle = find_up(folder, ["pom.xml"], stop), find_up(folder, GRADLE_FILES + SETTINGS_FILES, stop)
     if pom and (not gradle or len(pom) >= len(gradle)):
         wrapper = find_up(pom, ["mvnw"], stop)
-        tool = os.path.join(wrapper, "mvnw") if wrapper and os.access(os.path.join(wrapper, "mvnw"), os.X_OK) else "mvn"
+        tool = join(wrapper, "mvnw") if wrapper and os.access(join(wrapper, "mvnw"), os.X_OK) else "mvn"
         return Build("maven", pom, tool, test=test)
     if gradle:
         top = gradle
@@ -205,7 +208,7 @@ def detect(path, project):
             if not above or above == top:
                 break
             top = above
-        wrapper = os.path.join(top, "gradlew")
+        wrapper = join(top, "gradlew")
         return Build("gradle", gradle, wrapper if os.access(wrapper, os.X_OK) else "gradle", test=test)
     source = source_root(path, read(path)) if path else project
     return Build("plain", source, source=source)
@@ -220,15 +223,15 @@ def tool_missing(build):
 def classes_dir(build):
     """Where a plain folder's classes go: outside the project, per source folder."""
     digest = hashlib.sha256(build.source.encode()).hexdigest()[:12]
-    return os.path.join(launcher.cache_home(), "t-code-java", "classes", digest)
+    return join(launcher.cache_home(), "t-code-java", "classes", digest)
 
 
 def plain_classpath(build, project):
     """A plain folder's jars: lib/ next to the sources or in the project, as a classpath wildcard."""
-    for folder in (os.path.join(build.source, "lib"), os.path.join(os.path.dirname(build.source), "lib"),
-                   os.path.join(project, "lib")):
+    for folder in (join(build.source, "lib"), join(os.path.dirname(build.source), "lib"),
+                   join(project, "lib")):
         if os.path.isdir(folder):
-            return os.path.join(folder, "*")
+            return join(folder, "*")
     return None
 
 
@@ -246,7 +249,7 @@ def build_line(build, project, run_dir):
         return mvn(build, "-q", "test-compile" if build.test else "compile")
     if build.kind == "gradle":
         return gradle(build, "-q", "testClasses" if build.test else "classes")
-    listing = os.path.join(run_dir, "sources.txt")
+    listing = join(run_dir, "sources.txt")
     with open(listing, "w") as f:
         f.write("\n".join(shlex.quote(p) for p in java_files(build.source)) + "\n")
     return javac(build, project, "@" + listing)
@@ -256,8 +259,8 @@ def jdk_tool(name):
     """javac, or the java of the same JDK as the javac on PATH (they may be two JDKs: a class file
     from a newer javac does not load in an older java)."""
     compiler = shutil.which("javac")
-    tool = os.path.join(os.path.dirname(os.path.realpath(compiler)), name) if compiler else None
-    return tool if tool and os.access(tool, os.X_OK) else name
+    tool = join(os.path.dirname(os.path.realpath(compiler)), name) if compiler else None
+    return launcher.runnable(tool) or name if tool else name
 
 
 def javac(build, project, sources):
@@ -270,20 +273,20 @@ def run_lines(build, project, main_file, run_dir):
     """(build line, run line) that compile what main_file needs and start its class."""
     name = shlex.quote(class_of(main_file, read(main_file)))
     if build.kind == "maven":
-        cp_file = os.path.join(run_dir, "classpath.txt")
+        cp_file = join(run_dir, "classpath.txt")
         scope = ["-Dmdep.includeScope=test"] if build.test else []
         line = mvn(build, "-q", "test-compile" if build.test else "compile", "dependency:build-classpath",
                    "-Dmdep.outputFile=" + shlex.quote(cp_file), *scope)
-        classes = "target/test-classes:target/classes" if build.test else "target/classes"
-        return line, f'java -cp "{classes}:$(cat {shlex.quote(cp_file)})" {name}'
+        classes = os.pathsep.join(["target/test-classes", "target/classes"] if build.test else ["target/classes"])
+        return line, f'java -cp "{classes}{os.pathsep}$(cat {shlex.quote(cp_file)})" {name}'
     if build.kind == "gradle":
-        init = os.path.join(run_dir, "classpath.gradle")
+        init = join(run_dir, "classpath.gradle")
         with open(init, "w") as f:
             f.write(GRADLE_INIT)
         cp_file = "build/tcode-classpath-test.txt" if build.test else "build/tcode-classpath-main.txt"
         return gradle(build, "-q", "-I", shlex.quote(init), "tcodeClasspath"), f'java -cp "$(cat {cp_file})" {name}'
     cp = [classes_dir(build), build.source] + ([plain_classpath(build, project)] if plain_classpath(build, project) else [])
-    return javac(build, project, main_file), f"{shlex.quote(jdk_tool('java'))} -cp {shlex.quote(':'.join(cp))} {name}"
+    return javac(build, project, main_file), f"{shlex.quote(jdk_tool('java'))} -cp {shlex.quote(os.pathsep.join(cp))} {name}"
 
 
 def test_line(build, test_file):
@@ -299,7 +302,7 @@ def script_text(root, run_dir, first, then=None):
     """A script running first (its output kept in build.log), then, when first worked, then (its
     stderr kept in run.log; its stdout and stdin stay the terminal's). It writes the status of the
     last step, then "done", and removes itself. Ctrl+C ends it as done too."""
-    q = {k: shlex.quote(os.path.join(run_dir, k))
+    q = {k: shlex.quote(join(run_dir, k))
          for k in ("build.log", "build.status", "run.log", "status", "done", "run.sh")}
     lines = [
         "# Written by t-code's Java plugin for one run; it removes itself.",
@@ -334,19 +337,19 @@ class Sources:
     def find(self, class_name, file_name):
         outer = class_name.split("$", 1)[0]
         package = outer.rsplit(".", 1)[0] if "." in outer else ""
-        relative = os.path.join(*package.split("."), file_name) if package else file_name
+        relative = join(*package.split("."), file_name) if package else file_name
         for root in self.roots:
-            candidate = os.path.join(root, relative)
+            candidate = join(root, relative)
             if os.path.isfile(candidate):
                 return candidate
         if self.files is None:
             self.files = java_files(self.project)
-        suffix = os.sep + relative
+        suffix = "/" + relative
         return next((f for f in self.files if f.endswith(suffix)), None)
 
 
 def add(found, path, line, column, severity, message, source):
-    found.setdefault(os.path.normpath(path), []).append(
+    found.setdefault(slash(os.path.normpath(path)), []).append(
         {"range": [line, column], "severity": severity, "message": message, "source": source})
 
 
@@ -371,10 +374,10 @@ def parse_build(text, root, sources):
                 elif re.match(r"^\s+(symbol|location):", following):
                     extra.append(" ".join(following.split()))
             message += f" ({'; '.join(extra)})" if extra else ""
-            add(found, os.path.join(root, path), int(number), column, kind, message, "javac")
+            add(found, join(root, path), int(number), column, kind, message, "javac")
         elif maven_error:
             kind, path, number, column, message = maven_error.groups()
-            add(found, os.path.join(root, path), int(number), int(column), kind.lower(), message, "javac")
+            add(found, join(root, path), int(number), int(column), kind.lower(), message, "javac")
         elif surefire and not surefire.group(1).startswith("Tests"):
             name, method, number, message = surefire.groups()
             path = sources.find(name, name.rsplit(".", 1)[-1].split("$")[0] + ".java")
@@ -451,7 +454,7 @@ def in_terminal(t, project, line):
 def new_run(project):
     """A folder for one run's files; the newest run is the one the project's state names."""
     run_id = uuid.uuid4().hex[:12]
-    run_dir = os.path.join(runtime_dir(), run_id)
+    run_dir = join(runtime_dir(), run_id)
     os.makedirs(run_dir, mode=0o700)
     state = load_state(project)
     state["run"] = run_id
@@ -465,7 +468,7 @@ def wait_for(project, run_id, run_dir):
     deadline = time.monotonic() + WAIT_SECONDS
     checked = time.monotonic()
     while time.monotonic() < deadline:
-        if os.path.exists(os.path.join(run_dir, "done")):
+        if os.path.exists(join(run_dir, "done")):
             return True
         time.sleep(0.3)
         state = load_state(project)
@@ -485,14 +488,14 @@ def wait_for(project, run_id, run_dir):
 def roots_of(build, project):
     if build.kind == "plain":
         return [build.source]
-    return [os.path.join(build.root, "src", "main", "java"), os.path.join(build.root, "src", "test", "java")]
+    return [join(build.root, "src", "main", "java"), join(build.root, "src", "test", "java")]
 
 
 def report(project, build, run_dir, what):
     """The run's errors as diagnostics, and how it went in the status bar."""
     try:
-        status = read(os.path.join(run_dir, "status")).strip()
-        build_log, run_log = read(os.path.join(run_dir, "build.log")), read(os.path.join(run_dir, "run.log"))
+        status = read(join(run_dir, "status")).strip()
+        build_log, run_log = read(join(run_dir, "build.log")), read(join(run_dir, "run.log"))
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
     sources = Sources(project, roots_of(build, project))
@@ -544,7 +547,7 @@ def choose_main(t, project, build, path):
     if state.get("main") in mains:
         mains.remove(state["main"])
         mains.insert(0, state["main"])
-    items = [{"label": class_of(f, read(f)), "detail": os.path.relpath(f, project)} for f in mains]
+    items = [{"label": class_of(f, read(f)), "detail": slash(os.path.relpath(f, project))} for f in mains]
     try:
         index = int(t.json("pick", {"title": "Run which main class?", "items": items}).split(" ", 1)[0])
     except TcodeError as e:
@@ -560,7 +563,7 @@ def choose_main(t, project, build, path):
 def start_run(t, project, build, run, what, first, then=None):
     """Types the run's script into the Java tab, waits for its end and reports its errors."""
     run_id, run_dir = run
-    script = os.path.join(run_dir, "run.sh")
+    script = join(run_dir, "run.sh")
     with open(script, "w") as f:
         f.write(script_text(build.root, run_dir, first, then))
     t.request("diagnostics-clear")
@@ -642,7 +645,7 @@ def pick_main_class(t, project, path, mains):
     state = load_state(project)
     mains = sorted(mains, key=lambda m: m.get("mainClass") != state.get("debug-main"))
     items = [{"label": m.get("mainClass", "?"),
-              "detail": os.path.relpath(m["filePath"], project) if m.get("filePath") else m.get("projectName", "")}
+              "detail": slash(os.path.relpath(m["filePath"], project)) if m.get("filePath") else m.get("projectName", "")}
              for m in mains]
     try:
         index = int(t.json("pick", {"title": "Debug which main class?", "items": items}).split(" ", 1)[0])
@@ -773,13 +776,13 @@ def install_debugger(t):
             raise OSError("the download's checksum does not match: try again")
         folder = launcher.debug_dir()
         os.makedirs(folder, exist_ok=True)
-        temporary = os.path.join(folder, name + ".new")
+        temporary = join(folder, name + ".new")
         with open(temporary, "wb") as f:
             f.write(data)
-        os.replace(temporary, os.path.join(folder, name))
+        os.replace(temporary, join(folder, name))
         for old in os.listdir(folder):
             if old != name and old.startswith("com.microsoft.java.debug.plugin-"):
-                os.unlink(os.path.join(folder, old))
+                os.unlink(join(folder, old))
     except OSError as e:
         t.request("status-clear", "jdtls")
         t.request("say", f"Java: couldn't download java-debug: {getattr(e, 'reason', e)}")
@@ -802,7 +805,7 @@ def launcher_path():
 
 
 def launcher_source():
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "jdtls_launcher.py"), "rb") as f:
+    with open(join(os.path.dirname(os.path.abspath(__file__)), "jdtls_launcher.py"), "rb") as f:
         return f.read()
 
 
@@ -858,7 +861,7 @@ def download(t):
     os.makedirs(target, exist_ok=True)
     digest = hashlib.sha256()
     with tempfile.TemporaryDirectory(dir=target) as tmp:
-        archive = os.path.join(tmp, name)
+        archive = join(tmp, name)
         with urllib.request.urlopen(url, timeout=60) as answer, open(archive, "wb") as f:
             total = int(answer.headers.get("Content-Length") or 0)
             done, shown = 0, 0.0
@@ -876,21 +879,21 @@ def download(t):
         if digest.hexdigest() != expected:
             raise OSError("the download's SHA-256 does not match: try again")
         t.request("status-set", f"jdtls jdtls {version}: unpacking")
-        unpacked = os.path.join(tmp, "jdtls")
+        unpacked = join(tmp, "jdtls")
         with tarfile.open(archive) as tar:
             if hasattr(tarfile, "data_filter"):
                 tar.extractall(unpacked, filter="data")
             else:
                 tar.extractall(unpacked)  # noqa: S202 (Python before 3.12: the archive's SHA-256 was checked)
-        folder = os.path.join(target, version)
+        folder = join(target, version)
         shutil.rmtree(folder, ignore_errors=True)
         os.replace(unpacked, folder)
-    link = os.path.join(target, "current")
+    link = join(target, "current")
     os.symlink(version, link + ".new")
     os.replace(link + ".new", link)
     for old in os.listdir(target):  # earlier versions
         if old not in (version, "current") and re.fullmatch(r"\d+(\.\d+)+", old):
-            shutil.rmtree(os.path.join(target, old), ignore_errors=True)
+            shutil.rmtree(join(target, old), ignore_errors=True)
     t.request("status-clear", "jdtls")
     return folder, version
 

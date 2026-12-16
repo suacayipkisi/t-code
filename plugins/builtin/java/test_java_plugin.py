@@ -49,13 +49,13 @@ some output after
 
 class Fixture(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = jp.slash(tempfile.mkdtemp())
 
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def put(self, relative, text):
-        path = os.path.join(self.dir, relative)
+        path = jp.join(self.dir, relative)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(text)
@@ -68,8 +68,8 @@ class Sources(Fixture):
         loose = self.put("scratch/Hello.java", "package other.place;\nclass Hello {}\n")
         compact = self.put("Compact.java", 'void main() { IO.println("hi"); }\n')
         self.assertEqual(jp.class_of(app, jp.read(app)), "com.example.App")
-        self.assertEqual(jp.source_root(app, jp.read(app)), os.path.join(self.dir, "src"))
-        self.assertEqual(jp.source_root(loose, jp.read(loose)), os.path.join(self.dir, "scratch"))
+        self.assertEqual(jp.source_root(app, jp.read(app)), jp.join(self.dir, "src"))
+        self.assertEqual(jp.source_root(loose, jp.read(loose)), jp.join(self.dir, "scratch"))
         self.assertTrue(jp.has_main(jp.read(app)) and jp.has_main(jp.read(compact)))
         self.assertFalse(jp.has_main(jp.read(loose)))
 
@@ -86,16 +86,16 @@ class Sources(Fixture):
         os.chmod(wrapper, 0o755)
         lib = self.put("tool/lib/src/main/java/b/Lib.java", "package b;\n")
         build = jp.detect(lib, self.dir)
-        self.assertEqual((build.kind, build.root, build.tool), ("gradle", os.path.join(self.dir, "tool/lib"), wrapper))
+        self.assertEqual((build.kind, build.root, build.tool), ("gradle", jp.join(self.dir, "tool/lib"), wrapper))
         plain = self.put("other/src/c/Main.java", "package c;\n")
-        os.remove(os.path.join(self.dir, "pom.xml"))
-        build = jp.detect(plain, os.path.join(self.dir, "other"))
-        self.assertEqual((build.kind, build.source), ("plain", os.path.join(self.dir, "other/src")))
+        os.remove(jp.join(self.dir, "pom.xml"))
+        build = jp.detect(plain, jp.join(self.dir, "other"))
+        self.assertEqual((build.kind, build.source), ("plain", jp.join(self.dir, "other/src")))
 
     def test_find_by_package(self):
         calc = self.put("src/main/java/com/example/Calc.java", "package com.example;\n")
         elsewhere = self.put("module/x/com/example/App.java", "package com.example;\n")
-        sources = jp.Sources(self.dir, [os.path.join(self.dir, "src/main/java")])
+        sources = jp.Sources(self.dir, [jp.join(self.dir, "src/main/java")])
         self.assertEqual(sources.find("com.example.Calc$Inner", "Calc.java"), calc)
         self.assertEqual(sources.find("com.example.App", "App.java"), elsewhere)
         self.assertIsNone(sources.find("java.util.Objects", "Objects.java"))
@@ -112,19 +112,19 @@ class Output(Fixture):
 
     def test_maven_and_tests(self):
         test = self.put("src/test/java/AppTest.java", "class AppTest {}\n")
-        found = jp.parse_build(MAVEN_OUTPUT, "/p", jp.Sources(self.dir, [os.path.join(self.dir, "src/test/java")]))
+        found = jp.parse_build(MAVEN_OUTPUT, "/p", jp.Sources(self.dir, [jp.join(self.dir, "src/test/java")]))
         app = found["/p/src/main/java/com/example/App.java"]
         self.assertEqual([d["range"] for d in app], [[12, 9], [3, 1]])
         self.assertEqual([d["severity"] for d in app], ["error", "warning"])
         self.assertEqual(found[test], [{"range": [14, 1], "severity": "error", "source": "test",
                                         "message": "adds: expected: <3> but was: <4>"}])
-        found = jp.parse_build(GRADLE_OUTPUT, "/p", jp.Sources(self.dir, [os.path.join(self.dir, "src/test/java")]))
+        found = jp.parse_build(GRADLE_OUTPUT, "/p", jp.Sources(self.dir, [jp.join(self.dir, "src/test/java")]))
         self.assertEqual(found[test][0]["message"], "adds() failed: AssertionFailedError")
 
     def test_exceptions(self):
         app = self.put("src/com/example/App.java", "package com.example;\n")
         calc = self.put("src/com/example/Calc.java", "package com.example;\n")
-        found = jp.parse_exceptions(TRACE, jp.Sources(self.dir, [os.path.join(self.dir, "src")]))
+        found = jp.parse_exceptions(TRACE, jp.Sources(self.dir, [jp.join(self.dir, "src")]))
         self.assertEqual(found[app], [
             {"range": [9, 1], "severity": "error", "message": "IllegalStateException: wrapped", "source": "java"},
             {"range": [8, 1], "severity": "info", "message": "called from here: ArithmeticException: / by zero",
@@ -140,21 +140,21 @@ class Lines(Fixture):
         maven = jp.Build("maven", "/p", "mvn")
         first, then = jp.run_lines(maven, "/p", self.put("A.java", "package x;\nclass A {}\n"), self.dir)
         self.assertIn("compile dependency:build-classpath -Dmdep.outputFile=", first)
-        self.assertTrue(then.startswith('java -cp "target/classes:$(cat ') and then.endswith(" x.A"))
+        self.assertTrue(then.startswith(f'java -cp "target/classes{os.pathsep}$(cat ') and then.endswith(" x.A"))
         self.assertEqual(jp.test_line(maven, ""), "mvn -B test")
         test = jp.Build("maven", "/p", "mvn", test=True)
         self.assertIn("-Dtest=ATest", jp.test_line(test, self.put("ATest.java", "package x;\n")))
         gradle = jp.Build("gradle", "/p", "/p/gradlew")
         first, then = jp.run_lines(gradle, "/p", self.put("B.java", "class B {}\n"), self.dir)
         self.assertIn("tcodeClasspath", first)
-        self.assertTrue(os.path.exists(os.path.join(self.dir, "classpath.gradle")))
+        self.assertTrue(os.path.exists(jp.join(self.dir, "classpath.gradle")))
         self.assertEqual(then, 'java -cp "$(cat build/tcode-classpath-main.txt)" B')
 
     def test_plain_build_and_run(self):
         """The script for real, when a JDK is installed: compile errors, then a run with an exception."""
         if not shutil.which("javac") or not shutil.which("java"):
             self.skipTest("no JDK")
-        cache = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": os.path.join(self.dir, "cache")})
+        cache = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": jp.join(self.dir, "cache")})
         cache.start()
         self.addCleanup(cache.stop)
         main = self.put("src/com/example/App.java", "package com.example;\npublic class App {\n"
@@ -164,19 +164,19 @@ class Lines(Fixture):
                  "  static int div(int a, int b) { return a / b; }\n}\n")
         project = self.dir
         build = jp.detect(main, project)
-        run_dir = os.path.join(self.dir, "run")
+        run_dir = jp.join(self.dir, "run")
         os.makedirs(run_dir)
         first, then = jp.run_lines(build, project, main, run_dir)
-        script = os.path.join(run_dir, "run.sh")
+        script = jp.join(run_dir, "run.sh")
         with open(script, "w") as f:
             f.write(jp.script_text(build.root, run_dir, first, then))
         result = subprocess.run(["sh", script], capture_output=True, text=True)
         self.assertIn("hi", result.stdout)
-        self.assertTrue(os.path.exists(os.path.join(run_dir, "done")))
+        self.assertTrue(os.path.exists(jp.join(run_dir, "done")))
         self.assertFalse(os.path.exists(script))  # it removed itself
-        self.assertEqual(jp.read(os.path.join(run_dir, "status")).strip(), "1")
-        found = jp.parse_exceptions(jp.read(os.path.join(run_dir, "run.log")), jp.Sources(project, [build.source]))
-        calc = os.path.join(self.dir, "src/com/example/Calc.java")
+        self.assertEqual(jp.read(jp.join(run_dir, "status")).strip(), "1")
+        found = jp.parse_exceptions(jp.read(jp.join(run_dir, "run.log")), jp.Sources(project, [build.source]))
+        calc = jp.join(self.dir, "src/com/example/Calc.java")
         self.assertEqual(found[calc][0]["range"], [3, 1])
         self.assertEqual(found[main][0]["severity"], "info")
 
@@ -186,17 +186,17 @@ class Lines(Fixture):
         with open(script, "w") as f:
             f.write(jp.script_text(build.root, run_dir, first, then))
         subprocess.run(["sh", script], capture_output=True, text=True)
-        found = jp.parse_build(jp.read(os.path.join(run_dir, "build.log")), build.root, jp.Sources(project, []))
+        found = jp.parse_build(jp.read(jp.join(run_dir, "build.log")), build.root, jp.Sources(project, []))
         self.assertEqual(found[calc][0]["range"], [3, 45])
-        self.assertEqual(jp.read(os.path.join(run_dir, "status")).strip(), "1")
+        self.assertEqual(jp.read(jp.join(run_dir, "status")).strip(), "1")
 
 
 class Launcher(Fixture):
     def test_finds_jdtls_and_java(self):
-        home = os.path.join(self.dir, "jdtls")
+        home = jp.join(self.dir, "jdtls")
         self.put("jdtls/plugins/org.eclipse.equinox.launcher_1.6.900.jar", "")
         self.put("jdtls/plugins/org.eclipse.equinox.launcher_1.7.0.jar", "")
-        os.makedirs(os.path.join(home, launcher.config_name()))
+        os.makedirs(jp.join(home, launcher.config_name()))
         os.environ["TCODE_JDTLS_HOME"] = home
         try:
             self.assertEqual(launcher.find_jdtls(), os.path.realpath(home))
@@ -210,7 +210,7 @@ class Launcher(Fixture):
         self.assertEqual(launcher.java_version(java), 8)
 
         argv = launcher.command(self.dir, home, "/usr/bin/java")
-        self.assertEqual(argv[argv.index("-jar") + 1], os.path.join(home, "plugins/org.eclipse.equinox.launcher_1.7.0.jar"))
+        self.assertEqual(argv[argv.index("-jar") + 1], jp.join(home, "plugins/org.eclipse.equinox.launcher_1.7.0.jar"))
         self.assertEqual(argv[-1], launcher.workspace_dir(self.dir))
         self.assertIn("-Xmx1G", argv)
         self.assertFalse(any(a.startswith("-javaagent") for a in argv))
