@@ -426,6 +426,12 @@ void build_window(App *t, GtkApplication *app)
   add_shortcuts(t);
   session_apply_window(t);
   apply_interface(t); /* after the docks are where the session left them */
+#ifdef G_OS_WIN32
+  /* a folder opened by its 8.3 name (C:/Users/UFUKDE~1/...) is the same project, with the same session */
+  char *root = win32_long_path(t->project.root);
+  g_free(t->project.root);
+  t->project.root = root;
+#endif
   session_load_project(t);
   g_message(t->project.files_only ? "Opened files in %s" : "Opened project %s", t->project.root);
   /* home means no folder (see reopen_last_project); files alone are no project */

@@ -106,6 +106,9 @@ long long win32_pwrite(int fd, const void *buf, size_t n, long long offset);
 int win32_dprintf(int fd, const char *format, ...) __attribute__((format(gnu_printf, 2, 3)));
 int win32_fcntl(int fd, int cmd, ...);
 char *win32_realpath(const char *path, char *resolved);
+/* path as realpath gives it (absolute, 8.3 names spelled out, '/'), or a copy of it when it does not exist
+ * (g_free). */
+char *win32_long_path(const char *path);
 
 #define sigaction(sig, act, old) win32_sigaction((sig), (act), (old))
 static inline int sigemptyset(sigset_t_win32 *set)

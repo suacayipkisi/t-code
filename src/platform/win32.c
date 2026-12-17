@@ -490,7 +490,8 @@ int win32_fcntl(int fd, int cmd, ...)
   return cmd == F_GETFD || cmd == F_SETFD || cmd == F_GETFL || cmd == F_SETFL ? 0 : -1;
 }
 
-/* The absolute path of a file that exists, with / between its parts like the rest of t-code's paths. */
+/* The absolute path of a file that exists, its 8.3 short names spelled out, with / between its parts like
+ * the rest of t-code's paths. */
 char *win32_realpath(const char *path, char *resolved)
 {
   wchar_t *wide = g_utf8_to_utf16(path, -1, NULL, NULL, NULL);
@@ -499,6 +500,12 @@ char *win32_realpath(const char *path, char *resolved)
 
   g_free(wide);
   if (n == 0 || n >= G_N_ELEMENTS(full) || GetFileAttributesW(full) == INVALID_FILE_ATTRIBUTES) {
+    errno = ENOENT;
+    return NULL;
+  }
+  /* 8.3 names (C:/Users/UFUKDE~1) spelled out, as realpath gives a file's one name */
+  n = GetLongPathNameW(full, full, G_N_ELEMENTS(full));
+  if (n == 0 || n >= G_N_ELEMENTS(full)) {
     errno = ENOENT;
     return NULL;
   }
@@ -515,6 +522,14 @@ char *win32_realpath(const char *path, char *resolved)
   }
   char *out = strdup(utf8); /* freed with free(), as realpath's is */
   g_free(utf8);
+  return out;
+}
+
+char *win32_long_path(const char *path)
+{
+  char *real = win32_realpath(path, NULL), *out = g_strdup(real ? real : path);
+
+  free(real);
   return out;
 }
 
