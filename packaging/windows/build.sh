@@ -8,8 +8,8 @@
 #   bin/        t-code.exe, the DLLs it and its helpers load, GLib's spawn helpers and gdbus.exe,
 #               ripgrep (rg.exe) when it is installed
 #   lib/        gdk-pixbuf's image loaders and their cache
-#   share/      GTK's settings schemas, the Adwaita icons, t-code's styles, snippets and plugins,
-#               the translations (t-code's, GTK's, GtkSourceView's, GLib's)
+#   share/      GTK's settings schemas, GtkSourceView's schemas, the Adwaita icons, t-code's styles,
+#               snippets and plugins, the translations (t-code's, GTK's, GtkSourceView's, GLib's)
 #   README.txt  the SmartScreen warning an unsigned program gets, what else to install, the source
 #   licenses/   t-code's, and those of the MSYS2 packages whose files are in the folder
 #
@@ -69,6 +69,13 @@ cp -r "$prefix/share/icons/Adwaita" "$out/share/icons/"
 mkdir -p "$out/share/icons/hicolor/scalable/apps"
 cp "$prefix/share/icons/hicolor/index.theme" "$out/share/icons/hicolor/"
 cp desktop/io.github.suacayipkisi.tcode.svg "$out/share/icons/hicolor/scalable/apps/"
+
+# GtkSourceView keeps its languages, styles and snippets inside its DLL, but checks each file it reads
+# against these schemas, which it looks for on disk: without them no language loads (no colors).
+for d in language-specs styles snippets; do
+  mkdir -p "$out/share/gtksourceview-5/$d"
+  cp "$prefix/share/gtksourceview-5/$d"/*.rng "$out/share/gtksourceview-5/$d/"
+done
 
 mkdir -p "$out/share/t-code/styles" "$out/share/t-code/snippets" "$out/share/t-code/plugins"
 cp styles/*.xml "$out/share/t-code/styles/"
