@@ -25,4 +25,9 @@ if [ ! -x "$program" ]; then
     [ "$old" = "$program" ] || rm -f "$old"
   done
 fi
+# packaging (packaging/windows/build.sh): build only, and say where the program is
+if [ "${1:-}" = --build ]; then
+  echo "$program"
+  exit 0
+fi
 exec "$program" "$@"

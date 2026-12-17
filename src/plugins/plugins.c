@@ -132,6 +132,17 @@ static gboolean inside_plugin(const char *plugin_dir, const char *relative)
   return inside;
 }
 
+static PluginSource scanning; /* where plugins_scan_dir is looking */
+
+/* needs without those only for building the plugin ("for": "building the plugin once"), when its
+ * program came built. */
+static void drop_build_needs(GPtrArray *needs)
+{
+  for (guint i = needs ? needs->len : 0; i-- > 0;)
+    if (g_str_equal(((PluginNeed *)g_ptr_array_index(needs, i))->why, "building the plugin once"))
+      g_ptr_array_remove_index(needs, i);
+}
+
 /* Whether t-code can run path: executable, or on Windows a script with a "#!" line too (see
  * win32_script_argv()). */
 static gboolean runnable(const char *path)
@@ -143,12 +154,34 @@ static gboolean runnable(const char *path)
   return g_file_test(path, G_FILE_TEST_IS_EXECUTABLE);
 }
 
-/* The program a plugin runs: plugin.json's "executable" (relative to its folder and inside it, or
- * absolute), else run.sh, plugin or a file named like its folder; NULL when it is not there or cannot run. */
+#ifdef G_OS_WIN32
+/* The program the packaging built for one of t-code's own plugins (packaging/windows/build.sh): <folder>.exe
+ * beside its run.sh, which would otherwise need sh and a compiler; NULL without one. A user's plugin
+ * is run as it says (its folder has no program from t-code's packaging). */
+static char *prebuilt_executable(const char *plugin_dir, const char *dir_name)
+{
+  char *name = g_strconcat(dir_name, ".exe", NULL), *path = g_build_filename(plugin_dir, name, NULL);
+
+  g_free(name);
+  if (scanning != PLUGIN_FROM_USER && g_file_test(path, G_FILE_TEST_IS_REGULAR))
+    return path;
+  g_free(path);
+  return NULL;
+}
+#endif
+
+/* The program a plugin runs: on Windows a built-in one's prebuilt program, else plugin.json's
+ * "executable" (relative to its folder and inside it, or absolute), else run.sh, plugin or a file named
+ * like its folder; NULL when it is not there or cannot run. */
 static char *plugin_executable(const char *plugin_dir, const char *dir_name, const char *configured)
 {
   const char *defaults[] = { "run.sh", "plugin", dir_name, NULL };
 
+#ifdef G_OS_WIN32
+  char *prebuilt = prebuilt_executable(plugin_dir, dir_name);
+  if (prebuilt)
+    return prebuilt;
+#endif
   if (configured && *configured) {
     if (!g_path_is_absolute(configured) && !inside_plugin(plugin_dir, configured)) {
       g_warning("Plugin in %s: \"executable\" %s leaves the plugin's folder", plugin_dir, configured);
@@ -419,8 +452,6 @@ static char *plugin_folder(JsonObject *obj, const char *member, const char *plug
   return path;
 }
 
-static PluginSource scanning; /* where plugins_scan_dir is looking */
-
 /* The plugin plugin.json (obj) describes, or NULL: a warning says what is wrong with a broken one; one
  * with the id of a plugin found before is left out quietly. A plugin without commands or "start"
  * needs no program. */
@@ -501,6 +532,9 @@ static Plugin *plugin_from(App *t, JsonObject *obj, const char *plugin_dir, cons
   }
   p->servers = plugin_servers(obj, name, plugin_dir);
   p->needs = plugin_needs_of(obj, name);
+  if (g_str_has_suffix(executable ? executable : "", ".exe") &&
+      !g_str_has_suffix(string_member(obj, "executable") ?: "", ".exe"))
+    drop_build_needs(p->needs); /* the packaging built it: no compiler needed */
   p->run = plugin_run(obj, p, "run");
   p->debug = plugin_run(obj, p, "debug");
   p->language_specs = plugin_folder(obj, "language-specs", name, plugin_dir);

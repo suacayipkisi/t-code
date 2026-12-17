@@ -9,11 +9,13 @@
 #               ripgrep (rg.exe) when it is installed
 #   lib/        gdk-pixbuf's image loaders and their cache
 #   share/      GTK's settings schemas, GtkSourceView's schemas, the Adwaita icons, t-code's styles,
-#               snippets and plugins, the translations (t-code's, GTK's, GtkSourceView's, GLib's)
+#               snippets and plugins (the compiled ones built: <id>.exe), the translations (t-code's,
+#               GTK's, GtkSourceView's, GLib's)
 #   README.txt  the SmartScreen warning an unsigned program gets, what else to install, the source
 #   licenses/   t-code's, and those of the MSYS2 packages whose files are in the folder
 #
-# Not in it: git, clangd, gdb, compilers and sh. t-code finds them on PATH (MSYS2's, Git for Windows'
+# Building it needs go and cargo besides MSYS2's gcc (the built-in plugins). Not in it: git, clangd,
+# gdb, compilers and sh. t-code finds them on PATH (MSYS2's, Git for Windows'
 # or their own installers), as on Linux.
 set -eu
 
@@ -85,6 +87,33 @@ cp snippets/*.snippets "$out/share/t-code/snippets/"
 tar -C plugins/builtin --exclude=target --exclude=node_modules --exclude=__pycache__ --exclude=build \
   --exclude='test_*' --exclude='*_test.go' --exclude='*.pyc' -cf - . | tar -C "$out/share/t-code/plugins" -xf -
 
+# The built-in plugins written in Go, Rust, C and C++, built now as <id>.exe beside their run.sh: t-code
+# runs that in place of run.sh (src/plugins/plugins.c), so they need neither sh nor a compiler. Each
+# run.sh --build builds into a cache folder of its own and says where the program is.
+cache="$top/build/windows/plugin-cache"
+mkdir -p "$cache"
+# where go keeps what it built: %LocalAppData% by default, which MSYS2's login shell does not set
+GOCACHE=${GOCACHE:-$cache/go}
+export GOCACHE
+: > "$cache/dlls.txt"
+for run in plugins/builtin/*/run.sh; do
+  id=$(basename "$(dirname "$run")")
+  echo "Building the $id plugin"
+  if ! program=$(XDG_CACHE_HOME="$cache" sh "$run" --build); then
+    echo "build.sh: the $id plugin did not build (go, cargo and a C/C++ compiler are needed)" >&2
+    exit 1
+  fi
+  program=$(printf '%s\n' "$program" | tail -n 1)
+  [ -f "$program" ] || program="$program.exe" # cargo's and the C++ ones' name it without .exe
+  cp "$program" "$out/share/t-code/plugins/$id/$id.exe"
+  # the DLLs it loads (a C++ one: libstdc++'s) beside it: a program looks in its own folder first
+  ldd "$out/share/t-code/plugins/$id/$id.exe" | sed -n "s|.* => \($prefix/bin/[^ ]*\.dll\) .*|\1|p" |
+    while read -r dll; do
+      cp "$dll" "$out/share/t-code/plugins/$id/"
+      echo "$dll" >> "$cache/dlls.txt"
+    done
+done
+
 for l in $languages; do
   dir="$out/share/locale/$l/LC_MESSAGES"
   mkdir -p "$dir"
@@ -105,7 +134,12 @@ cp THIRD-PARTY.md "$out/licenses/t-code-THIRD-PARTY.md"
 for f in "$out"/bin/*.dll "$out"/bin/*.exe "$out/$loaders/loaders/"*.dll; do
   case "$f" in */t-code.exe) continue ;; esac
   pacman -Qqo "$prefix/${f#"$out"/}" 2>/dev/null || true
-done | sort -u | while read -r package; do
+done > "$cache/packages.txt"
+# and the built-in plugins' DLLs
+sort -u "$cache/dlls.txt" | while read -r dll; do
+  pacman -Qqo "$dll" 2>/dev/null || true
+done >> "$cache/packages.txt"
+sort -u "$cache/packages.txt" | while read -r package; do
   name=${package#"${MINGW_PACKAGE_PREFIX:-mingw-w64-ucrt-x86_64}"-}
   if [ -d "$prefix/share/licenses/$name" ]; then
     cp -r "$prefix/share/licenses/$name" "$out/licenses/"
