@@ -13,7 +13,9 @@
 #include <glib/gstdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef G_OS_WIN32
 #include <sys/utsname.h>
+#endif
 #include <unistd.h>
 
 /* update.c reopens files alone after a restart from the editor's tabs; none here */
@@ -140,6 +142,7 @@ static void test_file_matches(void)
   g_free(dir);
 }
 
+#ifndef G_OS_WIN32
 /* The AppImage swap: the new file in place and executable, the old one kept as .old until the next start. */
 static void test_appimage_swap(void)
 {
@@ -185,6 +188,7 @@ static void test_appimage_swap(void)
   g_free(apps);
   g_free(dir);
 }
+#endif
 
 static void remove_tree(const char *dir)
 {
@@ -193,6 +197,7 @@ static void remove_tree(const char *dir)
   g_free(command);
 }
 
+#ifndef G_OS_WIN32
 /* A fake package tool in bin: a shell script answering out (and exiting with status). */
 static void fake_tool(const char *bin, const char *name, const char *out, int status)
 {
@@ -220,7 +225,30 @@ static char *fresh_bin(const char *dir, const char *name)
   g_mkdir_with_parents(bin, 0755);
   return bin;
 }
+#endif
 
+#ifdef G_OS_WIN32
+/* On Windows: the installer's when its uninstaller is in the folder above bin, else a build of its own. */
+static void test_detect(void)
+{
+  char *dir = g_dir_make_tmp("t-code-update-XXXXXX", NULL);
+  char *exe = write_at(dir, "bin/t-code.exe", "MZ", -1, 0), *uninstaller;
+  Install *install = install_detect(exe);
+
+  g_assert_cmpint(install->kind, ==, INSTALL_LOCAL); /* a folder build.sh made, unzipped */
+  g_assert_cmpstr(install->exe, ==, exe);
+  install_free(install);
+  uninstaller = write_at(dir, "unins000.exe", "MZ", -1, 0);
+  install = install_detect(exe);
+  g_assert_cmpint(install->kind, ==, INSTALL_WINDOWS);
+  g_assert_cmpstr(install->exe, ==, exe);
+  install_free(install);
+  remove_tree(dir);
+  g_free(uninstaller);
+  g_free(exe);
+  g_free(dir);
+}
+#else
 /* How t-code was installed: environment first, then the package that owns it and where it came from. */
 static void test_detect(void)
 {
@@ -358,6 +386,7 @@ static void test_detect(void)
   remove_tree(dir);
   g_free(dir);
 }
+#endif
 
 static GBytes *gzipped(const char *text)
 {
@@ -436,6 +465,8 @@ static void test_wants(void)
                           "t-code-ide-0.5.4_1.x86_64.xbps",
                           "t-code-ide_0.5.4-1_amd64.deb",
                           "t-code-ide_0.5.4_amd64.snap",
+                          "t-code-0.5.4-windows-x86_64-setup.exe",
+                          "t-code-0.5.4-windows-x86_64.zip",
                           "SHA256SUMS",
                           "build-manifest.yaml" };
   struct {
@@ -449,6 +480,7 @@ static void test_wants(void)
     { INSTALL_XBPS, FALSE, "t-code-ide-0.5.4_1.x86_64.xbps" },
     { INSTALL_XBPS, TRUE, "t-code-ide-0.5.4_1.x86_64-musl.xbps" },
     { INSTALL_PACMAN, FALSE, "t-code-ide-0.5.4-1-x86_64.pkg.tar.zst" },
+    { INSTALL_WINDOWS, FALSE, "t-code-0.5.4-windows-x86_64-setup.exe" },
     { INSTALL_REPOSITORY, FALSE, NULL },
     { INSTALL_LOCAL, FALSE, NULL },
   };
@@ -495,6 +527,17 @@ static void test_steps(void)
   g_ptr_array_unref(steps);
 
   g_assert_null(install_steps(&appimage, "/x/t-code.AppImage"));
+
+  /* Windows': no step while t-code runs, the installer once it closed, which starts it again */
+  Install windows = { .kind = INSTALL_WINDOWS };
+  g_assert_null(install_steps(&windows, "C:/u/t-code-0.5.4-windows-x86_64-setup.exe"));
+  char **setup = install_setup_argv("C:/my name/t-code-0.5.4-windows-x86_64-setup.exe");
+  text = g_strjoinv("|", setup);
+  g_assert_cmpstr(text, ==,
+                  "C:/my name/t-code-0.5.4-windows-x86_64-setup.exe|/VERYSILENT|/SUPPRESSMSGBOXES|/NORESTART"
+                  "|/TCODE_RESTART=1");
+  g_free(text);
+  g_strfreev(setup);
 }
 
 /* Install shows only where it can work: a release file kind on x86_64, pkexec for packages. */
@@ -502,14 +545,22 @@ static void test_can_update(void)
 {
   char *dir = g_dir_make_tmp("t-code-update-XXXXXX", NULL), *path = g_strdup(g_getenv("PATH"));
   Install rpm = { .kind = INSTALL_RPM }, appimage = { .kind = INSTALL_APPIMAGE }, repo = { .kind = INSTALL_REPOSITORY };
+  Install windows = { .kind = INSTALL_WINDOWS };
+#ifdef G_OS_WIN32
+  gboolean x86 = g_strcmp0(g_getenv("PROCESSOR_ARCHITECTURE"), "AMD64") == 0 && !g_getenv("PROCESSOR_ARCHITEW6432");
+#else
   struct utsname name;
   gboolean x86 = uname(&name) == 0 && strcmp(name.machine, "x86_64") == 0;
+#endif
 
   g_setenv("PATH", dir, TRUE);
   g_assert_false(install_can_update(&rpm)); /* no pkexec */
   g_assert_cmpint(install_can_update(&appimage), ==, x86);
+  g_assert_cmpint(install_can_update(&windows), ==, x86);
+#ifndef G_OS_WIN32 /* no pkexec there, nor #! scripts to stand in for it */
   fake_tool(dir, "pkexec", "", 0);
   g_assert_cmpint(install_can_update(&rpm), ==, x86);
+#endif
   g_assert_false(install_can_update(&repo));
   g_setenv("PATH", path, TRUE);
   remove_tree(dir);
@@ -525,7 +576,9 @@ int main(int argc, char **argv)
   g_test_add_func("/update/sums-signed", test_sums_signed);
   g_test_add_func("/update/sums-lookup", test_sums_lookup);
   g_test_add_func("/update/file-matches", test_file_matches);
+#ifndef G_OS_WIN32 /* no AppImage there */
   g_test_add_func("/update/appimage-swap", test_appimage_swap);
+#endif
   g_test_add_func("/update/detect", test_detect);
   g_test_add_func("/update/source-version", test_source_version);
   g_test_add_func("/update/wants", test_wants);

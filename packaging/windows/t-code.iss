@@ -99,9 +99,17 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\t-code\command";
 
 [Run]
 Filename: "{app}\bin\t-code.exe"; Description: "{cm:LaunchProgram,T-Code}"; Flags: nowait postinstall skipifsilent
+; t-code's own update (src/update/update.c) runs this silently once t-code closed: it starts again
+Filename: "{app}\bin\t-code.exe"; Flags: nowait postinstall skipifnotsilent runasoriginaluser; Check: RestartAsked
 Filename: "{app}\README.txt"; Description: "{cm:ViewReadme}"; Flags: postinstall shellexec skipifsilent unchecked
 
 [Code]
+{ /TCODE_RESTART=1: t-code's update started this installer and closed for it. }
+function RestartAsked: Boolean;
+begin
+  Result := ExpandConstant('{param:TCODE_RESTART|0}') = '1';
+end;
+
 { PATH is the user's (HKCU\Environment) for a user install, the system's for an install for everyone. }
 function EnvRoot: Integer;
 begin

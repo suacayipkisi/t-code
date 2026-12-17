@@ -308,6 +308,27 @@ static void installed(Check *check)
   g_object_set_data(G_OBJECT(check->action), "installed", GINT_TO_POINTER(TRUE));
 }
 
+/* Windows: the checked installer waits for Restart, as t-code's own files cannot be replaced while it
+ * runs; it stays in the updates folder until then (the next update's download clears that). */
+static void setup_ready(Check *check)
+{
+  char *text = g_strdup_printf("The installer of t-code %s is downloaded and checked. Restart t-code to install it:"
+                               " t-code closes (unsaved changes ask first), the installer runs and t-code starts"
+                               " again.",
+                               check->latest);
+
+  g_message("t-code %s installer ready: %s", check->latest, check->download);
+  set_body(check, text);
+  g_free(text);
+  set_output(check, NULL);
+  gtk_widget_set_visible(check->progress, FALSE);
+  gtk_widget_set_sensitive(check->later, TRUE);
+  gtk_button_set_label(GTK_BUTTON(check->later), "Later");
+  gtk_button_set_label(GTK_BUTTON(check->action), "Restart and Install");
+  gtk_widget_set_visible(check->action, TRUE);
+  g_object_set_data(G_OBJECT(check->action), "installed", GINT_TO_POINTER(TRUE));
+}
+
 /* Downloading ------------------------------------------------------------------------------- */
 
 /* curl (else wget) fetching url into out, or onto stdout when out is NULL; at most max bytes; header (or
@@ -503,6 +524,8 @@ static void on_verified(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpo
     g_error_free(error);
   } else if (check->install->kind == INSTALL_APPIMAGE)
     installed(check);
+  else if (check->install->kind == INSTALL_WINDOWS && check->window)
+    setup_ready(check);
   else if (check->window) { /* closed meanwhile: nothing is installed without the window asking */
     char *text, *line;
 
@@ -629,7 +652,10 @@ static void restart(Check *check)
   g_set_str(&restart_exe, check->install->exe);
   g_set_str(&restart_folder, check->app->project.root);
   g_clear_pointer(&restart_files, g_strfreev);
-  if (check->app->project.files_only) {
+  if (check->install->kind == INSTALL_WINDOWS) { /* the installer, which starts t-code at its end */
+    g_set_str(&restart_exe, check->download);
+    restart_files = install_setup_argv(check->download);
+  } else if (check->app->project.files_only) {
     GStrvBuilder *files = g_strv_builder_new();
     g_strv_builder_add(files, restart_exe);
     for (int i = 0; i < tab_count(check->app); i++) {
@@ -708,7 +734,11 @@ static void show_update(Check *check)
     text = g_strdup_printf("You have t-code %s. Install downloads it, checks its signature and puts it in place of %s.",
                            TCODE_VERSION, name);
     g_free(name);
-  } else if (install)
+  } else if (install && check->install->kind == INSTALL_WINDOWS)
+    text = g_strdup_printf("You have t-code %s. Install downloads the installer and checks its signature; on Restart"
+                           " t-code closes, the installer runs and t-code starts again.",
+                           TCODE_VERSION);
+  else if (install)
     text = g_strdup_printf("You have t-code %s. Install downloads the package, checks its signature and installs it"
                            " through pkexec, which asks for your password.",
                            TCODE_VERSION);
@@ -1015,6 +1045,15 @@ void updates_restart_if_asked(void)
 {
   if (!restart_exe)
     return;
+#ifdef G_OS_WIN32 /* its execv neither quotes arguments nor keeps the process: a program of its own */
+  GError *error = NULL;
+  if (!g_spawn_async(restart_folder, restart_files ? restart_files : (char *[]){ restart_exe, NULL }, NULL,
+                     G_SPAWN_DEFAULT, NULL, NULL, NULL, &error)) {
+    g_printerr("t-code: restart: could not start %s: %s\n", restart_exe, error->message);
+    g_error_free(error);
+  }
+  return;
+#endif
   if (restart_folder && chdir(restart_folder) != 0)
     g_printerr("t-code: restart: %s: %s\n", restart_folder, g_strerror(errno));
   execv(restart_exe, restart_files ? restart_files : (char *[]){ restart_exe, NULL });

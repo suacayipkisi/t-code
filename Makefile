@@ -301,7 +301,7 @@ build/test-plugins: tests/test_plugins.c tests/util.h src/files/fileops.c src/pl
 UPDATE_SRC := src/update/update.c src/update/install.c src/plugins/ed25519.c
 build/test-update: tests/test_update.c tests/util.h tests/ed25519_sign.h $(UPDATE_SRC) src/update/update.h src/update/install.h $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_update.c $(UPDATE_SRC) \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-templates: tests/test_templates.c tests/util.h src/project/templates.c src/project/templates.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) $(WIN32_CFLAGS) -o $@ tests/test_templates.c \
