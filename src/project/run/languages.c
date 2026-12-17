@@ -61,8 +61,10 @@ char *script_program(const Script *script)
 /* A Python file's project root: the nearest folder upwards with a project file or a venv. */
 char *python_root(const char *start, const char *top)
 {
-  static const char *const marks[] = { "pyproject.toml", "setup.py",         "setup.cfg",       "requirements.txt",
-                                       "Pipfile",        ".venv/bin/python", "venv/bin/python", NULL };
+  static const char *const marks[] = {
+    "pyproject.toml", "setup.py",         "setup.cfg",       "requirements.txt",
+    "Pipfile",        ".venv/pyvenv.cfg", "venv/pyvenv.cfg", NULL
+  }; /* a venv's, on Windows too */
 
   return langenv_find_up(start, marks, top);
 }

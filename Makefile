@@ -187,8 +187,8 @@ build/test-lspinstall: tests/test_lspinstall.c tests/util.h src/lsp/install.c sr
 	  $(shell pkg-config --libs glib-2.0)
 
 build/test-langenv: tests/test_langenv.c tests/util.h src/project/langenv.c src/project/langenv.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0) -o $@ tests/test_langenv.c src/project/langenv.c \
-	  $(shell pkg-config --libs json-glib-1.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0) $(WIN32_CFLAGS) -o $@ tests/test_langenv.c \
+	  src/project/langenv.c $(WIN32_TEST) $(shell pkg-config --libs json-glib-1.0) $(WIN32_TEST_LIBS)
 
 build/test-trust: tests/test_trust.c tests/util.h src/project/trust.c src/project/trust.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) -o $@ tests/test_trust.c src/project/trust.c \

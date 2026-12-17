@@ -245,6 +245,7 @@ const char *win32_dir_slashes(const char *dir); /* a copy kept for good, for GLi
 #define g_filename_from_uri(uri, host, error) win32_slashes(g_filename_from_uri((uri), (host), (error)))
 #define g_get_current_dir() win32_slashes(g_get_current_dir())
 #define g_find_program_in_path(name) win32_slashes(g_find_program_in_path(name))
+#define g_dir_make_tmp(tmpl, error) win32_slashes(g_dir_make_tmp((tmpl), (error)))
 #define g_get_home_dir() win32_dir_slashes(g_get_home_dir())
 #define g_get_tmp_dir() win32_dir_slashes(g_get_tmp_dir())
 #define g_get_user_config_dir() win32_dir_slashes(g_get_user_config_dir())
