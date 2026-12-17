@@ -85,10 +85,14 @@ char *batch_send(const char *tcode, const char *verb, const char *what)
   return g_string_free(line, FALSE);
 }
 
-/* script with a '%' of its text ("%%") as "%%%%" on each "call" line: call reads the line's
- * variables a second time, so "%%" alone would come to the program as nothing ("50%" as "50").
- * A line with a pipe stays: each side of it runs in a cmd of its own, which reads "%%" as '%'. */
-static char *call_percents(GString *script)
+#define STEP_END " || goto failed" /* how a step's line ends */
+
+/* script with its "call" lines made ready for cmd. A '%' of their text ("%%") becomes "%%%%": call
+ * reads the line's variables a second time, so "%%" alone would come to the program as nothing
+ * ("50%" as "50"). A step's program reads the console ("<con"): the script itself runs with no input
+ * (run.c), so that Ctrl+C ends it without cmd's "Terminate batch job (Y/N)?" taking the next line
+ * typed. A line with a pipe stays: each side of it runs in a cmd of its own, which reads "%%" as '%'. */
+static char *call_lines(GString *script)
 {
   char **lines = g_strsplit(script->str, "\r\n", -1);
   GString *out = g_string_sized_new(script->len + 16);
@@ -103,6 +107,10 @@ static char *call_percents(GString *script)
           c++;
         } else
           g_string_append_c(out, *c);
+      if (g_str_has_suffix(*l, STEP_END) && !strchr(*l, '<')) { /* before " || goto failed" */
+        g_string_truncate(out, out->len - strlen(STEP_END));
+        g_string_append(out, " <con" STEP_END);
+      }
     } else
       g_string_append(out, *l);
   }
@@ -118,7 +126,7 @@ char *batch_end(GString *script, const char *failed)
   if (failed)
     g_string_append_printf(script, "%s\r\n", failed);
   g_string_append(script, "exit /b %code%\r\n");
-  return call_percents(script);
+  return call_lines(script);
 }
 
 /* A line of the script. */

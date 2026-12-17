@@ -341,7 +341,8 @@ static gboolean posix_shell(void)
 
 /* The line the terminal's shell runs, after clearing it. A Unix shell (Git Bash, MSYS2) gets the sh
  * command as on Linux. cmd and PowerShell get a cmd script (batch.c; goal_command() made it): it goes
- * into a file (one per t-code, written again each time) they run. */
+ * into a file (one per t-code, written again each time) they run with no input: Ctrl+C then ends it
+ * without "Terminate batch job (Y/N)?" waiting for an answer (its steps' programs read the console). */
 static char *for_user_shell(const char *command)
 {
   const char *env = g_getenv("SHELL");
@@ -356,8 +357,8 @@ static char *for_user_shell(const char *command)
   char *script = g_strdup_printf("%s/" TCODE_NAME "-run-%d.cmd", g_get_user_runtime_dir(), getpid());
   GError *error = NULL;
   char *line = !g_file_set_contents(script, command, -1, &error) ? g_strdup_printf("echo t-code: %s", error->message)
-               : powershell ? g_strdup_printf("Clear-Host; & \"%s\"", g_strdelimit(script, "/", '\\'))
-                            : g_strdup_printf("cls & \"%s\"", g_strdelimit(script, "/", '\\'));
+               : powershell ? g_strdup_printf("Clear-Host; cmd /d /c '\"%s\" <nul'", g_strdelimit(script, "/", '\\'))
+                            : g_strdup_printf("cls & \"%s\" <nul", g_strdelimit(script, "/", '\\'));
 
   g_clear_error(&error);
   g_free(script);

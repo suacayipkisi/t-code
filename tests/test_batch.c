@@ -86,10 +86,11 @@ static void test_file_run(void)
   Project p = { .kind = PROJECT_FILE, .root = file, .file = file };
   char *script = batch_command(&p, GOAL_RUN, "C:/t/t-code.exe", find);
   char *qfile = win(file), *qout = win(out), *qdir = win(dir), *qout_dir = win(out_dir);
-  char *compile =
-      g_strdup_printf("call \"C:\\bin\\gcc.exe\" -std=c17 -Wall -Wextra -g %s -o %s -lm || goto failed", qfile, qout);
+  char *compile = g_strdup_printf(
+      "call \"C:\\bin\\gcc.exe\" -std=c17 -Wall -Wextra -g %s -o %s -lm <con || goto failed", qfile, qout);
   char *mkdir = g_strdup_printf("if not exist %s mkdir %s || goto failed", qout_dir, qout_dir);
-  char *cd = g_strdup_printf("cd /d %s || goto failed", qdir), *run = g_strdup_printf("call %s || goto failed", qout);
+  char *cd = g_strdup_printf("cd /d %s || goto failed", qdir),
+       *run = g_strdup_printf("call %s <con || goto failed", qout);
 
   g_assert_true(g_str_has_prefix(script, "@echo off\r\nchcp 65001 >nul\r\nsetlocal\r\n"));
   assert_has(script, mkdir);
@@ -110,7 +111,7 @@ static void test_file_run(void)
 
   /* F5: the program goes to the debugger, a failed build says so */
   script = batch_command(&p, GOAL_DEBUG, "C:/t/t-code.exe", find);
-  char *debug = g_strdup_printf("call \"C:\\t\\t-code.exe\" --send \"_debug %s\" || goto failed", out);
+  char *debug = g_strdup_printf("call \"C:\\t\\t-code.exe\" --send \"_debug %s\" <con || goto failed", out);
   char *failed = g_strdup_printf(":failed\r\nset \"code=%%errorlevel%%\"\r\nif \"%%code%%\"==\"0\" set \"code=1\"\r\n"
                                  "call \"C:\\t\\t-code.exe\" --send \"_debug-failed %s\"\r\nexit /b %%code%%\r\n",
                                  dir);
@@ -157,7 +158,7 @@ static void test_cmake(void)
   assert_has(script, configure);
   assert_has(script, find_line);
   assert_has(script, "if not defined exe (echo No executable in build/& goto failed)");
-  assert_has(script, "call \"%exe:/=\\%\" || goto failed");
+  assert_has(script, "call \"%exe:/=\\%\" <con || goto failed");
   assert_no_sh(script);
   g_free(script);
 
@@ -174,7 +175,7 @@ static void test_cmake(void)
   g_assert_null(strstr(script, "-G "));
   assert_has(script, "call \"C:\\bin\\ctest.exe\" -N | findstr /r /c:\"Total Tests: [1-9]\" >nul || "
                      "(echo No CTest tests configured& goto failed)");
-  assert_has(script, "call \"C:\\bin\\ctest.exe\" --output-on-failure || goto failed");
+  assert_has(script, "call \"C:\\bin\\ctest.exe\" --output-on-failure <con || goto failed");
   g_free(script);
 
   /* without cmake the script says so and runs nothing */
@@ -228,7 +229,7 @@ static void test_python(void)
   char *path = g_strdup_printf("set \"PYTHONPATH=%s;%%PYTHONPATH%%\"\r\n", root);
 
   assert_has(script, path);
-  assert_has(script, "call \"C:\\bin\\python3.exe\" -m \"app.cli\" || goto failed");
+  assert_has(script, "call \"C:\\bin\\python3.exe\" -m \"app.cli\" <con || goto failed");
   assert_no_sh(script);
   g_free(script);
   script = batch_command(&p, GOAL_BUILD, "t-code", find);
@@ -237,7 +238,7 @@ static void test_python(void)
   g_free(script);
   p.interpreter = (char *)"C:/proj/.venv/Scripts/python.exe";
   script = batch_command(&p, GOAL_TEST, "t-code", find);
-  assert_has(script, "call \"C:\\proj\\.venv\\Scripts\\python.exe\" -m pytest || goto failed");
+  assert_has(script, "call \"C:\\proj\\.venv\\Scripts\\python.exe\" -m pytest <con || goto failed");
   g_free(script);
   g_free(path);
   g_free(file);
@@ -257,12 +258,12 @@ static void test_cargo(void)
   assert_has(script, "for /f \"delims=\" %%e in ('call \"C:\\bin\\cargo.exe\" build --bin \"tool\" --features \"a b\" "
                      "--message-format=json-render-diagnostics ^| \"C:\\t\\t-code.exe\" --cargo-program') "
                      "do set \"exe=%%e\"");
-  assert_has(script, "call \"C:\\t\\t-code.exe\" --send \"_debug %exe%\" || goto failed");
+  assert_has(script, "call \"C:\\t\\t-code.exe\" --send \"_debug %exe%\" <con || goto failed");
   assert_no_sh(script);
   g_free(script);
   p.features = (char *)"all";
   script = batch_command(&p, GOAL_TEST, "t-code", find);
-  assert_has(script, "call \"C:\\bin\\cargo.exe\" test --all-features || goto failed");
+  assert_has(script, "call \"C:\\bin\\cargo.exe\" test --all-features <con || goto failed");
   g_free(script);
   g_free(file);
   g_free(root);
@@ -277,7 +278,7 @@ static void test_node(void)
   Project p = { .kind = PROJECT_NODE, .root = root, .file = file };
   char *script = batch_command(&p, GOAL_RUN, "t-code", find);
 
-  assert_has(script, "call \"C:\\bin\\npm.exe\" run dev || goto failed");
+  assert_has(script, "call \"C:\\bin\\npm.exe\" run dev <con || goto failed");
   g_free(script);
   script = batch_command(&p, GOAL_TEST, "t-code", find);
   assert_has(script, "echo t-code: no test script in package.json\r\ngoto failed");
@@ -301,8 +302,8 @@ static void test_tasks(void)
 
   assert_has(script, cd);
   /* '%' as "%%" where the script reads it once, as "%%%%" on a "call" line, which reads it twice */
-  assert_has(script, "call mingw32-make all || goto failed\r\nset \"MODE=fast\"\r\n"
-                     "call out\\app.exe \"a b\" \"50%%%%\" || goto failed\r\n");
+  assert_has(script, "call mingw32-make all <con || goto failed\r\nset \"MODE=fast\"\r\n"
+                     "call out\\app.exe \"a b\" \"50%%%%\" <con || goto failed\r\n");
   g_free(script);
   script = tasks_batch(root, GOAL_TEST, "t-code");
   assert_has(script, "echo t-code: no test command configured in tasks.json\r\ngoto failed");
