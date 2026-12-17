@@ -962,16 +962,25 @@ struct PluginRun {
   GSubprocess *proc;
   pid_t pid;             /* its process group: a script's children go with it */
   GDataInputStream *out; /* its stdout and stderr */
+  GDataInputStream *err; /* Windows: its stderr, where GLib merges it with stdout on Unix only */
   GCancellable *cancel;  /* reading them */
   gboolean start;        /* a plugin's start program (else one command's run) */
   gboolean stopping;     /* t-code stopped it: its end is no failure */
   gboolean ended;
   guint kill_id; /* SIGKILL when SIGTERM was not enough */
-  int refs;      /* the output reader and the wait */
+  int refs;      /* the output readers and the wait */
   guint logged;  /* its lines written to the log so far */
 };
 
 static GList *runs; /* PluginRun *: every program started and not ended */
+
+/* A program's stderr with its stdout: GLib merges them on Unix only, so on Windows it has a pipe of its
+ * own, read as stdout is. */
+#ifdef G_OS_WIN32
+#define STDERR_TOO G_SUBPROCESS_FLAGS_STDERR_PIPE
+#else
+#define STDERR_TOO G_SUBPROCESS_FLAGS_STDERR_MERGE
+#endif
 
 static void run_unref(PluginRun *run)
 {
@@ -980,6 +989,7 @@ static void run_unref(PluginRun *run)
   runs = g_list_remove(runs, run);
   g_clear_handle_id(&run->kill_id, g_source_remove);
   g_object_unref(run->out);
+  g_clear_object(&run->err);
   g_object_unref(run->cancel);
   g_object_unref(run->proc);
   g_free(run->plugin_id);
@@ -1022,7 +1032,8 @@ static void on_output_line(GObject *source, GAsyncResult *result, gpointer data)
   keep_line(run, text);
   g_free(text);
   g_free(line);
-  g_data_input_stream_read_line_async(run->out, G_PRIORITY_DEFAULT, run->cancel, on_output_line, run);
+  g_data_input_stream_read_line_async(G_DATA_INPUT_STREAM(source), G_PRIORITY_DEFAULT, run->cancel, on_output_line,
+                                      run);
 }
 
 static void on_run_ended(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpointer data)
@@ -1061,8 +1072,7 @@ static void child_setup(gpointer data G_GNUC_UNUSED)
 static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolean start, const char *file,
                               const char *test, int port)
 {
-  GSubprocessLauncher *launcher =
-      g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE);
+  GSubprocessLauncher *launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | STDERR_TOO);
   Tab *tab = current_tab(t);
   const char *active_file = file ? file : (tab && tab->kind == TAB_EDITOR && tab->path) ? tab->path : "";
   char *api = tapi_name(TAPI_LATEST); /* what the socket speaks */
@@ -1134,6 +1144,12 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   run->refs = 2;
   runs = g_list_prepend(runs, run);
   g_data_input_stream_read_line_async(run->out, G_PRIORITY_DEFAULT, run->cancel, on_output_line, run);
+#ifdef G_OS_WIN32
+  run->err = g_data_input_stream_new(g_subprocess_get_stderr_pipe(proc));
+  g_data_input_stream_set_newline_type(run->err, G_DATA_STREAM_NEWLINE_TYPE_ANY);
+  run->refs++;
+  g_data_input_stream_read_line_async(run->err, G_PRIORITY_DEFAULT, run->cancel, on_output_line, run);
+#endif
   g_subprocess_wait_async(proc, NULL, on_run_ended, run);
   return run;
 }
