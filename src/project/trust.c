@@ -49,7 +49,7 @@ gboolean trust_has(const char *folder)
     char **lines = g_strsplit(text, "\n", -1);
     for (int i = 0; lines[i] && !found; i++) {
       char *line = g_strstrip(lines[i]);
-      found = *line == '/' && inside(real, line);
+      found = g_path_is_absolute(line) && inside(real, line); /* "/home/..." or "C:/Users/..." */
     }
     g_strfreev(lines);
     g_free(real);
