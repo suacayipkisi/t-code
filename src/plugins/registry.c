@@ -214,6 +214,10 @@ char *const *plugin_systems(void)
 {
   static char **systems;
 
+#ifdef G_OS_WIN32 /* no os-release there: the "windows" command, else "any" */
+  if (!systems)
+    systems = plugin_systems_from("ID=windows\n");
+#endif
   if (!systems) {
     char *text = NULL;
     if (!g_file_get_contents("/run/host/os-release", &text, NULL, NULL))

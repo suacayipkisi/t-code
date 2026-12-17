@@ -14,7 +14,8 @@
         "fedora": "sudo dnf install perl",
         "debian": "sudo apt install perl",
         "arch": "sudo pacman -S perl",
-        "opensuse": "sudo zypper install perl"
+        "opensuse": "sudo zypper install perl",
+        "windows": "winget install --id StrawberryPerl.StrawberryPerl -e"
       }
     },
     {
@@ -24,7 +25,8 @@
         "fedora": "sudo dnf install git",
         "debian": "sudo apt install git",
         "arch": "sudo pacman -S git",
-        "opensuse": "sudo zypper install git"
+        "opensuse": "sudo zypper install git",
+        "windows": "winget install --id Git.Git -e"
       }
     }
   ],

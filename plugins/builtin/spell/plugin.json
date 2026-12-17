@@ -18,7 +18,8 @@
         "fedora": "sudo dnf install gcc-c++",
         "debian": "sudo apt install g++",
         "arch": "sudo pacman -S gcc",
-        "opensuse": "sudo zypper install gcc-c++"
+        "opensuse": "sudo zypper install gcc-c++",
+        "windows": "pacman -S mingw-w64-ucrt-x86_64-gcc"
       }
     },
     {
@@ -28,7 +29,8 @@
         "fedora": "sudo dnf install hunspell hunspell-en-US",
         "debian": "sudo apt install hunspell hunspell-en-us",
         "arch": "sudo pacman -S hunspell hunspell-en_us",
-        "opensuse": "sudo zypper install hunspell myspell-en_US"
+        "opensuse": "sudo zypper install hunspell myspell-en_US",
+        "windows": "pacman -S mingw-w64-ucrt-x86_64-hunspell mingw-w64-ucrt-x86_64-hunspell-en"
       }
     }
   ],

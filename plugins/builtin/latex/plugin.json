@@ -14,7 +14,8 @@
         "fedora": "sudo dnf install cargo",
         "debian": "sudo apt install cargo",
         "arch": "sudo pacman -S rust",
-        "opensuse": "sudo zypper install cargo"
+        "opensuse": "sudo zypper install cargo",
+        "windows": "winget install --id Rustlang.Rustup -e"
       }
     },
     {
@@ -29,7 +30,8 @@
         "fedora": "sudo dnf install latexmk texlive-scheme-basic",
         "debian": "sudo apt install latexmk texlive-latex-recommended",
         "arch": "sudo pacman -S texlive-binextra texlive-latex",
-        "opensuse": "sudo zypper install texlive-latexmk texlive-scheme-basic"
+        "opensuse": "sudo zypper install texlive-latexmk texlive-scheme-basic",
+        "windows": "winget install --id MiKTeX.MiKTeX -e"
       }
     }
   ],

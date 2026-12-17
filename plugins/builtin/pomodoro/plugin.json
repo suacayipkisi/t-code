@@ -18,7 +18,8 @@
         "fedora": "sudo dnf install gcc",
         "debian": "sudo apt install gcc",
         "arch": "sudo pacman -S gcc",
-        "opensuse": "sudo zypper install gcc"
+        "opensuse": "sudo zypper install gcc",
+        "windows": "pacman -S mingw-w64-ucrt-x86_64-gcc"
       }
     },
     {

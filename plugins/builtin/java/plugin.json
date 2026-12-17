@@ -14,7 +14,8 @@
         "fedora": "sudo dnf install python3",
         "debian": "sudo apt install python3",
         "arch": "sudo pacman -S python",
-        "opensuse": "sudo zypper install python3"
+        "opensuse": "sudo zypper install python3",
+        "windows": "winget install --id Python.Python.3.13 -e"
       }
     },
     {
@@ -24,7 +25,8 @@
         "fedora": "sudo dnf install java-21-openjdk-devel",
         "debian": "sudo apt install openjdk-21-jdk",
         "arch": "sudo pacman -S jdk21-openjdk",
-        "opensuse": "sudo zypper install java-21-openjdk-devel"
+        "opensuse": "sudo zypper install java-21-openjdk-devel",
+        "windows": "winget install --id Microsoft.OpenJDK.21 -e"
       }
     }
   ],

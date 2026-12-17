@@ -186,6 +186,10 @@ static void test_needs(void)
   g_assert_cmpstr(need->why, ==, "");
   g_assert_null(plugin_need_command(need, fedora));
   g_assert_nonnull(plugin_systems()[0]);
+#ifdef G_OS_WIN32 /* no os-release: its own key, then any */
+  g_assert_cmpstr(plugin_systems()[0], ==, "windows");
+  g_assert_cmpstr(plugin_systems()[1], ==, "any");
+#endif
 
   g_strfreev(ubuntu);
   g_strfreev(mint);
@@ -218,7 +222,8 @@ static void test_archive_executables(void)
     char *format = g_strconcat("--format=", formats[i], NULL);
     run_in(parent, (const char *const[]){ "tar", "-cf", "a.tar", format, "--mode=0644", "--exclude=run.sh",
                                           "--exclude=tool", "top", NULL });
-    run_in(parent, (const char *const[]){ "tar", "-rf", "a.tar", format, "--mode=0755", "top/run.sh", long_name, NULL });
+    run_in(parent,
+           (const char *const[]){ "tar", "-rf", "a.tar", format, "--mode=0755", "top/run.sh", long_name, NULL });
     run_in(parent, (const char *const[]){ "gzip", "-f", "a.tar", NULL });
     char *archive = g_build_filename(parent, "a.tar.gz", NULL);
     GHashTable *executables = registry_archive_executables(archive, &error);
@@ -344,9 +349,9 @@ static void test_archive_scan(void)
           "outside");
   REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "C:/evil", '0', "x" }, { NULL } }), "", "outside");
   /* a link, then a file written through it */
-  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/out", '2', NULL }, { "top/out/x", '0', "x" },
-                        { NULL } }),
-          "", "is a link");
+  REFUSED(
+      ((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/out", '2', NULL }, { "top/out/x", '0', "x" }, { NULL } }),
+      "", "is a link");
   REFUSED(((TarItem[]){ { "top/plugins", '2', NULL }, { "top/plugins/fix/plugin.json", '0', "{}" }, { NULL } }),
           "plugins/fix", "is a link, not a folder");
   REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "other/x", '0', "x" }, { NULL } }), "", "one folder");
@@ -478,8 +483,8 @@ static void test_install(void)
   run((const char *const[]){ "touch", "-d", "@1000000000", script, NULL }); /* its commit's time: 2001 */
   g_free(script);
 #ifdef G_OS_WIN32 /* MSYS2's GNU tar reads "C:/..." as a host named C otherwise */
-  run((const char *const[]){ "tar", "--force-local", "-czf", top, "-C", from, "b-0123456789abcdef0123456789abcdef01234567",
-                             NULL });
+  run((const char *const[]){ "tar", "--force-local", "-czf", top, "-C", from,
+                             "b-0123456789abcdef0123456789abcdef01234567", NULL });
 #else
   run((const char *const[]){ "tar", "-czf", top, "-C", from, "b-0123456789abcdef0123456789abcdef01234567", NULL });
 #endif
