@@ -431,6 +431,12 @@ static char *look_for_program(const char *name)
     if (!path && g_file_test(candidate, G_FILE_TEST_IS_EXECUTABLE))
       path = g_steal_pointer(&candidate);
     g_free(candidate);
+#ifdef G_OS_WIN32 /* a script there (the Java plugin's t-code-jdtls): its #! line's program runs it */
+    char *script = g_build_filename(folders[i], name, NULL);
+    if (!path && g_file_test(script, G_FILE_TEST_IS_REGULAR) && win32_is_script(script))
+      path = g_steal_pointer(&script);
+    g_free(script);
+#endif
     g_free(folders[i]);
   }
 #ifdef G_OS_WIN32
@@ -470,6 +476,9 @@ gboolean server_program_found(const char *argv0, const char *dir)
                       : find_program(argv0);
   gboolean found = program && g_file_test(program, G_FILE_TEST_IS_EXECUTABLE);
 
+#ifdef G_OS_WIN32 /* a #! script is no executable there, but its line's program runs it (server_argv) */
+  found = found || (program && g_file_test(program, G_FILE_TEST_IS_REGULAR) && win32_is_script(program));
+#endif
   g_free(program);
   return found;
 }
@@ -586,6 +595,12 @@ char **server_argv(App *t, ServerKind kind)
   GPtrArray *argv = g_ptr_array_new();
   char *program = server_program(t, kind);
 
+#ifdef G_OS_WIN32 /* Windows runs no #! line: the program it names runs the script */
+  char **interpreter = program && win32_is_script(program) ? win32_script_argv(program) : NULL;
+  for (int i = 0; interpreter && interpreter[i]; i++)
+    g_ptr_array_add(argv, g_strdup(interpreter[i]));
+  g_strfreev(interpreter);
+#endif
   g_ptr_array_add(argv, program ? program : g_strdup(command[0]));
   for (int i = 1; command[i]; i++)
     g_ptr_array_add(argv, g_strdup(command[i]));
