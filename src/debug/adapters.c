@@ -83,7 +83,7 @@ static char *find_lldb(void)
 {
   static const char *const names[] = { "lldb-dap", "lldb-vscode" };
   const char *path = g_getenv("PATH");
-  char **dirs = g_strsplit(path ? path : "/usr/bin", ":", -1), *found = NULL;
+  char **dirs = g_strsplit(path ? path : "/usr/bin", G_SEARCHPATH_SEPARATOR_S, -1), *found = NULL;
   int best = -1;
 
   for (size_t n = 0; n < G_N_ELEMENTS(names) && !found; n++) {
