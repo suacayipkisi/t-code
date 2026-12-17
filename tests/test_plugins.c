@@ -237,7 +237,11 @@ static void test_invalid_plugins(void)
   /* Non-executable file */
   write_file("invalid/p6/plugin.json",
              "{\"name\": \"P6\", \"commands\": [{\"id\":\"a\",\"name\":\"A\"}], \"executable\":\"run.sh\"}", 0644);
+#ifdef G_OS_WIN32 /* no executable bit there: a file with a #! line is a program, one without is not */
+  write_file("invalid/p6/run.sh", "exit 0\n", 0644);
+#else
   write_file("invalid/p6/run.sh", "#!/bin/sh\nexit 0\n", 0644); /* Not executable */
+#endif
 
   /* An executable outside the plugin's folder: by "..", or by a link (the tree hash covers only the folder) */
   write_file("invalid/p7/plugin.json",
@@ -245,7 +249,11 @@ static void test_invalid_plugins(void)
              0644);
   write_file("invalid/p8/plugin.json", "{\"name\": \"P8\", \"commands\": [{\"id\":\"a\",\"name\":\"A\"}]}", 0644);
   char *p8_link = g_build_filename(tmp_dir, "invalid", "p8", "run.sh", NULL);
+#ifdef G_OS_WIN32 /* a symlink needs a right users seldom have: without one p8 has no executable, still refused */
+  (void)symlink("../p1/run.sh", p8_link);
+#else
   g_assert_cmpint(symlink("../p1/run.sh", p8_link), ==, 0);
+#endif
   g_free(p8_link);
 
   char *scan_path = g_build_filename(tmp_dir, "invalid", NULL);
@@ -461,7 +469,9 @@ static void test_start_project(void)
 
   plugins_stop_project(&app);
   g_assert_cmpint(p->state, ==, PLUGIN_STOPPED);
+#ifndef G_OS_WIN32 /* no SIGTERM to trap there: the program is ended outright */
   g_assert_true(spin_until(has_printed, &(Printed){ p, "bye from start" }, 3000));
+#endif
   g_assert_true(spin_until(runs_empty, NULL, 3000));
 
   /* t-code quits: the program goes before plugins_stop returns. */
@@ -526,7 +536,9 @@ static void test_start_stubborn(void)
   g_assert_true(spin_until(has_printed, &(Printed){ deaf, "up" }, 3000));
   pid_t pid = deaf->running->pid;
   plugin_stop(deaf);
+#ifndef G_OS_WIN32 /* there it is ended outright: no SIGTERM to ignore */
   g_assert_false(spin_until(run_gone, GINT_TO_POINTER(pid), STOP_MS / 2));
+#endif
   g_assert_true(spin_until(run_gone, GINT_TO_POINTER(pid), STOP_MS * 2));
   g_assert_true(spin_until(runs_empty, NULL, 3000));
 

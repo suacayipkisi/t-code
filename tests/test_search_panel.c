@@ -186,8 +186,14 @@ static void test_results_grep(void)
   char *path = g_strdup(g_getenv("PATH"));
 
   g_mkdir_with_parents(bin, 0755);
+#ifdef G_OS_WIN32 /* no symlink without a right users seldom have: grep's own folder, which has no rg */
+  char *grep_dir = g_path_get_dirname(grep);
+  g_setenv("PATH", grep_dir, TRUE);
+  g_free(grep_dir);
+#else
   g_assert_cmpint(symlink(grep, link), ==, 0);
   g_setenv("PATH", bin, TRUE);
+#endif
   test_results();
   g_setenv("PATH", path, TRUE);
   g_unlink(link);
@@ -381,7 +387,9 @@ static void test_replace_all(void)
   g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
   g_assert_cmpstr(text, ==, "echo <ta> beta <ta>\n");
   g_assert_cmpint(g_stat(path, &info), ==, 0);
+#ifndef G_OS_WIN32                       /* no executable bit there */
   g_assert_true(info.st_mode & S_IXUSR); /* still executable */
+#endif
   wait_for_results();
   g_assert_cmpstr(summary(), ==, "No results found.");
   gtk_toggle_button_set_active(option("Toggle Replace"), FALSE);
