@@ -494,6 +494,8 @@ static void test_double_click(void)
 {
   GtkWidget *widget = files.panel;
 
+  /* GNOME's 400 ms, which Windows' (500 by default) is not */
+  g_object_set(gtk_settings_get_default(), "gtk-double-click-time", 400, NULL);
   g_assert_false(is_double_click(widget, "/p/a.c", 1000));
   g_usleep(450 * 1000); /* opening the first click's file kept the main loop busy */
   g_assert_true(is_double_click(widget, "/p/a.c", 1300));
