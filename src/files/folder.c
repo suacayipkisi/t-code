@@ -6,6 +6,7 @@
 typedef struct {
   GListStore *store; /* not a reference: the folder lives as long as the store */
   GFile *dir;
+  char *path; /* as given: GIO's own has '\\' on Windows, where t-code writes '/' */
   gboolean watch, loaded;
   GFileMonitor *monitor;
   GCancellable *reading;
@@ -26,6 +27,7 @@ static void folder_free(Folder *f)
     g_file_monitor_cancel(f->monitor);
   g_clear_object(&f->monitor);
   g_object_unref(f->dir);
+  g_free(f->path);
   g_free(f);
 }
 
@@ -141,6 +143,7 @@ GListModel *folder_new(const char *path, gboolean watch)
 
   f->store = store;
   f->dir = g_file_new_for_path(path);
+  f->path = g_strdup(path);
   f->watch = watch;
   g_object_set_data_full(G_OBJECT(store), "folder", f, (GDestroyNotify)folder_free);
   return G_LIST_MODEL(store);
@@ -173,5 +176,5 @@ gboolean folder_watched(GListModel *list)
 
 const char *folder_path(GListModel *list)
 {
-  return g_file_peek_path(folder_of(list)->dir);
+  return folder_of(list)->path;
 }
