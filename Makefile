@@ -9,6 +9,9 @@ EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
 # -mwindows: a GUI program, no console window opens with it (src/platform/win32.h: win32_console_init)
 WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -mwindows
+# A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
+WIN32_TEST   := src/platform/win32.c
+WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt
 comma   := ,
 else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
@@ -221,7 +224,8 @@ build/test-cli: tests/test_cli.c src/application/cli.c src/application/applicati
 BATCH_SRC := src/project/run/batch.c src/project/run/tasks.c src/project/run/languages.c src/project/run/programs.c \
              src/project/langenv.c src/lsp/json.c
 build/test-batch: tests/test_batch.c tests/util.h $(BATCH_SRC) src/project/run/runner.h src/project/run/programs.h $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_batch.c $(BATCH_SRC) $(shell pkg-config --libs $(PKGS))
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_batch.c $(BATCH_SRC) $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) \
+	  $(WIN32_TEST_LIBS)
 
 # The debugger's protocol client against gdb (skipped without one).
 DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c

@@ -3,14 +3,20 @@
  * tasks_batch()): the cmd scripts they make, and the programs "t-code --find-program" and
  * "--cargo-program" print (src/project/run/programs.c). Text only: they run on every platform.
  */
-#define _DEFAULT_SOURCE /* utimes() */
+#define _DEFAULT_SOURCE /* struct utimbuf */
 #include "project/run/programs.h"
 #include "project/run/runner.h"
 #include "util.h"
 
 #include <glib/gstdio.h>
 #include <string.h>
-#include <sys/time.h>
+#include <utime.h>
+
+#ifdef G_OS_WIN32
+#define EXE ".exe" /* what a program's name ends in */
+#else
+#define EXE ""
+#endif
 
 /* run.c's, which these files call. */
 gboolean has_ext(const char *file, const char *const *exts)
@@ -330,9 +336,9 @@ static void test_quoting(void)
 static void put_program(const char *dir, const char *name, int mode, int ago)
 {
   char *path = write_at(dir, name, "x", -1, mode);
-  struct timeval times[2] = { { .tv_sec = time(NULL) - ago }, { .tv_sec = time(NULL) - ago } };
+  struct utimbuf times = { .actime = time(NULL) - ago, .modtime = time(NULL) - ago };
 
-  g_assert_cmpint(utimes(path, times), ==, 0);
+  g_assert_cmpint(g_utime(path, &times), ==, 0);
   g_free(path);
 }
 
@@ -343,54 +349,74 @@ static void test_find_program(void)
   char *build = g_build_filename(tmp_dir, "fp", NULL), *path;
 
   g_assert_null(programs_find(build));
-  put_program(build, "CMakeFiles/3.31/CompilerIdC/a.out", 0755, 0);
+  put_program(build, "CMakeFiles/3.31/CompilerIdC/a.out" EXE, 0755, 0);
   put_program(build, "libx.so.1", 0755, 0);
   put_program(build, "notes.txt", 0644, 0);
   g_assert_null(programs_find(build));
-  put_program(build, "src/app", 0755, 300);
-  put_program(build, "bin/other", 0755, 200);
-  put_program(build, "tests/unit", 0755, 100);
+  put_program(build, "src/app" EXE, 0755, 300);
+  put_program(build, "bin/other" EXE, 0755, 200);
+  put_program(build, "tests/unit" EXE, 0755, 100);
   path = programs_find(build);
-  g_assert_true(g_str_has_suffix(path, "/bin/other"));
+  g_assert_true(g_str_has_suffix(path, "/bin/other" EXE));
   g_free(path);
   g_free(write_at(build, "CMakeCache.txt", "# cache\nCMAKE_PROJECT_NAME:STATIC=app\nX:BOOL=ON\n", -1, 0644));
   path = programs_find(build);
-  g_assert_true(g_str_has_suffix(path, "/src/app"));
+  g_assert_true(g_str_has_suffix(path, "/src/app" EXE));
   g_free(path);
   g_free(build);
 
   char *only_tests = g_build_filename(tmp_dir, "fp2", NULL);
-  put_program(only_tests, "test_a", 0755, 50);
-  put_program(only_tests, "test_b", 0755, 10);
+  put_program(only_tests, "test_a" EXE, 0755, 50);
+  put_program(only_tests, "test_b" EXE, 0755, 10);
   path = programs_find(only_tests);
-  g_assert_true(g_str_has_suffix(path, "/test_b"));
+  g_assert_true(g_str_has_suffix(path, "/test_b" EXE));
   g_free(path);
   g_free(only_tests);
+}
+
+/* A stream to read text from (a temporary file: Windows has no fmemopen()). */
+static FILE *reading(const char *text)
+{
+  FILE *in = tmpfile();
+
+  g_assert_nonnull(in);
+  fputs(text, in);
+  rewind(in);
+  return in;
+}
+
+/* What was written to out, which it closes (Windows has no open_memstream()). */
+static char *written(FILE *out)
+{
+  GString *text = g_string_new(NULL);
+  int c;
+
+  rewind(out);
+  while ((c = fgetc(out)) != EOF)
+    g_string_append_c(text, (char)c);
+  fclose(out);
+  return g_string_free(text, FALSE);
 }
 
 /* --cargo-program: the last program in cargo's JSON lines; the compiler's messages printed. */
 static void test_cargo_program(void)
 {
-  static const char lines[] = "{\"reason\":\"compiler-message\",\"message\":{\"rendered\":\"warning: unused\\n\"}}\n"
-                              "{\"reason\":\"compiler-artifact\",\"target\":{\"name\":\"dep\"},\"executable\":null}\n"
-                              "{\"reason\":\"compiler-artifact\",\"executable\":\"/w/target/debug/tool\"}\n"
-                              "plain text\n"
-                              "{\"reason\":\"build-finished\",\"success\":true}\n";
-  FILE *in = fmemopen((void *)lines, sizeof lines - 1, "r");
-  char *printed = NULL;
-  size_t size = 0;
-  FILE *out = open_memstream(&printed, &size);
-  char *program = programs_cargo(in, out);
+  FILE *in = reading("{\"reason\":\"compiler-message\",\"message\":{\"rendered\":\"warning: unused\\n\"}}\n"
+                     "{\"reason\":\"compiler-artifact\",\"target\":{\"name\":\"dep\"},\"executable\":null}\n"
+                     "{\"reason\":\"compiler-artifact\",\"executable\":\"/w/target/debug/tool\"}\n"
+                     "plain text\n"
+                     "{\"reason\":\"build-finished\",\"success\":true}\n");
+  FILE *out = tmpfile();
+  char *program = programs_cargo(in, out), *printed = written(out);
 
-  fclose(out);
   fclose(in);
   g_assert_cmpstr(program, ==, "/w/target/debug/tool");
   g_assert_cmpstr(printed, ==, "warning: unused\nplain text\n");
   g_free(program);
-  free(printed);
+  g_free(printed);
 
-  in = fmemopen((void *)"{\"reason\":\"build-finished\",\"success\":false}\n", 44, "r");
-  out = fopen("/dev/null", "w");
+  in = reading("{\"reason\":\"build-finished\",\"success\":false}\n");
+  out = tmpfile();
   g_assert_null(programs_cargo(in, out));
   fclose(out);
   fclose(in);
