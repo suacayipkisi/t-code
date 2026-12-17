@@ -13,6 +13,7 @@
 #include "project/trust.h"
 
 #include <glib/gstdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -370,6 +371,38 @@ static char *find_program(const char *name)
   return *known ? g_strdup(known) : NULL;
 }
 
+#ifdef G_OS_WIN32
+/* file in a Python's user Scripts folder (%APPDATA%/Python/PythonXY/Scripts), the newest Python's first. */
+static char *in_python_scripts(const char *file)
+{
+  const char *appdata = g_getenv("APPDATA"); /* roaming, where pip puts them; GLib's config folder is the local one */
+  char *root = appdata ? g_build_filename(appdata, "Python", NULL) : NULL, *found = NULL;
+  GDir *dir = root ? g_dir_open(root, 0, NULL) : NULL;
+  GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+  const char *name;
+
+  while (dir && (name = g_dir_read_name(dir)))
+    if (g_str_has_prefix(name, "Python"))
+      g_ptr_array_add(names, g_strdup(name));
+  if (dir)
+    g_dir_close(dir);
+  for (guint i = names->len; i > 0 && !found; i--) {
+    guint best = 0;
+    for (guint j = 1; j < names->len; j++) /* the highest version not yet looked in */
+      if (strtol((char *)names->pdata[j] + 6, NULL, 10) > strtol((char *)names->pdata[best] + 6, NULL, 10))
+        best = j;
+    char *candidate = g_build_filename(root, names->pdata[best], "Scripts", file, NULL);
+    if (g_file_test(candidate, G_FILE_TEST_IS_EXECUTABLE))
+      found = g_steal_pointer(&candidate);
+    g_free(candidate);
+    g_ptr_array_remove_index(names, best);
+  }
+  g_ptr_array_unref(names);
+  g_free(root);
+  return found;
+}
+#endif
+
 static char *look_for_program(const char *name)
 {
 #ifdef G_OS_WIN32
@@ -386,15 +419,25 @@ static char *look_for_program(const char *name)
     gopaths ? g_build_filename(gopaths[0], "bin", NULL) : g_build_filename(g_get_home_dir(), "go", "bin", NULL),
   };
 
+#ifdef G_OS_WIN32
+  char *file = g_str_has_suffix(name, ".exe") ? g_strdup(name) : g_strconcat(name, ".exe", NULL);
+#else
+  const char *file = name;
+#endif
   for (size_t i = 0; i < G_N_ELEMENTS(folders); i++) {
     if (!folders[i])
       continue;
-    char *candidate = g_build_filename(folders[i], name, NULL);
+    char *candidate = g_build_filename(folders[i], file, NULL);
     if (!path && g_file_test(candidate, G_FILE_TEST_IS_EXECUTABLE))
       path = g_steal_pointer(&candidate);
     g_free(candidate);
     g_free(folders[i]);
   }
+#ifdef G_OS_WIN32
+  if (!path) /* pip install --user's programs: %APPDATA%/Python/Python313/Scripts, not on PATH */
+    path = in_python_scripts(file);
+  g_free(file);
+#endif
   g_strfreev(gopaths);
   return path;
 }
