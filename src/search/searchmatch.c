@@ -37,6 +37,37 @@ static void add(GPtrArray *argv, const char *arg)
   g_ptr_array_add(argv, g_strdup(arg));
 }
 
+#ifdef G_OS_WIN32
+/* An MSYS program (MSYS2's grep, Git for Windows'), which reads its command line as a shell would: a '\\'
+ * outside quotes escapes the next character, so "fo+\\(" came to it as "fo+(". */
+static gboolean msys_program(const char *name)
+{
+  char *path = g_find_program_in_path(name), *dir = path ? g_path_get_dirname(path) : NULL;
+  char *dll = dir ? g_build_filename(dir, "msys-2.0.dll", NULL) : NULL;
+  gboolean msys = dll && g_file_test(dll, G_FILE_TEST_EXISTS);
+
+  g_free(dll);
+  g_free(dir);
+  g_free(path);
+  return msys;
+}
+
+/* arg as an MSYS program reads it back: GLib quotes only an argument with a blank, and inside quotes a
+ * '\\' stays one; outside them each is written twice. */
+static char *msys_arg(const char *arg)
+{
+  if (strpbrk(arg, " \t") || !strchr(arg, '\\'))
+    return g_strdup(arg);
+  GString *out = g_string_new(NULL);
+  for (const char *p = arg; *p; p++) {
+    if (*p == '\\')
+      g_string_append_c(out, '\\');
+    g_string_append_c(out, *p);
+  }
+  return g_string_free(out, FALSE);
+}
+#endif
+
 char **search_argv(const SearchQuery *q, gboolean ripgrep)
 {
   GPtrArray *argv = g_ptr_array_new();
@@ -95,7 +126,12 @@ char **search_argv(const SearchQuery *q, gboolean ripgrep)
       }
   }
   add(argv, "--");
-  add(argv, q->text);
+#ifdef G_OS_WIN32
+  if (!ripgrep && msys_program("grep"))
+    g_ptr_array_add(argv, msys_arg(q->text));
+  else
+#endif
+    add(argv, q->text);
   add(argv, ".");
   g_ptr_array_add(argv, NULL);
   g_strfreev(include);
