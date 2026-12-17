@@ -125,16 +125,30 @@ Tab *current_tab(App *t)
   return tab;
 }
 
+/* path as t-code writes paths (g_free): on Windows with '/' and a capital drive letter, as a debugger
+ * or a language server may give it "c:\\dir\\file.py" for the file open as "C:/dir/file.py". */
+static char *tab_path(const char *path)
+{
+#ifdef G_OS_WIN32
+  return win32_slashes(g_strdup(path));
+#else
+  return g_strdup(path);
+#endif
+}
+
 Tab *find_tab(App *t, TabKind kind, const char *path)
 {
   int n = tab_count(t);
+  char *wanted = tab_path(path);
+  Tab *found = NULL;
 
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < n && !found; i++) {
     Tab *tab = tab_nth(t, i);
-    if (tab->kind == kind && g_strcmp0(tab->path, path) == 0)
-      return tab;
+    if (tab->kind == kind && g_strcmp0(tab->path, wanted) == 0)
+      found = tab;
   }
-  return NULL;
+  g_free(wanted);
+  return found;
 }
 
 gboolean any_unsaved(App *t)
@@ -374,7 +388,7 @@ Tab *add_tab(App *t, TabKind kind, GtkWidget *page, const char *path)
   tab->app = t;
   tab->kind = kind;
   tab->page = page;
-  tab->path = g_strdup(path);
+  tab->path = tab_path(path);
   g_object_set_data_full(G_OBJECT(page), "t-code-tab", tab, (GDestroyNotify)tab_free);
   tab->item = g_object_ref_sink(tab_label(tab)); /* the tab's: it moves between strips */
   update_tab_label(tab);

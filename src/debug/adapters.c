@@ -281,7 +281,8 @@ char *adapter_launch(AdapterKind kind, const AdapterTarget *target)
       add_string(json, "python", target->python ? target->python : "python3");
       if (target->pythonpath) {
         const char *now = g_getenv("PYTHONPATH");
-        char *value = now && *now ? g_strconcat(target->pythonpath, ":", now, NULL) : g_strdup(target->pythonpath);
+        char *value = now && *now ? g_strconcat(target->pythonpath, G_SEARCHPATH_SEPARATOR_S, now, NULL)
+                                  : g_strdup(target->pythonpath);
         char *quoted = json_quote(value);
         g_string_append_printf(json, ",\"env\":{\"PYTHONPATH\":%s}", quoted);
         g_free(quoted);

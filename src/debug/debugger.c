@@ -68,6 +68,9 @@ struct Debugger {
   AdapterKind kind;
   char *name;         /* a plugin's debugger: the name it gave ("Java"); NULL: adapter_name's */
   GSubprocess *child; /* what the debugger had started in the program's terminal (runInTerminal) */
+#ifdef G_OS_WIN32
+  int child_pid; /* the same on Windows: started in the terminal's console (ConPTY) */
+#endif
   gboolean examining; /* a core dump: nothing runs, the stack and variables are only looked at */
   State state;
   gboolean configured; /* the breakpoints went before the start: each change goes on its own now */
@@ -216,6 +219,10 @@ static void finish(Debugger *s)
       kill(-atoi(id), SIGKILL);
     g_object_unref(s->child);
   }
+#ifdef G_OS_WIN32
+  if (s->child_pid > 0) /* with what it started in turn */
+    kill(s->child_pid, SIGKILL);
+#endif
   g_hash_table_destroy(s->sent);
   g_free(s->reason);
   g_free(s->name);
@@ -524,6 +531,10 @@ static void on_stack(gpointer data, JsonNode *body, const char *error)
     }
   }
   if (path && line > 0) {
+#ifdef G_OS_WIN32
+    char *own = win32_slashes(g_strdup(path)); /* debugpy's "C:\\dir\\app.py" is the tab "C:/dir/app.py" */
+    path = own;
+#endif
     char *name = g_path_get_basename(path);
     char *status = g_strdup_printf("%s: %s:%d", crash ? crash_word(s) : pause_reason(s->reason), name, line);
     where = g_strdup_printf("%s:%d (in %s)", name, line, function ? function : "?");
@@ -533,6 +544,9 @@ static void on_stack(gpointer data, JsonNode *body, const char *error)
     update_ui(t, status);
     g_free(status);
     g_free(name);
+#ifdef G_OS_WIN32
+    g_free(own);
+#endif
   } else {
     where = g_strdup_printf("%s (no source)", top ? top : "?");
     char *status = g_strdup_printf("%s in %s", crash ? crash_word(s) : pause_reason(s->reason), where);
@@ -703,6 +717,22 @@ static void on_launched(gpointer data, JsonNode *body G_GNUC_UNUSED, const char 
   end_session(s);
 }
 
+#ifdef G_OS_WIN32
+/* What starting a program in the terminal gave: its pid, or why it did not start. */
+typedef struct {
+  int pid;
+  char *error;
+} RunStarted;
+
+static void on_run_started(VteTerminal *term G_GNUC_UNUSED, GPid pid, GError *error, gpointer data)
+{
+  RunStarted *started = data;
+
+  started->pid = (int)(intptr_t)pid;
+  if (error)
+    started->error = g_strdup(error->message);
+}
+#else
 /* Child setup of a program the debugger has started in the terminal: a session of its own, whose
  * controlling terminal the terminal is (Ctrl+C, the shell's job control in it). */
 static void in_terminal(gpointer data G_GNUC_UNUSED)
@@ -710,6 +740,7 @@ static void in_terminal(gpointer data G_GNUC_UNUSED)
   setsid();
   ioctl(0, TIOCSCTTY, 0);
 }
+#endif
 
 /* The debugger asks t-code to start the program in its terminal (runInTerminal: lldb-dap, debugpy,
  * Delve): it runs there in cwd with env added, and its pid is the answer. */
@@ -718,16 +749,23 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
   Debugger *s = owner;
   JsonNode *args = json_at(arguments, "args"), *env = json_at(arguments, "env");
   const char *cwd = json_string_at(arguments, "cwd");
-  GSubprocessLauncher *launcher;
   GPtrArray *argv;
-  GError *failed = NULL;
   char **envp;
 
-  if (strcmp(command, "runInTerminal") != 0 || !args || !JSON_NODE_HOLDS_ARRAY(args) || !ui.tty) {
+#ifdef G_OS_WIN32
+  gboolean terminal = s->app->debug.term != NULL; /* its console: ConPTY's, no device */
+#else
+  gboolean terminal = ui.tty != NULL;
+#endif
+  if (strcmp(command, "runInTerminal") != 0 || !args || !JSON_NODE_HOLDS_ARRAY(args) || !terminal) {
     *error = g_strdup("not supported");
     return NULL;
   }
+#ifdef G_OS_WIN32
+  if (s->child_pid > 0 && kill(s->child_pid, 0) == 0) {
+#else
   if (s->child) {
+#endif
     *error = g_strdup("a program runs already");
     return NULL;
   }
@@ -746,7 +784,22 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
                  ? g_environ_setenv(envp, name, json_node_get_string(value), TRUE)
                  : g_environ_unsetenv(envp, name);
   }
-  launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE);
+#ifdef G_OS_WIN32
+  RunStarted started = { 0 };
+  if (argv->len > 1)
+    vte_terminal_spawn_async(s->app->debug.term, VTE_PTY_DEFAULT, cwd && *cwd ? cwd : NULL, (char **)argv->pdata, envp,
+                             0, NULL, NULL, NULL, -1, NULL, on_run_started, &started);
+  g_strfreev(envp);
+  g_ptr_array_free(argv, TRUE);
+  if (started.pid <= 0) {
+    *error = started.error ? started.error : g_strdup("no program");
+    return NULL;
+  }
+  s->child_pid = started.pid;
+  return g_strdup_printf("{\"processId\":%d}", started.pid);
+#else
+  GError *failed = NULL;
+  GSubprocessLauncher *launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE);
   g_subprocess_launcher_set_environ(launcher, envp);
   if (cwd && *cwd)
     g_subprocess_launcher_set_cwd(launcher, cwd);
@@ -764,6 +817,7 @@ static char *on_adapter_request(gpointer owner, const char *command, JsonNode *a
     return NULL;
   }
   return g_strdup_printf("{\"processId\":%s}", g_subprocess_get_identifier(s->child));
+#endif
 }
 
 /* Where a session's debugger is: its command line (argv), or a debugger a plugin started that listens
@@ -1665,6 +1719,10 @@ void debug_own_processes(App *t, GHashTable *owners)
     procs_own(owners, dap_pid(t->debug.session->dap), PROC_DEBUGGER, label);
     if (t->debug.session->child && g_subprocess_get_identifier(t->debug.session->child))
       procs_own(owners, atoi(g_subprocess_get_identifier(t->debug.session->child)), PROC_DEBUGGER, label);
+#ifdef G_OS_WIN32
+    if (t->debug.session->child_pid > 0)
+      procs_own(owners, t->debug.session->child_pid, PROC_DEBUGGER, label);
+#endif
     g_free(label);
   }
 }
