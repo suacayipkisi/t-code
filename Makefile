@@ -8,7 +8,7 @@ WEBKIT  := 0
 EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
 # -mwindows: a GUI program, no console window opens with it (src/platform/win32.h: win32_console_init)
-WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -mwindows
+WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -mwindows
 # A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
 WIN32_TEST   := src/platform/win32.c
 WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt
@@ -227,6 +227,11 @@ build/test-batch: tests/test_batch.c tests/util.h $(BATCH_SRC) src/project/run/r
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_batch.c $(BATCH_SRC) $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) \
 	  $(WIN32_TEST_LIBS)
 
+# The Testing panel's helpers for Windows (what its sh scripts do on Linux), GLib-only.
+build/test-helpers: tests/test_helpers.c tests/util.h src/testing/helpers.c src/testing/helpers.h | build
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_helpers.c src/testing/helpers.c \
+	  $(shell pkg-config --libs glib-2.0)
+
 # The debugger's protocol client against gdb (skipped without one).
 DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c
 build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src/debug/adapters.h src/lsp/channel.h src/lsp/json.h | build
@@ -252,7 +257,7 @@ build/test-vcs: tests/test_vcs.c tests/util.h src/git/vcs.c src/git/vcs.h | buil
 # The Testing panel's frameworks (GLib-only): recorded output, then real projects (each skipped without its tool).
 build/test-frameworks: tests/test_frameworks.c src/testing/frameworks.c src/testing/frameworks.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0) -o $@ tests/test_frameworks.c src/testing/frameworks.c \
-	  $(shell pkg-config --libs json-glib-1.0)
+	  $(shell pkg-config --libs json-glib-1.0) $(if $(WIN32),-liphlpapi -lws2_32)
 
 # The Testing panel, against a fake go.
 TESTING_SRC := src/testing/testing.c src/testing/marks.c src/testing/frameworks.c src/project/langenv.c src/window/palette.c
@@ -326,7 +331,7 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 	  $(shell pkg-config --libs $(PKGS))
 
 
-test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-batch build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
+test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-batch build/test-helpers build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
       build/test-search-panel build/test-editing build/test-scm build/test-gitpatch build/test-repos build/test-vcs build/test-frameworks build/test-testing build/test-files build/test-window build/test-about build/test-welcome \
       build/test-plugins build/test-update build/test-recovery build/test-registry
 	build/test-searchmatch
@@ -341,6 +346,7 @@ test: build/test-i18n build/test-log build/test-cli build/test-children build/te
 	build/test-detect
 	build/test-langenv
 	build/test-batch
+	build/test-helpers
 	build/test-trust
 	build/test-lspinstall
 	build/test-linediff

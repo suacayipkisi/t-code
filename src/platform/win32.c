@@ -581,7 +581,8 @@ void win32_console_init(int argc, char **argv)
   for (int i = 1; i < argc; i++)
     if (g_str_equal(argv[i], "--version") || g_str_equal(argv[i], "-v") || g_str_has_prefix(argv[i], "--help") ||
         g_str_equal(argv[i], "-h") || g_str_equal(argv[i], "-?") || g_str_equal(argv[i], "--send") ||
-        g_str_equal(argv[i], "--find-program") || g_str_equal(argv[i], "--cargo-program")) {
+        g_str_equal(argv[i], "--find-program") || g_str_equal(argv[i], "--cargo-program") ||
+        g_str_equal(argv[i], "--test-helper")) {
       use_parent_console();
       return;
     }
