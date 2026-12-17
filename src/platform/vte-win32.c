@@ -1128,6 +1128,27 @@ static char *selection_text(VteTerminal *term)
   return g_string_free(s, FALSE);
 }
 
+/* The rows on the screen as text, a line each (a wrapped one as one), as VTE gives them. */
+char *vte_terminal_get_text_format(VteTerminal *term, VteFormat format G_GNUC_UNUSED)
+{
+  GString *s = g_string_new(NULL);
+
+  for (int i = 0; i < term->rows; i++) {
+    int r = i - term->offset;
+    char *text = row_text(term, r, NULL);
+    g_string_append(s, text);
+    if (!row_full(term, r))
+      g_string_append_c(s, '\n');
+    g_free(text);
+  }
+  return g_string_free(s, FALSE);
+}
+
+const PangoFontDescription *vte_terminal_get_font(VteTerminal *term)
+{
+  return term->font;
+}
+
 void vte_terminal_copy_clipboard_format(VteTerminal *term, VteFormat format G_GNUC_UNUSED)
 {
   char *text = selection_text(term);

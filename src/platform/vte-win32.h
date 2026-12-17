@@ -43,6 +43,8 @@ void vte_terminal_set_clear_background(VteTerminal *terminal, gboolean setting);
 void vte_terminal_set_context_menu_model(VteTerminal *terminal, GMenuModel *model);
 
 void vte_terminal_copy_clipboard_format(VteTerminal *terminal, VteFormat format);
+char *vte_terminal_get_text_format(VteTerminal *terminal, VteFormat format);
+const PangoFontDescription *vte_terminal_get_font(VteTerminal *terminal);
 void vte_terminal_paste_clipboard(VteTerminal *terminal);
 void vte_terminal_select_all(VteTerminal *terminal);
 void vte_terminal_get_cursor_position(VteTerminal *terminal, glong *column, glong *row);

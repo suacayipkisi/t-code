@@ -1624,6 +1624,9 @@ static gboolean programs_ended;
  * that ended stays one, and kill(pid, 0) still succeeds on it). */
 static gboolean process_runs(int pid)
 {
+#ifdef G_OS_WIN32 /* no zombies there */
+  return kill(pid, 0) == 0;
+#endif
   char *path = g_strdup_printf("/proc/%d/stat", pid), *text = NULL;
   gboolean runs = g_file_get_contents(path, &text, NULL, NULL) && strrchr(text, ')') && strrchr(text, ')')[2] != 'Z';
 
@@ -6925,7 +6928,7 @@ static void test_update_check_now(void)
 }
 
 /* The open Settings window, or NULL. */
-static GtkWindow *settings_window(void)
+static GtkWindow *find_settings(void)
 {
   GtkWindow *settings = NULL;
 
@@ -6936,6 +6939,18 @@ static GtkWindow *settings_window(void)
     g_object_unref(window);
   }
   return settings;
+}
+
+static gboolean settings_shown(gconstpointer data G_GNUC_UNUSED)
+{
+  return find_settings() != NULL;
+}
+
+/* The Settings window, once it shows (it opens again after a preset: slower drawing takes longer). */
+static GtkWindow *settings_window(void)
+{
+  run_until(settings_shown, NULL);
+  return find_settings();
 }
 
 /* The widgets of type under widget. */
@@ -7488,7 +7503,14 @@ static void test_plugins_run_question(void)
   plugins = window_titled("Plugins");
   g_assert_nonnull(plugins);
   gtk_window_present(app.window);
-  run_for(50);
+  for (int i = 0; i < 40 && !gtk_window_is_active(app.window); i++)
+    run_for(50);
+  if (!gtk_window_is_active(app.window)) { /* Windows: a program not in front may not bring a window there */
+    gtk_window_destroy(plugins);
+    run_for(50);
+    g_test_skip("the system did not make the main window active");
+    return;
+  }
   plugins_confirm_run(&app, &quiet, "go");
   run_for(50);
   question = question_of("Quiet");
@@ -7533,6 +7555,13 @@ static void test_plugins_run_question(void)
   run_for(50);
 }
 
+/* A file URI before a path: Windows' paths start with the drive (file:///C:/...). */
+#ifdef G_OS_WIN32
+#define FILE_URI "file:///"
+#else
+#define FILE_URI "file://"
+#endif
+
 /* Browse: the registry's index ($TCODE_REGISTRY, a file here, signed with the test key) lists its plugins with their review
  * badges; Install on a reviewed one downloads its pinned archive (file:// here), checks it and puts it
  * in the user's plugins folder, switched on, with its record; the button then says Installed. */
@@ -7550,18 +7579,24 @@ static void test_plugins_browse(void)
   tree = registry_tree_hash(plugin, NULL);
   g_mkdir_with_parents(repo, 0755);
   archive = g_strdup_printf("%s/%s.tar.gz", repo, commit);
-  const char *tar[] = { "tar", "-czf", archive, "-C", work, "b-c0ffee", NULL };
+#ifdef G_OS_WIN32 /* Windows' own bsdtar, as registry.c takes: MSYS2's reads "C:" as a host */
+  char *tar_exe = g_build_filename(g_getenv("SystemRoot"), "System32", "tar.exe", NULL);
+#else
+  char *tar_exe = g_strdup("tar");
+#endif
+  const char *tar[] = { tar_exe, "-czf", archive, "-C", work, "b-c0ffee", NULL };
   g_assert_true(g_spawn_sync(NULL, (char **)tar, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL));
+  g_free(tar_exe);
   json = g_strdup_printf(
       "{\"plugins\": [{\"id\": \"tidy\", \"name\": \"Tidy\", \"provider\": \"Tidy Team\", \"api\": \"tapi_1\", "
-      "\"repository\": \"file://%s\", \"commit\": \"%s\", \"path\": \"tidy\", "
+      "\"repository\": \"" FILE_URI "%s\", \"commit\": \"%s\", \"path\": \"tidy\", "
       "\"tree-sha256\": \"%s\", \"reviewed\": true, \"categories\": [\"text\"], \"versions\": ["
       "{\"commit\": \"%s\", \"tree-sha256\": \"%s\", \"version\": \"1.0\", \"api\": \"tapi_1\", \"reviewed\": true},"
       "{\"commit\": \"beef000000000000000000000000000000000000\", \"tree-sha256\": \"%s\", \"version\": \"2.0\","
       " \"api\": \"tapi_1_99\"}]},"
-      " {\"id\": \"wild\", \"name\": \"Wild\", \"api\": \"tapi_1\", \"repository\": \"file://%s\","
+      " {\"id\": \"wild\", \"name\": \"Wild\", \"api\": \"tapi_1\", \"repository\": \"" FILE_URI "%s\","
       " \"commit\": \"%s\", \"tree-sha256\": \"%s\"},"
-      " {\"id\": \"future\", \"name\": \"Future\", \"api\": \"tapi_9\", \"repository\": \"file://%s\","
+      " {\"id\": \"future\", \"name\": \"Future\", \"api\": \"tapi_9\", \"repository\": \"" FILE_URI "%s\","
       " \"commit\": \"%s\", \"tree-sha256\": \"%s\"}]}",
       repo, commit, tree, commit, tree, tree, repo, commit, tree, repo, commit, tree);
   index = write_at(work, "index.json", json, -1, 0644);
