@@ -11,7 +11,7 @@ WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO
 WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -mwindows
 # A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
 WIN32_TEST   := src/platform/win32.c
-WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt
+WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt -liphlpapi
 comma   := ,
 else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
@@ -176,7 +176,7 @@ build/test-search-panel: tests/test_search_panel.c tests/util.h tests/widgets.h 
                          src/popups/contextmenu.c $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_search_panel.c src/search/search.c src/search/searchmatch.c \
 	  src/window/palette.c src/popups/contextmenu.c \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-linediff: tests/test_linediff.c tests/util.h src/git/linediff.c src/git/linediff.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_linediff.c src/git/linediff.c \
@@ -213,12 +213,14 @@ build/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.
 
 # The log file (GLib-only).
 build/test-log: tests/test_log.c tests/util.h src/application/log.c src/application/log.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_log.c $(shell pkg-config --libs glib-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) $(WIN32_CFLAGS) -o $@ tests/test_log.c $(WIN32_TEST) \
+	  $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 # The command line (GIO-only).
+CLI_PKGS := $(if $(WIN32),gio-2.0,gio-unix-2.0) json-glib-1.0 # no gio-unix on Windows
 build/test-cli: tests/test_cli.c src/application/cli.c src/application/application.h src/project/run/programs.c src/project/run/programs.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-unix-2.0 json-glib-1.0) -o $@ tests/test_cli.c src/project/run/programs.c \
-	  $(shell pkg-config --libs gio-unix-2.0 json-glib-1.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags $(CLI_PKGS)) $(WIN32_CFLAGS) -o $@ tests/test_cli.c \
+	  src/project/run/programs.c $(WIN32_TEST) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
 
 # Build / Run / Test on Windows without sh: the cmd scripts, and the programs a build made (text only).
 BATCH_SRC := src/project/run/batch.c src/project/run/tasks.c src/project/run/languages.c src/project/run/programs.c \
@@ -241,7 +243,7 @@ build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src
 SCM_SRC := $(wildcard src/git/scm/*.c)
 build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 # The repositories inside a project (GLib-only), against real ones.
 build/test-repos: tests/test_repos.c tests/util.h src/git/repos.c src/git/repos.h src/git/vcs.c src/git/vcs.h | build
@@ -258,12 +260,12 @@ build/test-vcs: tests/test_vcs.c tests/util.h src/git/vcs.c src/git/vcs.h | buil
 build/test-frameworks: tests/test_frameworks.c src/testing/frameworks.c src/testing/frameworks.h src/testing/helpers.c \
   src/testing/helpers.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0) $(WIN32_CFLAGS) -o $@ tests/test_frameworks.c \
-	  src/testing/frameworks.c src/testing/helpers.c $(WIN32_TEST) $(shell pkg-config --libs json-glib-1.0) $(WIN32_TEST_LIBS) $(if $(WIN32),-liphlpapi)
+	  src/testing/frameworks.c src/testing/helpers.c $(WIN32_TEST) $(shell pkg-config --libs json-glib-1.0) $(WIN32_TEST_LIBS)
 
 # The Testing panel, against a fake go.
 TESTING_SRC := src/testing/testing.c src/testing/marks.c src/testing/frameworks.c src/project/langenv.c src/window/palette.c
 build/test-testing: tests/test_testing.c tests/widgets.h tests/util.h $(TESTING_SRC) $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_testing.c $(TESTING_SRC) $(shell pkg-config --libs $(PKGS))
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_testing.c $(TESTING_SRC) $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-gitpatch: tests/test_gitpatch.c tests/util.h src/git/patch.c src/git/patch.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_gitpatch.c src/git/patch.c \
@@ -271,13 +273,13 @@ build/test-gitpatch: tests/test_gitpatch.c tests/util.h src/git/patch.c src/git/
 
 FILES_GIO := src/files/fileops.c src/files/folder.c src/files/gitmarks.c src/files/icons.c
 build/test-fileops: tests/test_fileops.c tests/util.h $(FILES_GIO) $(FILES_GIO:.c=.h) | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) -o $@ tests/test_fileops.c $(FILES_GIO) \
-	  $(shell pkg-config --libs gio-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_fileops.c $(FILES_GIO) \
+	  $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 # The Files panel; tests/test_files.c includes src/files/files.c, rows.c and actions.c for their static functions.
 build/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src/files/*.c) src/application/i18n.c src/git/vcs.c src/window/palette.c src/project/templates.c build/resources.c $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_files.c $(FILES_GIO) src/git/vcs.c src/window/palette.c src/project/templates.c src/application/i18n.c build/resources.c \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 # A whole window (every module but main.c): how tabs open and close.
 build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadway.h tests/ed25519_sign.h $(APP_SRC) $(APP_HDR) build/license.h build/resources.c | build
@@ -286,12 +288,12 @@ build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadw
 
 build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c src/application/i18n.c $(APP_HDR) build/license.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c src/application/i18n.c \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(if $(WIN32),src/platform/vte-win32.c) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialogs/welcome.c src/application/i18n.c src/dialogs/welcome.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_welcome.c src/application/i18n.c \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 build/test-plugins: tests/test_plugins.c tests/util.h src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/plugins/plugins.c src/plugins/plugins.h src/lsp/servers.c src/lsp/servers.h $(wildcard tests/plugins/*/plugin.json) $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs $(PKGS))
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 UPDATE_SRC := src/update/update.c src/update/install.c src/plugins/ed25519.c
 build/test-update: tests/test_update.c tests/util.h tests/ed25519_sign.h $(UPDATE_SRC) src/update/update.h src/update/install.h $(APP_HDR) | build
@@ -316,8 +318,8 @@ build/test-children: tests/test_children.c tests/util.h src/application/children
 	  $(shell pkg-config --libs glib-2.0)
 
 build/test-shellenv: tests/test_shellenv.c tests/util.h src/application/shellenv.c src/application/shellenv.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) -o $@ tests/test_shellenv.c src/application/shellenv.c \
-	  $(shell pkg-config --libs gio-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_shellenv.c \
+	  src/application/shellenv.c $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 build/test-errtail: tests/test_errtail.c tests/util.h src/application/errtail.c src/application/errtail.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) -o $@ tests/test_errtail.c src/application/errtail.c \
@@ -329,7 +331,7 @@ build/test-registry: tests/test_registry.c tests/util.h tests/ed25519_sign.h src
 
 build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c src/editor/recovery.h $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_recovery.c src/editor/recovery.c \
-	  $(shell pkg-config --libs $(PKGS))
+	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 
 test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-batch build/test-helpers build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
