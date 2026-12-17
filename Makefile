@@ -255,9 +255,10 @@ build/test-vcs: tests/test_vcs.c tests/util.h src/git/vcs.c src/git/vcs.h | buil
 	  $(shell pkg-config --libs gio-2.0)
 
 # The Testing panel's frameworks (GLib-only): recorded output, then real projects (each skipped without its tool).
-build/test-frameworks: tests/test_frameworks.c src/testing/frameworks.c src/testing/frameworks.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0) -o $@ tests/test_frameworks.c src/testing/frameworks.c \
-	  $(shell pkg-config --libs json-glib-1.0) $(if $(WIN32),-liphlpapi -lws2_32)
+build/test-frameworks: tests/test_frameworks.c src/testing/frameworks.c src/testing/frameworks.h src/testing/helpers.c \
+  src/testing/helpers.h | build
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0) $(WIN32_CFLAGS) -o $@ tests/test_frameworks.c \
+	  src/testing/frameworks.c src/testing/helpers.c $(WIN32_TEST) $(shell pkg-config --libs json-glib-1.0) $(WIN32_TEST_LIBS) $(if $(WIN32),-liphlpapi)
 
 # The Testing panel, against a fake go.
 TESTING_SRC := src/testing/testing.c src/testing/marks.c src/testing/frameworks.c src/project/langenv.c src/window/palette.c

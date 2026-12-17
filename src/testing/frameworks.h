@@ -79,7 +79,7 @@ guint test_apply_results(TestKind kind, GPtrArray *tests, const char *out, const
 /* The command that builds a CTest project before gdb debugs one of its tests. */
 char **test_build_argv(const TestSource *source);
 
-/* Whether path is a program gdb can debug (an ELF file). */
+/* Whether path is a program gdb can debug (an ELF file; on Windows a PE one, .exe). */
 gboolean test_is_program(const char *path);
 
 /* The line (1-based) of text, a source file's, where test is defined (GoogleTest's TEST(Suite, Name),

@@ -1200,19 +1200,22 @@ char **test_build_argv(const TestSource *source)
 
 gboolean test_is_program(const char *path)
 {
-  char magic[4] = { 0 };
+#ifdef G_OS_WIN32
+  static const char magic_wanted[] = "MZ"; /* a PE program: .exe */
+#else
+  static const char magic_wanted[] = "\x7f"
+                                     "ELF";
+#endif
+  char magic[sizeof magic_wanted - 1] = { 0 };
   FILE *file;
-  gboolean elf;
+  gboolean program;
 
   if (!path || !g_path_is_absolute(path) || !g_file_test(path, G_FILE_TEST_IS_EXECUTABLE) ||
       g_file_test(path, G_FILE_TEST_IS_DIR) || !(file = fopen(path, "rb")))
     return FALSE;
-  elf = fread(magic, 1, sizeof magic, file) == sizeof magic && memcmp(magic,
-                                                                      "\x7f"
-                                                                      "ELF",
-                                                                      4) == 0;
+  program = fread(magic, 1, sizeof magic, file) == sizeof magic && memcmp(magic, magic_wanted, sizeof magic) == 0;
   fclose(file);
-  return elf;
+  return program;
 }
 
 /* Where a test is defined -------------------------------------------------------------------- */
