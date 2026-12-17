@@ -6,6 +6,16 @@
 #pragma once
 
 #include <glib.h>
+
+#ifdef G_OS_WIN32
+/* Windows' GTK has no Broadway backend in MSYS2's build: the window opens on the desktop. */
+static void start_broadway(void)
+{
+}
+static void stop_broadway(void)
+{
+}
+#else
 #include <glib/gstdio.h>
 #include <signal.h>
 #include <string.h>
@@ -92,3 +102,4 @@ static void stop_broadway(void)
     g_clear_pointer(&broadway_socket, g_free);
   }
 }
+#endif

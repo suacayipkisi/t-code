@@ -206,7 +206,7 @@ build/test-detect: tests/test_detect.c tests/util.h src/editor/text/detect.c src
 PAGE_SRC := $(filter-out src/editor/tabs.c src/editor/editor.c $(wildcard src/editor/preview/*.c),$(wildcard src/editor/*.c src/editor/*/*.c)) \
             $(wildcard src/lsp/*.c src/lsp/*/*.c) src/git/linediff.c src/git/vcs.c src/window/palette.c src/project/langenv.c src/application/errtail.c tests/editor_page.h
 build/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/broadway.h $(PAGE_SRC) $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(shell pkg-config --libs $(PKGS))
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.h $(PAGE_SRC) $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_lsp.c $(shell pkg-config --libs $(PKGS))
