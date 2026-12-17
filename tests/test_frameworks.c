@@ -659,7 +659,11 @@ static void test_junit_debugging(void)
   g_assert_false(test_port_listening(port, NULL));
   GSocketListener *listener = g_socket_listener_new();
   GError *error = NULL;
-  g_assert_true(g_socket_listener_add_inet_port(listener, (guint16)port, NULL, &error));
+  /* 127.0.0.1 alone, as the test JVM's: listening on every address asks Windows' firewall */
+  GSocketAddress *local = g_inet_socket_address_new_from_string("127.0.0.1", (guint)port);
+  g_assert_true(
+      g_socket_listener_add_address(listener, local, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, NULL, &error));
+  g_object_unref(local);
   g_assert_no_error(error);
   g_assert_true(test_port_listening(port, NULL)); /* from /proc */
   g_socket_listener_close(listener);
