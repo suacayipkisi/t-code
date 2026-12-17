@@ -169,8 +169,8 @@ build/compile_commands.json: Makefile $(APP_SRC) $(TEST_SRC) $(TOOL_SRC) | build
 # panel, editing, Source Control, the Files panel and About in a window (they need a display for some or all of
 # their tests).
 build/test-searchmatch: tests/test_searchmatch.c tests/util.h src/search/searchmatch.c src/search/searchmatch.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) -o $@ tests/test_searchmatch.c src/search/searchmatch.c \
-	  $(shell pkg-config --libs gio-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_searchmatch.c \
+	  src/search/searchmatch.c $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 build/test-search-panel: tests/test_search_panel.c tests/util.h tests/widgets.h src/search/search.c src/search/searchmatch.c src/window/palette.c \
                          src/popups/contextmenu.c $(APP_HDR) | build
@@ -196,9 +196,9 @@ build/test-trust: tests/test_trust.c tests/util.h src/project/trust.c src/projec
 
 build/test-detect: tests/test_detect.c tests/util.h src/editor/text/detect.c src/editor/text/detect.h src/editor/text/indentconf.c \
                    src/editor/text/indentconf.h src/editor/text/blocks.c src/editor/text/blocks.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_detect.c src/editor/text/detect.c \
-	  src/editor/text/indentconf.c src/editor/text/blocks.c \
-	  $(shell pkg-config --libs glib-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) $(WIN32_CFLAGS) -o $@ tests/test_detect.c \
+	  src/editor/text/detect.c src/editor/text/indentconf.c src/editor/text/blocks.c $(WIN32_TEST) \
+	  $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 # The editor page's files (with the language server client) are included by the tests through
 # tests/editor_page.h, to reach their static functions. test-lsp runs itself with --fake-server as
@@ -245,8 +245,8 @@ build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SRC) src/git
 
 # The repositories inside a project (GLib-only), against real ones.
 build/test-repos: tests/test_repos.c tests/util.h src/git/repos.c src/git/repos.h src/git/vcs.c src/git/vcs.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_repos.c src/git/repos.c src/git/vcs.c \
-	  $(shell pkg-config --libs glib-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) $(WIN32_CFLAGS) -o $@ tests/test_repos.c src/git/repos.c \
+	  src/git/vcs.c $(WIN32_TEST) $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 # Mercurial and Subversion in git's formats (GLib-only): recorded answers, then real repositories
 # (skipped without hg or svn).
@@ -299,8 +299,8 @@ build/test-update: tests/test_update.c tests/util.h tests/ed25519_sign.h $(UPDAT
 	  $(shell pkg-config --libs $(PKGS))
 
 build/test-templates: tests/test_templates.c tests/util.h src/project/templates.c src/project/templates.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_templates.c src/project/templates.c \
-	  $(shell pkg-config --libs glib-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) $(WIN32_CFLAGS) -o $@ tests/test_templates.c \
+	  src/project/templates.c $(WIN32_TEST) $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 # Translations (GLib-only): .mo files made by msgfmt, read back.
 build/test-i18n: tests/test_i18n.c src/application/i18n.c src/application/i18n.h | build
