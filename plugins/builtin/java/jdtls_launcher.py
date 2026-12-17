@@ -33,7 +33,9 @@ import platform
 import re
 import shlex
 import shutil
+import subprocess
 import sys
+import threading
 import urllib.parse
 
 MIN_JAVA = 21
@@ -106,11 +108,27 @@ def launcher_jar(home):
 
 
 def config_name():
-    return "config_linux_arm" if platform.machine() in ("aarch64", "arm64") else "config_linux"
+    arm = platform.machine().lower() in ("aarch64", "arm64")
+    if os.name == "nt":
+        return "config_win_arm" if arm else "config_win"
+    return "config_linux_arm" if arm else "config_linux"
+
+
+def current_download():
+    """The download in use: "current", a link to its version's folder; on Windows, where a link
+    takes a right few users have, the folder named in current.txt."""
+    if os.name != "nt":
+        return join(download_dir(), "current")
+    try:
+        with open(join(download_dir(), "current.txt"), encoding="utf-8") as f:
+            version = f.read().strip()
+    except OSError:
+        return None
+    return join(download_dir(), version) if re.fullmatch(r"\d+(\.\d+)+", version) else None
 
 
 def jdtls_homes():
-    homes = [os.environ.get("TCODE_JDTLS_HOME"), join(download_dir(), "current"), "/usr/share/java/jdtls",
+    homes = [os.environ.get("TCODE_JDTLS_HOME"), current_download(), "/usr/share/java/jdtls",
              "/usr/lib/jdtls", "/usr/share/jdtls", "/opt/jdtls", "/usr/local/share/jdtls",
              "/home/linuxbrew/.linuxbrew/opt/jdtls/libexec", join(data_home(), "nvim/mason/packages/jdtls")]
     script = shutil.which("jdtls")
@@ -120,7 +138,7 @@ def jdtls_homes():
 
 
 def find_jdtls():
-    """The folder jdtls is unpacked in (plugins/ and config_linux/ in it), or None."""
+    """The folder jdtls is unpacked in (plugins/ and config_linux/ or config_win/ in it), or None."""
     for home in jdtls_homes():
         if launcher_jar(home) and os.path.isdir(join(home, config_name())):
             return os.path.realpath(home)
@@ -276,6 +294,36 @@ def with_trigger_files(body, files, bundles=()):
         return body
 
 
+def run_on_windows(argv, first):
+    """Windows has no exec: jdtls runs as this process's child, which waits for it, so t-code sees
+    the server end when jdtls does (and ends both together). first, then the rest of stdin, goes to
+    jdtls' stdin; without first jdtls reads this stdin itself."""
+    if first is None:
+        return subprocess.call(argv)
+    child = subprocess.Popen(argv, stdin=subprocess.PIPE)
+
+    def pass_on():
+        try:
+            child.stdin.write(first)
+            child.stdin.flush()
+            while True:
+                block = os.read(0, 1 << 16)
+                if not block:
+                    break
+                child.stdin.write(block)
+                child.stdin.flush()
+        except OSError:  # jdtls ended
+            pass
+        finally:
+            try:
+                child.stdin.close()
+            except OSError:
+                pass
+
+    threading.Thread(target=pass_on, daemon=True).start()
+    return child.wait()
+
+
 def exec_with_first(argv, first):
     """Execs argv with stdin being first, then the rest of this stdin (passed on by a cat that is
     not jdtls' child), so jdtls keeps this process id and gets t-code's signals itself."""
@@ -339,6 +387,10 @@ def main():
     os.makedirs(workspace_dir(project), exist_ok=True)
     argv = command(project, home, java)
     files, bundles = trigger_files(project), debug_bundles()
+    if os.name == "nt":
+        message = read_message(0) if files or bundles else None
+        body = with_trigger_files(message[1], files, bundles) if message else None
+        sys.exit(run_on_windows(argv, b"Content-Length: %d\r\n\r\n" % len(body) + body if message else None))
     message = read_message(0) if (files or bundles) and shutil.which("cat") else None
     if not message:
         os.execv(argv[0], argv)

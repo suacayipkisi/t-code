@@ -889,10 +889,15 @@ def download(t):
         shutil.rmtree(folder, ignore_errors=True)
         os.replace(unpacked, folder)
     link = join(target, "current")
-    os.symlink(version, link + ".new")
-    os.replace(link + ".new", link)
+    if os.name == "nt":  # a link takes a right few users have there: the version's name in a file
+        with open(link + ".txt.new", "w", encoding="utf-8") as f:
+            f.write(version + "\n")
+        os.replace(link + ".txt.new", link + ".txt")
+    else:
+        os.symlink(version, link + ".new")
+        os.replace(link + ".new", link)
     for old in os.listdir(target):  # earlier versions
-        if old not in (version, "current") and re.fullmatch(r"\d+(\.\d+)+", old):
+        if old not in (version, "current", "current.txt") and re.fullmatch(r"\d+(\.\d+)+", old):
             shutil.rmtree(join(target, old), ignore_errors=True)
     t.request("status-clear", "jdtls")
     return folder, version
