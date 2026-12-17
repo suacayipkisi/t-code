@@ -470,6 +470,9 @@ test-asan: | build
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o build/asan/test-batch tests/test_batch.c $(BATCH_SRC) \
 	  $(shell pkg-config --libs $(PKGS) 2>/dev/null)
 	$(ASAN_ENV) build/asan/test-batch
+	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-helpers \
+	  tests/test_helpers.c src/testing/helpers.c $(shell pkg-config --libs glib-2.0)
+	$(ASAN_ENV) build/asan/test-helpers
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags gio-2.0) -o build/asan/test-trust \
 	  tests/test_trust.c src/project/trust.c $(shell pkg-config --libs gio-2.0)
 	$(ASAN_ENV) build/asan/test-trust
@@ -485,7 +488,7 @@ test-asan: | build
 	  tests/test_vcs.c src/git/vcs.c $(shell pkg-config --libs gio-2.0)
 	$(ASAN_ENV) build/asan/test-vcs
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags json-glib-1.0) -o build/asan/test-frameworks \
-	  tests/test_frameworks.c src/testing/frameworks.c $(shell pkg-config --libs json-glib-1.0)
+	  tests/test_frameworks.c src/testing/frameworks.c src/testing/helpers.c $(shell pkg-config --libs json-glib-1.0)
 	$(ASAN_ENV) build/asan/test-frameworks
 	$(ASAN_ENV) build/asan/test-fileops
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags json-glib-1.0 gio-unix-2.0) -o build/asan/test-debug \
