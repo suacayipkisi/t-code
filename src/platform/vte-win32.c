@@ -267,6 +267,21 @@ static char *row_text(VteTerminal *term, int r, int *offsets)
   return g_string_free(s, FALSE);
 }
 
+/* Whether row r runs to the last column, so that its text goes on in the next row: a long line the
+ * terminal wrapped. ConPTY writes such a line again as rows of their own, so that is all there is to
+ * go by (a line exactly as wide as the terminal reads as one with the next too, as in other terminals). */
+static gboolean row_full(VteTerminal *term, int r)
+{
+  Cell *cells = g_newa(Cell, term->cols);
+  const Cell *last;
+
+  get_row(term, r, cells);
+  last = &cells[term->cols - 1];
+  if (last->width == 0 && term->cols > 1) /* the right half of a wide character */
+    last = &cells[term->cols - 2];
+  return last->ch && last->ch != ' ';
+}
+
 /* libvterm ---------------------------------------------------------------------------------------- */
 
 static int on_damage(VTermRect rect G_GNUC_UNUSED, void *user)
@@ -1064,7 +1079,7 @@ static char *selection_text(VteTerminal *term)
     to = MIN(to, (int)strlen(text));
     if (to > from)
       g_string_append_len(s, text + from, to - from);
-    if (r < b.row)
+    if (r < b.row && !row_full(term, r)) /* a wrapped line is copied as one */
       g_string_append(s, "\r\n");
     g_free(text);
   }
