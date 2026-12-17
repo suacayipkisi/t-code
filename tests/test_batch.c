@@ -300,8 +300,9 @@ static void test_tasks(void)
   char *cd = g_strdup_printf("cd /d %s || goto failed\r\n", qroot);
 
   assert_has(script, cd);
+  /* '%' as "%%" where the script reads it once, as "%%%%" on a "call" line, which reads it twice */
   assert_has(script, "call mingw32-make all || goto failed\r\nset \"MODE=fast\"\r\n"
-                     "call out\\app.exe \"a b\" \"50%%\" || goto failed\r\n");
+                     "call out\\app.exe \"a b\" \"50%%%%\" || goto failed\r\n");
   g_free(script);
   script = tasks_batch(root, GOAL_TEST, "t-code");
   assert_has(script, "echo t-code: no test command configured in tasks.json\r\ngoto failed");
@@ -330,6 +331,22 @@ static void test_quoting(void)
   g_free(echo);
   g_free(path);
   g_free(quoted);
+}
+
+/* A '%' in a path: "%%" where cmd reads it once (cd, mkdir), "%%%%" on a "call" line. */
+static void test_percent(void)
+{
+  char *file = put("50%/a.c", "int main(void) { return 0; }\n");
+  Project p = { .kind = PROJECT_FILE, .root = file, .file = file };
+  char *script = batch_command(&p, GOAL_RUN, "C:/t/t-code.exe", find);
+
+  assert_has(script, "50%%\\build\" mkdir ");
+  assert_has(script, "cd /d ");
+  assert_has(script, "50%%\" || goto failed");
+  assert_has(script, "50%%%%\\a.c\" -o ");
+  assert_has(script, "call \"C:\\bin\\gcc.exe\"");
+  g_free(script);
+  g_free(file);
 }
 
 /* A file under dir with mode and its time seconds ago. */
@@ -434,6 +451,7 @@ int main(int argc, char **argv)
   g_test_add_func("/batch/node", test_node);
   g_test_add_func("/batch/tasks", test_tasks);
   g_test_add_func("/batch/quoting", test_quoting);
+  g_test_add_func("/batch/percent", test_percent);
   g_test_add_func("/programs/find", test_find_program);
   g_test_add_func("/programs/cargo", test_cargo_program);
   int result = g_test_run();

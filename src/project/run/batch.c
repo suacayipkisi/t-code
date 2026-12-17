@@ -85,6 +85,32 @@ char *batch_send(const char *tcode, const char *verb, const char *what)
   return g_string_free(line, FALSE);
 }
 
+/* script with a '%' of its text ("%%") as "%%%%" on each "call" line: call reads the line's
+ * variables a second time, so "%%" alone would come to the program as nothing ("50%" as "50").
+ * A line with a pipe stays: each side of it runs in a cmd of its own, which reads "%%" as '%'. */
+static char *call_percents(GString *script)
+{
+  char **lines = g_strsplit(script->str, "\r\n", -1);
+  GString *out = g_string_sized_new(script->len + 16);
+
+  for (char **l = lines; *l; l++) {
+    if (l != lines)
+      g_string_append(out, "\r\n");
+    if (g_str_has_prefix(*l, "call ") && !strstr(*l, " | ")) {
+      for (const char *c = *l; *c; c++)
+        if (c[0] == '%' && c[1] == '%') {
+          g_string_append(out, "%%%%");
+          c++;
+        } else
+          g_string_append_c(out, *c);
+    } else
+      g_string_append(out, *l);
+  }
+  g_strfreev(lines);
+  g_string_free(script, TRUE);
+  return g_string_free(out, FALSE);
+}
+
 char *batch_end(GString *script, const char *failed)
 {
   g_string_append(script,
@@ -92,7 +118,7 @@ char *batch_end(GString *script, const char *failed)
   if (failed)
     g_string_append_printf(script, "%s\r\n", failed);
   g_string_append(script, "exit /b %code%\r\n");
-  return g_string_free(script, FALSE);
+  return call_percents(script);
 }
 
 /* A line of the script. */
