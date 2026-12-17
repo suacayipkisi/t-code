@@ -13,6 +13,11 @@
 #include "widgets.h"
 
 #include <string.h>
+#ifdef G_OS_WIN32
+#include "testing/helpers.h"
+
+#include <windows.h>
+#endif
 
 /* What testing.c calls elsewhere in t-code. */
 /* clang-format off */
@@ -105,11 +110,13 @@ static const char fake_go[] =
     "exit 1\n";
 
 /* The fake ctest lists Math.Adds (a real program, run with GoogleTest's filter) and notelf (this
- * script); the fake cmake builds, failing while the build folder has a file "broken". %s: the program. */
+ * script, without Windows' .sh and with / for JSON); the fake cmake builds, failing while the build
+ * folder has a file "broken". %s: the program. */
 static const char fake_ctest[] =
     "#!/bin/sh\n"
+    "self=$(printf %%s \"${0%%.sh}\" | tr '\\\\' /)\n"
     "printf '{\"kind\":\"ctestInfo\",\"tests\":[{\"name\":\"Math.Adds\",\"command\":[\"%s\",\"--gtest_filter=Math.Adds\"]},"
-    "{\"name\":\"notelf\",\"command\":[\"%%s\"]}]}' \"$0\"\n";
+    "{\"name\":\"notelf\",\"command\":[\"%%s\"]}]}' \"$self\"\n";
 static const char fake_cmake[] = "#!/bin/sh\n"
                                  "[ -f broken ] && { echo 'math.cc:1: error: broken'; exit 1; }\n"
                                  "echo built; exit 0\n";
@@ -351,7 +358,7 @@ static void assert_output_has(const char *id, const char *needle)
 static void test_debug(void)
 {
   char *cproject = g_build_filename(tmp, "cproject", NULL), *build = g_build_filename(cproject, "build", NULL);
-  char *program = g_find_program_in_path("true"), *expected, *source;
+  char *program = g_strdelimit(g_find_program_in_path("true"), "\\", '/'), *expected, *source;
 
   g_free(write_at(build, "CTestTestfile.cmake", "", -1, 0));
   g_free(write_at(build, "CMakeCache.txt", "", -1, 0));
@@ -619,27 +626,91 @@ static void test_gtest_cases(void)
   g_free(gproject);
 }
 
+#ifdef G_OS_WIN32
+/* Windows runs no #! script: a fake is name.sh beside a copy of this program as name.exe, which, run
+ * by any name but its own, runs sh on its .sh with its arguments as they came (a .bat would let cmd
+ * read the ^ and | of a -run regex). */
+static char *own_path(void)
+{
+  wchar_t buf[MAX_PATH];
+  DWORD n = GetModuleFileNameW(NULL, buf, MAX_PATH);
+
+  return n && n < MAX_PATH ? g_utf16_to_utf8((const gunichar2 *)buf, n, NULL, NULL, NULL) : NULL;
+}
+
+static gboolean run_as_fake(int argc, char **argv, int *status)
+{
+  char *self = own_path(), *name = self ? g_path_get_basename(self) : NULL;
+  gboolean fake = name && g_ascii_strcasecmp(name, "test-testing.exe") != 0;
+
+  if (fake) {
+    GPtrArray *args = g_ptr_array_new_with_free_func(g_free);
+    g_ptr_array_add(args, g_strdup("sh"));
+    g_ptr_array_add(args, g_strconcat(g_strndup(self, strlen(self) - strlen(".exe")), ".sh", NULL));
+    for (int i = 1; i < argc; i++)
+      g_ptr_array_add(args, g_strdup(argv[i]));
+    g_ptr_array_add(args, NULL);
+    *status = 127;
+    if (g_spawn_sync(NULL, (char **)args->pdata, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_CHILD_INHERITS_STDIN, NULL, NULL,
+                     NULL, NULL, status, NULL))
+      *status &= 0xff;
+    g_ptr_array_unref(args);
+  }
+  g_free(name);
+  g_free(self);
+  return fake;
+}
+#endif
+
+/* A fake program in bin answering with script (a shell script). */
+static void write_fake(const char *bin, const char *name, const char *script)
+{
+#ifdef G_OS_WIN32
+  char *sh = g_strconcat(name, ".sh", NULL), *exe = g_strconcat(name, ".exe", NULL);
+  char *self = own_path(), *to = g_build_filename(bin, exe, NULL);
+  GFile *from_file = g_file_new_for_path(self), *to_file = g_file_new_for_path(to);
+  g_free(write_at(bin, sh, script, -1, 0755));
+  g_assert_true(g_file_copy(from_file, to_file, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, NULL));
+  g_object_unref(from_file);
+  g_object_unref(to_file);
+  g_free(to);
+  g_free(self);
+  g_free(exe);
+  g_free(sh);
+#else
+  g_free(write_at(bin, name, script, -1, 0755));
+#endif
+}
+
 int main(int argc, char **argv)
 {
   int status;
+
+#ifdef G_OS_WIN32
+  if (run_as_fake(argc, argv, &status))
+    return status;
+  if (argc > 2 && strcmp(argv[1], "--test-helper") == 0) /* frameworks.c runs "this program" as t-code */
+    return test_helper(argc - 2, argv + 2);
+#endif
 
   g_test_init(&argc, &argv, NULL);
   ignore_gtk_noise();
   tmp = g_dir_make_tmp("t-code-testing-XXXXXX", NULL);
   project = g_build_filename(tmp, "project", NULL);
   g_free(write_at(project, "go.mod", "module example.com/m\n", -1, 0));
-  char *bin = g_build_filename(tmp, "bin", NULL), *path = g_strconcat(bin, ":", g_getenv("PATH"), NULL);
-  g_free(write_at(bin, "go", fake_go, -1, 0755));
-  g_free(write_at(bin, "mvn", fake_mvn, -1, 0755));
+  char *bin = g_build_filename(tmp, "bin", NULL);
+  char *path = g_strconcat(bin, G_SEARCHPATH_SEPARATOR_S, g_getenv("PATH"), NULL);
+  write_fake(bin, "go", fake_go);
+  write_fake(bin, "mvn", fake_mvn);
   real_cmake = g_find_program_in_path("cmake");
   real_ctest = g_find_program_in_path("ctest");
-  char *truth = g_find_program_in_path("true"), *body = g_strdup_printf(fake_ctest, truth);
+  char *truth = g_strdelimit(g_find_program_in_path("true"), "\\", '/'), *body = g_strdup_printf(fake_ctest, truth);
   char *ctest = g_strdup_printf("#!/bin/sh\n[ -f .real ] && exec '%s' \"$@\"\n%s", real_ctest ? real_ctest : "false",
                                 body + strlen("#!/bin/sh\n"));
   char *cmake = g_strdup_printf("#!/bin/sh\n[ -f .real ] && exec '%s' \"$@\"\n%s", real_cmake ? real_cmake : "false",
                                 fake_cmake + strlen("#!/bin/sh\n"));
-  g_free(write_at(bin, "ctest", ctest, -1, 0755));
-  g_free(write_at(bin, "cmake", cmake, -1, 0755));
+  write_fake(bin, "ctest", ctest);
+  write_fake(bin, "cmake", cmake);
   g_free(cmake);
   g_free(ctest);
   g_free(body);
