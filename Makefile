@@ -310,12 +310,12 @@ build/test-i18n: tests/test_i18n.c src/application/i18n.c src/application/i18n.h
 	  $(shell pkg-config --libs glib-2.0)
 
 build/test-processes: tests/test_processes.c tests/util.h src/application/processes.c src/application/processes.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_processes.c src/application/processes.c \
-	  $(shell pkg-config --libs glib-2.0)
+	$(CC) $(CFLAGS) $(WIN32_CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_processes.c \
+	  src/application/processes.c $(WIN32_TEST) $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 build/test-children: tests/test_children.c tests/util.h src/application/children.c src/application/children.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_children.c src/application/children.c \
-	  $(shell pkg-config --libs glib-2.0)
+	$(CC) $(CFLAGS) $(WIN32_CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o $@ tests/test_children.c \
+	  src/application/children.c $(WIN32_TEST) $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 build/test-shellenv: tests/test_shellenv.c tests/util.h src/application/shellenv.c src/application/shellenv.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_shellenv.c \
