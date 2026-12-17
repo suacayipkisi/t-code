@@ -347,8 +347,9 @@ static int ctest_run(int argc, char **argv)
   env = g_environ_setenv(env, "GTEST_OUTPUT", output, TRUE);
   if (*filter)
     env = g_environ_setenv(env, "GTEST_FILTER", filter, TRUE);
-  char *ctest[] = { "ctest",        "--test-dir",         (char *)dir,   "--output-junit",
-                    (char *)report, *regex ? "-R" : NULL, (char *)regex, NULL };
+  /* -C Debug: a Visual Studio build has configurations, and runs no test without one (Build's: Debug) */
+  char *ctest[] = { "ctest",          "--test-dir",   (char *)dir,          "-C",          "Debug",
+                    "--output-junit", (char *)report, *regex ? "-R" : NULL, (char *)regex, NULL };
   status = run(ctest, env);
   g_free(output);
   g_strfreev(env);

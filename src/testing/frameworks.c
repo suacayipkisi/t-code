@@ -271,6 +271,12 @@ char **test_list_argv(const TestSource *source, const char *python, const char *
                (const char *const[]){ "ctest", "--test-dir", source->dir, "--show-only=json-v1", NULL };
            *a; a++)
         argv_add(argv, *a);
+#ifdef G_OS_WIN32
+      /* CMake's pick there may be Visual Studio's, whose builds have configurations: without one ctest
+       * lists no test. Debug: Build's (project/run/batch.c); a build without them takes it as well. */
+      argv_add(argv, "-C");
+      argv_add(argv, "Debug");
+#endif
       break;
     case TEST_PYTEST:
       for (const char *const *a =
