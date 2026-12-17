@@ -88,6 +88,9 @@ struct _VteTerminal {
   GtkWidget *menu;
   GPtrArray *regexes;
   GPtrArray *cursor_names;
+  guint blink_id;     /* the cursor's blinking, while the terminal has the focus */
+  gboolean blink_off; /* the cursor is in its hidden half */
+  gint64 blink_since; /* when it last moved or the focus came: blinking stops a while after */
 };
 
 G_DEFINE_FINAL_TYPE(VteTerminal, vte_terminal, GTK_TYPE_WIDGET)
@@ -290,11 +293,47 @@ static int on_damage(VTermRect rect G_GNUC_UNUSED, void *user)
   return 1;
 }
 
+/* The cursor blinks as GTK's text fields do (gtk-cursor-blink, -blink-time, -blink-timeout): from the
+ * focus or its last move, for a while, then it stays shown. */
+static gboolean blink_tick(gpointer data)
+{
+  VteTerminal *term = data;
+  int timeout = 10;
+
+  g_object_get(gtk_widget_get_settings(GTK_WIDGET(term)), "gtk-cursor-blink-timeout", &timeout, NULL);
+  if (g_get_monotonic_time() - term->blink_since > (gint64)timeout * G_USEC_PER_SEC && !term->blink_off) {
+    term->blink_id = 0;
+    return G_SOURCE_REMOVE;
+  }
+  term->blink_off = !term->blink_off;
+  gtk_widget_queue_draw(GTK_WIDGET(term));
+  return G_SOURCE_CONTINUE;
+}
+
+static void blink_restart(VteTerminal *term)
+{
+  GtkSettings *settings = gtk_widget_get_settings(GTK_WIDGET(term));
+  gboolean blink = TRUE;
+  int time = 1200;
+
+  g_object_get(settings, "gtk-cursor-blink", &blink, "gtk-cursor-blink-time", &time, NULL);
+  term->blink_since = g_get_monotonic_time();
+  if (term->blink_off) {
+    term->blink_off = FALSE;
+    gtk_widget_queue_draw(GTK_WIDGET(term));
+  }
+  if (term->blink_id && (!blink || !term->focused))
+    g_clear_handle_id(&term->blink_id, g_source_remove);
+  else if (!term->blink_id && blink && term->focused && time > 0)
+    term->blink_id = g_timeout_add(MAX(time / 2, 50), blink_tick, term);
+}
+
 static int on_movecursor(VTermPos pos, VTermPos old G_GNUC_UNUSED, int visible G_GNUC_UNUSED, void *user)
 {
   VteTerminal *term = user;
 
   term->cursor = pos;
+  blink_restart(term);
   gtk_widget_queue_draw(user);
   return 1;
 }
@@ -631,6 +670,8 @@ static void draw_cursor(VteTerminal *term, GtkSnapshot *snapshot, PangoLayout *l
   vterm_screen_get_cell(term->screen, term->cursor, &cell);
   double w = term->cw * (cell.width == 2 ? 2 : 1);
 
+  if (term->focused && term->blink_off)
+    return;
   if (!term->focused) {
     graphene_rect_t box = GRAPHENE_RECT_INIT((float)x, (float)y, (float)w, (float)term->ch);
     float widths[4] = { 1, 1, 1, 1 };
@@ -1245,6 +1286,7 @@ static void on_focus_enter(GtkEventControllerFocus *focus G_GNUC_UNUSED, VteTerm
   term->focused = TRUE;
   gtk_im_context_focus_in(term->im);
   vterm_state_focus_in(term->state);
+  blink_restart(term);
   gtk_widget_queue_draw(GTK_WIDGET(term));
 }
 
@@ -1253,6 +1295,7 @@ static void on_focus_leave(GtkEventControllerFocus *focus G_GNUC_UNUSED, VteTerm
   term->focused = FALSE;
   gtk_im_context_focus_out(term->im);
   vterm_state_focus_out(term->state);
+  blink_restart(term); /* stops it: shown, as an outline */
   gtk_widget_queue_draw(GTK_WIDGET(term));
 }
 
@@ -1548,6 +1591,7 @@ static void vte_dispose(GObject *object)
   VteTerminal *term = VTE_TERMINAL(object);
 
   detach(term);
+  g_clear_handle_id(&term->blink_id, g_source_remove);
   g_clear_pointer(&term->menu, gtk_widget_unparent);
   if (term->im)
     gtk_im_context_set_client_widget(term->im, NULL);
