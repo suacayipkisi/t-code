@@ -240,6 +240,76 @@ char *win32_proc_command(int pid)
   return text;
 }
 
+/* The user a process runs as (its token's SID), copied; NULL when its token cannot be read. */
+static PSID process_user(HANDLE process)
+{
+  HANDLE token;
+  PSID sid = NULL;
+
+  if (!OpenProcessToken(process, TOKEN_QUERY, &token))
+    return NULL;
+  DWORD size = 0;
+  GetTokenInformation(token, TokenUser, NULL, 0, &size);
+  TOKEN_USER *user = size ? g_malloc(size) : NULL;
+  if (user && GetTokenInformation(token, TokenUser, user, size, &size)) {
+    DWORD length = GetLengthSid(user->User.Sid);
+    sid = g_malloc(length);
+    CopySid(length, sid, user->User.Sid);
+  }
+  g_free(user);
+  CloseHandle(token);
+  return sid;
+}
+
+GArray *win32_proc_mine(void)
+{
+  GArray *pids = g_array_new(FALSE, FALSE, sizeof(int));
+  GHashTable *table = snapshot();
+  PSID me = process_user(GetCurrentProcess());
+  DWORD session = 0;
+  GHashTableIter iter;
+  gpointer key, value;
+
+  if (!table || !me) {
+    g_free(me);
+    return pids;
+  }
+  ProcessIdToSessionId(GetCurrentProcessId(), &session);
+  g_hash_table_iter_init(&iter, table);
+  while (g_hash_table_iter_next(&iter, &key, &value)) {
+    int pid = GPOINTER_TO_INT(key);
+    Entry *e = value;
+    DWORD its = 0;
+    if (pid <= 4 || (e->name && g_ascii_strcasecmp(e->name, "conhost") == 0) ||
+        !ProcessIdToSessionId((DWORD)pid, &its) || its != session)
+      continue;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+    PSID sid = h ? process_user(h) : NULL;
+    if (sid && EqualSid(sid, me))
+      g_array_append_val(pids, pid);
+    g_free(sid);
+    if (h)
+      CloseHandle(h);
+  }
+  g_free(me);
+  return pids;
+}
+
+char *win32_proc_exe(int pid)
+{
+  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+  wchar_t path[MAX_PATH * 4];
+  DWORD length = G_N_ELEMENTS(path);
+  char *exe = NULL;
+
+  if (!h)
+    return NULL;
+  if (QueryFullProcessImageNameW(h, 0, path, &length))
+    exe = g_utf16_to_utf8((const gunichar2 *)path, length, NULL, NULL, NULL);
+  CloseHandle(h);
+  return exe ? g_strdelimit(exe, "\\", '/') : NULL;
+}
+
 int win32_first_child(int pid)
 {
   HANDLE snap = pid > 0 ? CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) : INVALID_HANDLE_VALUE;

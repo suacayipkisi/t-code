@@ -191,6 +191,10 @@ void win32_job_init(void);
 struct _GArray *win32_proc_children(int pid);
 /* pid's command line, NULL when it cannot be read. */
 char *win32_proc_command(int pid);
+/* The processes this user runs in this session (console hosts left out), as ints in a GArray. */
+struct _GArray *win32_proc_mine(void);
+/* pid's program file ("C:/x/y.exe"), NULL when it cannot be read. */
+char *win32_proc_exe(int pid);
 
 /* A process pid started that still runs (not its console host), 0 when there is none. */
 int win32_first_child(int pid);
