@@ -95,7 +95,7 @@ static char *view_text(const char *dump, int *next)
       memmove(zeros, digits, strlen(digits) + 1);
     }
     g_array_append_val(dis.addresses, address);
-    if (*line == '/' && g_str_has_suffix(line, ":")) { /* the source file: its name is enough */
+    if (g_path_is_absolute(line) && g_str_has_suffix(line, ":")) { /* the source file: its name is enough */
       char *name = g_path_get_basename(line);
       g_string_append_printf(text, "%s\n", name);
       g_free(name);
