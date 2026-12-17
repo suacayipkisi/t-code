@@ -353,10 +353,14 @@ int win32_kill(intptr_t pid, int sig)
 {
   DWORD id = (DWORD)(pid < 0 ? -pid : pid);
 
+  if (sig == 0) { /* is it there: ESRCH when not, as callers test */
+    if (id != 0 && (id == GetCurrentProcessId() || running(id)))
+      return 0;
+    errno = ESRCH;
+    return -1;
+  }
   if (id == 0 || id == GetCurrentProcessId())
     return -1;
-  if (sig == 0)
-    return running(id) ? 0 : -1;
   if (sig == SIGCONT || sig == SIGSTOP || sig == SIGCHLD || sig == SIGUSR1 || sig == SIGUSR2)
     return 0;
   if (!running(id))

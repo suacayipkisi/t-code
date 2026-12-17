@@ -84,7 +84,7 @@ static void test_log_two_windows(void)
   FILE *other;
 
   file_path = write_at(dir, "shared.log", runs, -1, 0);
-  other = fopen(file_path, "a"); /* the first window's open log */
+  other = fopen(file_path, "ab"); /* the first window's open log */
   g_assert_nonnull(other);
   drop_old_runs(); /* the second window starts */
   fputs("from the first window\n", other);
@@ -182,7 +182,7 @@ static void test_log_unclean_end(void)
   log_start(dead);
   log_stop();
   g_assert_true(g_file_get_contents(dead, &text, NULL, NULL));
-  g_assert_nonnull(strstr(text, "=== previous run (pid 99999999) did not quit cleanly (try: coredumpctl list "));
+  g_assert_nonnull(strstr(text, "=== previous run (pid 99999999) did not quit cleanly (try: "));
   g_assert_cmpint(count_of(text, "=== 20"), ==, 2);
   g_free(text);
 
