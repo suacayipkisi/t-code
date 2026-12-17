@@ -239,8 +239,8 @@ build/test-helpers: tests/test_helpers.c tests/util.h src/testing/helpers.c src/
 # The debugger's protocol client against gdb (skipped without one).
 DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c
 build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src/debug/adapters.h src/lsp/channel.h src/lsp/json.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0 gio-unix-2.0) -o $@ tests/test_debug.c $(DAP_SRC) \
-	  $(shell pkg-config --libs json-glib-1.0 gio-unix-2.0)
+	$(CC) $(CFLAGS) $(WIN32_CFLAGS) -Isrc $(shell pkg-config --cflags $(CLI_PKGS)) -o $@ tests/test_debug.c $(DAP_SRC) \
+	  $(WIN32_TEST) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
 
 SCM_SRC := $(wildcard src/git/scm/*.c)
 build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c $(APP_HDR) | build
@@ -287,7 +287,7 @@ build/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src
 # A whole window (every module but main.c): how tabs open and close.
 build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadway.h tests/ed25519_sign.h $(APP_SRC) $(APP_HDR) build/license.h build/resources.c | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_window.c \
-	  $(filter-out src/main.c,$(APP_SRC)) build/resources.c $(shell pkg-config --libs $(PKGS))
+	  $(filter-out src/main.c,$(APP_SRC)) build/resources.c $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c src/application/i18n.c $(APP_HDR) build/license.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c src/application/i18n.c \
