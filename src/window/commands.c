@@ -407,7 +407,9 @@ static const Command commands[] = {
   { N_("Debug: Open Disassembly View"), NULL, NULL, disassembly_open, FALSE, FALSE, FALSE },
   { N_("Debug: Open Memory View…"), NULL, NULL, memory_open, FALSE, FALSE, FALSE },
   { N_("Debug: Attach to Process…"), NULL, NULL, debug_attach, FALSE, FALSE, FALSE },
+#ifndef G_OS_WIN32 /* gdb opens no Windows minidump, and there is no systemd-coredump to list crashes */
   { N_("Debug: Open Core Dump…"), NULL, NULL, debug_open_core, FALSE, FALSE, FALSE },
+#endif
   { N_("Debug: Remove All Breakpoints"), NULL, NULL, breakpoints_remove_all, FALSE, FALSE, FALSE },
   { N_("Debug: Select Program to Debug…"), NULL, NULL, debug_select_program, FALSE, FALSE, FALSE },
   { N_("Git: Checkout to…"), NULL, NULL, git_checkout, FALSE, FALSE, FALSE },
