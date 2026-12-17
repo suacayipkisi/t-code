@@ -12,6 +12,10 @@
 #include "lsp/json.h"
 #include <stdio.h>
 #include <string.h>
+#ifdef G_OS_WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 static gboolean fake_utf16;
 static GHashTable *fake_docs; /* uri -> GString */
@@ -178,6 +182,17 @@ static int fake_server(void)
 {
   char *body;
 
+#ifdef G_OS_WIN32 /* the bytes as they are, no \r\n for \n */
+  _setmode(_fileno(stdin), _O_BINARY);
+  _setmode(_fileno(stdout), _O_BINARY);
+  /* the folder it runs in, which only /proc tells from outside: in TEST_TMP's cwd-<pid> */
+  char *cwd = g_get_current_dir(), *name = g_strdup_printf("cwd-%d", (int)getpid());
+  char *at = g_build_filename(TEST_TMP, "t-code-test", name, NULL);
+  g_file_set_contents(at, cwd, -1, NULL);
+  g_free(at);
+  g_free(name);
+  g_free(cwd);
+#endif
   fake_utf16 = g_strcmp0(g_getenv("FAKE_ENCODING"), "utf-16") == 0;
   fake_docs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, fake_text_free);
   while ((body = fake_read())) {
@@ -455,7 +470,7 @@ static int fake_server(void)
       } else if (g_strcmp0(query, "needle") == 0) {
         reply = g_strdup_printf("{\"jsonrpc\":\"2.0\",\"id\":%" G_GINT64_FORMAT ",\"result\":["
                                 "{\"name\":\"needleSymbol\",\"kind\":12,\"containerName\":\"Box\","
-                                "\"location\":{\"uri\":\"file:///tmp/t-code-test/target.c\","
+                                "\"location\":{\"uri\":\"" TEST_TMP_URI "/t-code-test/target.c\","
                                 "\"range\":{\"start\":{\"line\":1,\"character\":4},"
                                 "\"end\":{\"line\":1,\"character\":16}}}}]}",
                                 json_int_at(message, "id", 0));

@@ -11,6 +11,7 @@ WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO
 WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -mwindows
 # A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
 WIN32_TEST   := src/platform/win32.c
+TEST_TMP     := $(shell cygpath -m /tmp 2>/dev/null)
 WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt -liphlpapi
 comma   := ,
 else
@@ -209,7 +210,8 @@ build/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/broa
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.h $(PAGE_SRC) $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_lsp.c $(shell pkg-config --libs $(PKGS))
+	$(CC) $(CFLAGS) $(APP_CFLAGS) $(if $(WIN32),-DTEST_TMP='"$(TEST_TMP)"' -DTEST_TMP_URI='"file:///$(TEST_TMP)"') -o $@ \
+	  tests/test_lsp.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 # The log file (GLib-only).
 build/test-log: tests/test_log.c tests/util.h src/application/log.c src/application/log.h | build
