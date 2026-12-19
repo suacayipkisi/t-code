@@ -215,13 +215,30 @@ void step_tab(App *t, int step)
   focus_current_tab(t);
 }
 
-/* A comparison is taken apart before its sides go: neither may reach the other once freed. A completion
- * still being filled in is ended first: finishing after the buffer went, it would delete marks no longer
- * there. */
+static gboolean drop_buffer(gpointer buffer)
+{
+  g_object_unref(buffer);
+  return G_SOURCE_REMOVE;
+}
+
+static void drop_buffer_later(gpointer buffer)
+{
+  g_idle_add(drop_buffer, buffer);
+}
+
+/* A comparison is taken apart before its sides go: neither may reach the other once freed. The completion
+ * ends, and the buffer stays until the completion is finalized: a provider's answer still on its way
+ * (they come back from the main loop, also an error at once) lets go of the last completion context
+ * after the tab, and that context deletes its marks just after letting go of the completion; with the
+ * buffer gone GTK found them deleted ("assertion '!gtk_text_mark_get_deleted (mark)' failed", a tab closed
+ * right after typing). Not a weak reference: those are told at dispose, which the view runs early. */
 static void unpair(Tab *tab)
 {
-  if (tab->kind == TAB_EDITOR && tab->source)
-    gtk_source_completion_hide(gtk_source_view_get_completion(GTK_SOURCE_VIEW(tab->source)));
+  if (tab->kind == TAB_EDITOR && tab->source) {
+    GtkSourceCompletion *completion = gtk_source_view_get_completion(tab->source);
+    gtk_source_completion_hide(completion);
+    g_object_set_data_full(G_OBJECT(completion), "t-code-buffer", g_object_ref(tab->buffer), drop_buffer_later);
+  }
   if (!tab->compare.old_side)
     return;
   unsync_scroll(tab);
