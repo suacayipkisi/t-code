@@ -648,6 +648,40 @@ static void test_icons(void)
   g_object_unref(r.badge);
 }
 
+/* Expanded folders are returned by files_expanded_folders() and restored when remember_expanded is
+ * on, including nested folders; with remember_expanded off they stay collapsed. */
+static void test_remember_expanded(void)
+{
+  char *src, *lib;
+
+  project();
+  src = g_build_filename(app.project.root, "src", NULL);
+  lib = g_build_filename(app.project.root, "src/lib", NULL);
+  assert_rows("build/ | src/ | .clang-format | main.c | Makefile | README.md");
+
+  app.settings.remember_expanded = TRUE;
+  char *saved[] = { src, lib, NULL };
+  files_restore_expanded(&app, saved);
+  files_set_root(&app);
+  assert_rows("build/ | src/ |  lib/ |   deep.c |  util.c | .clang-format | main.c | Makefile | README.md");
+
+  char **got = files_expanded_folders();
+  g_assert_nonnull(got);
+  g_assert_cmpuint(g_strv_length(got), ==, 2);
+  g_assert_cmpstr(got[0], ==, src);
+  g_assert_cmpstr(got[1], ==, lib);
+  g_strfreev(got);
+
+  app.settings.remember_expanded = FALSE;
+  files_restore_expanded(&app, saved);
+  files_set_root(&app);
+  assert_rows("build/ | src/ | .clang-format | main.c | Makefile | README.md");
+
+  g_free(lib);
+  g_free(src);
+  forget_project();
+}
+
 int main(int argc, char **argv)
 {
   gtk_test_init(&argc, &argv, NULL);
@@ -675,5 +709,6 @@ int main(int argc, char **argv)
   g_test_add_func("/files/git", test_git);
   g_test_add_func("/files/problems", test_problems);
   g_test_add_func("/files/icons", test_icons);
+  g_test_add_func("/files/remember-expanded", test_remember_expanded);
   return g_test_run();
 }

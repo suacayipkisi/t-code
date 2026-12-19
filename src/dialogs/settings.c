@@ -644,6 +644,9 @@ void show_settings(App *t)
   add_row(GTK_GRID(grid), &row, _("Reopen the last project"),
           _("When started from the app menu (not from a folder in a terminal)"),
           setting_switch(&t->settings.reopen_last, NULL));
+  add_row(GTK_GRID(grid), &row, _("Remember expanded folders"),
+          _("The Files panel keeps each project's open folders between runs"),
+          setting_switch(&t->settings.remember_expanded, NULL));
   add_row(GTK_GRID(grid), &row, _("Terminal with files alone"),
           _("Started with files and no folder (t-code main.c, a file manager's Open With): the terminal at the"
             " bottom shows too. The side panels stay hidden; t-code main.c --project opens the folder"),

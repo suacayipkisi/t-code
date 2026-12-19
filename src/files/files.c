@@ -529,9 +529,54 @@ GtkWidget *files_panel(App *t)
   return files.panel;
 }
 
-void files_set_root(App *t G_GNUC_UNUSED)
+static int compare_strings(gconstpointer a, gconstpointer b)
 {
+  return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+char **files_expanded_folders(void)
+{
+  if (!files.expanded)
+    return NULL;
+  GPtrArray *list = g_ptr_array_new();
+  GHashTableIter it;
+  gpointer key;
+
+  g_hash_table_iter_init(&it, files.expanded);
+  while (g_hash_table_iter_next(&it, &key, NULL))
+    g_ptr_array_add(list, g_strdup(key));
+  g_ptr_array_sort(list, compare_strings);
+  g_ptr_array_add(list, NULL);
+  return (char **)g_ptr_array_free(list, FALSE);
+}
+
+void files_restore_expanded(App *t, char **paths)
+{
+  if (!files.expanded)
+    return;
   g_hash_table_remove_all(files.expanded);
+  if (!t->settings.remember_expanded || !paths)
+    return;
+  for (int i = 0; paths[i]; i++)
+    if (files_inside(paths[i], t->project.root) && strcmp(paths[i], t->project.root) != 0 &&
+        g_file_test(paths[i], G_FILE_TEST_IS_DIR))
+      g_hash_table_add(files.expanded, g_strdup(paths[i]));
+  if (files.tree)
+    settle_later();
+}
+
+void files_set_root(App *t)
+{
+  if (!t->settings.remember_expanded) {
+    g_hash_table_remove_all(files.expanded);
+  } else {
+    GHashTableIter it;
+    gpointer key;
+    g_hash_table_iter_init(&it, files.expanded);
+    while (g_hash_table_iter_next(&it, &key, NULL))
+      if (!files_inside(key, t->project.root) || strcmp(key, t->project.root) == 0)
+        g_hash_table_iter_remove(&it);
+  }
   g_clear_pointer(&files.reveal, g_free);
   files_build_tree(FALSE);
   files_schedule_git();
