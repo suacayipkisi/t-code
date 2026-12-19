@@ -215,9 +215,13 @@ void step_tab(App *t, int step)
   focus_current_tab(t);
 }
 
-/* A comparison is taken apart before its sides go: neither may reach the other once freed. */
+/* A comparison is taken apart before its sides go: neither may reach the other once freed. A completion
+ * still being filled in is ended first: finishing after the buffer went, it would delete marks no longer
+ * there. */
 static void unpair(Tab *tab)
 {
+  if (tab->kind == TAB_EDITOR && tab->source)
+    gtk_source_completion_hide(gtk_source_view_get_completion(GTK_SOURCE_VIEW(tab->source)));
   if (!tab->compare.old_side)
     return;
   unsync_scroll(tab);
