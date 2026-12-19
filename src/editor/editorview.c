@@ -154,6 +154,9 @@ GtkSourceLanguage *editor_language(const char *path, const char *text)
    * all of it, so a full path never matched them. */
   GtkSourceLanguage *language = gtk_source_language_manager_guess_language(languages, name, type);
 
+  /* makefile.lang's "[Mm]akefile" glob is matched only through the MIME type, which Windows has not */
+  if (!language && g_ascii_strcasecmp(name, "makefile") == 0)
+    language = gtk_source_language_manager_get_language(languages, "makefile");
   if (language && g_strcmp0(gtk_source_language_get_id(language), "chdr") == 0 && text && is_cxx_text(text, -1))
     language = gtk_source_language_manager_get_language(languages, "cpphdr");
   else if (is_objc_m(path, text) || g_str_has_suffix(path, ".mm")) /* .m is MATLAB's too; .mm has no own */
