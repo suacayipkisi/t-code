@@ -2,8 +2,6 @@ name: CI
 
 on:
   push:
-    # the Windows port is built and tried on Windows for now; a pull request still runs CI
-    branches-ignore: [windows-port]
   pull_request:
 
 # A newer push to the same branch (or PR) cancels the run still going: the newest commit holds the
