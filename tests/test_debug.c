@@ -822,13 +822,28 @@ static gpointer listening_adapter(gpointer data)
   return NULL;
 }
 
+/* Listens on 127.0.0.1 alone: listening on every address asks Windows' firewall. */
+static guint16 listen_loopback(GSocketListener *listener, GError **error)
+{
+  GSocketAddress *local = g_inet_socket_address_new_from_string("127.0.0.1", 0), *effective = NULL;
+  guint16 port = 0;
+
+  if (g_socket_listener_add_address(listener, local, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, &effective,
+                                    error)) {
+    port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(effective));
+    g_object_unref(effective);
+  }
+  g_object_unref(local);
+  return port;
+}
+
 /* dap_connect: a debugger already listening on a port gets "initialize" over TCP; a port nobody listens
  * on is the debugger going away. */
 static void test_connect(void)
 {
   GSocketListener *listener = g_socket_listener_new();
   GError *error = NULL;
-  guint16 port = g_socket_listener_add_any_inet_port(listener, NULL, &error);
+  guint16 port = listen_loopback(listener, &error);
   Run r = new_run();
 
   g_assert_no_error(error);

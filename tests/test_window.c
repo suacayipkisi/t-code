@@ -3022,7 +3022,7 @@ static void test_run_tests(void)
   g_free(path);
   g_free(put(fake_bin, "ctest", "#!/bin/sh\nexit 0\n", 0755));
   g_free(put(fake_bin, "meson", "#!/bin/sh\nexit 0\n", 0755));
-  path_env = g_strdup_printf("%s:%s", fake_bin, saved_path ? saved_path : "");
+  path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", fake_bin, saved_path ? saved_path : "");
   g_setenv("PATH", path_env, TRUE);
 
   g_free(put(cmake_root, "CMakeLists.txt", "cmake_minimum_required(VERSION 3.16)\nproject(test_runner NONE)\n", 0644));
@@ -3281,7 +3281,8 @@ static gboolean lines_are(gconstpointer data)
 static void test_preview_web_images(void)
 {
   char *bin = g_build_filename(app.project.root, "web-bin", NULL), *log = g_build_filename(bin, "started", NULL);
-  char *saved_path = g_strdup(g_getenv("PATH")), *path_env = g_strdup_printf("%s:%s", bin, saved_path);
+  char *saved_path = g_strdup(g_getenv("PATH")),
+       *path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", bin, saved_path ? saved_path : "");
   int tenths = 4 * time_scale(); /* each fetch outlasts starting the four (slower under a sanitizer) */
   char *script = g_strdup_printf("#!/bin/sh\necho x >> '%s'\nsleep %d.%d\nexit 22\n", log, tenths / 10, tenths % 10);
   GString *readme = g_string_new("# Badges\n\n");
@@ -3494,6 +3495,21 @@ static gboolean web_hit(gconstpointer data G_GNUC_UNUSED)
   return web_hits > 0;
 }
 
+/* Listens on 127.0.0.1 alone: listening on every address asks Windows' firewall. */
+static guint16 listen_loopback(GSocketListener *listener, GError **error)
+{
+  GSocketAddress *local = g_inet_socket_address_new_from_string("127.0.0.1", 0), *effective = NULL;
+  guint16 port = 0;
+
+  if (g_socket_listener_add_address(listener, local, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, &effective,
+                                    error)) {
+    port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(effective));
+    g_object_unref(effective);
+  }
+  g_object_unref(local);
+  return port;
+}
+
 /* Web views (tapi_1_3): HTML as text or from a file, replaced with view-set, never added to; a "view:" link
  * goes to the plugin; the HTML previews' zoom reaches them (Ctrl+= in their tab sets it); a text page's base folder; "features"; a plugin
  * without "network" reaches no web address; at most four are open. */
@@ -3505,7 +3521,7 @@ static void test_socket_tapi_web_views(void)
   char *page = put(app.project.root, "report.html", "<title>From a file</title><p>covered", 0644);
   TapiConn c = tapi_connect("hello tapi_1"), events = tapi_connect("hello tapi_1");
   GSocketService *server = g_socket_service_new();
-  guint16 port = g_socket_listener_add_any_inet_port(G_SOCKET_LISTENER(server), NULL, NULL);
+  guint16 port = listen_loopback(G_SOCKET_LISTENER(server), NULL);
   char *request, *message;
 
   g_setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", TRUE); /* as test_preview_html */
@@ -6650,7 +6666,7 @@ static void test_lsp_installed_while_open(void)
   update_status(&app);
   g_assert_true(gtk_widget_get_visible(app.status.no_lsp));
 
-  char *with_server = g_strconcat(dir, ":", saved_path ? saved_path : "", NULL);
+  char *with_server = g_strconcat(dir, G_SEARCHPATH_SEPARATOR_S, saved_path ? saved_path : "", NULL);
   g_setenv("PATH", with_server, TRUE);
   update_status(&app); /* any later update: a tab switch, a click in another panel */
   g_assert_false(gtk_widget_get_visible(app.status.no_lsp));
@@ -6917,7 +6933,8 @@ static void test_socket_and_links_private(void)
 static void test_update_check_now(void)
 {
   char *bin = g_build_filename(app.project.root, "update-bin", NULL);
-  char *saved_path = g_strdup(g_getenv("PATH")), *path_env = g_strdup_printf("%s:%s", bin, saved_path);
+  char *saved_path = g_strdup(g_getenv("PATH")),
+       *path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", bin, saved_path ? saved_path : "");
   char *same = g_strdup_printf("#!/bin/sh\necho '{\"tag_name\":\"v%s\",\"html_url\":\"https://example.invalid\"}'\n",
                                TCODE_VERSION);
   char *latest = g_strdup_printf("You have the latest release, t-code %s.", TCODE_VERSION);
@@ -7731,9 +7748,14 @@ static void write_program(const char *dir, const char *name, const char *text)
  * with a fake JDK and shows its exception. */
 static void test_example_plugins(void)
 {
+#ifdef G_OS_WIN32
+  char *python = win32_find_program("python3");
+#else
   char *python = g_find_program_in_path("python3");
+#endif
   char *bin = g_dir_make_tmp("t-code-fake-bin-XXXXXX", NULL), *old_path = g_strdup(g_getenv("PATH"));
-  char *path_env = g_strconcat(bin, ":", old_path, NULL), *matlab = g_build_filename(bin, "matlab", NULL);
+  char *path_env = g_strconcat(bin, G_SEARCHPATH_SEPARATOR_S, old_path ? old_path : "", NULL),
+       *matlab = g_build_filename(bin, "matlab", NULL);
   char *text_file = file("tools.txt"), *script = file("check.sh"), *m_file = file("script1.m");
   char *lists = file("CMakeLists.txt");
   int shells = shell_count(&app);
@@ -8192,7 +8214,7 @@ static void test_debugging_plugin_adapter(void)
 {
   FakeAdapter fake = { g_socket_listener_new(), g_build_filename(app.project.root, "App.java", NULL) };
   GError *error = NULL;
-  guint16 port = g_socket_listener_add_any_inet_port(fake.listener, NULL, &error);
+  guint16 port = listen_loopback(fake.listener, &error);
 
   g_assert_no_error(error);
   g_assert_true(
