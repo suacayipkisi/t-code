@@ -2017,10 +2017,12 @@ static void test_primary_selection(void)
   GdkClipboard *primary = gtk_widget_get_primary_clipboard(GTK_WIDGET(tab->source));
   g_assert_nonnull(primary);
 
-  /* Select "beta" */
+  /* Select "beta": the selection must stay intact (not be cleared by clipboard ownership change). */
   gtk_text_buffer_get_iter_at_offset(buffer, &a, 6);
   gtk_text_buffer_get_iter_at_offset(buffer, &b, 10);
   gtk_text_buffer_select_range(buffer, &a, &b);
+  run_for(20);
+  g_assert_true(gtk_text_buffer_get_has_selection(buffer));
 
   /* Collapse the selection by moving the cursor elsewhere multiple times. */
   gtk_text_buffer_get_iter_at_offset(buffer, &a, 0);
