@@ -5881,6 +5881,27 @@ static void test_panel_drop(void)
   run_for(50);
 }
 
+static void test_status_problems_click(void)
+{
+  GtkWidget *box = find_widget(app.status.bar, GTK_TYPE_BOX, NULL, "problems");
+  GtkWidget *btn = box ? gtk_widget_get_parent(box) : NULL;
+
+  g_assert_nonnull(btn);
+  g_assert_true(GTK_IS_BUTTON(btn));
+
+  /* Hidden bottom panel: clicking the indicator opens it and selects Problems. */
+  set_pane_visible(&app, app.layout.bottom, FALSE);
+  g_assert_false(panel_shown(&app, "problems"));
+  g_signal_emit_by_name(btn, "clicked");
+  g_assert_true(panel_shown(&app, "problems"));
+
+  /* Bottom panel open on another tab (Terminal): clicking switches to Problems. */
+  show_sidebar_page(&app, "shell");
+  g_assert_false(panel_shown(&app, "problems"));
+  g_signal_emit_by_name(btn, "clicked");
+  g_assert_true(panel_shown(&app, "problems"));
+}
+
 static void test_own_icons(void)
 {
   GtkIconTheme *theme = gtk_icon_theme_get_for_display(gdk_display_get_default());
@@ -8624,6 +8645,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/status-say", test_status_say);
   g_test_add_func("/window/memory-dump", test_memory_dump);
   g_test_add_func("/window/no-lsp", test_no_lsp);
+  g_test_add_func("/window/status-problems-click", test_status_problems_click);
   g_test_add_func("/window/lsp-installed-while-open", test_lsp_installed_while_open);
   g_test_add_func("/window/outline", test_outline);
   g_test_add_func("/window/project-switch-clears-state", test_project_switch_clears_state);
