@@ -1957,20 +1957,22 @@ static void test_flags_hint(void)
   g_free(root);
 }
 
-/* Opening and closing a file many times leaves nothing behind. */
+/* Opening and closing a file many times leaves nothing behind. A leak grows the heap in every round;
+ * a buffer that once reaches a bigger size (the channel's, when the server's answers pile up for a
+ * moment, as Windows' pipe threads can make them) grows it in one round only: after a round to warm
+ * up, two rounds are measured and the smaller growth must be small. */
 static void test_churn(void)
 {
   Tab *tab = new_tab(TEST_TMP "/t-code-test/churn.c", "int x;\n");
-  size_t before = 0;
+  size_t mark[3] = { 0 };
 
   /* The buffer's undo history grows with every edit: that is not the client's. */
   gtk_text_buffer_set_enable_undo(GTK_TEXT_BUFFER(tab->buffer), FALSE);
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
-  for (int round = 0; round < 2; round++) {
-    if (round == 1) {
-      before = heap_used();
-    }
+  for (int round = 0; round < 3; round++) {
+    if (round > 0)
+      mark[round - 1] = heap_used();
     for (int i = 0; i < 200; i++) {
       GtkTextIter start, end;
       lsp_close(tab);
@@ -1988,9 +1990,10 @@ static void test_churn(void)
       g_assert_true(server_agrees(tab));
     }
   }
-  size_t after = heap_used();
-  g_test_message("heap grew by %zd bytes", (ssize_t)(after - before));
-  g_assert_cmpint((gssize)(after - before), <, 8 * 1024); /* a leak of 130 bytes a round is 26 KB */
+  mark[2] = heap_used();
+  gssize first = (gssize)(mark[1] - mark[0]), second = (gssize)(mark[2] - mark[1]);
+  g_test_message("heap grew by %zd and %zd bytes", (ssize_t)first, (ssize_t)second);
+  g_assert_cmpint(MIN(first, second), <, 8 * 1024); /* a leak of 130 bytes a round is 26 KB in each */
   free_tab(tab);
 }
 
