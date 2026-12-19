@@ -7,9 +7,10 @@
 #include <glib.h>
 
 typedef struct {
-  int head;      /* the first line that names the block (above open_line for multi-line headers or
-                  * an Allman '{' on its own line) */
-  int head_end;  /* the last line of the header (open_line, or open_line - 1 for an Allman '{') */
+  int head;      /* the first line that names the block: above head_end while a parenthesis closed on
+                  * head_end opened higher up ("void f(int a," over "int b)"); sticky scroll shows from it */
+  int head_end;  /* the line of its '{', or the line before when the '{' starts its own line ("void f()"
+                  * over "{"); its fold arrow sits here */
   int open_line; /* the lines of '{' and '}' */
   int close_line;
 } Block;

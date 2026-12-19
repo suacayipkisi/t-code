@@ -99,9 +99,9 @@ static Block *block_at(Tab *tab, int line)
 
   for (guint i = 0; i < blocks->len; i++) {
     Block *b = &g_array_index(blocks, Block, i);
-    if (b->head == line && b->close_line > b->head + 1)
+    if (b->head_end == line && b->close_line > b->head_end + 1)
       return b;
-    if (b->head > line)
+    if (b->head_end > line)
       break;
   }
   return NULL;
@@ -179,9 +179,9 @@ static void add_fold(Folding *f, Block *block)
   GtkTextIter from, to;
   Fold fold;
 
-  if (fold_on(f, block->head) >= 0)
+  if (fold_on(f, block->head_end) >= 0)
     return;
-  gtk_text_buffer_get_iter_at_line(buffer, &from, block->head + 1);
+  gtk_text_buffer_get_iter_at_line(buffer, &from, block->head_end + 1);
   gtk_text_buffer_get_iter_at_line(buffer, &to, block->close_line);
   fold.from = gtk_text_buffer_create_mark(buffer, NULL, &from, TRUE);
   fold.to = gtk_text_buffer_create_mark(buffer, NULL, &to, FALSE);
@@ -210,9 +210,9 @@ static Block *block_around(Tab *tab, int line)
 
   for (guint i = 0; i < blocks->len; i++) {
     Block *b = &g_array_index(blocks, Block, i);
-    if (b->head > line)
+    if (b->head_end > line)
       break;
-    if (line <= b->close_line && b->close_line > b->head + 1)
+    if (line <= b->close_line && b->close_line > b->head_end + 1)
       inner = b;
   }
   return inner;
@@ -231,10 +231,10 @@ void fold_at_cursor(Tab *tab)
 {
   Block *block = block_around(tab, cursor_line(tab));
 
-  if (block && fold_on(tab->view->folding, block->head) < 0) {
+  if (block && fold_on(tab->view->folding, block->head_end) < 0) {
     GtkTextIter head;
     add_fold(tab->view->folding, block);
-    gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &head, block->head);
+    gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &head, block->head_end);
     gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(tab->buffer), &head); /* not left in hidden lines */
     apply_folds(tab->view->folding);
   }
@@ -247,7 +247,7 @@ void unfold_at_cursor(Tab *tab)
 
   if (index < 0) {
     Block *block = block_around(tab, cursor_line(tab));
-    index = block ? fold_on(f, block->head) : -1;
+    index = block ? fold_on(f, block->head_end) : -1;
   }
   if (index >= 0) {
     remove_fold(f, index);
@@ -261,7 +261,7 @@ void fold_all(Tab *tab)
   GtkTextIter start;
 
   for (guint i = 0; i < blocks->len; i++)
-    if (g_array_index(blocks, Block, i).close_line > g_array_index(blocks, Block, i).head + 1)
+    if (g_array_index(blocks, Block, i).close_line > g_array_index(blocks, Block, i).head_end + 1)
       add_fold(tab->view->folding, &g_array_index(blocks, Block, i));
   if (block_around(tab, cursor_line(tab))) { /* to the top, out of the hidden lines */
     gtk_text_buffer_get_start_iter(GTK_TEXT_BUFFER(tab->buffer), &start);

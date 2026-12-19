@@ -295,6 +295,28 @@ static void test_blocks(void)
     g_assert_cmpint(el->open_line, ==, 3);
     g_array_free(found, TRUE);
   }
+  /* A ';' inside the parentheses does not end the header; lines ending in ',' outside any parenthesis
+   * (object members, match arms, initializers) are not part of the next block's header. */
+  {
+    const char *src = "for (int i = 0;\n"
+                      "     i < n;\n"
+                      "     i++) {\n"
+                      "}\n"
+                      "o = {\n"
+                      "  a: 1,\n"
+                      "  b: {\n"
+                      "  },\n"
+                      "};\n";
+    GArray *found = blocks_of(src);
+    g_assert_cmpuint(found->len, ==, 3);
+    Block *loop = &g_array_index(found, Block, 0);
+    g_assert_cmpint(loop->head, ==, 0);
+    g_assert_cmpint(loop->head_end, ==, 2);
+    Block *member = &g_array_index(found, Block, 2);
+    g_assert_cmpint(member->head, ==, 6);
+    g_assert_cmpint(member->head_end, ==, 6);
+    g_array_free(found, TRUE);
+  }
 }
 
 int main(int argc, char **argv)
