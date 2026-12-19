@@ -2,6 +2,7 @@
  * (src/git/gitstatus.c, included to reach poll_branch) when projects switch: nothing of the last project may stay in
  * a folder without git, in a repository without commits, or when git answers late. Uses real
  * repositories in a temporary folder; needs a display. */
+#define _DEFAULT_SOURCE /* realpath() under -std=c23: before gitstatus.c's first header */
 #include "git/gitstatus.c"
 
 #include "editor/editor.h"
