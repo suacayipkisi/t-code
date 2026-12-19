@@ -72,16 +72,16 @@ static void entry_free(gpointer data)
   g_free(e);
 }
 
-/* Every process (pid -> Entry *) from one Toolhelp snapshot, taken again when it is over 200 ms old:
- * the Process Monitor reads each process and its children, all from the same moment. */
-static GHashTable *snapshot(void)
+/* Every process (pid -> Entry *) from one Toolhelp snapshot, taken again when it is over 200 ms old (or
+ * fresh is set): the Process Monitor reads each process and its children, all from the same moment. */
+static GHashTable *snapshot(gboolean fresh)
 {
   /* one per thread: the Process Monitor reads its first look in a thread of its own */
   static thread_local GHashTable *table;
   static thread_local gint64 taken;
   gint64 now = g_get_monotonic_time();
 
-  if (table && now - taken < 200 * 1000)
+  if (table && !fresh && now - taken < 200 * 1000)
     return table;
   HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snap == INVALID_HANDLE_VALUE)
@@ -110,16 +110,20 @@ static unsigned long long hundredths(FILETIME t)
 
 int win32_proc_read(int pid, Win32Proc *out)
 {
-  GHashTable *table = snapshot();
-  Entry *e = table ? g_hash_table_lookup(table, GINT_TO_POINTER(pid)) : NULL;
-  HANDLE h = e ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : NULL;
+  HANDLE h = pid > 0 ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : NULL;
   FILETIME created, exited, kernel, user;
   DWORD code = 0;
 
   if (!h)
     return FALSE;
-  gboolean ok =
-      GetExitCodeProcess(h, &code) && code == STILL_ACTIVE && GetProcessTimes(h, &created, &exited, &kernel, &user);
+  gboolean ok = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
+  GHashTable *table = ok ? snapshot(FALSE) : NULL;
+  Entry *e = table ? g_hash_table_lookup(table, GINT_TO_POINTER(pid)) : NULL;
+  /* started since the snapshot (a terminal's program, read as it starts, 200 ms after another): its
+   * Children were never made, and t-code left it running as it closed */
+  if (ok && !e && (table = snapshot(TRUE)))
+    e = g_hash_table_lookup(table, GINT_TO_POINTER(pid));
+  ok = ok && e && GetProcessTimes(h, &created, &exited, &kernel, &user);
   if (ok) {
     PROCESS_MEMORY_COUNTERS_EX mem = { .cb = sizeof mem };
     out->pid = pid;
@@ -175,7 +179,7 @@ static GHashTable *job_members(void)
 GArray *win32_proc_children(int pid)
 {
   GArray *pids = g_array_new(FALSE, FALSE, sizeof(int));
-  GHashTable *table = snapshot();
+  GHashTable *table = snapshot(FALSE);
   Win32Proc parent = { 0 };
   GHashTableIter iter;
   gpointer key, value;
@@ -264,7 +268,7 @@ static PSID process_user(HANDLE process)
 GArray *win32_proc_mine(void)
 {
   GArray *pids = g_array_new(FALSE, FALSE, sizeof(int));
-  GHashTable *table = snapshot();
+  GHashTable *table = snapshot(FALSE);
   PSID me = process_user(GetCurrentProcess());
   DWORD session = 0;
   GHashTableIter iter;
