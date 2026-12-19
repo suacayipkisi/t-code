@@ -780,7 +780,7 @@ Help → Having a Problem?… (also "Help: Having a Problem?") helps when someth
 
 ### Process Monitor
 
-"Help: Process Monitor" (also T-Code → Process Monitor…, and Process Monitor in the Plugins window's
+"Help: Process Monitor" (also File → Process Monitor…, and Process Monitor in the Plugins window's
 ⋯ menu) shows t-code and every program it runs, as a tree: plugins' programs, language servers,
 gdb, each terminal tab's shell and what runs in it, and short-lived helpers (git, rg).
 
