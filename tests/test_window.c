@@ -6105,14 +6105,18 @@ static void test_thin_layout(void)
   /* icons alone: the titles go, their tooltips name them; names again */
   app.settings.menu_titles = 1;
   title_bar_apply(&app);
-  g_assert_cmpstr(gtk_widget_get_tooltip_text(gtk_widget_get_first_child(app.layout.menu_bar)), ==, "Files");
+  g_assert_cmpstr(gtk_widget_get_tooltip_text(gtk_widget_get_first_child(app.layout.menu_bar)), ==, "File");
   GtkWidget *title = find_widget(gtk_widget_get_first_child(app.layout.menu_bar), GTK_TYPE_LABEL, NULL, NULL);
   g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(title)), ==, "");
   app.settings.menu_titles = 0;
   title_bar_apply(&app);
   title = find_widget(gtk_widget_get_first_child(app.layout.menu_bar), GTK_TYPE_LABEL, NULL, NULL);
-  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(title)), ==, "Files");
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(title)), ==, "File");
   g_assert_null(gtk_widget_get_tooltip_text(gtk_widget_get_first_child(app.layout.menu_bar)));
+  GtkWidget *second = gtk_widget_get_next_sibling(gtk_widget_get_first_child(app.layout.menu_bar));
+  g_assert_nonnull(second);
+  title = find_widget(second, GTK_TYPE_LABEL, NULL, NULL);
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(title)), ==, "Settings");
 
   /* the dividers and the compact sizes load whatever the settings say */
   for (int divider = DIVIDER_THEME; divider <= DIVIDER_LINE; divider++) {
