@@ -56,9 +56,12 @@ static int sticky_heads_around(Tab *tab, int top, int *lines)
       break;
     if (b->close_line < top || b->open_line > top)
       continue;
-    if (n > 0 && lines[n - 1] == b->head) /* "} else {": one line */
-      continue;
-    lines[n++] = b->head;
+    int last = MIN(b->head_end, top - 1);
+    for (int line = b->head; line <= last && n < STICKY_LINES; line++) {
+      if (n > 0 && lines[n - 1] == line) /* "} else {": one line */
+        continue;
+      lines[n++] = line;
+    }
   }
   return n;
 }

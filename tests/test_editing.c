@@ -1680,11 +1680,11 @@ static void test_folding(void)
   free_tab(tab);
 }
 
-/* Sticky scroll: the heads of the blocks around the top line stay at the top, outermost first; a
- * click on one goes to it; the setting turns them off. */
+/* Sticky scroll: the heads of the blocks around the top line stay at the top, outermost first;
+ * multi-line headers show all of their lines; a click on one goes to it; the setting turns them off. */
 static void test_sticky(void)
 {
-  GString *text = g_string_new("namespace app {\nint f()\n{\n  for (;;) {\n");
+  GString *text = g_string_new("namespace app {\nstatic int f(int a,\n             int b)\n{\n  for (;;) {\n");
   GtkWidget *window = gtk_window_new();
   Tab *tab;
 
@@ -1708,10 +1708,11 @@ static void test_sticky(void)
     g_assert_cmpint(st->count, ==, 0); /* at the top: nothing is above */
     gtk_adjustment_set_value(vertical, 100 * st->row);
     run_for(200);
-    g_assert_cmpint(st->count, ==, 3);
+    g_assert_cmpint(st->count, ==, 4);
     g_assert_cmpint(st->lines[0], ==, 0); /* namespace app { */
-    g_assert_cmpint(st->lines[1], ==, 1); /* int f(), its brace on the next line */
-    g_assert_cmpint(st->lines[2], ==, 3); /* for (;;) { */
+    g_assert_cmpint(st->lines[1], ==, 1); /* static int f(int a, */
+    g_assert_cmpint(st->lines[2], ==, 2); /*              int b) */
+    g_assert_cmpint(st->lines[3], ==, 4); /* for (;;) { */
     g_assert_true(gtk_widget_get_visible(st->area));
 
     on_sticky_click(NULL, 1, 10, st->row * 1.5, st); /* the second one */
