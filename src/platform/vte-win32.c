@@ -85,7 +85,8 @@ struct _VteTerminal {
   GString *osc;       /* an OSC being read */
 
   GtkIMContext *im;
-  GtkWidget *menu;
+  GMenuModel *menu_model; /* the right-click menu's */
+  GtkWidget *menu;        /* that menu while it shows: made on the click, as VTE does */
   GPtrArray *regexes;
   GPtrArray *cursor_names;
   guint blink_id;     /* the cursor's blinking, while the terminal has the focus */
@@ -1374,6 +1375,31 @@ static void select_word(VteTerminal *term, VTermPos at, gboolean line)
   gtk_widget_queue_draw(GTK_WIDGET(term));
 }
 
+/* The menu goes once it closed (after its item ran): the terminal has no popover of its own meanwhile. */
+static gboolean drop_menu(gpointer data)
+{
+  VteTerminal *term = data;
+
+  if (term->menu && !gtk_widget_get_visible(term->menu))
+    g_clear_pointer(&term->menu, gtk_widget_unparent);
+  g_object_unref(term);
+  return G_SOURCE_REMOVE;
+}
+
+static void on_menu_closed(GtkPopover *menu G_GNUC_UNUSED, VteTerminal *term)
+{
+  g_idle_add(drop_menu, g_object_ref(term));
+}
+
+static void show_menu(VteTerminal *term)
+{
+  term->menu = gtk_popover_menu_new_from_model(term->menu_model);
+  gtk_popover_set_has_arrow(GTK_POPOVER(term->menu), FALSE);
+  gtk_widget_set_halign(term->menu, GTK_ALIGN_START);
+  gtk_widget_set_parent(term->menu, GTK_WIDGET(term));
+  g_signal_connect(term->menu, "closed", G_CALLBACK(on_menu_closed), term);
+}
+
 static void on_pressed(GtkGestureClick *click, int n_press, double x, double y, VteTerminal *term)
 {
   guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(click));
@@ -1386,7 +1412,9 @@ static void on_pressed(GtkGestureClick *click, int n_press, double x, double y, 
     vterm_mouse_button(term->vt, (int)button, true, modifiers(state));
     return;
   }
-  if (button == GDK_BUTTON_SECONDARY && term->menu) {
+  if (button == GDK_BUTTON_SECONDARY && term->menu_model) {
+    if (!term->menu)
+      show_menu(term);
     gtk_popover_set_pointing_to(GTK_POPOVER(term->menu), &(GdkRectangle){ (int)x, (int)y, 1, 1 });
     gtk_popover_popup(GTK_POPOVER(term->menu));
     return;
@@ -1478,12 +1506,7 @@ static gboolean on_scroll(GtkEventControllerScroll *scroll, double dx G_GNUC_UNU
 void vte_terminal_set_context_menu_model(VteTerminal *term, GMenuModel *model)
 {
   g_clear_pointer(&term->menu, gtk_widget_unparent);
-  if (!model)
-    return;
-  term->menu = gtk_popover_menu_new_from_model(model);
-  gtk_popover_set_has_arrow(GTK_POPOVER(term->menu), FALSE);
-  gtk_widget_set_halign(term->menu, GTK_ALIGN_START);
-  gtk_widget_set_parent(term->menu, GTK_WIDGET(term));
+  g_set_object(&term->menu_model, model);
 }
 
 /* Links ----------------------------------------------------------------------------------------------- */
@@ -1625,6 +1648,7 @@ static void vte_dispose(GObject *object)
   detach(term);
   g_clear_handle_id(&term->blink_id, g_source_remove);
   g_clear_pointer(&term->menu, gtk_widget_unparent);
+  g_clear_object(&term->menu_model);
   if (term->im)
     gtk_im_context_set_client_widget(term->im, NULL);
   g_clear_object(&term->im);
