@@ -42,8 +42,9 @@ static const char *const css =
     ".tcode-status image.icon { -gtk-icon-size: 14px; color: var(--tc-fg); }"
     ".tcode-status button > box > label { padding: 0; }"
     ".tcode-status button.warning label, .tcode-status button.warning image.icon { color: var(--tc-warning); }"
-    ".tcode-status .problems { padding: 0 8px; }"
-    ".tcode-status .problems label { padding: 0 6px 0 0; }";
+    ".tcode-status button > box.problems { padding: 0; }"
+    ".tcode-status button > box.problems > label { padding: 0 6px 0 0; }"
+    ".tcode-status button > box.problems > label:last-child { padding: 0; }";
 
 /* How long a status_say() message stays before the Build / Run target comes back. */
 #define SAY_MS 3000
@@ -380,6 +381,11 @@ static void on_no_lsp(App *t)
     show_lsp_install(t, server);
 }
 
+static void on_problems(App *t)
+{
+  show_sidebar_page(t, "problems");
+}
+
 /* The Build and Run buttons. */
 static void on_build(App *t)
 {
@@ -598,14 +604,20 @@ GtkWidget *status_bar(App *t)
   gtk_widget_add_controller(GTK_WIDGET(t->status.branch), GTK_EVENT_CONTROLLER(branch_click));
   gtk_widget_set_cursor_from_name(GTK_WIDGET(t->status.branch), "pointer");
   gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.branch), _("Switch to another branch, or create one"));
+  GtkWidget *problems_btn = gtk_button_new();
   GtkWidget *problems = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
   gtk_widget_add_css_class(problems, "problems");
-  gtk_widget_set_tooltip_text(problems, _("clangd errors and warnings in the open files"));
   status_icon(problems, "tcode-error-symbolic");
   t->status.errors = status_label(problems, FALSE);
   status_icon(problems, "tcode-warning-symbolic");
   t->status.warnings = status_label(problems, FALSE);
-  gtk_box_append(GTK_BOX(status_slot(bar, "problems")), problems);
+  gtk_button_set_child(GTK_BUTTON(problems_btn), problems);
+  gtk_button_set_has_frame(GTK_BUTTON(problems_btn), FALSE);
+  gtk_widget_set_focusable(problems_btn, FALSE);
+  gtk_widget_set_cursor_from_name(problems_btn, "pointer");
+  gtk_widget_set_tooltip_text(problems_btn, _("Errors and warnings in the open files (click to show Problems)"));
+  g_signal_connect_swapped(problems_btn, "clicked", G_CALLBACK(on_problems), t);
+  gtk_box_append(GTK_BOX(status_slot(bar, "problems")), problems_btn);
   t->status.flags = status_button(status_slot(bar, "flags"), "tcode-warning-symbolic", "No compile flags", NULL,
                                   G_CALLBACK(on_flags), t);
   gtk_widget_add_css_class(t->status.flags, "warning");
