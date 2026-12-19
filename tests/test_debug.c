@@ -95,11 +95,13 @@ static gboolean on_timeout(gpointer data)
   return G_SOURCE_CONTINUE;
 }
 
+#ifndef G_OS_WIN32 /* for the core dump, which Windows' gdb makes none of */
 /* The answer to a request whose answer comes late (attach: after configurationDone): "" or its error. */
 static void on_late_reply(gpointer data, JsonNode *body G_GNUC_UNUSED, const char *error)
 {
   *(char **)data = g_strdup(error ? error : "");
 }
+#endif
 
 /* Runs the loop until it is quit (an answer, the wanted event); fails on the timeout. */
 static void wait_for(Run *r)
