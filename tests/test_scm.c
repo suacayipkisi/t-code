@@ -1615,7 +1615,12 @@ int main(int argc, char **argv)
     g_test_skip("no display");
     return g_test_run();
   }
-  tmp = g_dir_make_tmp("t-code-scm-XXXXXX", NULL);
+  /* spelled as t-code spells the project (its one name: on Windows a TMP of 8.3 names, UFUKDE~1, is
+   * spelled out), so that the paths the tests build are the ones t-code shows */
+  char *made = g_dir_make_tmp("t-code-scm-XXXXXX", NULL), *real = realpath(made, NULL);
+  tmp = g_strdup(real ? real : made);
+  free(real);
+  g_free(made);
   with_commits = make_dir("with-commits", "a.txt");
   git(with_commits, (const char *[]){ "init", "-q", NULL });
   git(with_commits, (const char *[]){ "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
