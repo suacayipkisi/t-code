@@ -252,6 +252,49 @@ static void test_blocks(void)
   assert_blocks("s = \"{\"; c = '}'; // {\n/* { */ x {\n}\n", "1 1 2"); /* not the quoted ones */
   assert_blocks("namespace a {\nvoid f() {\n", "");                     /* never closed */
   assert_blocks("struct S {\n  int x;\n};\n", "0 0 2");
+
+  /* Multi-line headers: Allman and K&R, stopping at comments, preprocessor directives and statements. */
+  {
+    const char *src = "/* doc */\n"
+                      "#ifdef X\n"
+                      "static void foo(int a,\n"
+                      "                int b)\n"
+                      "{\n"
+                      "  if (a &&\n"
+                      "      b) {\n"
+                      "    work();\n"
+                      "  }\n"
+                      "}\n";
+    GArray *found = blocks_of(src);
+    g_assert_cmpuint(found->len, ==, 2);
+    Block *fn = &g_array_index(found, Block, 0);
+    g_assert_cmpint(fn->head, ==, 2);
+    g_assert_cmpint(fn->head_end, ==, 3);
+    g_assert_cmpint(fn->open_line, ==, 4);
+    g_assert_cmpint(fn->close_line, ==, 9);
+    Block *cond = &g_array_index(found, Block, 1);
+    g_assert_cmpint(cond->head, ==, 5);
+    g_assert_cmpint(cond->head_end, ==, 6);
+    g_assert_cmpint(cond->open_line, ==, 6);
+    g_assert_cmpint(cond->close_line, ==, 8);
+    g_array_free(found, TRUE);
+  }
+  /* "} else if (" stops at its own line and does not pull the previous block into the header. */
+  {
+    const char *src = "if (a) {\n"
+                      "  x();\n"
+                      "} else if (b &&\n"
+                      "           c) {\n"
+                      "  y();\n"
+                      "}\n";
+    GArray *found = blocks_of(src);
+    g_assert_cmpuint(found->len, ==, 2);
+    Block *el = &g_array_index(found, Block, 1);
+    g_assert_cmpint(el->head, ==, 2);
+    g_assert_cmpint(el->head_end, ==, 3);
+    g_assert_cmpint(el->open_line, ==, 3);
+    g_array_free(found, TRUE);
+  }
 }
 
 int main(int argc, char **argv)

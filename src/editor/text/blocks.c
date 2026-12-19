@@ -5,30 +5,106 @@
 
 #include <string.h>
 
-/* Whether the line from start (up to its line break) is blank. */
-static gboolean blank_line(const char *start)
+/* The start of the line ending at end (end points to its '\n' or inside the line). */
+static const char *line_start_of(const char *text, const char *end)
 {
-  for (; *start && *start != '\n'; start++)
-    if (!g_ascii_isspace(*start))
+  const char *p = end;
+
+  while (p > text && p[-1] != '\n')
+    p--;
+  return p;
+}
+
+/* The last non-space code character on [start, end), skipping comments and strings, or NULL when
+ * the line is blank, a preprocessor directive, comment-only or a standalone label ("case x:",
+ * "public:", "out:"). */
+static const char *line_end_code(const char *start, const char *end)
+{
+  const char *p = start, *last = NULL;
+  gboolean has_paren = FALSE;
+
+  while (p < end && g_ascii_isspace(*p))
+    p++;
+  if (p == end || *p == '#' || (p + 1 < end && p[0] == '/' && p[1] == '/'))
+    return NULL;
+  if (*p == '*' && (p + 1 == end || g_ascii_isspace(p[1]) || p[1] == '/'))
+    return NULL;
+  for (; p < end; p++) {
+    if (p + 1 < end && p[0] == '/' && p[1] == '/') {
+      break;
+    } else if (p + 1 < end && p[0] == '/' && p[1] == '*') {
+      for (p += 2; p + 1 < end && !(p[0] == '*' && p[1] == '/'); p++)
+        ;
+      if (p + 1 < end && p[0] == '*' && p[1] == '/')
+        p++;
+      else
+        break;
+    } else if (p + 1 < end && p[0] == '*' && p[1] == '/') {
+      /* Closing a multi-line block comment that started above: nothing before it is code. */
+      last = NULL;
+      p++;
+    } else if (*p == '"' || *p == '\'') {
+      char quote = *p;
+      last = p;
+      for (p++; p < end && *p != quote; p++)
+        if (*p == '\\' && p + 1 < end)
+          p++;
+      if (p < end)
+        last = p;
+    } else if (!g_ascii_isspace(*p)) {
+      if (*p == '(' || *p == ')')
+        has_paren = TRUE;
+      last = p;
+    }
+  }
+  if (last && *last == ':' && !has_paren)
+    return NULL;
+  return last;
+}
+
+/* Whether [start, limit) has no ';' or '}' in code (so it may continue a header started above,
+ * unlike "} else if (" or "int x = 1; {"). */
+static gboolean line_continues_above(const char *start, const char *limit)
+{
+  for (const char *p = start; p < limit; p++) {
+    if (p + 1 < limit && p[0] == '/' && p[1] == '/')
+      break;
+    if (p + 1 < limit && p[0] == '/' && p[1] == '*') {
+      for (p += 2; p + 1 < limit && !(p[0] == '*' && p[1] == '/'); p++)
+        ;
+      if (p + 1 < limit && p[0] == '*' && p[1] == '/')
+        p++;
+      else
+        break;
+    } else if (*p == '"' || *p == '\'') {
+      char quote = *p;
+      for (p++; p < limit && *p != quote; p++)
+        if (*p == '\\' && p + 1 < limit)
+          p++;
+    } else if (*p == ';' || *p == '}') {
       return FALSE;
+    }
+  }
   return TRUE;
 }
 
-/* The line before the one starting at line_start names the block a '{' alone on its line opens:
- * unless it is blank or ends a statement or a block ("x;" "}" "{"). */
-static gboolean names_block(const char *text, const char *line_start)
+/* Walks upward from a block's header line to find the first line of a multi-line header. */
+static int find_header_start(const char *text, const char *line_start, int line, const char *limit)
 {
-  const char *end = line_start - 1, *p; /* its line break */
+  const char *cur_start = line_start, *cur_limit = limit;
+  int cur_line = line;
 
-  if (line_start == text)
-    return FALSE;
-  for (p = end; p > text && p[-1] != '\n'; p--)
-    ;
-  if (blank_line(p))
-    return FALSE;
-  while (end > p && g_ascii_isspace(end[-1]))
-    end--;
-  return end > p && !strchr(";{}", end[-1]);
+  while (cur_line > 0 && cur_start > text && line_continues_above(cur_start, cur_limit)) {
+    const char *prev_end = cur_start - 1;
+    const char *prev_start = line_start_of(text, prev_end);
+    const char *last = line_end_code(prev_start, prev_end);
+    if (!last || strchr(";{}", *last))
+      break;
+    cur_line--;
+    cur_start = prev_start;
+    cur_limit = prev_end;
+  }
+  return cur_line;
 }
 
 /* Whether the ' at p separates a number's digits (C++14, C23: 1'000, 0xFF'FF), not a character literal
@@ -96,7 +172,19 @@ GArray *blocks_of(const char *text)
       gboolean starts_line = TRUE;
       for (const char *q = scan.line_start; q < p; q++)
         starts_line = starts_line && g_ascii_isspace(*q);
-      Block b = { starts_line && names_block(text, scan.line_start) ? scan.line - 1 : scan.line, scan.line, -1 };
+      int head = scan.line, head_end = scan.line;
+      if (starts_line) {
+        const char *prev_end = scan.line_start > text ? scan.line_start - 1 : NULL;
+        const char *prev_start = prev_end ? line_start_of(text, prev_end) : NULL;
+        const char *last = prev_start ? line_end_code(prev_start, prev_end) : NULL;
+        if (last && !strchr(";{}", *last)) {
+          head_end = scan.line - 1;
+          head = find_header_start(text, prev_start, head_end, prev_end);
+        }
+      } else {
+        head = find_header_start(text, scan.line_start, scan.line, p);
+      }
+      Block b = { head, head_end, scan.line, -1 };
       guint index = blocks->len;
       g_array_append_val(blocks, b);
       g_array_append_val(open, index);
