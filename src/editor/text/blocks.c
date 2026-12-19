@@ -62,51 +62,6 @@ static const char *line_end_code(const char *start, const char *end)
   return last;
 }
 
-/* Whether [start, limit) has no ';' or '}' in code (so it may continue a header started above,
- * unlike "} else if (" or "int x = 1; {"). */
-static gboolean line_continues_above(const char *start, const char *limit)
-{
-  for (const char *p = start; p < limit; p++) {
-    if (p + 1 < limit && p[0] == '/' && p[1] == '/')
-      break;
-    if (p + 1 < limit && p[0] == '/' && p[1] == '*') {
-      for (p += 2; p + 1 < limit && !(p[0] == '*' && p[1] == '/'); p++)
-        ;
-      if (p + 1 < limit && p[0] == '*' && p[1] == '/')
-        p++;
-      else
-        break;
-    } else if (*p == '"' || *p == '\'') {
-      char quote = *p;
-      for (p++; p < limit && *p != quote; p++)
-        if (*p == '\\' && p + 1 < limit)
-          p++;
-    } else if (*p == ';' || *p == '}') {
-      return FALSE;
-    }
-  }
-  return TRUE;
-}
-
-/* Walks upward from a block's header line to find the first line of a multi-line header. */
-static int find_header_start(const char *text, const char *line_start, int line, const char *limit)
-{
-  const char *cur_start = line_start, *cur_limit = limit;
-  int cur_line = line;
-
-  while (cur_line > 0 && cur_start > text && line_continues_above(cur_start, cur_limit)) {
-    const char *prev_end = cur_start - 1;
-    const char *prev_start = line_start_of(text, prev_end);
-    const char *last = line_end_code(prev_start, prev_end);
-    if (!last || strchr(";{}", *last))
-      break;
-    cur_line--;
-    cur_start = prev_start;
-    cur_limit = prev_end;
-  }
-  return cur_line;
-}
-
 /* Whether the ' at p separates a number's digits (C++14, C23: 1'000, 0xFF'FF), not a character literal
  * (u8'a', L'x'): the word before it starts with a digit and a digit or letter follows. */
 static gboolean digit_separator(const char *line_start, const char *p)
@@ -118,6 +73,56 @@ static gboolean digit_separator(const char *line_start, const char *p)
   while (q > line_start && (g_ascii_isalnum(q[-1]) || q[-1] == '_' || q[-1] == '.' || q[-1] == '\''))
     q--;
   return q < p && g_ascii_isdigit(*q);
+}
+
+/* The ')' minus the '(' in the code of [start, limit), past comments, strings and character literals:
+ * above 0, the line closes a parenthesis opened on a line above. */
+static int paren_balance(const char *start, const char *limit)
+{
+  int balance = 0;
+
+  for (const char *p = start; p < limit; p++) {
+    if (p + 1 < limit && p[0] == '/' && p[1] == '/')
+      break;
+    if (p + 1 < limit && p[0] == '/' && p[1] == '*') {
+      for (p += 2; p + 1 < limit && !(p[0] == '*' && p[1] == '/'); p++)
+        ;
+      if (p + 1 >= limit)
+        break;
+      p++;
+    } else if (*p == '\'' && digit_separator(start, p)) {
+      /* 1'000: part of the number */
+    } else if (*p == '"' || *p == '\'') {
+      char quote = *p;
+      for (p++; p < limit && *p != quote; p++)
+        if (*p == '\\' && p + 1 < limit)
+          p++;
+    } else if (*p == '(') {
+      balance--;
+    } else if (*p == ')') {
+      balance++;
+    }
+  }
+  return balance;
+}
+
+/* The first line of the header whose last line is line (starting at line_start, its code up to limit):
+ * the lines above it belong to it while a parenthesis it closes is still open ("void f(int a," over
+ * "int b) {"). A line ending in ',' alone ("a: 1," over "b: {") never makes the header longer. */
+static int find_header_start(const char *text, const char *line_start, int line, const char *limit)
+{
+  int balance = paren_balance(line_start, limit);
+
+  while (balance > 0 && line > 0 && line_start > text) {
+    const char *prev_end = line_start - 1;
+    const char *prev_start = line_start_of(text, prev_end);
+    if (!line_end_code(prev_start, prev_end)) /* blank, a comment, a directive */
+      break;
+    balance += paren_balance(prev_start, prev_end);
+    line--;
+    line_start = prev_start;
+  }
+  return line;
 }
 
 const char *code_next(CodeScan *scan)
