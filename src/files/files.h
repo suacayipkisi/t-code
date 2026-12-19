@@ -17,6 +17,13 @@ GtkWidget *files_panel(App *t);
 /* Shows the tree of t->project.root after a project switch. */
 void files_set_root(App *t);
 
+/* The currently expanded folder paths (NULL-terminated, caller frees with g_strfreev; NULL if
+ * the Files panel has not been built). */
+char **files_expanded_folders(void);
+
+/* Restores expanded folders for the current project when t->settings.remember_expanded is on. */
+void files_restore_expanded(App *t, char **paths);
+
 /* An open file's errors or warnings changed (or it closed): the names are colored again. */
 void files_problems_changed(App *t);
 

@@ -17,6 +17,7 @@
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
 #include "editor/tabs.h"
+#include "files/files.h"
 #include "files/opentabs.h"
 #include "git/gitstatus.h"
 #include "git/scm/scm.h"
@@ -255,6 +256,8 @@ static const Setting settings[] = {
                " F5 debugs C, C++ and Rust with lldb-dap instead of gdb (gdb when lldb-dap is not installed)"),
   BOOL_SETTING("reopen-last-project", reopen_last, TRUE,
                " When started from the app menu (not from a folder in a terminal)"),
+  BOOL_SETTING("remember-expanded-folders", remember_expanded, TRUE,
+               " The Files panel remembers which folders were expanded for each project"),
   BOOL_SETTING("files-only-terminal", files_terminal, FALSE,
                " Started with files and no folder (t-code main.c): the terminal at the bottom shows too"),
   BOOL_SETTING("trust-all-folders", trust_all, FALSE,
@@ -605,6 +608,9 @@ void session_load_project(App *t)
   shell_restore(t, terminals, names);
   g_strfreev(names);
   g_strfreev(terminals);
+  char **expanded = g_key_file_get_string_list(kf, group, "expanded-folders", NULL, NULL);
+  files_restore_expanded(t, expanded);
+  g_strfreev(expanded);
   g_free(group);
   g_key_file_free(kf);
 }
@@ -901,6 +907,12 @@ void session_save(App *t)
   }
   g_strfreev(names);
   g_strfreev(terminals);
+  char **expanded = files_expanded_folders();
+  if (t->settings.remember_expanded && expanded && *expanded)
+    g_key_file_set_string_list(kf, group, "expanded-folders", (const char *const *)expanded, g_strv_length(expanded));
+  else
+    g_key_file_remove_key(kf, group, "expanded-folders", NULL);
+  g_strfreev(expanded);
 
   store(kf);
   g_free(group);
