@@ -17,15 +17,23 @@ static int venv_order(gconstpointer a, gconstpointer b)
   return rank_x != rank_y ? rank_x - rank_y : strcmp(x, y);
 }
 
-/* dir's bin/python when dir is a venv, else NULL. */
+/* dir's bin/python when dir is a venv, else NULL. On Windows Scripts/python.exe (python.org's), or
+ * bin/python.exe (MSYS2's). */
 static char *venv_in(const char *dir)
 {
-  char *config = g_build_filename(dir, "pyvenv.cfg", NULL), *python = g_build_filename(dir, "bin", "python", NULL);
-  gboolean venv = g_file_test(config, G_FILE_TEST_IS_REGULAR) && g_file_test(python, G_FILE_TEST_IS_EXECUTABLE);
+#ifdef G_OS_WIN32
+  static const char *const places[][2] = { { "Scripts", "python.exe" }, { "bin", "python.exe" } };
+#else
+  static const char *const places[][2] = { { "bin", "python" } };
+#endif
+  char *config = g_build_filename(dir, "pyvenv.cfg", NULL), *python = NULL;
 
+  for (guint i = 0; i < G_N_ELEMENTS(places) && !python && g_file_test(config, G_FILE_TEST_IS_REGULAR); i++) {
+    python = g_build_filename(dir, places[i][0], places[i][1], NULL);
+    if (!g_file_test(python, G_FILE_TEST_IS_EXECUTABLE))
+      g_clear_pointer(&python, g_free);
+  }
   g_free(config);
-  if (!venv)
-    g_clear_pointer(&python, g_free);
   return python;
 }
 

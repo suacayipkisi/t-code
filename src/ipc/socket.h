@@ -4,13 +4,20 @@
  * "hello tapi_1" gets an "ok" / "error <code> <message>" answer to every request; one that does not
  * is answered as before the API had a version. "subscribe" keeps the connection open for JSON-lines
  * events. Its path is in $TCODE_SOCKET for every program t-code starts.
+ *
+ * On Windows Python, Rust's std, Node and Perl have no Unix sockets: there t-code also listens on
+ * TCP at 127.0.0.1 ($TCODE_TCP, "127.0.0.1:port"), where a connection's first line has to be "key "
+ * and $TCODE_TCP_KEY (other users of the machine reach the port too), then it is the same.
  */
 #pragma once
 
 #include "app.h"
 
-/* Listens on $XDG_RUNTIME_DIR/t-code-<pid>.sock (t->paths.socket). */
+/* Listens on $XDG_RUNTIME_DIR/t-code-<pid>.sock (t->paths.socket), and on Windows on TCP too. */
 void start_socket(App *t);
+/* env with what a program t-code starts needs to reach the socket: $TCODE_SOCKET, on Windows
+ * $TCODE_TCP and $TCODE_TCP_KEY too. Takes env, returns it (g_environ_setenv). */
+char **socket_environ(App *t, char **env);
 /* Events for "subscribe" clients (one JSON line each; nothing is done when nobody listens): a file
  * loaded, saved, its tab closed ... */
 void socket_did_open(App *t, const char *path);

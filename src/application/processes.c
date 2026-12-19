@@ -9,7 +9,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef G_OS_WIN32
 #include <sys/syscall.h>
+#endif
 #include <unistd.h>
 
 #define MAX_DEPTH 64
@@ -59,6 +61,48 @@ void procs_sampler_free(ProcSampler *s)
   g_free(s);
 }
 
+#ifdef G_OS_WIN32
+/* Windows has no /proc: the same facts from a Toolhelp snapshot and the process itself (see
+ * platform/win32.c). Memory is the private bytes, the closest there is to PSS. */
+static gboolean read_stat(int pid, Stat *out)
+{
+  Win32Proc p;
+
+  if (!win32_proc_read(pid, &p))
+    return FALSE;
+  out->name = p.name;
+  out->ppid = p.ppid;
+  out->threads = p.threads;
+  out->used = p.used;
+  out->start = p.start;
+  out->rss_pages = p.rss / (guint64)sysconf(_SC_PAGESIZE);
+  return TRUE;
+}
+
+static guint64 read_pss(int pid)
+{
+  Win32Proc p;
+
+  if (!win32_proc_read(pid, &p))
+    return 0;
+  g_free(p.name);
+  return p.private_bytes;
+}
+
+static char *read_command(int pid)
+{
+  char *command = win32_proc_command(pid);
+  char *valid = command ? g_utf8_make_valid(command, -1) : NULL;
+
+  g_free(command);
+  return valid;
+}
+
+static GArray *children_of(int pid)
+{
+  return win32_proc_children(pid);
+}
+#else
 /* /proc/<pid>/stat; the name sits in parentheses and may hold both. */
 static gboolean read_stat(int pid, Stat *out)
 {
@@ -153,6 +197,7 @@ static GArray *children_of(int pid)
     g_dir_close(tasks);
   return pids;
 }
+#endif
 
 static void proc_free(gpointer data)
 {

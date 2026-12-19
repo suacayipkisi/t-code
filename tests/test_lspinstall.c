@@ -32,7 +32,7 @@ static void test_every_server(void)
                                          "yaml-language-server",
                                          "marksman",
                                          "neocmakelsp" };
-  static const char *const distros[] = { "fedora", "debian", "arch", "void", NULL };
+  static const char *const distros[] = { "fedora", "debian", "arch", "void", "windows", NULL };
 
   for (size_t i = 0; i < G_N_ELEMENTS(servers); i++) {
     g_assert_nonnull(install_title(servers[i]));
@@ -64,6 +64,10 @@ static void test_commands(void)
   g_assert_cmpuint(g_strv_length(unknown), ==, 4);
   g_assert_cmpstr(unknown[0], ==, "sudo dnf install clang-tools-extra");
   g_assert_nonnull(install_note("gopls"));
+  GStrv windows = install_commands("clangd", "windows");
+  g_assert_cmpuint(g_strv_length(windows), ==, 1); /* its one command, no distribution's */
+  g_assert_cmpstr(windows[0], ==, "winget install --id LLVM.LLVM -e");
+  g_strfreev(windows);
   g_strfreev(unknown);
   g_strfreev(other);
   g_strfreev(arch);

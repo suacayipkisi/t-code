@@ -11,6 +11,7 @@
 #include "editor/editor.h"
 #include "editor/editorview.h"
 #include "files/files.h"
+#include "ipc/socket.h"
 #include "window/window.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
@@ -128,7 +129,7 @@ typedef struct ShellRun ShellRun;
 /* What t-code keeps about a terminal tab (its "t-code-shell" data; term_clear() checks for it). */
 typedef struct {
   App *app;
-  GPid pid;           /* its shell; 0 until it started and once it exited */
+  int pid;            /* its shell; 0 until it started and once it exited */
   gboolean first;     /* the first tab: never closed, its shell starts again when it exits */
   gboolean program;   /* a plugin's tab: not kept in session.ini, ended with its helpers on closing */
   Children *children; /* a plugin's program and its helpers, once it started */
@@ -200,7 +201,7 @@ static void spawn_done(VteTerminal *term, GPid pid, GError *error, gpointer data
   Shell *shell = term ? shell_of(term) : NULL;
 
   if (!term) {
-    if (!error && pid > 0)
+    if (!error && (intptr_t)pid > 0)
       kill(pid, SIGHUP);
     return;
   }
@@ -211,10 +212,10 @@ static void spawn_done(VteTerminal *term, GPid pid, GError *error, gpointer data
     return;
   }
   if (shell)
-    shell->pid = pid;
+    shell->pid = (int)(intptr_t)pid;
   if (shell && shell->program) {
     children_free(shell->children);
-    shell->children = children_new(pid);
+    shell->children = children_new((int)(intptr_t)pid);
   }
   if (shell && shell->pending) { /* what a plugin typed meanwhile */
     vte_terminal_feed_child(term, shell->pending->str, (gssize)shell->pending->len);
@@ -230,7 +231,7 @@ static void spawn_program(App *t, VteTerminal *term, const char *dir, char **pro
   const char *var = g_getenv("SHELL");
   char *path = program ? NULL : var && *var ? g_strdup(var) : vte_get_user_shell();
   char *shell[] = { path ? path : "/bin/sh", NULL };
-  char **env = g_environ_setenv(g_get_environ(), "TCODE_SOCKET", t->paths.socket, TRUE);
+  char **env = socket_environ(t, g_get_environ());
 
   vte_terminal_spawn_async(term, VTE_PTY_DEFAULT, dir ? dir : t->project.root, program ? program : shell, env,
                            G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, -1, NULL, spawn_done, NULL);
@@ -546,10 +547,16 @@ void shell_restore(App *t, char **folders, char **names)
 
 /* The process group in the foreground of a terminal: the shell itself when it waits at its prompt,
  * else the program it runs. 0 when unknown. */
-static pid_t shell_foreground(VteTerminal *term)
+static int shell_foreground(VteTerminal *term)
 {
+#ifdef G_OS_WIN32
+  /* no process groups: the program the shell started, if one runs */
+  Shell *shell = shell_of(term);
+  int group = shell && shell->pid > 0 ? win32_first_child(shell->pid) : 0;
+#else
   VtePty *pty = vte_terminal_get_pty(term);
-  pid_t group = pty ? tcgetpgrp(vte_pty_get_fd(pty)) : -1;
+  int group = pty ? tcgetpgrp(vte_pty_get_fd(pty)) : -1;
+#endif
 
   return group > 0 ? group : 0;
 }
@@ -569,7 +576,7 @@ static void type_in_shell(VteTerminal *term, const char *command)
 }
 
 /* A program in the shell did not stop on Ctrl+C: says which, instead of typing into it. */
-static void show_shell_busy(App *t, pid_t group)
+static void show_shell_busy(App *t, int group)
 {
   char *path = g_strdup_printf("/proc/%d/comm", group), *name = NULL;
   GtkAlertDialog *dialog = gtk_alert_dialog_new("The terminal is busy");
@@ -595,7 +602,7 @@ static gboolean run_when_idle(gpointer data)
   Shell *shell = shell_of(run->term);
   App *t = shell->app;
   gboolean open = !t->closing && gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(run->term)) >= 0;
-  pid_t group = shell_foreground(run->term);
+  int group = shell_foreground(run->term);
   gboolean busy = group && group != shell->pid;
 
   if (busy && open && ++run->tries < 40)
@@ -617,7 +624,7 @@ static gboolean run_when_idle(gpointer data)
 static void run_in(App *t, VteTerminal *term, const char *command)
 {
   Shell *shell;
-  pid_t group;
+  int group;
   gboolean busy;
 
   /* g_shell_quote keeps them: a file name holding Ctrl+C, Ctrl+U or a carriage return would act on the
@@ -661,8 +668,13 @@ void run_in_shell(App *t, const char *command)
 
 void cd_in_shell(App *t, const char *dir)
 {
+#ifdef G_OS_WIN32
+  char *quoted = g_strdup_printf("\"%s\"", dir);
+  char *command = g_strdup_printf("cd /d %s", quoted); /* cmd: /d changes the drive too */
+#else
   char *quoted = g_shell_quote(dir);
   char *command = g_strdup_printf(" cd -- %s", quoted); /* the leading space keeps it out of history */
+#endif
 
   run_in(t, current_shell(t), command);
   g_free(command);
@@ -674,13 +686,24 @@ void cd_in_shell(App *t, const char *dir)
 #define PCRE2_MULTILINE 0x00000400u /* VTE wants its match patterns multiline */
 
 /* path/to/file.ext:line or path/to/file.ext:line:column */
+#ifdef G_OS_WIN32 /* also C:/dir/file.c:12 and dir\file.c:12 */
+static const char *const location_pattern =
+    "(?:[A-Za-z]:[/\\\\])?(?:[A-Za-z0-9_.~+-]*[/\\\\])*[A-Za-z0-9_.+-]+\\.[A-Za-z0-9]+:[0-9]+(?::[0-9]+)?";
+#else
 static const char *const location_pattern = "(?:[A-Za-z0-9_.~+-]*/)*[A-Za-z0-9_.+-]+\\.[A-Za-z0-9]+:[0-9]+(?::[0-9]+)?";
+#endif
 
 /* Opens a "file.c:12:5" location from the shell (relative to the shell's folder or the project). */
 static void open_location(App *t, VteTerminal *term, const char *location)
 {
+#ifdef G_OS_WIN32
+  gboolean drive = g_ascii_isalpha(location[0]) && location[1] == ':';
+  const char *colon = strchr(location + (drive ? 2 : 0), ':');
+  char *name = win32_slashes(g_strndup(location, colon - location));
+#else
   const char *colon = strchr(location, ':');
   char *name = g_strndup(location, colon - location);
+#endif
   int line = 0, column = 0;
   char *dir = shell_directory(t, term);
   const char *const bases[] = { dir, t->project.root };

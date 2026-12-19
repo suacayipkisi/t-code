@@ -127,6 +127,7 @@ func TestTestSummary(t *testing.T) {
 		"100% tests passed, 0 tests failed out of 3\n":                                   "3 tests passed",
 		"67% tests passed, 1 tests failed out of 3\n":                                    "1 of 3 tests failed",
 		"100% tests passed, 0 tests failed out of 1\n":                                   "1 test passed",
+		"100% tests passed out of 2\n":                                                   "2 tests passed",
 		"Ok:                 4   \nExpected Fail:      0   \nFail:               1   \n": "1 test failed, 4 passed",
 		"Ok:                 2   \nExpected Fail:      0   \nFail:               0   \n": "2 tests passed",
 		"No tests were found!!!\n":                                                       "no tests found",
@@ -177,7 +178,7 @@ func TestCMakeProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := c[filepath.Join(root, "t.c")]
+	f := c[tidy(filepath.Join(root, "t.c"))]
 	if f == nil {
 		t.Fatalf("no t.c in %v", c)
 	}

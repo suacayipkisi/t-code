@@ -23,4 +23,9 @@ elif [ ! -x "$program" ]; then
   echo "opencode: needs Rust's cargo to build itself once (e.g. dnf install cargo, apt install cargo)" >&2
   exit 1
 fi
+# packaging (packaging/windows/build.sh): build only, and say where the program is
+if [ "${1:-}" = --build ]; then
+  echo "$program"
+  exit 0
+fi
 exec "$program" "$@"

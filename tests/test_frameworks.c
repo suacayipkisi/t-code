@@ -2,6 +2,7 @@
  * listings and results from recorded output, then real CTest, pytest, go, cargo and Maven projects (each
  * skipped when its tool is missing; pytest's interpreter is $TCODE_TEST_PYTHON or python3). */
 #include "testing/frameworks.h"
+#include "testing/helpers.h"
 
 #include <gio/gio.h>
 #include <glib/gstdio.h>
@@ -621,16 +622,24 @@ static void test_junit_debugging(void)
   char **argv;
 
   g_ptr_array_add(tests, &adds);
+  /* the report's place: after sh -c SCRIPT NAME, or on Windows t-code --test-helper junit-run */
+#ifdef G_OS_WIN32
+  const int r = 3;
+#else
+  const int r = 4;
+#endif
   argv = test_debug_argv(&junit, tests, "/r.xml", 40123);
-  g_assert_cmpstr(argv[4], ==, "/r.xml");
-  g_assert_cmpstr(argv[5], ==, "com.example.CalcTest#adds");
-  g_assert_cmpstr(argv[6], ==, "40123");
-  g_assert_cmpstr(argv[7], ==, "--tests");
-  g_assert_cmpstr(argv[8], ==, "com.example.CalcTest.adds");
+  g_assert_cmpstr(argv[r], ==, "/r.xml");
+  g_assert_cmpstr(argv[r + 1], ==, "com.example.CalcTest#adds");
+  g_assert_cmpstr(argv[r + 2], ==, "40123");
+  g_assert_cmpstr(argv[r + 3], ==, "--tests");
+  g_assert_cmpstr(argv[r + 4], ==, "com.example.CalcTest.adds");
+#ifndef G_OS_WIN32
   g_assert_nonnull(strstr(argv[2], "maven.surefire.debug"));
+#endif
   g_strfreev(argv);
   argv = test_run_argv(&junit, NULL, NULL, tests, "/r.xml");
-  g_assert_cmpstr(argv[6], ==, ""); /* no port: no debugger */
+  g_assert_cmpstr(argv[r + 2], ==, ""); /* no port: no debugger */
   g_strfreev(argv);
   g_assert_null(test_debug_argv(&go, tests, "/r.xml", 40123));
   g_ptr_array_unref(tests);
@@ -650,7 +659,11 @@ static void test_junit_debugging(void)
   g_assert_false(test_port_listening(port, NULL));
   GSocketListener *listener = g_socket_listener_new();
   GError *error = NULL;
-  g_assert_true(g_socket_listener_add_inet_port(listener, (guint16)port, NULL, &error));
+  /* 127.0.0.1 alone, as the test JVM's: listening on every address asks Windows' firewall */
+  GSocketAddress *local = g_inet_socket_address_new_from_string("127.0.0.1", (guint)port);
+  g_assert_true(
+      g_socket_listener_add_address(listener, local, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, NULL, &error));
+  g_object_unref(local);
   g_assert_no_error(error);
   g_assert_true(test_port_listening(port, NULL)); /* from /proc */
   g_socket_listener_close(listener);
@@ -667,13 +680,19 @@ static void test_commands(void)
 
   g_ptr_array_add(tests, &a);
   g_ptr_array_add(tests, &b);
+  /* the build folder's place: after sh -c SCRIPT NAME, or on Windows t-code --test-helper ctest-run */
+#ifdef G_OS_WIN32
+  const int at = 3;
+#else
+  const int at = 4;
+#endif
   argv = test_run_argv(&ctest, NULL, NULL, tests, "/r.xml");
-  g_assert_cmpstr(argv[4], ==, "/p/build");
-  g_assert_cmpstr(argv[5], ==, "/r.xml");
-  g_assert_cmpstr(argv[6], ==, "^(Math\\.Adds\\(1\\)|ok)$");
+  g_assert_cmpstr(argv[at], ==, "/p/build");
+  g_assert_cmpstr(argv[at + 1], ==, "/r.xml");
+  g_assert_cmpstr(argv[at + 2], ==, "^(Math\\.Adds\\(1\\)|ok)$");
   g_strfreev(argv);
   argv = test_run_argv(&ctest, NULL, NULL, NULL, "/r.xml");
-  g_assert_null(argv[6]);
+  g_assert_null(argv[at + 2]);
   g_strfreev(argv);
 
   TestCase c = { TEST_GO, "m/a\tTestA", "m/a", "TestA", 0, NULL, NULL, NULL, NULL, 0, NULL },
@@ -770,8 +789,10 @@ static void test_ctest_real(void)
   assert_state(tests, "ok", TEST_PASSED, "fine");
   /* what debugging it needs: the program (built now), where add_test is */
   TestCase *ok = find(tests, "ok");
-  char *program = path_of("c/build/ok"), *lists = path_of("c/CMakeLists.txt");
-  g_assert_cmpstr(ok->command[0], ==, program);
+  char *lists = path_of("c/CMakeLists.txt"), *program = g_path_get_basename(ok->command[0]);
+  /* build/ok; on Windows build/ok.exe, or build/Debug/ok.exe when CMake picked Visual Studio */
+  g_assert_true(g_str_has_prefix(ok->command[0], build));
+  g_assert_true(g_str_equal(program, "ok") || g_str_equal(program, "ok.exe"));
   g_assert_true(test_is_program(ok->command[0]));
   g_assert_cmpstr(ok->file, ==, lists);
   g_assert_cmpint(ok->line, ==, 6);
@@ -994,6 +1015,9 @@ int main(int argc, char **argv)
 {
   int status;
 
+  /* On Windows the commands run "this program --test-helper NAME", as t-code's would (src/main.c). */
+  if (argc > 2 && strcmp(argv[1], "--test-helper") == 0)
+    return test_helper(argc - 2, argv + 2);
   g_test_init(&argc, &argv, NULL);
   tmp = g_dir_make_tmp("t-code-frameworks-XXXXXX", NULL);
   g_setenv("CARGO_TARGET_DIR", tmp, TRUE); /* not in the test's folder: removed with it anyway */

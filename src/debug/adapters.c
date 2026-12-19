@@ -83,7 +83,7 @@ static char *find_lldb(void)
 {
   static const char *const names[] = { "lldb-dap", "lldb-vscode" };
   const char *path = g_getenv("PATH");
-  char **dirs = g_strsplit(path ? path : "/usr/bin", ":", -1), *found = NULL;
+  char **dirs = g_strsplit(path ? path : "/usr/bin", G_SEARCHPATH_SEPARATOR_S, -1), *found = NULL;
   int best = -1;
 
   for (size_t n = 0; n < G_N_ELEMENTS(names) && !found; n++) {
@@ -177,7 +177,14 @@ char **adapter_argv(AdapterKind kind, const char *tty, const char *python, char 
   switch (kind) {
     case ADAPTER_GDB:
       if ((program = g_find_program_in_path("gdb"))) {
+#ifdef G_OS_WIN32
+        /* no terminal device to give it: the program gets a console window of its own, else its
+         * output would go into gdb's DAP stream */
+        (void)tty;
+        char *inferior = g_strdup("set new-console on");
+#else
         char *inferior = g_strdup_printf("set inferior-tty %s", tty ? tty : "");
+#endif
         /* Intel's syntax ("mov eax, 1"), as most teaching material has it */
         const char *const args[] = { program, "-q",
                                      "-iex",  "set debuginfod enabled off",
@@ -274,7 +281,8 @@ char *adapter_launch(AdapterKind kind, const AdapterTarget *target)
       add_string(json, "python", target->python ? target->python : "python3");
       if (target->pythonpath) {
         const char *now = g_getenv("PYTHONPATH");
-        char *value = now && *now ? g_strconcat(target->pythonpath, ":", now, NULL) : g_strdup(target->pythonpath);
+        char *value = now && *now ? g_strconcat(target->pythonpath, G_SEARCHPATH_SEPARATOR_S, now, NULL)
+                                  : g_strdup(target->pythonpath);
         char *quoted = json_quote(value);
         g_string_append_printf(json, ",\"env\":{\"PYTHONPATH\":%s}", quoted);
         g_free(quoted);
@@ -339,6 +347,7 @@ static void attachable_free(gpointer data)
   g_free(a);
 }
 
+#ifndef G_OS_WIN32
 /* pid's parent and start time (clock ticks since boot) from /proc/<pid>/stat; FALSE when it is gone. */
 static gboolean read_stat(int pid, int *parent, guint64 *start)
 {
@@ -360,6 +369,8 @@ static gboolean read_stat(int pid, int *parent, guint64 *start)
   return ok;
 }
 
+#endif
+
 typedef struct {
   Attachable *a;
   int parent;
@@ -373,6 +384,7 @@ static int by_start(gconstpointer a, gconstpointer b)
   return x < y ? 1 : x > y ? -1 : 0;
 }
 
+#ifndef G_OS_WIN32
 /* Whether pid is root or descends from it, by the parents in found (pid -> parent). */
 static gboolean descends(GHashTable *parents, int pid, int root)
 {
@@ -383,7 +395,54 @@ static gboolean descends(GHashTable *parents, int pid, int root)
   }
   return FALSE;
 }
+#endif
 
+#ifdef G_OS_WIN32
+/* Windows has no /proc: the user's processes from platform/win32.c, the newest first; self's own (its
+ * children, also those its job tells as its own) left out. */
+GPtrArray *adapter_attachable(int self)
+{
+  GPtrArray *list = g_ptr_array_new_with_free_func(attachable_free);
+  GHashTable *own = g_hash_table_new(NULL, NULL);
+  GArray *queue = g_array_new(FALSE, FALSE, sizeof(int)), *mine = win32_proc_mine();
+  GArray *found = g_array_new(FALSE, FALSE, sizeof(Found));
+
+  g_array_append_val(queue, self);
+  for (guint i = 0; i < queue->len && i < 4096; i++) { /* self and its descendants */
+    int pid = g_array_index(queue, int, i);
+    g_hash_table_add(own, GINT_TO_POINTER(pid));
+    GArray *children = win32_proc_children(pid);
+    for (guint c = 0; c < children->len; c++)
+      if (!g_hash_table_contains(own, GINT_TO_POINTER(g_array_index(children, int, c))))
+        g_array_append_val(queue, g_array_index(children, int, c));
+    g_array_free(children, TRUE);
+  }
+  for (guint i = 0; i < mine->len; i++) {
+    int pid = g_array_index(mine, int, i);
+    Win32Proc p = { 0 };
+    if (g_hash_table_contains(own, GINT_TO_POINTER(pid)) || !win32_proc_read(pid, &p)) {
+      g_free(p.name);
+      continue;
+    }
+    Attachable *a = g_new0(Attachable, 1);
+    a->pid = pid;
+    a->name = p.name;
+    a->exe = win32_proc_exe(pid);
+    a->command = win32_proc_command(pid);
+    if (!a->command)
+      a->command = g_strdup(a->exe ? a->exe : a->name);
+    g_array_append_val(found, ((Found){ a, p.ppid, p.start }));
+  }
+  g_array_sort(found, by_start);
+  for (guint i = 0; i < found->len; i++)
+    g_ptr_array_add(list, g_array_index(found, Found, i).a);
+  g_array_free(found, TRUE);
+  g_array_free(mine, TRUE);
+  g_array_free(queue, TRUE);
+  g_hash_table_destroy(own);
+  return list;
+}
+#else
 GPtrArray *adapter_attachable(int self)
 {
   GPtrArray *list = g_ptr_array_new_with_free_func(attachable_free);
@@ -434,10 +493,15 @@ GPtrArray *adapter_attachable(int self)
   g_array_free(found, TRUE);
   return list;
 }
+#endif
 
 AdapterKind adapter_for_process(int pid, const char *preferred)
 {
+#ifdef G_OS_WIN32
+  char *link = NULL, *exe = win32_proc_exe(pid);
+#else
   char *link = g_strdup_printf("/proc/%d/exe", pid), *exe = g_file_read_link(link, NULL);
+#endif
   char *base = exe ? g_path_get_basename(exe) : NULL;
   gboolean python = base && g_str_has_prefix(base, "python");
 

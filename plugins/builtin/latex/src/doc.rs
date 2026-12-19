@@ -102,7 +102,11 @@ pub fn main_file(path: &Path, root: &Path) -> PathBuf {
 }
 
 fn on_path(program: &str) -> bool {
-    env::var_os("PATH").map(|paths| env::split_paths(&paths).any(|dir| dir.join(program).is_file())).unwrap_or(false)
+    let names =
+        if cfg!(windows) { vec![format!("{program}.exe"), program.to_string()] } else { vec![program.to_string()] };
+    env::var_os("PATH")
+        .map(|paths| env::split_paths(&paths).any(|dir| names.iter().any(|name| dir.join(name).is_file())))
+        .unwrap_or(false)
 }
 
 /// The program and arguments that build main (run in its folder), or None when none is installed.
@@ -198,6 +202,9 @@ pub fn problems(kind: Kind, log: &str, folder: &Path, main: &Path) -> Vec<Proble
         let file = file.trim_start_matches("./");
         if Path::new(file).is_absolute() {
             PathBuf::from(file)
+        } else if cfg!(windows) {
+            // t-code's paths use '/'
+            PathBuf::from(folder.join(file).to_string_lossy().replace('\\', "/"))
         } else {
             folder.join(file)
         }

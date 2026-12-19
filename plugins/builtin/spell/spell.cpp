@@ -1,5 +1,5 @@
-// Spell check for t-code, in C++17 with the standard library and POSIX only; the checking itself is
-// hunspell's ("hunspell -a").
+// Spell check for t-code, in C++17 with the standard library and POSIX only (or Windows'); the
+// checking itself is hunspell's ("hunspell -a").
 //
 // Started with the project ($1 = "start"), it checks a file when it opens and when it is saved:
 // all of a Markdown, text or reST file (code blocks, inline code, links and tags left out), only
@@ -12,14 +12,29 @@
 //   check  checks the active file now, unsaved text included
 //
 // Dictionaries: ~/.config/t-code-spell/settings ("dictionaries=en_US,tr_TR"), else the language of
-// $LANG with en_US. It speaks tapi_1 over $TCODE_SOCKET (t-code's docs/plugins.md); run.sh builds it.
+// $LANG with en_US. It speaks tapi_1 over $TCODE_SOCKET, or on Windows $TCODE_TCP (t-code's
+// docs/plugins.md); run.sh builds it.
 
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <direct.h>
+#include <io.h>
+using socket_t = SOCKET;
+#define close_socket closesocket
+#define MSG_NOSIGNAL 0
+#else
 #include <fcntl.h>
+#include <netdb.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+using socket_t = int;
+#define close_socket close
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -189,9 +204,22 @@ struct Error : std::runtime_error {
 class Tcode
 {
 public:
-  // A tapi_1 connection to the socket at path, said hello to with the plugin's token.
+  // A tapi_1 connection to the socket at path, said hello to with the plugin's token. On Windows,
+  // where t-code also listens on TCP ($TCODE_TCP), it goes there and sends the key first.
   Tcode(const std::string &path, const std::string &token)
   {
+    const char *tcp = std::getenv("TCODE_TCP");
+    if (tcp && *tcp) {
+      connect_tcp(tcp);
+      const char *key = std::getenv("TCODE_TCP_KEY");
+      send_all(std::string("key ") + (key ? key : "") + '\0');
+      request("hello", token.empty() ? "tapi_1" : "tapi_1 " + token);
+      return;
+    }
+#ifdef _WIN32
+    (void)path;
+    throw Error("closed", "no $TCODE_TCP: t-code runs this plugin");
+#else
     fd_ = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd_ < 0)
       throw std::system_error(errno, std::generic_category(), "socket");
@@ -206,16 +234,17 @@ public:
       throw std::system_error(error, std::generic_category(), "connecting to t-code");
     }
     request("hello", token.empty() ? "tapi_1" : "tapi_1 " + token);
+#endif
   }
 
   // An already connected socket (the tests'), without a hello.
-  explicit Tcode(int fd) : fd_(fd)
+  explicit Tcode(socket_t fd) : fd_(fd)
   {
   }
 
   ~Tcode()
   {
-    close(fd_);
+    close_socket(fd_);
   }
   Tcode(const Tcode &) = delete;
   Tcode &operator=(const Tcode &) = delete;
@@ -225,14 +254,7 @@ public:
   {
     std::string message = command + " " + argument;
     message += '\0';
-    for (size_t sent = 0; sent < message.size();) {
-      ssize_t n = send(fd_, message.data() + sent, message.size() - sent, MSG_NOSIGNAL);
-      if (n < 0 && errno == EINTR)
-        continue;
-      if (n <= 0)
-        throw Error("closed", "t-code closed the connection");
-      sent += static_cast<size_t>(n);
-    }
+    send_all(message);
     auto answer = line();
     if (!answer)
       throw Error("closed", "t-code closed the connection");
@@ -259,8 +281,43 @@ public:
   }
 
 private:
-  int fd_;
+  socket_t fd_;
   std::string buffer_;
+
+  // host:port, as $TCODE_TCP has it.
+  void connect_tcp(const std::string &where)
+  {
+#ifdef _WIN32
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+      throw Error("closed", "no Winsock");
+#endif
+    size_t colon = where.rfind(':');
+    std::string host = where.substr(0, colon), port = colon == std::string::npos ? "" : where.substr(colon + 1);
+    addrinfo hints{}, *found = nullptr;
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(host.c_str(), port.c_str(), &hints, &found) != 0 || !found)
+      throw Error("closed", "bad $TCODE_TCP: " + where);
+    fd_ = socket(found->ai_family, found->ai_socktype, found->ai_protocol);
+    bool ok =
+        fd_ != static_cast<socket_t>(-1) && connect(fd_, found->ai_addr, static_cast<int>(found->ai_addrlen)) == 0;
+    freeaddrinfo(found);
+    if (!ok)
+      throw Error("closed", "cannot reach t-code at " + where);
+  }
+
+  void send_all(const std::string &message)
+  {
+    for (size_t sent = 0; sent < message.size();) {
+      auto n = send(fd_, message.data() + sent, static_cast<int>(message.size() - sent), MSG_NOSIGNAL);
+      if (n < 0 && errno == EINTR)
+        continue;
+      if (n <= 0)
+        throw Error("closed", "t-code closed the connection");
+      sent += static_cast<size_t>(n);
+    }
+  }
 
   std::optional<std::string> until(char end)
   {
@@ -272,7 +329,7 @@ private:
         return part;
       }
       char chunk[65536];
-      ssize_t n = read(fd_, chunk, sizeof chunk);
+      auto n = recv(fd_, chunk, sizeof chunk, 0);
       if (n < 0 && errno == EINTR)
         continue;
       if (n <= 0)
@@ -567,10 +624,17 @@ inline std::string env(const char *name)
   return value ? value : "";
 }
 
+// ~, also on Windows, where $HOME is set only by Unix shells
+inline std::string home()
+{
+  std::string home = env("HOME");
+  return home.empty() ? env("USERPROFILE") : home;
+}
+
 inline std::string config_dir()
 {
   std::string base = env("XDG_CONFIG_HOME");
-  return (base.empty() ? env("HOME") + "/.config" : base) + "/t-code-spell";
+  return (base.empty() ? home() + "/.config" : base) + "/t-code-spell";
 }
 
 inline std::string read_file(const std::string &path)
@@ -581,12 +645,31 @@ inline std::string read_file(const std::string &path)
   return text.str();
 }
 
+// Where hunspell looks for dictionaries: the system's folders, on Windows those beside hunspell.exe
+// (MSYS2's: ucrt64/share/hunspell) and %APPDATA%/hunspell.
+inline std::vector<std::string> dictionary_dirs()
+{
+#ifdef _WIN32
+  std::vector<std::string> dirs;
+  char program[MAX_PATH];
+  if (SearchPathA(nullptr, "hunspell.exe", nullptr, sizeof program, program, nullptr)) {
+    std::string top = program;
+    top = top.substr(0, top.find_last_of("\\/"));     // bin
+    top = top.substr(0, top.find_last_of("\\/") + 1); // its prefix
+    for (const char *dir : { "share/hunspell", "share/myspell", "share/myspell/dicts" })
+      dirs.push_back(top + dir);
+  }
+  dirs.push_back(env("APPDATA") + "/hunspell");
+  return dirs;
+#else
+  return { "/usr/share/hunspell", "/usr/share/myspell", "/usr/share/myspell/dicts", home() + "/.local/share/hunspell" };
+#endif
+}
+
 inline bool dictionary_exists(const std::string &name)
 {
-  for (const std::string &dir :
-       std::vector<std::string>{ "/usr/share/hunspell", "/usr/share/myspell", "/usr/share/myspell/dicts",
-                                 env("HOME") + "/.local/share/hunspell" })
-    if (access((dir + "/" + name + ".dic").c_str(), R_OK) == 0)
+  for (const std::string &dir : dictionary_dirs())
+    if (std::ifstream(dir + "/" + name + ".dic").good())
       return true;
   return false;
 }
@@ -627,21 +710,74 @@ inline std::set<std::string> personal_words()
   return words;
 }
 
-// hunspell -a's answer for words (one per line, each line's answer then an empty line): the ones
-// it does not know, with up to five suggestions. nullopt when hunspell cannot run.
-inline std::optional<std::map<std::string, std::vector<std::string>>> misspelled(const std::set<std::string> &words,
-                                                                                 const std::vector<std::string> &dicts)
+// hunspell -a -d dict_list's output for lines (given as its input); nullopt when it cannot run or fails.
+inline std::optional<std::string> run_hunspell(const std::string &lines, const std::string &dict_list)
 {
-  std::map<std::string, std::vector<std::string>> wrong;
-  if (words.empty())
-    return wrong;
+#ifdef _WIN32
+  // its input from a file, as on Unix: a pipe would need writing and reading at once
+  char folder[MAX_PATH], input[MAX_PATH];
+  if (!GetTempPathA(sizeof folder, folder) || !GetTempFileNameA(folder, "tcs", 0, input))
+    return std::nullopt;
+  {
+    std::ofstream file(input, std::ios::binary);
+    file << lines;
+    if (!file.good()) {
+      DeleteFileA(input);
+      return std::nullopt;
+    }
+  }
+  SECURITY_ATTRIBUTES inherit{ sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE };
+  HANDLE in = CreateFileA(input, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, &inherit, OPEN_EXISTING,
+                          FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+  HANDLE null = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
+  HANDLE out_read = nullptr, out_write = nullptr;
+  if (in == INVALID_HANDLE_VALUE) {
+    DeleteFileA(input);
+    return std::nullopt;
+  }
+  std::optional<std::string> answer;
+  if (CreatePipe(&out_read, &out_write, &inherit, 0) && SetHandleInformation(out_read, HANDLE_FLAG_INHERIT, 0)) {
+    STARTUPINFOA start{};
+    start.cb = sizeof start;
+    start.dwFlags = STARTF_USESTDHANDLES;
+    start.hStdInput = in;
+    start.hStdOutput = out_write;
+    start.hStdError = null;
+    PROCESS_INFORMATION process{};
+    std::string line = "hunspell -a -i utf-8 -d \"" + dict_list + "\"";
+    if (CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &start,
+                       &process)) {
+      CloseHandle(out_write);
+      out_write = nullptr;
+      std::string text;
+      char chunk[65536];
+      DWORD n = 0;
+      while (ReadFile(out_read, chunk, sizeof chunk, &n, nullptr) && n > 0)
+        text.append(chunk, n);
+      DWORD code = 1;
+      WaitForSingleObject(process.hProcess, INFINITE);
+      GetExitCodeProcess(process.hProcess, &code);
+      CloseHandle(process.hProcess);
+      CloseHandle(process.hThread);
+      if (code == 0) { // its line breaks are "\r\n" there
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        answer = text;
+      }
+    }
+  }
+  if (out_write)
+    CloseHandle(out_write);
+  if (out_read)
+    CloseHandle(out_read);
+  if (null != INVALID_HANDLE_VALUE)
+    CloseHandle(null);
+  CloseHandle(in); // and the file goes
+  return answer;
+#else
   char input[] = "/tmp/t-code-spell-XXXXXX";
   int in = mkstemp(input);
   if (in < 0)
     return std::nullopt;
-  std::string lines;
-  for (const std::string &w : words)
-    lines += "^" + w + "\n"; // "^": the line is text, never one of -a's commands
   bool written = write(in, lines.data(), lines.size()) == static_cast<ssize_t>(lines.size());
   lseek(in, 0, SEEK_SET);
   unlink(input);
@@ -650,9 +786,6 @@ inline std::optional<std::map<std::string, std::vector<std::string>>> misspelled
     close(in);
     return std::nullopt;
   }
-  std::string dict_list;
-  for (const std::string &d : dicts)
-    dict_list += (dict_list.empty() ? "" : ",") + d;
   pid_t child = fork();
   if (child == 0) {
     dup2(in, 0);
@@ -679,7 +812,28 @@ inline std::optional<std::map<std::string, std::vector<std::string>>> misspelled
   waitpid(child, &status, 0);
   if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
     return std::nullopt;
-  std::istringstream reply(answer);
+  return answer;
+#endif
+}
+
+// hunspell -a's answer for words (one per line, each line's answer then an empty line): the ones
+// it does not know, with up to five suggestions. nullopt when hunspell cannot run.
+inline std::optional<std::map<std::string, std::vector<std::string>>> misspelled(const std::set<std::string> &words,
+                                                                                 const std::vector<std::string> &dicts)
+{
+  std::map<std::string, std::vector<std::string>> wrong;
+  if (words.empty())
+    return wrong;
+  std::string lines;
+  for (const std::string &w : words)
+    lines += "^" + w + "\n"; // "^": the line is text, never one of -a's commands
+  std::string dict_list;
+  for (const std::string &d : dicts)
+    dict_list += (dict_list.empty() ? "" : ",") + d;
+  std::optional<std::string> answer = run_hunspell(lines, dict_list);
+  if (!answer)
+    return std::nullopt;
+  std::istringstream reply(*answer);
   std::string line;
   std::getline(reply, line); // "@(#) International Ispell Version ..."
   for (const std::string &w : words) {
@@ -831,8 +985,13 @@ inline void add_word(Tcode &t, const std::string &word)
 {
   std::string dir = config_dir();
   std::string parent = dir.substr(0, dir.find_last_of('/'));
+#ifdef _WIN32
+  _mkdir(parent.c_str());
+  _mkdir(dir.c_str());
+#else
   mkdir(parent.c_str(), 0755);
   mkdir(dir.c_str(), 0755);
+#endif
   std::ofstream(dir + "/words", std::ios::app) << word << "\n";
   Checker checker;
   std::string path = t.request("get-file");

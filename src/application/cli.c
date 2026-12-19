@@ -4,6 +4,7 @@
 #include "application/application.h"
 
 #include "application/identity.h"
+#include "project/run/programs.h"
 
 #include <gio/gunixsocketaddress.h>
 #include <string.h>
@@ -61,6 +62,15 @@ static int on_local_options(GApplication *app G_GNUC_UNUSED, GVariantDict *optio
   }
   if (g_variant_dict_lookup(options, "send", "&s", &request))
     return send_request(request);
+  /* for the scripts Build / Run / F5 run on Windows (project/run/batch.c) */
+  if (g_variant_dict_lookup(options, "find-program", "^&ay", &request) ||
+      g_variant_dict_contains(options, "cargo-program")) {
+    char *program = request ? programs_find(request) : programs_cargo(stdin, stderr);
+    if (program)
+      g_print("%s\n", program);
+    g_free(program);
+    return program ? 0 : 1;
+  }
   new_window = g_variant_dict_contains(options, "new-window");
   project = g_variant_dict_contains(options, "project");
   preview = g_variant_dict_contains(options, "preview");
@@ -110,5 +120,9 @@ void cli_add_options(GApplication *app)
                                 "Markdown, HTML and SVG files open as their previews (also -preview)", NULL);
   g_application_add_main_option(app, "send", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_STRING,
                                 "Send a request to the t-code this runs in", "\"COMMAND ARG\"");
+  g_application_add_main_option(app, "find-program", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_FILENAME,
+                                "Print the program a build made in DIR", "DIR");
+  g_application_add_main_option(app, "cargo-program", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE,
+                                "Print the program in cargo's JSON lines on stdin", NULL);
   g_signal_connect(app, "handle-local-options", G_CALLBACK(on_local_options), NULL);
 }

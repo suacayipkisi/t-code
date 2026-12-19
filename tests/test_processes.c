@@ -10,8 +10,47 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
+#ifdef G_OS_WIN32
+#include <windows.h>
+#else
+#include <sys/wait.h>
+#endif
+
+/* The busy child, the parent of a sleeping one, and the busy one's name and command's start. Windows'
+ * are cmd's: an MSYS sh forks and execs through processes of its own. */
+#ifdef G_OS_WIN32
+static const char *busy_argv[] = { "cmd", "/c", "for /l %i in (0,0,1) do @rem", NULL };
+static const char *parent_argv[] = { "cmd", "/c", "ping -n 30 127.0.0.1 >nul", NULL };
+static const char *sleep_argv[] = { "ping", "-n", "30", "127.0.0.1", NULL };
+#define BUSY_NAME "cmd"
+#define BUSY_COMMAND "cmd /c"
+#else
+static const char *busy_argv[] = { "sh", "-c", "while :; do :; done; :", NULL };
+static const char *parent_argv[] = { "sh", "-c", "sleep 30; :", NULL }; /* ": " keeps sh from exec'ing sleep */
+static const char *sleep_argv[] = { "sleep", "30", NULL };
+#define BUSY_NAME "sh"
+#define BUSY_COMMAND "sh -c while"
+#endif
+
+/* A spawned child's pid (a handle on Windows), and waiting for it to end. */
+static int pid_of(GPid child)
+{
+#ifdef G_OS_WIN32
+  return (int)GetProcessId(child);
+#else
+  return child;
+#endif
+}
+
+static void reap(GPid child)
+{
+#ifdef G_OS_WIN32
+  WaitForSingleObject(child, 10000);
+#else
+  waitpid(child, NULL, 0);
+#endif
+}
 
 static const Proc *find(GPtrArray *procs, int pid)
 {
@@ -21,9 +60,22 @@ static const Proc *find(GPtrArray *procs, int pid)
   return NULL;
 }
 
-/* pid's first child, once it has one ("sh -c 'sleep 30; :'": the ": " keeps sh from exec'ing sleep). */
+/* pid's first child, once it has one. */
 static int grandchild_of(int pid)
 {
+#ifdef G_OS_WIN32
+  int found = 0;
+
+  for (int i = 0; i < 200 && !found; i++) {
+    GArray *children = win32_proc_children(pid);
+    if (children->len)
+      found = g_array_index(children, int, 0);
+    g_array_unref(children);
+    if (!found)
+      g_usleep(10000);
+  }
+  return found;
+#else
   char *path = g_strdup_printf("/proc/%d/task/%d/children", pid, pid), *text = NULL;
   int found = 0;
 
@@ -38,17 +90,18 @@ static int grandchild_of(int pid)
   g_free(text);
   g_free(path);
   return found;
+#endif
 }
 
 static void test_processes_sample(void)
 {
-  const char *argv[] = { "sh", "-c", "while :; do :; done; :", NULL };
-  GPid child;
+  GPid handle;
   GError *error = NULL;
 
-  g_assert_true(g_spawn_async(NULL, (char **)argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
-                              &child, &error));
+  g_assert_true(g_spawn_async(NULL, (char **)busy_argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL,
+                              NULL, &handle, &error));
   g_assert_no_error(error);
+  int child = pid_of(handle);
   GHashTable *owners = procs_owners_new();
   procs_own(owners, child, PROC_PLUGIN, "Plugin: Busy");
   procs_own(owners, child, PROC_SERVER, "ignored: the first owner stays");
@@ -62,14 +115,18 @@ static void test_processes_sample(void)
   g_assert_cmpstr(self->owner->label, ==, "t-code");
   g_assert_cmpuint(self->memory, >, 0);
   g_assert_cmpuint(self->rss, >, 0); /* PSS splits shared pages: never more than RSS by much */
+#ifndef G_OS_WIN32                   /* Windows' is the private bytes, which may be out of the working set */
   g_assert_cmpuint(self->memory, <=, self->rss + self->rss / 10);
+#endif
   g_assert_cmpint(self->threads, >=, 1);
   g_assert_nonnull(p);
   g_assert_cmpint(p->depth, ==, 1);
+#ifndef G_OS_WIN32 /* Windows': GLib's spawn helper, gone already */
   g_assert_cmpint(p->ppid, ==, getpid());
+#endif
   g_assert_cmpstr(p->owner->label, ==, "Plugin: Busy");
-  g_assert_cmpstr(p->name, ==, "sh");
-  g_assert_true(g_str_has_prefix(p->command, "sh -c while"));
+  g_assert_cmpstr(p->name, ==, BUSY_NAME);
+  g_assert_true(g_str_has_prefix(p->command, BUSY_COMMAND));
   g_assert_cmpfloat(p->cpu, ==, 0); /* no sample before */
   g_ptr_array_unref(procs);
 
@@ -83,8 +140,8 @@ static void test_processes_sample(void)
 
   g_assert_false(procs_signal(child, start + 1, SIGTERM)); /* another process's start time */
   g_assert_true(procs_signal(child, start, SIGTERM));
-  waitpid(child, NULL, 0);
-  g_spawn_close_pid(child);
+  reap(handle);
+  g_spawn_close_pid(handle);
   g_assert_false(procs_signal(child, start, SIGTERM)); /* gone */
 
   procs = procs_sample(s, getpid(), owners);
@@ -98,14 +155,14 @@ static void test_processes_sample(void)
  * owner kind, each followed by its descendants. */
 static void test_processes_tree(void)
 {
-  const char *server_argv[] = { "sleep", "30", NULL };
-  const char *plugin_argv[] = { "sh", "-c", "sleep 30; :", NULL };
-  GPid server, plugin;
+  GPid server_handle, plugin_handle;
 
-  g_assert_true(g_spawn_async(NULL, (char **)server_argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL,
-                              NULL, &server, NULL));
-  g_assert_true(g_spawn_async(NULL, (char **)plugin_argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL,
-                              NULL, &plugin, NULL));
+  g_assert_true(g_spawn_async(NULL, (char **)sleep_argv, NULL,
+                              G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL, NULL, NULL,
+                              &server_handle, NULL));
+  g_assert_true(g_spawn_async(NULL, (char **)parent_argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL,
+                              NULL, &plugin_handle, NULL));
+  int server = pid_of(server_handle), plugin = pid_of(plugin_handle);
   int helper = grandchild_of(plugin);
   g_assert_cmpint(helper, >, 0);
   GHashTable *owners = procs_owners_new();
@@ -138,10 +195,10 @@ static void test_processes_tree(void)
   kill(helper, SIGKILL);
   kill(plugin, SIGKILL);
   kill(server, SIGKILL);
-  waitpid(plugin, NULL, 0);
-  waitpid(server, NULL, 0);
-  g_spawn_close_pid(plugin);
-  g_spawn_close_pid(server);
+  reap(plugin_handle);
+  reap(server_handle);
+  g_spawn_close_pid(plugin_handle);
+  g_spawn_close_pid(server_handle);
 }
 
 static void test_processes_format(void)
@@ -162,6 +219,9 @@ static void test_processes_format(void)
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
+#ifdef G_OS_WIN32
+  win32_job_init(); /* GLib's spawn helper exits at once: its children are found through the job, as in t-code */
+#endif
   g_test_add_func("/processes/sample", test_processes_sample);
   g_test_add_func("/processes/tree", test_processes_tree);
   g_test_add_func("/processes/format", test_processes_format);

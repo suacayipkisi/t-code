@@ -154,7 +154,7 @@ fn main() -> ExitCode {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))] // a fake pdflatex script and t-code on a Unix socket
 mod tests {
     use super::*;
     use std::fs;

@@ -7,9 +7,34 @@
 #include "application/log.c"
 #include "util.h"
 
+#include <stdint.h>
 #include <sys/stat.h>
+#ifdef G_OS_WIN32
+#include <io.h>
+#define WIN32_LEAN_AND_MEAN /* no winsock: its send() is not this file's */
+#include <windows.h>
+#endif
 
 static char *dir, *path;
+
+/* What fd writes to, to compare: its device and inode; on Windows, whose st_ino is always 0, a file's
+ * volume and index, or else (a console, a pipe) its type. */
+static char *target_of(int fd)
+{
+#ifdef G_OS_WIN32
+  HANDLE handle = (HANDLE)_get_osfhandle(fd);
+  BY_HANDLE_FILE_INFORMATION info;
+
+  if (GetFileType(handle) == FILE_TYPE_DISK && GetFileInformationByHandle(handle, &info))
+    return g_strdup_printf("file %lx:%lx:%lx", info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow);
+  return g_strdup_printf("type %lu", GetFileType(handle));
+#else
+  struct stat st;
+
+  g_assert_cmpint(fstat(fd, &st), ==, 0);
+  return g_strdup_printf("%ju:%ju", (uintmax_t)st.st_dev, (uintmax_t)st.st_ino);
+#endif
+}
 
 static int count_of(const char *text, const char *line_start)
 {
@@ -84,7 +109,7 @@ static void test_log_two_windows(void)
   FILE *other;
 
   file_path = write_at(dir, "shared.log", runs, -1, 0);
-  other = fopen(file_path, "a"); /* the first window's open log */
+  other = fopen(file_path, "ab"); /* the first window's open log */
   g_assert_nonnull(other);
   drop_old_runs(); /* the second window starts */
   fputs("from the first window\n", other);
@@ -182,7 +207,7 @@ static void test_log_unclean_end(void)
   log_start(dead);
   log_stop();
   g_assert_true(g_file_get_contents(dead, &text, NULL, NULL));
-  g_assert_nonnull(strstr(text, "=== previous run (pid 99999999) did not quit cleanly (try: coredumpctl list "));
+  g_assert_nonnull(strstr(text, "=== previous run (pid 99999999) did not quit cleanly (try: "));
   g_assert_cmpint(count_of(text, "=== 20"), ==, 2);
   g_free(text);
 
@@ -240,18 +265,20 @@ static void test_log_unclean_end(void)
 static void test_log_stderr(void)
 {
   char *p = write_at(dir, "stderr.log", "", 0, 0), *text = NULL, *saved = g_strdup(file_path);
-  struct stat before, during, after;
+  char *before = target_of(STDERR_FILENO), *during, *after;
 
-  g_assert_cmpint(fstat(STDERR_FILENO, &before), ==, 0);
   log_start(p);
   log_capture_stderr();
-  g_assert_cmpint(fstat(STDERR_FILENO, &during), ==, 0);
+  during = target_of(STDERR_FILENO);
   fprintf(stderr, "a driver's note\n");
   fflush(stderr);
   log_stop();
-  g_assert_cmpint(fstat(STDERR_FILENO, &after), ==, 0);
-  g_assert_true(during.st_ino != before.st_ino || during.st_dev != before.st_dev);
-  g_assert_true(after.st_ino == before.st_ino && after.st_dev == before.st_dev);
+  after = target_of(STDERR_FILENO);
+  g_assert_cmpstr(during, !=, before); /* into the log */
+  g_assert_cmpstr(after, ==, before);  /* and back */
+  g_free(before);
+  g_free(during);
+  g_free(after);
   g_assert_true(g_file_get_contents(p, &text, NULL, NULL));
   g_assert_nonnull(strstr(text, "\na driver's note\n"));
   g_free(text);

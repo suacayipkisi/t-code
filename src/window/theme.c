@@ -385,6 +385,23 @@ void apply_interface_font(App *t)
     g_object_set(settings, "gtk-font-name", t->settings.ui_font, NULL);
   else /* the desktop's own again */
     gtk_settings_reset_property(settings, "gtk-font-name");
+#ifdef G_OS_WIN32
+  /* Windows' is Segoe UI 9, which next to the editor's 11 is small: t-code's sizes are made for
+   * GNOME's 11. Its family stays. */
+  if (!t->settings.ui_font || !*t->settings.ui_font) {
+    char *name = NULL;
+    g_object_get(settings, "gtk-font-name", &name, NULL);
+    PangoFontDescription *desc = pango_font_description_from_string(name ? name : "Segoe UI");
+    if (pango_font_description_get_size(desc) < 11 * PANGO_SCALE) {
+      pango_font_description_set_size(desc, 11 * PANGO_SCALE);
+      char *bigger = pango_font_description_to_string(desc);
+      g_object_set(settings, "gtk-font-name", bigger, NULL);
+      g_free(bigger);
+    }
+    pango_font_description_free(desc);
+    g_free(name);
+  }
+#endif
 }
 
 void apply_theme(App *t)

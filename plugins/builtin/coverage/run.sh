@@ -4,10 +4,25 @@
 # (the checksum is in the program's name), offline (no dependencies, no toolchain download).
 set -eu
 
+exe=
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*)
+    exe=.exe # Windows runs no program without it
+    # MSYS2's go finds its own files through GOROOT only, which only MSYS2's login shell sets
+    if [ -z "${GOROOT:-}" ] && command -v go >/dev/null 2>&1; then
+      root="$(dirname "$(command -v go)")/../lib/go"
+      if [ -d "$root/src/runtime" ]; then
+        GOROOT=$(cd "$root" && pwd -W)
+        export GOROOT
+      fi
+    fi
+    ;;
+esac
+
 here=$(cd "$(dirname "$0")" && pwd)
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/t-code-coverage"
 sum=$(cat "$here"/*.go "$here/go.mod" | cksum | cut -d ' ' -f 1)
-program="$dir/coverage-$sum"
+program="$dir/coverage-$sum$exe"
 
 if [ ! -x "$program" ]; then
   if ! command -v go >/dev/null 2>&1; then
@@ -22,5 +37,10 @@ if [ ! -x "$program" ]; then
   for old in "$dir"/coverage-*; do
     [ "$old" = "$program" ] || rm -f "$old"
   done
+fi
+# packaging (packaging/windows/build.sh): build only, and say where the program is
+if [ "${1:-}" = --build ]; then
+  echo "$program"
+  exit 0
 fi
 exec "$program" "$@"

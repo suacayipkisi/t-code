@@ -15,9 +15,10 @@ typedef struct Client {
   GQueue pending;       /* GBytes not written yet */
   gsize backlog;        /* their bytes */
   gboolean writing, failed, subscribed;
-  gboolean held; /* a request is answered later (pick, ask): the next ones wait for it */
-  int api;       /* the tapi version it said hello with; 0: a legacy connection */
-  char *owner;   /* the plugin it said hello for (its id), or NULL: a script, the user */
+  gboolean held;   /* a request is answered later (pick, ask): the next ones wait for it */
+  int api;         /* the tapi version it said hello with; 0: a legacy connection */
+  gboolean locked; /* came by TCP (Windows) and has not sent the key yet */
+  char *owner;     /* the plugin it said hello for (its id), or NULL: a script, the user */
   int refs;
 } Client;
 

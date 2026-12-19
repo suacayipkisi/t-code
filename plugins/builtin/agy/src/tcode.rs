@@ -2,18 +2,37 @@
 //! of JSON the plugin needs. See t-code's docs/plugins.md for the protocol.
 
 use std::io::{self, BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 
 pub struct Tcode {
-    reader: BufReader<UnixStream>,
-    writer: UnixStream,
+    reader: BufReader<Box<dyn io::Read + Send>>,
+    writer: Box<dyn io::Write + Send>,
+}
+
+/// The connection's two ends: on Windows, where t-code also listens on TCP ($TCODE_TCP), there, the
+/// key ($TCODE_TCP_KEY) sent first; else the Unix socket.
+type Ends = (Box<dyn io::Read + Send>, Box<dyn io::Write + Send>);
+
+fn open(socket: &str) -> io::Result<Ends> {
+    if let Ok(tcp) = std::env::var("TCODE_TCP") {
+        let mut stream = std::net::TcpStream::connect(tcp.as_str())?;
+        let key = std::env::var("TCODE_TCP_KEY").unwrap_or_default();
+        stream.write_all(format!("key {key}\0").as_bytes())?;
+        return Ok((Box::new(stream.try_clone()?), Box::new(stream)));
+    }
+    #[cfg(unix)]
+    {
+        let stream = std::os::unix::net::UnixStream::connect(socket)?;
+        Ok((Box::new(stream.try_clone()?), Box::new(stream)))
+    }
+    #[cfg(not(unix))]
+    Err(io::Error::new(io::ErrorKind::Unsupported, format!("no $TCODE_TCP, and no Unix sockets here for {socket}")))
 }
 
 impl Tcode {
     /// A tapi_1_3 connection (views), said hello to with the plugin's token.
     pub fn connect(socket: &str, token: &str) -> io::Result<Tcode> {
-        let stream = UnixStream::connect(socket)?;
-        let mut t = Tcode { reader: BufReader::new(stream.try_clone()?), writer: stream };
+        let (reader, writer) = open(socket)?;
+        let mut t = Tcode { reader: BufReader::new(reader), writer };
         t.request(format!("hello tapi_1_3 {token}").trim_end())?;
         Ok(t)
     }
@@ -157,4 +176,78 @@ mod tests {
     fn quoting() {
         assert_eq!(quote("a\"b\\c\nd\u{1}"), "\"a\\\"b\\\\c\\nd\\u0001\"");
     }
+}
+
+// The start program's control channel and finding programs -----------------------------------------
+
+/// Listens beside t-code's socket, at path, for the words the plugin's own commands send there
+/// (control_send), and gives each to on_word on a thread of its own. A Unix socket; on Windows, which
+/// Rust's standard library gives none, a loopback TCP port written into the file at path, each word
+/// after the plugin's token (other users of the machine can reach a port). False when it cannot.
+pub fn control_listen(path: &str, on_word: impl Fn(&str) + Send + 'static) -> bool {
+    use std::io::Read;
+    let _ = std::fs::remove_file(path); // the last project's
+    #[cfg(unix)]
+    let Ok(listener) = std::os::unix::net::UnixListener::bind(path) else {
+        return false;
+    };
+    #[cfg(not(unix))]
+    let listener = match std::net::TcpListener::bind("127.0.0.1:0") {
+        Ok(l) if l.local_addr().is_ok_and(|a| std::fs::write(path, a.port().to_string()).is_ok()) => l,
+        _ => return false,
+    };
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { continue };
+            let mut text = String::new();
+            let _ = stream.take(128).read_to_string(&mut text);
+            #[cfg(not(unix))]
+            let Some(text) =
+                text.strip_prefix(&format!("{} ", std::env::var("TCODE_PLUGIN_TOKEN").unwrap_or_default()))
+            else {
+                continue;
+            };
+            on_word(text.trim());
+        }
+    });
+    true
+}
+
+/// Sends word to the start program's control_listen at path.
+pub fn control_send(path: &str, word: &str) -> io::Result<()> {
+    #[cfg(unix)]
+    return std::os::unix::net::UnixStream::connect(path)?.write_all(word.as_bytes());
+    #[cfg(not(unix))]
+    {
+        let port: u16 = std::fs::read_to_string(path)?.trim().parse().map_err(io::Error::other)?;
+        let token = std::env::var("TCODE_PLUGIN_TOKEN").unwrap_or_default();
+        std::net::TcpStream::connect(("127.0.0.1", port))?.write_all(format!("{token} {word}").as_bytes())
+    }
+}
+
+/// Whether p is a program t-code can start: executable on Unix; on Windows any file (name.exe,
+/// name.cmd).
+fn is_program(p: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    p.is_file()
+}
+
+/// The program name on PATH, else at one of home_places under the home folder; on Windows as
+/// name.exe or name.cmd too (npm installs the latter).
+pub fn find_program(name: &str, home_places: &[&str]) -> Option<std::path::PathBuf> {
+    let suffixes: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ""] } else { &[""] };
+    let with_suffixes = |p: std::path::PathBuf| {
+        suffixes.iter().map(|s| std::path::PathBuf::from(format!("{}{s}", p.display()))).find(|p| is_program(p))
+    };
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    if let Some(found) = std::env::split_paths(&path).find_map(|dir| with_suffixes(dir.join(name))) {
+        return Some(found);
+    }
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    home_places.iter().find_map(|place| with_suffixes(std::path::PathBuf::from(&home).join(place)))
 }

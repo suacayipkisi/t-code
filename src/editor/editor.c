@@ -318,6 +318,53 @@ static char *file_bytes(EditorView *v, char *text, gsize *length)
   return converted;
 }
 
+/* text (taken) with "\r\n" for each "\n". */
+static char *with_crlf(char *text)
+{
+  char **lines = g_strsplit(text, "\n", -1), *joined = g_strjoinv("\r\n", lines);
+
+  g_strfreev(lines);
+  g_free(text);
+  return joined;
+}
+
+/* Whether every "\n" in text comes after a "\r". */
+static gboolean all_crlf(const char *text)
+{
+  for (const char *n = strchr(text, '\n'); n; n = strchr(n + 1, '\n'))
+    if (n == text || n[-1] != '\r')
+      return FALSE;
+  return TRUE;
+}
+
+/* A file whose lines all end in "\r\n" comes into the buffer with "\n" (see EditorView's crlf), in one step
+ * that is not undone. GtkSourceView names the line ends after the first one: a file that mixes them stays
+ * as it is, so saving it changes no line but the edited ones. */
+static void take_crlf(Tab *tab)
+{
+  EditorView *v = tab->view;
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GtkTextIter start, end;
+
+  v->crlf = !v->lossy && gtk_source_file_get_newline_type(v->file) == GTK_SOURCE_NEWLINE_TYPE_CR_LF;
+  if (!v->crlf)
+    return;
+  gtk_text_buffer_get_bounds(buffer, &start, &end);
+  char *text = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+  v->crlf = all_crlf(text);
+  if (v->crlf && strstr(text, "\r\n")) {
+    char *to = text;
+    for (const char *from = text; *from; from++)
+      if (!(from[0] == '\r' && from[1] == '\n'))
+        *to++ = *from;
+    *to = '\0';
+    gtk_text_buffer_begin_irreversible_action(buffer);
+    gtk_text_buffer_set_text(buffer, text, -1);
+    gtk_text_buffer_end_irreversible_action(buffer);
+  }
+  g_free(text);
+}
+
 /* Writes the buffer's text to the file (replacing it whole, so a crash never leaves half a file). A
  * save that comes while one is in flight follows it. */
 static void start_save(Tab *tab, GArray *waiters)
@@ -337,8 +384,10 @@ static void start_save(Tab *tab, GArray *waiters)
   gtk_text_buffer_get_bounds(buffer, &start, &end);
   char *bytes = NULL;
   gsize length = 0;
-  if (!v->lossy) /* the file exactly (see editorview.c), in its own encoding */
-    bytes = file_bytes(v, gtk_text_buffer_get_text(buffer, &start, &end, TRUE), &length);
+  if (!v->lossy) { /* the file exactly (see editorview.c), in its own encoding and line breaks */
+    char *text = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+    bytes = file_bytes(v, v->crlf ? with_crlf(text) : text, &length);
+  }
   if (!bytes) {
     if (!v->save_failed) { /* autosave would say it every second */
       char *name = g_path_get_basename(tab->path), *message = g_strdup_printf("Could not save %s", name);
@@ -490,6 +539,7 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
     v->lossy = fallback || gtk_source_file_get_compression_type(v->file) != GTK_SOURCE_COMPRESSION_TYPE_NONE;
     v->utf16_be = encoding && g_ascii_strcasecmp(gtk_source_encoding_get_charset(encoding), "UTF-16") == 0 &&
                   utf16_big_endian(tab->path);
+    take_crlf(tab);
     hide_conflict(tab); /* the file as it is on disk now */
     gtk_text_view_set_editable(GTK_TEXT_VIEW(tab->source), !v->readonly && !v->lossy);
     if (v->lossy) {

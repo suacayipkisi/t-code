@@ -4,10 +4,15 @@
 # pomodoro.c (its checksum is in the program's name), then the program runs.
 set -eu
 
+exe= libs=
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) exe=.exe libs=-lws2_32 ;; # Windows: its sockets are Winsock's
+esac
+
 here=$(cd "$(dirname "$0")" && pwd)
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/t-code-pomodoro"
 sum=$(cksum < "$here/pomodoro.c" | cut -d ' ' -f 1)
-program="$dir/pomodoro-$sum"
+program="$dir/pomodoro-$sum$exe"
 
 if [ ! -x "$program" ]; then
   compiler=$(command -v cc || command -v gcc || command -v clang || true)
@@ -17,10 +22,15 @@ if [ ! -x "$program" ]; then
   fi
   mkdir -p "$dir"
   # its own temporary name: the start program and a command may build at the same time
-  "$compiler" -std=c11 -O2 -o "$program.$$" "$here/pomodoro.c"
+  "$compiler" -std=c11 -O2 -o "$program.$$" "$here/pomodoro.c" $libs
   mv -f "$program.$$" "$program"
   for old in "$dir"/pomodoro-*; do
     [ "$old" = "$program" ] || rm -f "$old"
   done
+fi
+# packaging (packaging/windows/build.sh): build only, and say where the program is
+if [ "${1:-}" = --build ]; then
+  echo "$program"
+  exit 0
 fi
 exec "$program" "$@"

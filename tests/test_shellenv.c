@@ -199,8 +199,14 @@ int main(int argc, char **argv)
   g_test_init(&argc, &argv, NULL);
   g_test_add_func("/shellenv/parse", test_parse);
   g_test_add_func("/shellenv/merge", test_merge);
+#ifdef G_OS_WIN32 /* t-code reads no login shell there (its $SHELL is Git Bash's, with a Unix PATH) */
+  (void)test_load;
+  (void)test_timeout;
+  (void)test_missing_shell;
+#else
   g_test_add_func("/shellenv/load", test_load);
   g_test_add_func("/shellenv/timeout", test_timeout);
   g_test_add_func("/shellenv/missing-shell", test_missing_shell);
+#endif
   return g_test_run();
 }

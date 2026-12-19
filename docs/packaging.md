@@ -34,3 +34,35 @@ graphics drivers and the font stack come from the host. Snap smoke requires a di
 confinement and passwordless sudo; it installs the unsigned package and leaves it installed for
 inspection. The package build also runs tests that do not need a display.
 
+
+## Windows
+
+The Windows build is a folder that runs where it is put, and a zip of it. It is built in
+[MSYS2](https://www.msys2.org/)'s UCRT64 shell, with the packages `make`, `diffutils` and
+`mingw-w64-ucrt-x86_64-{gcc,pkgconf,gtk4,gtksourceview5,json-glib,md4c,libvterm,librsvg,gettext-tools}`
+(and `mingw-w64-ucrt-x86_64-ripgrep`, which goes into it when installed):
+
+```sh
+packaging/windows/build.sh         # build/windows/t-code/, its zip and, with Inno Setup 6, the installer
+```
+
+With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed (`winget install JRSoftware.InnoSetup`)
+it also makes `build/windows/t-code-<version>-windows-x86_64-setup.exe` from
+`packaging/windows/t-code.iss`. The installer asks whether to install for the user alone (no
+administrator) or for everyone; it adds T-Code to the Start menu and to "Open with", and optionally
+puts `t-code` on PATH, a desktop shortcut and "Open with T-Code" on folders in Explorer. Uninstalling
+takes all of them away again. Its pages are in English or Turkish.
+
+The folder holds `bin/t-code.exe` with the DLLs it loads, GLib's spawn helpers, gdk-pixbuf's
+loaders, GTK's settings schemas, the Adwaita icons, t-code's styles, snippets and built-in plugins,
+the translations, and the licenses of the MSYS2 packages its files come from (`licenses/`).
+git, clangd, gdb, compilers and `sh` are not in it: t-code finds them on PATH, or in MSYS2
+(`C:\msys64`) and Git for Windows where they are installed by default.
+
+`build/windows/SHA256SUMS.txt` has the checksums of the zip and the installer, to attach to the
+release with them. `packaging/windows/README.txt` goes into the folder (and so into both): the
+program is not code-signed, and it says what SmartScreen's warning means, how to check a download
+against the checksums, what else to install, and where the source is.
+
+Windows Defender scans each DLL the first time it is loaded, so the first start of a freshly
+unpacked folder takes about 15 seconds; later ones take a second or two.

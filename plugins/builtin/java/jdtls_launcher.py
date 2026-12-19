@@ -33,7 +33,9 @@ import platform
 import re
 import shlex
 import shutil
+import subprocess
 import sys
+import threading
 import urllib.parse
 
 MIN_JAVA = 21
@@ -46,6 +48,29 @@ MAX_FILES = 5000
 PACKAGE = re.compile(rb"^\s*package\s+([\w.]+)\s*;", re.M)
 
 
+def slash(path):
+    """path with '/' on Windows too, as t-code writes paths (C:/like/this)."""
+    return path.replace(os.sep, "/")
+
+
+def join(*parts):
+    return slash(os.path.join(*parts))
+
+
+def runnable(path):
+    """path, or on Windows path.exe, when it runs; else None."""
+    for candidate in (path, path + ".exe") if os.name == "nt" else (path,):
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def file_uri(path):
+    """file:///home/x or file:///C:/x"""
+    path = slash(path)
+    return "file://" + ("" if path.startswith("/") else "/") + urllib.parse.quote(path)
+
+
 def data_home():
     return os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 
@@ -56,7 +81,7 @@ def cache_home():
 
 def debug_dir():
     """Where Java: Install Debugger puts java-debug's jar (com.microsoft.java.debug.plugin-*.jar)."""
-    return os.path.join(data_home(), "t-code", "java-debug")
+    return join(data_home(), "t-code", "java-debug")
 
 
 def debug_bundles():
@@ -64,32 +89,48 @@ def debug_bundles():
     def version(path):
         found = re.search(r"-(\d+(?:\.\d+)*)\.jar$", path)
         return [int(n) for n in found.group(1).split(".")] if found else []
-    jars = glob.glob(os.path.join(debug_dir(), "com.microsoft.java.debug.plugin-*.jar"))
+    jars = [slash(j) for j in glob.glob(join(debug_dir(), "com.microsoft.java.debug.plugin-*.jar"))]
     return sorted(jars, key=version)[-1:]
 
 
 def download_dir():
     """Where Java: Install Language Server unpacks jdtls (one folder per version, "current" the
     one in use)."""
-    return os.path.join(data_home(), "t-code", "jdtls")
+    return join(data_home(), "t-code", "jdtls")
 
 
 # jdtls ------------------------------------------------------------------------------------------
 
 
 def launcher_jar(home):
-    jars = sorted(glob.glob(os.path.join(home, "plugins", "org.eclipse.equinox.launcher_*.jar")))
+    jars = sorted(slash(j) for j in glob.glob(join(home, "plugins", "org.eclipse.equinox.launcher_*.jar")))
     return jars[-1] if jars else None
 
 
 def config_name():
-    return "config_linux_arm" if platform.machine() in ("aarch64", "arm64") else "config_linux"
+    arm = platform.machine().lower() in ("aarch64", "arm64")
+    if os.name == "nt":
+        return "config_win_arm" if arm else "config_win"
+    return "config_linux_arm" if arm else "config_linux"
+
+
+def current_download():
+    """The download in use: "current", a link to its version's folder; on Windows, where a link
+    takes a right few users have, the folder named in current.txt."""
+    if os.name != "nt":
+        return join(download_dir(), "current")
+    try:
+        with open(join(download_dir(), "current.txt"), encoding="utf-8") as f:
+            version = f.read().strip()
+    except OSError:
+        return None
+    return join(download_dir(), version) if re.fullmatch(r"\d+(\.\d+)+", version) else None
 
 
 def jdtls_homes():
-    homes = [os.environ.get("TCODE_JDTLS_HOME"), os.path.join(download_dir(), "current"), "/usr/share/java/jdtls",
+    homes = [os.environ.get("TCODE_JDTLS_HOME"), current_download(), "/usr/share/java/jdtls",
              "/usr/lib/jdtls", "/usr/share/jdtls", "/opt/jdtls", "/usr/local/share/jdtls",
-             "/home/linuxbrew/.linuxbrew/opt/jdtls/libexec", os.path.join(data_home(), "nvim/mason/packages/jdtls")]
+             "/home/linuxbrew/.linuxbrew/opt/jdtls/libexec", join(data_home(), "nvim/mason/packages/jdtls")]
     script = shutil.which("jdtls")
     if script:  # <home>/bin/jdtls
         homes.append(os.path.dirname(os.path.dirname(os.path.realpath(script))))
@@ -97,9 +138,9 @@ def jdtls_homes():
 
 
 def find_jdtls():
-    """The folder jdtls is unpacked in (plugins/ and config_linux/ in it), or None."""
+    """The folder jdtls is unpacked in (plugins/ and config_linux/ or config_win/ in it), or None."""
     for home in jdtls_homes():
-        if launcher_jar(home) and os.path.isdir(os.path.join(home, config_name())):
+        if launcher_jar(home) and os.path.isdir(join(home, config_name())):
             return os.path.realpath(home)
     return None
 
@@ -111,7 +152,7 @@ def java_version(java):
     """The major version of the JDK java belongs to, from its home's release file; 0 when unknown."""
     home = os.path.dirname(os.path.dirname(os.path.realpath(java)))
     try:
-        with open(os.path.join(home, "release")) as f:
+        with open(join(home, "release")) as f:
             text = f.read()
     except OSError:
         return 0
@@ -125,9 +166,10 @@ def java_version(java):
 def java_candidates():
     found = []
     for java in (os.environ.get("TCODE_JDTLS_JAVA"),
-                 os.environ.get("JAVA_HOME") and os.path.join(os.environ["JAVA_HOME"], "bin", "java"),
+                 os.environ.get("JAVA_HOME") and join(os.environ["JAVA_HOME"], "bin", "java"),
                  shutil.which("java")):
-        if java and os.access(java, os.X_OK):
+        java = java and runnable(java)
+        if java:
             found.append(java)
     return found
 
@@ -155,7 +197,7 @@ def find_java():
 def workspace_dir(project):
     project = os.path.realpath(project)
     name = re.sub(r"[^\w.-]", "_", os.path.basename(project)) or "root"
-    return os.path.join(cache_home(), "t-code-java", "workspace",
+    return join(cache_home(), "t-code-java", "workspace",
                         f"{name}-{hashlib.sha256(project.encode()).hexdigest()[:12]}")
 
 
@@ -167,7 +209,7 @@ def wipe_flag(project):
 def uses_lombok(project):
     for name in BUILD_FILES:
         try:
-            with open(os.path.join(project, name), encoding="utf-8", errors="replace") as f:
+            with open(join(project, name), encoding="utf-8", errors="replace") as f:
                 if "lombok" in f.read():
                     return True
         except OSError:
@@ -177,8 +219,8 @@ def uses_lombok(project):
 
 def lombok_jar():
     home = os.path.expanduser("~")
-    jars = glob.glob(os.path.join(home, ".m2/repository/org/projectlombok/lombok/*/lombok-*.jar"))
-    jars += glob.glob(os.path.join(home, ".gradle/caches/modules-2/files-2.1/org.projectlombok/lombok/*/*/lombok-*.jar"))
+    jars = glob.glob(join(home, ".m2/repository/org/projectlombok/lombok/*/lombok-*.jar"))
+    jars += glob.glob(join(home, ".gradle/caches/modules-2/files-2.1/org.projectlombok/lombok/*/*/lombok-*.jar"))
     jars = [j for j in jars if not re.search(r"-(sources|javadoc)\.jar$", j)]
 
     def version(path):
@@ -190,25 +232,26 @@ def lombok_jar():
 def trigger_files(project, limit=20):
     """One .java file per source folder of a project without Maven or Gradle (their importers know
     the folders), as URIs; [] for the others."""
-    if any(os.path.exists(os.path.join(project, n)) for n in BUILD_FILES + ("settings.gradle", "settings.gradle.kts")):
+    if any(os.path.exists(join(project, n)) for n in BUILD_FILES + ("settings.gradle", "settings.gradle.kts")):
         return []
     roots, seen = {}, 0
     for folder, dirs, files in os.walk(project):
+        folder = slash(folder)
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(f for f in files if f.endswith(".java")):
             seen += 1
-            path = os.path.join(folder, name)
+            path = join(folder, name)
             try:
                 with open(path, "rb") as f:
                     match = PACKAGE.search(f.read(8192))
             except OSError:
                 continue
-            tail = os.sep + match.group(1).decode().replace(".", os.sep) if match else ""
+            tail = "/" + match.group(1).decode().replace(".", "/") if match else ""
             root = folder[: -len(tail)] if tail and folder.endswith(tail) else folder
             roots.setdefault(root, path)
         if seen >= MAX_FILES or len(roots) >= limit:
             break
-    return ["file://" + urllib.parse.quote(p) for p in roots.values()]
+    return [file_uri(p) for p in roots.values()]
 
 
 def read_message(fd):
@@ -251,6 +294,36 @@ def with_trigger_files(body, files, bundles=()):
         return body
 
 
+def run_on_windows(argv, first):
+    """Windows has no exec: jdtls runs as this process's child, which waits for it, so t-code sees
+    the server end when jdtls does (and ends both together). first, then the rest of stdin, goes to
+    jdtls' stdin; without first jdtls reads this stdin itself."""
+    if first is None:
+        return subprocess.call(argv)
+    child = subprocess.Popen(argv, stdin=subprocess.PIPE)
+
+    def pass_on():
+        try:
+            child.stdin.write(first)
+            child.stdin.flush()
+            while True:
+                block = os.read(0, 1 << 16)
+                if not block:
+                    break
+                child.stdin.write(block)
+                child.stdin.flush()
+        except OSError:  # jdtls ended
+            pass
+        finally:
+            try:
+                child.stdin.close()
+            except OSError:
+                pass
+
+    threading.Thread(target=pass_on, daemon=True).start()
+    return child.wait()
+
+
 def exec_with_first(argv, first):
     """Execs argv with stdin being first, then the rest of this stdin (passed on by a cat that is
     not jdtls' child), so jdtls keeps this process id and gets t-code's signals itself."""
@@ -278,13 +351,13 @@ def command(project, home, java):
     """jdtls' command line for project (the folder t-code runs it in)."""
     jvm = shlex.split(os.environ["TCODE_JDTLS_JVM_ARGS"]) if os.environ.get("TCODE_JDTLS_JVM_ARGS") else JVM_ARGS
     agent = lombok_jar() if uses_lombok(project) else None
-    config = os.path.join(cache_home(), "t-code-java", "config-" + hashlib.sha256(home.encode()).hexdigest()[:12])
+    config = join(cache_home(), "t-code-java", "config-" + hashlib.sha256(home.encode()).hexdigest()[:12])
     return [java,
             "-Declipse.application=org.eclipse.jdt.ls.core.id1",
             "-Dosgi.bundles.defaultStartLevel=4",
             "-Declipse.product=org.eclipse.jdt.ls.core.product",
             "-Dosgi.checkConfiguration=true",
-            "-Dosgi.sharedConfiguration.area=" + os.path.join(home, config_name()),
+            "-Dosgi.sharedConfiguration.area=" + join(home, config_name()),
             "-Dosgi.sharedConfiguration.area.readOnly=true",
             "-Dosgi.configuration.cascaded=true",
             "-Dlog.level=ERROR",
@@ -314,6 +387,10 @@ def main():
     os.makedirs(workspace_dir(project), exist_ok=True)
     argv = command(project, home, java)
     files, bundles = trigger_files(project), debug_bundles()
+    if os.name == "nt":
+        message = read_message(0) if files or bundles else None
+        body = with_trigger_files(message[1], files, bundles) if message else None
+        sys.exit(run_on_windows(argv, b"Content-Length: %d\r\n\r\n" % len(body) + body if message else None))
     message = read_message(0) if (files or bundles) and shutil.which("cat") else None
     if not message:
         os.execv(argv[0], argv)

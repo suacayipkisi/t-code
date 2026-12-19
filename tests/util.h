@@ -57,10 +57,16 @@ static inline void git_calls_start(const char *dir)
 {
   char *real = g_find_program_in_path("git"), *bin = g_build_filename(dir, ".git-calls", NULL);
   char *log = g_build_filename(bin, "log", NULL);
+#ifdef G_OS_WIN32 /* no #! there: a batch file, found before git.exe as it comes first on PATH */
+  char *script = g_strdup_printf("@echo %%*>> \"%s\"\r\n@\"%s\" %%*\r\n", log, real);
+  const char *wrapper_name = "git.bat";
+#else
   char *script = g_strdup_printf("#!/bin/sh\necho \"$*\" >> '%s'\nexec '%s' \"$@\"\n", log, real);
-  char *path = g_strconcat(bin, ":", g_getenv("PATH"), NULL);
+  const char *wrapper_name = "git";
+#endif
+  char *path = g_strconcat(bin, G_SEARCHPATH_SEPARATOR_S, g_getenv("PATH"), NULL);
 
-  g_free(write_at(bin, "git", script, -1, 0755));
+  g_free(write_at(bin, wrapper_name, script, -1, 0755));
   g_free(write_at(bin, "log", "", -1, 0));
   g_setenv("TCODE_TEST_OLD_PATH", g_getenv("PATH"), TRUE);
   g_setenv("PATH", path, TRUE);
@@ -74,7 +80,11 @@ static inline void git_calls_start(const char *dir)
 static inline char *git_calls_end(const char *dir)
 {
   char *bin = g_build_filename(dir, ".git-calls", NULL), *log = g_build_filename(bin, "log", NULL);
+#ifdef G_OS_WIN32
+  char *wrapper = g_build_filename(bin, "git.bat", NULL), *calls = NULL;
+#else
   char *wrapper = g_build_filename(bin, "git", NULL), *calls = NULL;
+#endif
 
   g_setenv("PATH", g_getenv("TCODE_TEST_OLD_PATH"), TRUE);
   g_unsetenv("TCODE_TEST_OLD_PATH");

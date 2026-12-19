@@ -14,7 +14,8 @@
         "fedora": "sudo dnf install nodejs",
         "debian": "sudo apt install nodejs",
         "arch": "sudo pacman -S nodejs",
-        "opensuse": "sudo zypper install nodejs"
+        "opensuse": "sudo zypper install nodejs",
+        "windows": "winget install --id OpenJS.NodeJS.LTS -e"
       }
     }
   ],

@@ -73,7 +73,7 @@ func SaveSettings(file, root string, s Settings) error {
 func (s Settings) Skip(root string) []string {
 	var out []string
 	for _, folder := range s.Exclude {
-		out = append(out, filepath.Join(root, folder))
+		out = append(out, tidy(filepath.Join(root, folder)))
 	}
 	return out
 }
@@ -91,8 +91,8 @@ func (s Settings) LeftOut(root string) string {
 
 // cleanFolder: a folder of the project as the settings keep it ("src/gen"), "" for one outside it.
 func cleanFolder(folder string) string {
-	folder = filepath.Clean(strings.TrimSpace(folder))
-	if folder == "." || filepath.IsAbs(folder) || folder == ".." || strings.HasPrefix(folder, "../") {
+	folder = filepath.ToSlash(filepath.Clean(strings.TrimSpace(folder)))
+	if folder == "." || isAbs(folder) || folder == ".." || strings.HasPrefix(folder, "../") {
 		return ""
 	}
 	return folder

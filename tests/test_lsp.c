@@ -13,13 +13,46 @@
 #define HIDDEN_CHECK_SECONDS 1
 #define FLUSH_MS 2
 #define PULL_MS 2
-#define SERVER_ARGV "/proc/self/exe", "--fake-server",
+/* The fake server is this program: Windows has no /proc/self/exe, so there it goes by its name, its
+ * folder first on PATH (main). */
+#ifdef G_OS_WIN32
+#define SELF_EXE "test-lsp"
+#define SELF_NAME "test-lsp"
+#else
+#define SELF_EXE "/proc/self/exe"
+#define SELF_NAME "exe"
+#endif
+#define SERVER_ARGV SELF_EXE, "--fake-server",
+/* The temporary folder: Windows' is MSYS2's /tmp, its path from the Makefile. */
+#ifndef TEST_TMP
+#define TEST_TMP "/tmp"
+#define TEST_TMP_URI "file:///tmp"
+#endif
 
 #include "editor_page.h"
 #include "util.h"
 #include "widgets.h"
 #include "fake_server.h"
 #include "plugins/plugins.h"
+
+/* The bytes the heap holds in use, its free memory given back first. Windows': the blocks of UCRT's
+ * heap. */
+static size_t heap_used(void)
+{
+#ifdef G_OS_WIN32
+  _HEAPINFO entry = { 0 };
+  size_t used = 0;
+
+  _heapmin();
+  while (_heapwalk(&entry) == _HEAPOK)
+    if (entry._useflag == _USEDENTRY)
+      used += entry._size;
+  return used;
+#else
+  malloc_trim(0);
+  return mallinfo2().uordblks;
+#endif
+}
 
 /* Editors ------------------------------------------------------------------------------------ */
 
@@ -102,7 +135,7 @@ static GtkTextIter iter_at(Tab *tab, int line, int offset)
 /* Edits of every kind, checked against the server's copy after each burst. */
 static void edit_and_compare(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/sync.c", "int a;\nçağrı X(\"🙂\");\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/sync.c", "int a;\nçağrı X(\"🙂\");\n");
   GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
   GtkTextIter start, end;
   char *at;
@@ -166,7 +199,7 @@ static void test_initialize_error(void)
   g_setenv("FAKE_INIT_ERROR", "Could not find a valid TypeScript installation.", TRUE);
   g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "started *");
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*did not start: Could not find a valid TypeScript*");
-  Tab *tab = new_tab("/tmp/t-code-test/fails.c", "int a;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/fails.c", "int a;\n");
   lsp_open(tab);
   run_until(lsp_failed, NULL);
   g_test_assert_expected_messages();
@@ -178,7 +211,7 @@ static void test_initialize_error(void)
   g_free(failure);
   g_free(progress);
 
-  Tab *other = new_tab("/tmp/t-code-test/fails2.c", "int b;\n"); /* another file does not start it again */
+  Tab *other = new_tab(TEST_TMP "/t-code-test/fails2.c", "int b;\n"); /* another file does not start it again */
   lsp_open(other);
   run_for(100);
   g_assert_null(app.lsp->ch);
@@ -214,7 +247,7 @@ static void test_server_crash(void)
     g_test_expect_message(NULL, G_LOG_LEVEL_WARNING,
                           "*exited before it started (run *; its last output:*not installed for the toolchain");
   }
-  Tab *tab = new_tab("/tmp/t-code-test/crash.c", "int a;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/crash.c", "int a;\n");
   lsp_open(tab);
   g_assert_true(lsp_failed_long());
   g_test_assert_expected_messages();
@@ -238,7 +271,7 @@ static void test_initialize_timeout(void)
   g_setenv("FAKE_INIT_SILENT", "1", TRUE);
   g_test_expect_message(NULL, G_LOG_LEVEL_MESSAGE, "started *");
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*did not start: no answer to initialize in 0 s*");
-  Tab *tab = new_tab("/tmp/t-code-test/silent.c", "int a;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/silent.c", "int a;\n");
   lsp_open(tab);
   run_until(lsp_failed, NULL);
   g_test_assert_expected_messages();
@@ -291,7 +324,7 @@ static void test_typescript_path(void)
 /* A file loaded again (changed on disk) goes whole. */
 static void test_reload(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/reload.c", "old\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/reload.c", "old\n");
 
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
@@ -318,7 +351,7 @@ static void on_answer(JsonNode *result, gpointer data)
 
 static void test_hover(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/hover.c", "int a;\nint bb;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/hover.c", "int a;\nint bb;\n");
   Answer answer = { 0 };
   GtkTextIter iter;
   char *position, *params;
@@ -360,7 +393,7 @@ static void test_big_message_order(void)
   GString *big = g_string_new(NULL);
   for (int i = 0; big->len < 200000; i++)
     g_string_append_printf(big, "int value_%d;\n", i);
-  Tab *tab = new_tab("/tmp/t-code-test/big-message.c", big->str);
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/big-message.c", big->str);
   AfterBig after = { tab, NULL, FALSE, FALSE };
   GtkTextIter iter = iter_at(tab, 1, 2), end;
   char *position = lsp_position_params(tab, &iter), *params = g_strdup_printf("{%s}", position);
@@ -397,7 +430,7 @@ static void test_mid_message_thread(void)
   GString *text = g_string_new(NULL);
   for (int i = 0; text->len < 30000; i++)
     g_string_append_printf(text, "int value_%d;\n", i);
-  Tab *tab = new_tab("/tmp/t-code-test/mid-message.c", text->str);
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/mid-message.c", text->str);
   gint64 deadline = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
   gboolean waited = FALSE;
 
@@ -433,7 +466,7 @@ static GPtrArray *hover_buttons(GtkWidget *widget, GPtrArray *found)
  * clicking one applies it. */
 static void test_hover_fixes(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/fixes.c", "int X;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/fixes.c", "int X;\n");
   GtkSourceHoverDisplay *display = g_object_ref_sink(g_object_new(GTK_SOURCE_TYPE_HOVER_DISPLAY, NULL));
   GtkTextIter iter;
   GPtrArray *buttons;
@@ -495,7 +528,7 @@ static void test_hover_fixes(void)
 /* jdtls answers hover with MarkedStrings (the signature, then the Javadoc): both show, one per line. */
 static void test_hover_marked(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/Marked.java", "int MARKED;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/Marked.java", "int MARKED;\n");
   GtkSourceHoverDisplay *display = g_object_ref_sink(g_object_new(GTK_SOURCE_TYPE_HOVER_DISPLAY, NULL));
   GtkTextIter iter;
   GtkWidget *label;
@@ -545,16 +578,25 @@ static void test_untrusted_project(void)
 {
   char *old_root = app.project.root, *old_path = g_strdup(g_getenv("PATH"));
   char *root = g_dir_make_tmp("t-code-trust-XXXXXX", NULL), *project = g_build_filename(root, "project", NULL);
+  char *local = g_build_filename(project, "node_modules", "typescript", "lib", "tsserver.js", NULL), *text, *path;
+#ifdef G_OS_WIN32 /* npm's global folder there: the server's .cmd beside node_modules, no link */
+  char *file = g_build_filename(project, "src", "a.ts", NULL), *bin = g_build_filename(root, "npm", NULL);
+  char *global = g_build_filename(bin, "node_modules", "typescript", "lib", "tsserver.js", NULL);
+#else
   char *file = g_build_filename(project, "src", "a.ts", NULL), *bin = g_build_filename(root, "npm", "bin", NULL);
-  char *local = g_build_filename(project, "node_modules", "typescript", "lib", "tsserver.js", NULL);
   char *global = g_build_filename(root, "npm", "lib", "node_modules", "typescript", "lib", "tsserver.js", NULL);
-  char *link = g_build_filename(bin, "typescript-language-server", NULL), *text, *path;
+  char *link = g_build_filename(bin, "typescript-language-server", NULL);
+#endif
   Tab tab = { .path = file };
   Lsp l = { .app = &app, .workspace = project, .docs = g_hash_table_new(NULL, NULL) };
   gboolean refused;
 
   g_free(write_at(project, "src/a.ts", "", 0, 0));
   g_free(write_at(project, "node_modules/typescript/lib/tsserver.js", "", 0, 0));
+#ifdef G_OS_WIN32
+  g_free(write_at(bin, "typescript-language-server.cmd", "@node cli.mjs %*\r\n", -1, 0));
+  g_free(write_at(bin, "node_modules/typescript/lib/tsserver.js", "", 0, 0));
+#else
   g_free(write_at(root, "npm/lib/node_modules/typescript-language-server/lib/cli.mjs", "", 0, 0755));
   g_free(write_at(root, "npm/lib/node_modules/typescript/lib/tsserver.js", "", 0, 0));
   g_assert_cmpint(g_mkdir_with_parents(bin, 0755), ==, 0);
@@ -562,6 +604,8 @@ static void test_untrusted_project(void)
   g_assert_true(
       g_file_make_symbolic_link(link_file, "../lib/node_modules/typescript-language-server/lib/cli.mjs", NULL, NULL));
   g_object_unref(link_file);
+  g_free(link);
+#endif
   g_hash_table_add(l.docs, &tab);
   app.project.root = project;
   g_setenv("PATH", bin, TRUE);
@@ -595,7 +639,6 @@ static void test_untrusted_project(void)
   char *cmd = g_strdup_printf("rm -rf '%s'", root);
   g_assert_cmpint(system(cmd), ==, 0);
   g_free(cmd);
-  g_free(link);
   g_free(global);
   g_free(local);
   g_free(bin);
@@ -645,7 +688,7 @@ static void test_data_language_settings(void)
   g_free(big);
   g_free(dir);
 
-  Tab *tab = new_tab("/tmp/t-code-test/config.yaml", "a: 1\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/config.yaml", "a: 1\n");
   gtk_source_buffer_set_language(tab->buffer, NULL); /* new_tab's C would go to clangd */
   gint64 deadline = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
   lsp_open(tab);
@@ -673,12 +716,12 @@ static void wait_workspace_answer(void)
 
 static void test_workspace_symbols(void)
 {
-  const char *path = "/tmp/t-code-test/target.c";
+  const char *path = TEST_TMP "/t-code-test/target.c";
   Tab *tab;
 
-  g_mkdir_with_parents("/tmp/t-code-test", 0700);
+  g_mkdir_with_parents(TEST_TMP "/t-code-test", 0700);
   g_assert_true(g_file_set_contents(path, "\n    needleSymbol\n", -1, NULL));
-  tab = new_tab("/tmp/t-code-test/workspace.c", "int main(void) {}\n");
+  tab = new_tab(TEST_TMP "/t-code-test/workspace.c", "int main(void) {}\n");
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
   go_to_workspace_symbol(tab);
@@ -711,7 +754,7 @@ static void test_workspace_symbols(void)
 /* The cursor resting on a name, with no selection, highlights the server's uses of it. */
 static void test_document_highlight(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/highlight.c", "x = 1;\ny = 2;\nx = 3;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/highlight.c", "x = 1;\ny = 2;\nx = 3;\n");
   GArray *lines = g_array_new(FALSE, FALSE, sizeof(int));
   GtkTextIter iter;
   gint64 end = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
@@ -734,7 +777,7 @@ static void test_document_highlight(void)
 /* clangd's inactive regions dim their lines, over the semantic colors; a new list replaces the old. */
 static void test_inactive_regions(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/inactive.c", "#if 0\nint a;\n#endif\nint b;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/inactive.c", "#if 0\nint a;\n#endif\nint b;\n");
   GtkTextTag *tag;
   GtkTextIter iter;
   JsonNode *regions =
@@ -756,10 +799,29 @@ static void test_inactive_regions(void)
   free_tab(tab);
 }
 
+/* The requests still waiting for an answer, but the memory check's: the fake server answers it only
+ * in the tests that ask it to, and it comes every second once the server's memory can be read. */
+static guint pending_requests(void)
+{
+  GHashTableIter iter;
+  gpointer value;
+  guint n = 0;
+
+  g_hash_table_iter_init(&iter, app.lsp->pending);
+  while (g_hash_table_iter_next(&iter, NULL, &value))
+    n += g_strcmp0(((Pending *)value)->method, "$/memoryUsage") != 0;
+  return n;
+}
+
+static gboolean nothing_pending(gconstpointer data G_GNUC_UNUSED)
+{
+  return pending_requests() == 0;
+}
+
 /* A cancelled request gets NULL, and its late answer goes nowhere. */
 static void test_cancel(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/cancel.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/cancel.c", "x\n");
   GCancellable *cancel = g_cancellable_new();
   Answer answer = { 0 };
   char *position;
@@ -775,8 +837,8 @@ static void test_cancel(void)
   while (!answer.called)
     g_main_context_iteration(NULL, TRUE);
   g_assert_null(answer.value);
-  run_for(200); /* the server's answer comes, and is dropped */
-  g_assert_cmpuint(g_hash_table_size(app.lsp->pending), ==, 0);
+  run_until(nothing_pending, NULL); /* the server's answer comes, and is dropped */
+  g_assert_cmpuint(pending_requests(), ==, 0);
   g_object_unref(cancel);
   g_free(params);
   g_free(position);
@@ -786,7 +848,7 @@ static void test_cancel(void)
 /* A queued cancellation must not retain a freed LSP across shutdown. */
 static void test_cancel_shutdown(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/cancel-shutdown.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/cancel-shutdown.c", "x\n");
   GCancellable *cancel = g_cancellable_new();
   Answer answer = { 0 };
   GtkTextIter iter;
@@ -815,7 +877,7 @@ static void test_cancel_shutdown(void)
 /* A request nobody waits for (a code action's command) on a file the server does not have: nothing to call. */
 static void test_request_no_reply(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/no-reply.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/no-reply.c", "x\n");
 
   lsp_request(tab, "workspace/executeCommand", "{\"command\":\"x\",\"arguments\":[]}", NULL, NULL, NULL);
   free_tab(tab);
@@ -838,7 +900,7 @@ static void on_fail_others(JsonNode *result G_GNUC_UNUSED, gpointer data)
 /* Failing the waiting requests while a reply fails them too: each reply comes once. */
 static void test_fail_pending_reentrant(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/reentrant.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/reentrant.c", "x\n");
   Reentrant r = { 0 };
   GtkTextIter iter;
   char *position, *params;
@@ -864,7 +926,7 @@ static void test_fail_pending_reentrant(void)
 /* An editor that goes takes its waiting requests with it: they get NULL at once. */
 static void test_close_waiting(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/close.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/close.c", "x\n");
   Answer answer = { 0 };
   GtkTextIter iter;
   char *position, *params;
@@ -886,7 +948,7 @@ static void test_close_waiting(void)
 /* Without editors the server stops (after settings.server_idle, 1 s here); the next one starts it again. */
 static void test_idle_stop(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/idle.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/idle.c", "x\n");
 
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
@@ -896,7 +958,7 @@ static void test_idle_stop(void)
     g_main_context_iteration(NULL, FALSE);
   g_assert_null(app.lsp->ch);
 
-  tab = new_tab("/tmp/t-code-test/idle.c", "y\n");
+  tab = new_tab(TEST_TMP "/t-code-test/idle.c", "y\n");
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
   free_tab(tab);
@@ -919,7 +981,7 @@ static void wait_for_other_pid(const char *pid, int ms)
  * and gets the open files again. */
 static void test_memory_restart(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/stay.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/stay.c", "x\n");
   Tab *grow;
   char *pid;
 
@@ -933,7 +995,7 @@ static void test_memory_restart(void)
 
   /* Grown, with nothing closed since the base was taken: kept. */
   app.lsp->closed = FALSE;
-  grow = new_tab("/tmp/t-code-test/grow.c", "GROW\n");
+  grow = new_tab(TEST_TMP "/t-code-test/grow.c", "GROW\n");
   lsp_open(grow);
   g_assert_true(server_agrees(grow));
   wait_for_other_pid(pid, 2500);
@@ -961,7 +1023,7 @@ static void test_memory_own(void)
 {
   lsp_stop(&app);
   g_setenv("FAKE_MEMORY_USAGE", "1", TRUE);
-  Tab *tab = new_tab("/tmp/t-code-test/stay.c", "x\n"), *own, *grow;
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/stay.c", "x\n"), *own, *grow;
   char *pid;
 
   lsp_open(tab);
@@ -970,14 +1032,14 @@ static void test_memory_own(void)
   g_assert_true(gap_measured(NULL));
   pid = g_strdup(server_pid());
 
-  own = new_tab("/tmp/t-code-test/own.c", "OWN\n");
+  own = new_tab(TEST_TMP "/t-code-test/own.c", "OWN\n");
   lsp_open(own);
   g_assert_true(server_agrees(own));
   wait_for_other_pid(pid, 3500);
   g_assert_cmpstr(server_pid(), ==, pid);
   g_assert_cmpuint(app.lsp->own_kb, >=, 128 * 1024);
 
-  grow = new_tab("/tmp/t-code-test/grow.c", "GROW\n");
+  grow = new_tab(TEST_TMP "/t-code-test/grow.c", "GROW\n");
   lsp_open(grow);
   g_assert_true(server_agrees(grow));
   wait_for_other_pid(pid, 5000);
@@ -1002,7 +1064,7 @@ static gboolean tab_mapped(gconstpointer tab)
 static void test_hidden_stop(void)
 {
   GtkWidget *window = gtk_window_new();
-  Tab *tab = new_tab("/tmp/t-code-test/hidden.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/hidden.c", "x\n");
   char *pid;
 
   lsp_open(tab);
@@ -1034,7 +1096,7 @@ static void test_hidden_stop(void)
 /* server_idle -1: the server keeps running without files; set to 0 meanwhile, it stops. */
 static void test_idle_never(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/never.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/never.c", "x\n");
 
   app.settings.server_idle = -1;
   lsp_open(tab);
@@ -1055,9 +1117,9 @@ static void test_idle_never(void)
  * for them (textDocument/diagnostic) once a change stops; the others are not asked. */
 static void test_pull_diagnostics(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/CMakeLists.txt", "project(X)\n");
-  Tab *module = new_tab("/tmp/t-code-test/cmake/Find.cmake", "x\n");
-  Tab *text = new_tab("/tmp/t-code-test/NotCMakeLists.txt", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/CMakeLists.txt", "project(X)\n");
+  Tab *module = new_tab(TEST_TMP "/t-code-test/cmake/Find.cmake", "x\n");
+  Tab *text = new_tab(TEST_TMP "/t-code-test/NotCMakeLists.txt", "x\n");
   GtkSourceLanguageManager *languages = gtk_source_language_manager_get_default();
   GtkTextIter end;
   char *options = server_options(SERVER_CMAKE, &app);
@@ -1100,14 +1162,14 @@ static void test_pull_diagnostics(void)
  * schemes are refused (web pages go to the browser, which a test does not start). */
 static void test_show_document(void)
 {
-  JsonNode *file = json_from_string("{\"uri\":\"file:///tmp/t-code-test/shown.go\",\"selection\":{\"start\":"
+  JsonNode *file = json_from_string("{\"uri\":\"" TEST_TMP_URI "/t-code-test/shown.go\",\"selection\":{\"start\":"
                                     "{\"line\":4,\"character\":2},\"end\":{\"line\":4,\"character\":2}}}",
                                     NULL);
-  JsonNode *outside = json_from_string("{\"uri\":\"file:///tmp/x.pdf\",\"external\":true}", NULL);
+  JsonNode *outside = json_from_string("{\"uri\":\"" TEST_TMP_URI "/x.pdf\",\"external\":true}", NULL);
   JsonNode *other = json_from_string("{\"uri\":\"ftp://example.invalid/x\"}", NULL);
 
   g_assert_true(navigate_show_document(&app, file));
-  g_assert_cmpstr(opened_path, ==, "/tmp/t-code-test/shown.go");
+  g_assert_cmpstr(opened_path, ==, TEST_TMP "/t-code-test/shown.go");
   g_assert_cmpint(opened_line, ==, 5);
   g_assert_cmpint(opened_column, ==, 3);
   g_assert_false(navigate_show_document(&app, outside));
@@ -1161,7 +1223,7 @@ static void count_tag(GtkTextBuffer *buffer G_GNUC_UNUSED, GtkTextTag *tag G_GNU
 
 static void test_inlay_hints(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/inlay.c", "int x = f(a, b);\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/inlay.c", "int x = f(a, b);\n");
   gint64 until;
   char *text = NULL;
 
@@ -1330,7 +1392,7 @@ static void test_inlay_hints(void)
  * flat list (SymbolInformation) is nested by the ranges. */
 static void test_symbols(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/shapes.go", "class Shape\n  fn area\n  fn draw\nend\nfn main\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/shapes.go", "class Shape\n  fn area\n  fn draw\nend\nfn main\n");
   GtkTextIter iter;
   GPtrArray *roots;
   char *text;
@@ -1377,7 +1439,7 @@ static void test_symbols(void)
  * the end), on another one counted in the server's units, past the last line the end of the text. */
 static void test_symbol_positions(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/positions.c", "a \xc4\x9f\xf0\x9f\x98\x80 b\nxy\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/positions.c", "a \xc4\x9f\xf0\x9f\x98\x80 b\nxy\n");
   Where utf16 = { tab, TRUE, -1, FALSE, 0 }, utf8 = { tab, FALSE, -1, FALSE, 0 };
   int line, column;
   JsonNode *at;
@@ -1417,7 +1479,7 @@ static void test_symbols_in_thread(void)
   /* Line 1 has a character outside the BMP before its name: two UTF-16 units, one character. */
   for (int i = 0; i < SYMBOLS_IN_THREAD + 100; i++)
     g_string_append_printf(text, i == 1 ? "/* \U0001F600 */ int f%d(void) {}\n" : "int f%d(void) {}\n", i);
-  Tab *tab = new_tab("/tmp/t-code-test/many.c", text->str);
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/many.c", text->str);
   for (int i = 0; i < SYMBOLS_IN_THREAD + 100; i++)
     g_string_append_printf(json,
                            "%s{\"name\":\"f%d\",\"kind\":12,\"range\":{\"start\":{\"line\":%d,\"character\":0},"
@@ -1485,8 +1547,8 @@ static char *hierarchy_waiting_for(const char *part)
 static void test_hierarchy(void)
 {
   GtkWidget *panel = g_object_ref_sink(hierarchy_panel(&app));
-  Tab *tab = new_tab("/tmp/t-code-test/hier.go", "main: run parse\nrun: parse\nparse:\n");
-  Tab *c = new_tab("/tmp/t-code-test/hier.c", "int x;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/hier.go", "main: run parse\nrun: parse\nparse:\n");
+  Tab *c = new_tab(TEST_TMP "/t-code-test/hier.c", "int x;\n");
   GtkTextIter iter;
   char *text;
 
@@ -1540,7 +1602,7 @@ static void test_hierarchy(void)
   g_free(text);
 
   hier_on_activate(NULL, 1, NULL); /* the row of main opens it */
-  g_assert_cmpstr(opened_path, ==, "/tmp/t-code-test/hier.go");
+  g_assert_cmpstr(opened_path, ==, TEST_TMP "/t-code-test/hier.go");
   gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &iter, 0);
   gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(tab->buffer), &iter);
   guint asked = hier.following;
@@ -1589,7 +1651,7 @@ static void send_progress(Tab *tab, const char *token, const char *value)
  * first; the server's name comes before it. */
 static void test_progress(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/progress.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/progress.c", "x\n");
   char *text;
 
   lsp_open(tab);
@@ -1598,15 +1660,15 @@ static void test_progress(void)
   send_progress(tab, "\"a\"", "{\"kind\":\"begin\",\"title\":\"Indexing\",\"percentage\":0}");
   send_progress(tab, "\"a\"", "{\"kind\":\"report\",\"message\":\"3/10\",\"percentage\":30}");
   text = lsp_progress(&app);
-  g_assert_cmpstr(text, ==, "exe: Indexing 30% (3/10)"); /* the fake server is /proc/self/exe */
+  g_assert_cmpstr(text, ==, SELF_NAME ": Indexing 30% (3/10)");
   g_free(text);
   send_progress(tab, "7", "{\"kind\":\"begin\",\"title\":\"Loading\"}");
   text = lsp_progress(&app);
-  g_assert_cmpstr(text, ==, "exe: Loading");
+  g_assert_cmpstr(text, ==, SELF_NAME ": Loading");
   g_free(text);
   send_progress(tab, "7", "{\"kind\":\"end\"}");
   text = lsp_progress(&app);
-  g_assert_cmpstr(text, ==, "exe: Indexing 30% (3/10)"); /* the other one still runs */
+  g_assert_cmpstr(text, ==, SELF_NAME ": Indexing 30% (3/10)"); /* the other one still runs */
   g_free(text);
   send_progress(tab, "\"a\"", "{\"kind\":\"end\"}");
   g_assert_null(lsp_progress(&app));
@@ -1623,7 +1685,7 @@ static void test_open_files_setting(void)
 
   app.settings.server_open_files = 2;
   for (int i = 0; i < 3; i++) {
-    char *path = g_strdup_printf("/tmp/t-code-test/limit%d.c", i);
+    char *path = g_strdup_printf(TEST_TMP "/t-code-test/limit%d.c", i);
     tabs[i] = new_tab(path, "int y;\n");
     lsp_open(tabs[i]);
     g_assert_true(server_agrees(tabs[i]));
@@ -1636,6 +1698,13 @@ static void test_open_files_setting(void)
     free_tab(tabs[i]);
   app.settings.server_open_files = 0;
 }
+
+/* clangd's --malloc-trim, given only where it is glibc's */
+#ifdef __GLIBC__
+#define TRIM(flag) flag
+#else
+#define TRIM(flag) ""
+#endif
 
 /* clangd's flags follow settings.clangd: t-code's defaults, clangd's own (nothing passed but what
  * cannot be left out), and the extra flags last; flags that do not parse are left out. */
@@ -1653,8 +1722,9 @@ static void test_clangd_flags(void)
   flags = server_clangd_flags(&t);
   joined = g_strjoinv(" ", flags);
   g_assert_cmpstr(joined, ==,
-                  "--background-index --pch-storage=disk -j=2 --limit-results=50 --malloc-trim --clang-tidy=false"
-                  " --header-insertion=never --log=verbose");
+                  "--background-index --pch-storage=disk -j=2 --limit-results=50 " TRIM(
+                      "--malloc-trim ") "--clang-tidy=false"
+                                        " --header-insertion=never --log=verbose");
   g_free(joined);
   g_strfreev(flags);
 
@@ -1664,7 +1734,7 @@ static void test_clangd_flags(void)
   plain.settings.clang_tidy = TRUE;
   flags = server_clangd_flags(&plain);
   joined = g_strjoinv(" ", flags);
-  g_assert_cmpstr(joined, ==, "--background-index --malloc-trim --clang-tidy");
+  g_assert_cmpstr(joined, ==, "--background-index " TRIM("--malloc-trim ") "--clang-tidy");
   g_free(joined);
   g_strfreev(flags);
 
@@ -1677,8 +1747,8 @@ static void test_clangd_flags(void)
   g_test_assert_expected_messages();
   joined = g_strjoinv(" ", flags);
   g_assert_cmpstr(joined, ==,
-                  "--background-index=false --pch-storage=disk -j=2 --limit-results=50 --malloc-trim=false"
-                  " --clang-tidy=false");
+                  "--background-index=false --pch-storage=disk -j=2 --limit-results=50 " TRIM(
+                      "--malloc-trim=false ") "--clang-tidy=false");
   g_free(joined);
   g_strfreev(flags);
   g_free(t.settings.clangd.extra);
@@ -1744,7 +1814,7 @@ static void test_lru_pool(void)
   Tab *tabs[MAX_OPEN_DOCS + 2];
 
   for (int i = 0; i < MAX_OPEN_DOCS + 2; i++) {
-    char *path = g_strdup_printf("/tmp/t-code-test/lru%d.c", i);
+    char *path = g_strdup_printf(TEST_TMP "/t-code-test/lru%d.c", i);
     char *text = g_strdup_printf("int x%d;\n", i);
     tabs[i] = new_tab(path, text);
     lsp_open(tabs[i]);
@@ -1773,7 +1843,7 @@ static void test_lru_pool(void)
 /* A server that crashes starts again, and gets the files again. */
 static void test_crash(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/crash.c", "x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/crash.c", "x\n");
   GtkTextIter start;
 
   lsp_stop(&app);
@@ -1887,21 +1957,22 @@ static void test_flags_hint(void)
   g_free(root);
 }
 
-/* Opening and closing a file many times leaves nothing behind. */
+/* Opening and closing a file many times leaves nothing behind. A leak grows the heap in every round;
+ * a buffer that once reaches a bigger size (the channel's, when the server's answers pile up for a
+ * moment, as Windows' pipe threads can make them) grows it in one round only: after a round to warm
+ * up, two rounds are measured and the smaller growth must be small. */
 static void test_churn(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/churn.c", "int x;\n");
-  size_t before = 0;
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/churn.c", "int x;\n");
+  size_t mark[3] = { 0 };
 
   /* The buffer's undo history grows with every edit: that is not the client's. */
   gtk_text_buffer_set_enable_undo(GTK_TEXT_BUFFER(tab->buffer), FALSE);
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
-  for (int round = 0; round < 2; round++) {
-    if (round == 1) {
-      malloc_trim(0);
-      before = mallinfo2().uordblks;
-    }
+  for (int round = 0; round < 3; round++) {
+    if (round > 0)
+      mark[round - 1] = heap_used();
     for (int i = 0; i < 200; i++) {
       GtkTextIter start, end;
       lsp_close(tab);
@@ -1919,16 +1990,17 @@ static void test_churn(void)
       g_assert_true(server_agrees(tab));
     }
   }
-  malloc_trim(0);
-  g_test_message("heap grew by %zd bytes", (ssize_t)(mallinfo2().uordblks - before));
-  g_assert_cmpint((gssize)(mallinfo2().uordblks - before), <, 8 * 1024); /* a leak of 130 bytes a round is 26 KB */
+  mark[2] = heap_used();
+  gssize first = (gssize)(mark[1] - mark[0]), second = (gssize)(mark[2] - mark[1]);
+  g_test_message("heap grew by %zd and %zd bytes", (ssize_t)first, (ssize_t)second);
+  g_assert_cmpint(MIN(first, second), <, 8 * 1024); /* a leak of 130 bytes a round is 26 KB in each */
   free_tab(tab);
 }
 
 /* Typing "(" (which closes itself) asks for the parameter hint from between the two brackets. */
 static void test_signature_position(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/signature.c", "f");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/signature.c", "f");
   GtkTextIter end;
   gint64 deadline;
 
@@ -2002,7 +2074,7 @@ static void test_completion_items(void)
 /* A member after "." on a pointer: clangd's edit starts at the "." and the proposal makes it "->". */
 static void test_completion_arrow(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/arrow.c", "void f(struct P *p) { p.y }\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/arrow.c", "void f(struct P *p) { p.y }\n");
   JsonNode *item =
       json_of("{\"label\":\" yy\",\"kind\":5,\"filterText\":\"yy\",\"textEdit\":{\"newText\":\"->yy\","
               "\"range\":{\"start\":{\"line\":0,\"character\":23},\"end\":{\"line\":0,\"character\":25}}}}");
@@ -2102,7 +2174,7 @@ static void test_edits(void)
                            "{\"range\":{\"start\":{\"line\":1,\"character\":7},\"end\":{\"line\":1,\"character\":8}},"
                            "\"newText\":\"value\"}]";
   JsonNode *edits = json_of(edits_json);
-  Tab *tab = new_tab("/tmp/t-code-test/edits.c", "int x;\nreturn x;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/edits.c", "int x;\nreturn x;\n");
   char *text = edits_apply_text("int x;\nreturn x;\n", edits, FALSE), *buffer_text;
 
   g_assert_cmpstr(text, ==, "int value;\nABreturn value;\n");
@@ -2126,7 +2198,7 @@ static void test_edits_reverse(void)
               "\"newText\":\"HELLO\"}]");
   JsonNode *past_end = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":99},\"end\":{\"line\":0,"
                                "\"character\":99}},\"newText\":\";\"}]");
-  Tab *tab = new_tab("/tmp/t-code-test/edits-reverse.c", "helloworld\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/edits-reverse.c", "helloworld\n");
   char *text = edits_apply_text("helloworld\n", edits, FALSE);
 
   g_assert_cmpstr(text, ==, "HELLOWORLD\n");
@@ -2154,7 +2226,7 @@ static void test_edits_encodings(void)
   JsonNode *utf16 = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":3},\"end\":{\"line\":0,"
                             "\"character\":4}},\"newText\":\"Z\"}]");
   char *a = edits_apply_text("ğüx y", utf8, FALSE), *b = edits_apply_text("🙂x y", utf16, TRUE);
-  Tab *tab = new_tab("/tmp/t-code-test/edits-utf8.py", "ğüx y");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/edits-utf8.py", "ğüx y");
   char *buffer_text;
 
   g_assert_cmpstr(a, ==, "ğüZ y");
@@ -2185,7 +2257,7 @@ static void test_column_in(void)
 /* Text typed right after a problem is not underlined with it (until the server says so). */
 static void test_problem_end(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/end.c", "abc\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/end.c", "abc\n");
   JsonNode *list = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,"
                            "\"character\":3}},\"severity\":1,\"message\":\"m\"}]");
   GtkTextIter at;
@@ -2233,7 +2305,7 @@ static gboolean widget_mapped(gconstpointer widget)
 static void test_problems_panel(void)
 {
   GtkWidget *panel, *window = gtk_window_new();
-  Tab *tab = new_tab("/tmp/t-code-test/problems.c", "int a\nint b;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/problems.c", "int a\nint b;\n");
   JsonNode *list = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,"
                            "\"character\":5}},\"severity\":1,\"message\":\"expected ';'\"},"
                            "{\"range\":{\"start\":{\"line\":1,\"character\":4},\"end\":{\"line\":1,"
@@ -2263,12 +2335,12 @@ static void test_problems_panel(void)
   g_signal_emit_by_name(pv.list, "activate", 0);
   g_assert_null(opened_path);
   g_signal_emit_by_name(pv.list, "activate", 2);
-  g_assert_cmpstr(opened_path, ==, "/tmp/t-code-test/problems.c");
+  g_assert_cmpstr(opened_path, ==, TEST_TMP "/t-code-test/problems.c");
   g_assert_cmpint(opened_line, ==, 2);
   g_assert_cmpint(opened_column, ==, 5);
 
   /* a second editor behind another tab: under its own heading, after the files on screen */
-  Tab *other = new_tab("/tmp/t-code-test/other.c", "int c\n");
+  Tab *other = new_tab(TEST_TMP "/t-code-test/other.c", "int c\n");
   JsonNode *one = json_of("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,"
                           "\"character\":5}},\"severity\":1,\"message\":\"other error\"}]");
   page_test_tabs[1] = other;
@@ -2318,8 +2390,7 @@ static void test_problems_panel(void)
 
   for (int round = 0; round < 2; round++) {
     if (round == 1) {
-      malloc_trim(0);
-      before = mallinfo2().uordblks;
+      before = heap_used();
     }
     for (int i = 0; i < 500; i++) {
       g_clear_pointer(&pv.shown, g_free); /* built again each time */
@@ -2330,9 +2401,9 @@ static void test_problems_panel(void)
       gtk_widget_allocate(panel, 300, 200, -1, NULL);
     }
   }
-  malloc_trim(0);
-  g_test_message("heap grew by %zd bytes", (ssize_t)(mallinfo2().uordblks - before));
-  g_assert_cmpint((gssize)(mallinfo2().uordblks - before), <, 8 * 1024); /* 500 leaked names are 16 KB */
+  size_t after = heap_used();
+  g_test_message("heap grew by %zd bytes", (ssize_t)(after - before));
+  g_assert_cmpint((gssize)(after - before), <, 8 * 1024); /* 500 leaked names are 16 KB */
 
   diagnostics_clear(tab);
   flush_problems();
@@ -2380,7 +2451,7 @@ static void test_snippet_text(void)
  * bytes here) past wide characters. */
 static void test_semantic_colors(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/semantic.c", "int f; int v; int c; // x\n/* ğ😀 */ int w;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/semantic.c", "int f; int v; int c; // x\n/* ğ😀 */ int w;\n");
   JsonNode *tokens = json_of("{\"data\":[0,4,1,0,0, 0,7,1,1,0, 0,7,1,1,2, 0,4,4,2,0, 1,17,1,1,0]}");
   GtkTextTagTable *table = gtk_text_buffer_get_tag_table(GTK_TEXT_BUFFER(tab->buffer));
   GtkTextIter at;
@@ -2415,7 +2486,7 @@ static void test_semantic_colors(void)
  * letting go takes it off; a server that colors nothing underlines the name there. */
 static void test_ctrl_link(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/link.c", "int f; int v = 7; // x\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/link.c", "int f; int v = 7; // x\n");
   JsonNode *tokens = json_of("{\"data\":[0,4,1,0,0, 0,7,1,1,0]}");
   GtkTextTagTable *table = gtk_text_buffer_get_tag_table(GTK_TEXT_BUFFER(tab->buffer));
   Link *l = g_object_get_data(G_OBJECT(tab->source), "tcode-link");
@@ -2472,7 +2543,7 @@ static void test_ctrl_link(void)
  * opens it (a www. link as https). */
 static void test_ctrl_url(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/url.c", "// docs: www.gnu.org/software. or https://x.org/a?b=1\nint y;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/url.c", "// docs: www.gnu.org/software. or https://x.org/a?b=1\nint y;\n");
   Link *l = g_object_get_data(G_OBJECT(tab->source), "tcode-link");
   GtkTextIter at = iter_at(tab, 0, 12), start, end;
   char *url;
@@ -2501,7 +2572,7 @@ static void test_ctrl_url(void)
 
 static void test_semantic_timeout_close(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/semantic-timeout.c", "");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/semantic-timeout.c", "");
 
   semantic_update(tab);
   g_assert_nonnull(tab->view->semantic);
@@ -2535,7 +2606,7 @@ static const char *semantic_color_at(Tab *tab, int offset)
  * for an older text is kept too, its lines colored with the next answer. */
 static void test_semantic_delta(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/delta.c", "int f;\nint v;\nint w;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/delta.c", "int f;\nint v;\nint w;\n");
   Semantic *s;
   JsonNode *full = json_of("{\"resultId\":\"1\",\"data\":[0,4,1,0,0, 1,4,1,1,0, 1,4,1,1,0]}");
   JsonNode *delta, *nothing;
@@ -2586,7 +2657,7 @@ static void test_semantic_delta(void)
  * (the unchanged tail was once taken as huge, and nothing colored). */
 static void test_semantic_delta_unordered(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/delta-unordered.c", "int f;\nint v;\nint w;\nint z;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/delta-unordered.c", "int f;\nint v;\nint w;\nint z;\n");
   JsonNode *full = json_of("{\"resultId\":\"1\",\"data\":[0,4,1,0,0, 1,4,1,1,0, 1,4,1,1,0]}");
   JsonNode *delta = json_of("{\"resultId\":\"2\",\"edits\":[{\"start\":20,\"deleteCount\":2,\"data\":[]},"
                             "{\"start\":15,\"deleteCount\":0,\"data\":[1,4,1,1,0,7,7]}]}");
@@ -2610,7 +2681,7 @@ static void test_semantic_delta_unordered(void)
  * meanwhile stops it, and the next answer brings all the tokens again. */
 static void test_semantic_chunks(void)
 {
-  Tab *tab = new_tab("/tmp/t-code-test/chunks.c", "int a;\nint b;\nint c;\nint d;\nint e;\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/chunks.c", "int a;\nint b;\nint c;\nint d;\nint e;\n");
   JsonNode *tokens = json_of("{\"resultId\":\"1\",\"data\":[0,4,1,1,0, 1,4,1,1,0, 1,4,1,1,0, 1,4,1,1,0, 1,4,1,1,0]}");
   guint saved = chunk_tokens;
   Semantic *s;
@@ -2673,7 +2744,7 @@ static void test_language_routing(void)
 
   lsp_stop(&app); /* Earlier integration tests can leave idle servers in the shared App. */
   for (guint i = 0; i < G_N_ELEMENTS(files); i++) {
-    char *path = g_build_filename("/tmp/t-code-test", files[i].path, NULL);
+    char *path = g_build_filename(TEST_TMP "/t-code-test", files[i].path, NULL);
     tabs[i] = new_tab(path, "x\n");
     gtk_source_buffer_set_language(tabs[i]->buffer,
                                    gtk_source_language_manager_get_language(languages, files[i].source));
@@ -2707,11 +2778,21 @@ static void test_language_routing(void)
 /* The folder a server process runs in, from /proc. */
 static char *server_cwd(Lsp *l)
 {
+#ifdef G_OS_WIN32 /* the fake server wrote it (fake_server.h) */
+  char *name = g_strdup_printf("cwd-%s", g_subprocess_get_identifier(l->process));
+  char *at = g_build_filename(TEST_TMP, "t-code-test", name, NULL), *cwd = NULL;
+  for (int i = 0; i < 200 && !g_file_get_contents(at, &cwd, NULL, NULL); i++)
+    g_usleep(10000);
+  g_free(at);
+  g_free(name);
+  return cwd ? win32_slashes(cwd) : NULL;
+#else
   char *link = g_strdup_printf("/proc/%s/cwd", g_subprocess_get_identifier(l->process));
   char *cwd = g_file_read_link(link, NULL);
 
   g_free(link);
   return cwd;
+#endif
 }
 
 /* A project switch stops every server (lsp_stop); the next file starts one in the new folder. */
@@ -2724,7 +2805,7 @@ static void test_project_switch(void)
 
   lsp_stop(&app);
   app.project.root = first;
-  tab = new_tab("/tmp/t-code-test/switch.c", "int a;\n");
+  tab = new_tab(TEST_TMP "/t-code-test/switch.c", "int a;\n");
   lsp_open(tab);
   g_assert_true(server_agrees(tab));
   l = doc_of(tab)->lsp;
@@ -2761,12 +2842,12 @@ static void test_project_switch(void)
  * moves the editor back to clangd. */
 static void test_plugin_server(void)
 {
-  char *argv[] = { "/proc/self/exe", "--fake-server", NULL }, *extensions[] = { ".c", NULL }, *none[] = { NULL };
+  char *argv[] = { SELF_EXE, "--fake-server", NULL }, *extensions[] = { ".c", NULL }, *none[] = { NULL };
   PluginServer server = {
     .name = "fake-c", .argv = argv, .extensions = extensions, .languages = none, .language_ids = none
   };
   GPtrArray *servers = g_ptr_array_new();
-  Plugin plugin = { .id = "fake", .dir = "/tmp", .servers = servers, .enabled = TRUE };
+  Plugin plugin = { .id = "fake", .dir = TEST_TMP, .servers = servers, .enabled = TRUE };
   Tab *tab;
   Lsp *l;
   char *name;
@@ -2775,7 +2856,7 @@ static void test_plugin_server(void)
   g_ptr_array_add(servers, &server);
   app.plugins = g_ptr_array_new();
   g_ptr_array_add(app.plugins, &plugin);
-  tab = new_tab("/tmp/t-code-test/plugin.c", "int a;\n");
+  tab = new_tab(TEST_TMP "/t-code-test/plugin.c", "int a;\n");
   page_test_tabs[0] = tab;
   page_test_tab_count = 1;
 
@@ -2818,7 +2899,7 @@ static void test_plugin_server(void)
  * file means the jdt:// document to the server from then on. */
 static void test_uri_contents(void)
 {
-  char *argv[] = { "/proc/self/exe", "--fake-server", NULL }, *extensions[] = { ".java", NULL }, *none[] = { NULL };
+  char *argv[] = { SELF_EXE, "--fake-server", NULL }, *extensions[] = { ".java", NULL }, *none[] = { NULL };
   char *contents[] = { "jdt", "fake/contents", NULL };
   PluginServer server = { .name = "fake-java",
                           .argv = argv,
@@ -2827,7 +2908,7 @@ static void test_uri_contents(void)
                           .language_ids = none,
                           .contents = contents };
   GPtrArray *servers = g_ptr_array_new();
-  Plugin plugin = { .id = "fake", .dir = "/tmp", .servers = servers, .enabled = TRUE };
+  Plugin plugin = { .id = "fake", .dir = TEST_TMP, .servers = servers, .enabled = TRUE };
   const char *uri = "jdt://contents/lib.jar/com.example/Lib.class?=fake%2Flib.jar";
   GtkTextIter cursor;
 
@@ -2836,7 +2917,7 @@ static void test_uri_contents(void)
   app.plugins = g_ptr_array_new();
   g_ptr_array_add(app.plugins, &plugin);
   app.settings.servers_off = 1u << SERVER_CLANGD; /* new_tab colors it as C */
-  Tab *tab = new_tab("/tmp/t-code-test/Use.java", "class Use { Lib lib; }\n");
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/Use.java", "class Use { Lib lib; }\n");
   page_test_tabs[0] = tab;
   page_test_tab_count = 1;
   lsp_open(tab);
@@ -2923,12 +3004,20 @@ int main(int argc, char **argv)
     return fake_server();
   g_test_init(&argc, &argv, NULL);
   ignore_gtk_noise();
+#ifdef G_OS_WIN32
+  char *self = g_file_read_link("/proc/self/exe", NULL), *folder = g_path_get_dirname(self);
+  char *path = g_strconcat(folder, G_SEARCHPATH_SEPARATOR_S, g_getenv("PATH"), NULL);
+  g_setenv("PATH", path, TRUE); /* before GTK starts its threads */
+  g_free(path);
+  g_free(folder);
+  g_free(self);
+#endif
   if (!gtk_init_check()) {
     g_test_skip("no display");
     return g_test_run();
   }
   gtk_source_init();
-  app.project.root = g_strdup("/tmp");
+  app.project.root = g_strdup(TEST_TMP);
   app.settings.tab_size = 4;
   app.settings.server_idle = 1;
   app.settings.server_hidden = -1; /* the tabs here are never shown */

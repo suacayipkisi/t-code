@@ -13,6 +13,7 @@ use strict;
 use warnings;
 use Cwd qw(abs_path);
 use File::Basename qw(dirname);
+use IO::Socket::INET;
 use IO::Socket::UNIX;
 
 # Talking to t-code -------------------------------------------------------------------------------
@@ -20,9 +21,14 @@ use IO::Socket::UNIX;
 package Tcode {
     sub connect {
         my ($class, $path, $token) = @_;
-        my $sock = IO::Socket::UNIX->new(Type => Socket::SOCK_STREAM(), Peer => $path)
-          or die "cannot reach t-code: $!\n";
+        # On Windows, where Perl has no Unix sockets, t-code also listens on TCP ($TCODE_TCP): there
+        # the key goes first.
+        my $tcp = $ENV{TCODE_TCP};
+        my $sock = $tcp ? IO::Socket::INET->new(PeerAddr => $tcp, Proto => 'tcp')
+                        : IO::Socket::UNIX->new(Type => Socket::SOCK_STREAM(), Peer => $path);
+        $sock or die "cannot reach t-code: $!\n";
         binmode $sock, ':raw';
+        print {$sock} 'key ' . ($ENV{TCODE_TCP_KEY} // '') . "\0" if $tcp;
         my $self = bless { sock => $sock }, $class;
         $self->request('hello', $token ? "tapi_1 $token" : 'tapi_1');
         return $self;

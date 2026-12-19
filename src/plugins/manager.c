@@ -633,7 +633,7 @@ static void add_permissions(GtkWidget *details, Plugin *p)
   } all[] = {
     { PLUGIN_EDIT, "edit: changes the text in editors" },
     { PLUGIN_TERMINAL, "terminal: opens terminal tabs and runs programs in them" },
-    { PLUGIN_NETWORK, "network: talks to the internet (declared, not checked)" },
+    { PLUGIN_NETWORK, "network: talks to the internet (declared only, not blocked at OS level)" },
     { PLUGIN_START, "start: starts with the project" },
   };
 
@@ -668,7 +668,12 @@ static GtkWidget *facts(Plugin *p)
   add_fact(grid, &row, "Folder", p->dir, TRUE);
   if (p->record) {
     char *short_commit = g_strndup(p->record->commit, 12);
-    char *registry = g_strdup_printf("%s at %s", p->record->reviewed ? "reviewed" : "not reviewed yet", short_commit);
+    gboolean builtin = g_strcmp0(p->record->repository, REGISTRY_TCODE_REPOSITORY) == 0 && p->record->reviewed;
+    char *registry = g_strdup_printf("%s at %s",
+                                     builtin               ? "built-in (t-code's own)"
+                                     : p->record->reviewed ? "reviewed"
+                                                           : "not reviewed yet",
+                                     short_commit);
     add_fact(grid, &row, "Registry", registry, FALSE);
     g_free(registry);
     g_free(short_commit);
@@ -933,8 +938,12 @@ static RegistryEntry *entry_copy(const RegistryEntry *e)
   c->permissions = g_strdupv(e->permissions);
   c->categories = g_strdupv(e->categories);
   c->reviewed = e->reviewed;
+  c->builtin = e->builtin;
   c->newer_version = g_strdup(e->newer_version);
   c->newer_api = g_strdup(e->newer_api);
+  c->binary_url = g_strdup(e->binary_url);
+  c->binary_sha256 = g_strdup(e->binary_sha256);
+  c->binary_size = e->binary_size;
   return c;
 }
 
@@ -988,7 +997,7 @@ static void on_installed(const char *error, gpointer data)
   g_free(job);
 }
 
-static void install(App *t, const char *id, const char *extra G_GNUC_UNUSED)
+static void install(App *t, const char *id, const char *extra)
 {
   RegistryEntry *e = entry_named(id);
   char *dir = g_build_filename(g_get_user_config_dir(), TCODE_NAME, "plugins", NULL), *said;
@@ -1001,7 +1010,10 @@ static void install(App *t, const char *id, const char *extra G_GNUC_UNUSED)
   job->entry = entry_copy(e);
   said = g_strdup_printf("Fetching %s…", e->name);
   status_say(t, said);
-  registry_install(job->entry, dir, on_installed, job);
+  if (g_strcmp0(extra, "prebuilt") == 0)
+    registry_install_prebuilt(job->entry, dir, on_installed, job);
+  else
+    registry_install(job->entry, dir, on_installed, job);
   g_free(said);
   g_free(dir);
 }
@@ -1009,19 +1021,20 @@ static void install(App *t, const char *id, const char *extra G_GNUC_UNUSED)
 static void on_install(GtkButton *b, gpointer data G_GNUC_UNUSED)
 {
   RegistryEntry *e = entry_named(g_object_get_data(G_OBJECT(b), "entry-id"));
+  const char *mode = g_object_get_data(G_OBJECT(b), "install-mode");
 
   if (!e)
     return;
   gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
   gtk_button_set_label(b, "Installing…");
   if (e->reviewed) {
-    install(manager->app, e->id, NULL);
+    install(manager->app, e->id, mode);
   } else {
     char *title = g_strdup_printf("Heads up: %s is not reviewed yet", e->name);
     char *detail = with_provider(e->provider, "The registry's checks passed, but no maintainer has read this version "
                                               "yet. It runs with your rights, like any program you start. It installs "
                                               "switched off.");
-    ask(manager->app, GTK_WINDOW(manager->window), title, detail, "Cancel", "Install Anyway", install, e->id, NULL);
+    ask(manager->app, GTK_WINDOW(manager->window), title, detail, "Cancel", "Install Anyway", install, e->id, mode);
     g_free(detail);
     g_free(title);
     fill_browse(); /* Cancel leaves the button as it was */
@@ -1061,7 +1074,9 @@ static GtkWidget *entry_row(RegistryEntry *e)
   line = by_line(e->version, e->provider, categories);
   gtk_box_append(GTK_BOX(texts), label(line, "note"));
   g_free(line);
-  badge = label(e->reviewed ? "Reviewed by a maintainer" : "Not reviewed yet: checks passed, no human has read it",
+  badge = label(e->builtin    ? "Built-in: t-code's own plugin"
+                : e->reviewed ? "Reviewed by a maintainer"
+                              : "Not reviewed yet: checks passed, no human has read it",
                 e->reviewed ? "reviewed" : "unreviewed");
   gtk_box_append(GTK_BOX(texts), badge);
   if (*e->description)
@@ -1090,24 +1105,42 @@ static GtkWidget *entry_row(RegistryEntry *e)
   gtk_widget_set_hexpand(texts, TRUE);
   gtk_box_append(GTK_BOX(row), texts);
 
+  gboolean can_install = !tapi_too_new(e->api) && (!p || (p->record && strcmp(p->record->commit, e->commit)));
+  gboolean has_prebuilt = can_install && e->binary_url && e->binary_sha256;
+  gboolean is_update = p && p->record && strcmp(p->record->commit, e->commit) != 0;
+
   if (tapi_too_new(e->api))
     action = gtk_button_new_with_label("Needs a newer t-code");
   else if (p && p->record && strcmp(p->record->commit, e->commit) == 0)
     action = gtk_button_new_with_label("Installed");
-  else if (p && p->record)
+  else if (has_prebuilt)
+    action = gtk_button_new_with_label(is_update ? "Update (Prebuilt)" : "Install (Prebuilt)");
+  else if (is_update)
     action = gtk_button_new_with_label("Update");
   else if (p)
     action = gtk_button_new_with_label("Already here");
   else
     action = gtk_button_new_with_label("Install");
-  gtk_widget_set_sensitive(action,
-                           !tapi_too_new(e->api) && (!p || (p->record && strcmp(p->record->commit, e->commit))));
+  gtk_widget_set_sensitive(action, can_install);
   if (p && !p->record)
     gtk_widget_set_tooltip_text(action, "A plugin with this id is installed by hand (or came with t-code)");
   g_object_set_data_full(G_OBJECT(action), "entry-id", g_strdup(e->id), g_free);
+  if (has_prebuilt)
+    g_object_set_data(G_OBJECT(action), "install-mode", (gpointer) "prebuilt");
   g_signal_connect(action, "clicked", G_CALLBACK(on_install), NULL);
   gtk_widget_set_valign(action, GTK_ALIGN_CENTER);
-  gtk_box_append(GTK_BOX(row), action);
+  if (has_prebuilt) {
+    GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *source = gtk_button_new_with_label("Build from Source");
+    gtk_widget_set_valign(buttons, GTK_ALIGN_CENTER);
+    g_object_set_data_full(G_OBJECT(source), "entry-id", g_strdup(e->id), g_free);
+    g_signal_connect(source, "clicked", G_CALLBACK(on_install), NULL);
+    gtk_box_append(GTK_BOX(buttons), action);
+    gtk_box_append(GTK_BOX(buttons), source);
+    gtk_box_append(GTK_BOX(row), buttons);
+  } else {
+    gtk_box_append(GTK_BOX(row), action);
+  }
   g_free(asks);
   g_free(categories);
   return row;

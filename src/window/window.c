@@ -317,21 +317,24 @@ void apply_interface(App *t)
 
 /* The renderer GTK picked, once per run: drawing in software (cairo) when nothing asked for it means
  * GL and Vulkan failed (a driver missing or broken), and scrolling a big file then costs several
- * times the CPU: worth a warning. */
+ * times the CPU: worth a warning. Not when GDK_DISABLE turned GL off. */
 static void log_renderer(App *t)
 {
   static gboolean logged;
   GskRenderer *renderer = gtk_native_get_renderer(GTK_NATIVE(t->window));
-  const char *asked = g_getenv("GSK_RENDERER");
+  const char *asked = g_getenv("GSK_RENDERER"), *disabled = g_getenv("GDK_DISABLE");
+  /* GL turned off on purpose (main.c does on Windows): software drawing is what was asked for */
+  gboolean no_gl = disabled && (strstr(disabled, "gl") != NULL);
 
   if (logged || !renderer)
     return;
   logged = TRUE;
-  if (GSK_IS_CAIRO_RENDERER(renderer) && g_strcmp0(asked, "cairo") != 0)
+  if (GSK_IS_CAIRO_RENDERER(renderer) && g_strcmp0(asked, "cairo") != 0 && !no_gl)
     g_warning("Renderer %s: GL and Vulkan failed, drawing is in software (slower); check the graphics driver",
               G_OBJECT_TYPE_NAME(renderer));
   else
-    g_message("Renderer %s%s%s", G_OBJECT_TYPE_NAME(renderer), asked ? ", GSK_RENDERER=" : "", asked ? asked : "");
+    g_message("Renderer %s%s%s%s%s", G_OBJECT_TYPE_NAME(renderer), asked ? ", GSK_RENDERER=" : "", asked ? asked : "",
+              disabled ? ", GDK_DISABLE=" : "", disabled ? disabled : "");
 }
 
 void build_window(App *t, GtkApplication *app)
@@ -426,6 +429,12 @@ void build_window(App *t, GtkApplication *app)
   add_shortcuts(t);
   session_apply_window(t);
   apply_interface(t); /* after the docks are where the session left them */
+#ifdef G_OS_WIN32
+  /* a folder opened by its 8.3 name (C:/Users/UFUKDE~1/...) is the same project, with the same session */
+  char *root = win32_long_path(t->project.root);
+  g_free(t->project.root);
+  t->project.root = root;
+#endif
   session_load_project(t);
   g_message(t->project.files_only ? "Opened files in %s" : "Opened project %s", t->project.root);
   /* home means no folder (see reopen_last_project); files alone are no project */

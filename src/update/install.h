@@ -19,6 +19,7 @@ typedef enum {
   INSTALL_DEB,
   INSTALL_XBPS,
   INSTALL_PACMAN,
+  INSTALL_WINDOWS, /* the Windows installer's (its uninstaller beside bin\): the new one runs once t-code closed */
 } InstallKind;
 
 /* Where a repository says which version it has (Install.source_url), when t-code knows how to ask it. */
@@ -43,7 +44,7 @@ typedef struct {
 
 /* How the t-code at exe (its real path) was installed: $APPIMAGE, $SNAP, $FLATPAK_ID, then the package
  * that owns exe (rpm, dpkg, xbps, pacman) and where that package came from (dnf, apt-cache, xbps-query,
- * pacman). Runs those programs and waits: call it from a thread. Free it with install_free(). */
+ * pacman); on Windows, the installer's when its uninstaller (unins000.exe) is in the folder above bin. Runs those programs and waits: call it from a thread. Free it with install_free(). */
 Install *install_detect(const char *exe);
 void install_free(Install *install);
 
@@ -74,6 +75,11 @@ gboolean install_appimage_swap(const char *appimage, const char *download, GErro
 
 /* At start-up: the .old file of an AppImage that was replaced (the new one has started now). */
 void install_cleanup(const char *appimage);
+
+/* The Windows installer's command (NULL-terminated, free it): no questions, no reboot, and t-code started
+ * again at its end (t-code.iss: /TCODE_RESTART=1). It runs once t-code has closed (update.c); it asks for
+ * an administrator itself when t-code was installed for everyone. */
+char **install_setup_argv(const char *setup);
 
 /* The commands that install the downloaded package file, in turn (each a NULL-terminated argv; the ones
  * that need root start with pkexec). NULL for the kinds that do not install a package. */

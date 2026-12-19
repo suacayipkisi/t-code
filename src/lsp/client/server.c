@@ -650,7 +650,7 @@ static char *with_tsserver(char *options, char *path)
 }
 
 /* Starts the server in the project folder and sends initialize; the files follow its answer. */
-/* The server's resident memory in KB (VmRSS), 0 when it cannot be read. */
+/* The server's resident memory in KB (VmRSS; Windows' working set), 0 when it cannot be read. */
 static guint64 resident_kb(Lsp *l)
 {
   const char *id = l->process ? g_subprocess_get_identifier(l->process) : NULL;
@@ -659,6 +659,17 @@ static guint64 resident_kb(Lsp *l)
 
   if (!id)
     return 0;
+#ifdef G_OS_WIN32 /* no /proc: the working set, as the Process Monitor shows it */
+  Win32Proc proc;
+  if (win32_proc_read(atoi(id), &proc)) {
+    kb = proc.rss / 1024;
+    g_free(proc.name);
+  }
+  (void)path;
+  (void)text;
+  (void)line;
+  return kb;
+#endif
   path = g_strdup_printf("/proc/%s/status", id);
   if (g_file_get_contents(path, &text, NULL, NULL) && (line = strstr(text, "\nVmRSS:")))
     kb = g_ascii_strtoull(line + strlen("\nVmRSS:"), NULL, 10);

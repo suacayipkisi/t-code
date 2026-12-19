@@ -19,6 +19,31 @@
 #include <string.h>
 #include <unistd.h>
 
+/* The two memory columns: on Linux PSS and RSS; on Windows a process's private bytes and its working set
+ * (application/processes.c), named as Windows' own monitors name them. */
+#ifdef G_OS_WIN32
+#define MEMORY "Private"
+#define MEMORY_TIP "Private bytes: the memory only this process has, what ending it gives back"
+#define RESIDENT "Working set"
+#define RESIDENT_TIP "Working set: every page it has in memory, shared ones counted in full"
+#define RESIDENT_WORDS "working set" /* in the summary line */
+#define MEMORY_NOTE                                                                                                    \
+  "Private is what ending a process gives back. The working set also counts the libraries several "                    \
+  "programs share (GTK, glib) in full for every process, so its sum is more than is really used. CPU is "              \
+  "percent of one core."
+#else
+#define MEMORY "Memory (PSS)"
+#define MEMORY_TIP "PSS: its own memory plus its share of what it shares with others"
+#define RESIDENT "RSS"
+#define RESIDENT_TIP "RSS: every page it uses, shared ones counted in full (what most system monitors show)"
+#define RESIDENT_WORDS "RSS"
+#define MEMORY_NOTE                                                                                                    \
+  "Memory (PSS) is about what ending a process gives back: a library that several programs share (GTK, "               \
+  "glib) is split between them. RSS counts those shared pages in full for every process, so it is bigger "             \
+  "and its sum is more than is really used; system monitors that add up RSS per app show that bigger "                 \
+  "number. CPU is percent of one core."
+#endif
+
 #define REFRESH_MS 2000
 #define AFTER_END_MS 300 /* an ended process: looked at again this soon */
 
@@ -91,11 +116,10 @@ static void head_row(GtkWidget *grid, const char *const *names, int count, int n
 {
   for (int i = 0; i < count; i++) {
     GtkWidget *head = cell(names[i], "head", i > 0 && i <= numbers);
-    if (g_str_has_prefix(names[i], "Memory"))
-      gtk_widget_set_tooltip_text(head, "PSS: its own memory plus its share of what it shares with others");
-    else if (strcmp(names[i], "RSS") == 0)
-      gtk_widget_set_tooltip_text(head, "RSS: every page it uses, shared ones counted in full (what most system "
-                                        "monitors show)");
+    if (strcmp(names[i], MEMORY) == 0)
+      gtk_widget_set_tooltip_text(head, MEMORY_TIP);
+    else if (strcmp(names[i], RESIDENT) == 0)
+      gtk_widget_set_tooltip_text(head, RESIDENT_TIP);
     gtk_grid_attach(GTK_GRID(grid), head, i, 0, 1, 1);
   }
 }
@@ -144,7 +168,7 @@ static int by_memory(gconstpointer a, gconstpointer b)
 /* The owners' totals, the biggest first, and everything's in the summary line. */
 static void show_totals(GPtrArray *procs)
 {
-  static const char *const names[] = { "Owner", "Processes", "CPU", "Memory (PSS)", "RSS" };
+  static const char *const names[] = { "Owner", "Processes", "CPU", MEMORY, RESIDENT };
   GArray *totals = g_array_new(FALSE, TRUE, sizeof(Total));
   double cpu = 0;
   guint64 memory = 0, rss = 0;
@@ -190,7 +214,8 @@ static void show_totals(GPtrArray *procs)
   }
 
   char *total = procs_format_memory(memory), *resident = procs_format_memory(rss), *usage = cpu_text(cpu);
-  char *summary = g_strdup_printf("%u processes · %s CPU · %s memory (%s RSS)", procs->len, usage, total, resident);
+  char *summary =
+      g_strdup_printf("%u processes · %s CPU · %s memory (%s " RESIDENT_WORDS ")", procs->len, usage, total, resident);
   gtk_label_set_text(GTK_LABEL(monitor->summary), summary);
   g_free(summary);
   g_free(usage);
@@ -236,7 +261,7 @@ static char *shape_of(GPtrArray *procs)
 
 static void build_grid(GPtrArray *procs)
 {
-  static const char *const names[] = { "Process", "PID", "CPU", "Memory (PSS)", "RSS", "Threads", "Owner" };
+  static const char *const names[] = { "Process", "PID", "CPU", MEMORY, RESIDENT, "Threads", "Owner" };
   int self = getpid();
 
   clear_grid(monitor->grid);
@@ -465,11 +490,7 @@ void show_processes(App *t)
   gtk_widget_set_margin_top(box, 12);
   gtk_widget_set_margin_bottom(box, 12);
   monitor->summary = cell("", "summary", FALSE);
-  note = cell("Memory (PSS) is about what ending a process gives back: a library that several programs share "
-              "(GTK, glib) is split between them. RSS counts those shared pages in full for every process, so "
-              "it is bigger and its sum is more than is really used; system monitors that add up RSS per app "
-              "show that bigger number. CPU is percent of one core.",
-              "note", FALSE);
+  note = cell(MEMORY_NOTE, "note", FALSE);
   gtk_label_set_wrap(GTK_LABEL(note), TRUE);
   gtk_label_set_ellipsize(GTK_LABEL(note), PANGO_ELLIPSIZE_NONE);
   monitor->owners = table();

@@ -51,12 +51,18 @@ pub fn cancel(session: &str) -> String {
     notification("session/cancel", &format!(r#"{{"sessionId":{}}}"#, quote(session)))
 }
 
+/// path as a file: URI; a Windows path ("C:/dev/x", "C:\\dev\\x") as file:///C:/dev/x.
+fn file_uri(path: &str) -> String {
+    let path = if cfg!(windows) { path.replace('\\', "/") } else { path.to_string() };
+    format!("file://{}{path}", if path.starts_with('/') { "" } else { "/" })
+}
+
 /// The prompt's content blocks: the text, then each attachment (a picture as an image when the agent
 /// takes pictures, a small text file as an embedded resource, anything else as a link to its file).
 pub fn prompt_blocks(text: &str, attached: &[Attachment], pictures: bool) -> Vec<String> {
     let mut blocks = vec![format!(r#"{{"type":"text","text":{}}}"#, quote(text))];
     for a in attached {
-        let uri = format!("file://{}", a.path);
+        let uri = file_uri(&a.path);
         let name = std::path::Path::new(&a.path).file_name().map_or(a.path.clone(), |n| n.to_string_lossy().into());
         blocks.push(match attach::content(a) {
             Content::Picture(bytes) if pictures => format!(
@@ -458,7 +464,7 @@ mod tests {
         let a = |p: &std::path::PathBuf, m: &str| Attachment { path: p.to_string_lossy().into(), mime: m.into() };
         let attached = [a(&png, "image/png"), a(&txt, "text/plain"), a(&bin, "application/octet-stream")];
         let blocks = prompt_blocks("look", &attached, true);
-        let uri = |p: &std::path::PathBuf| format!("file://{}", p.to_string_lossy());
+        let uri = |p: &std::path::PathBuf| file_uri(&p.to_string_lossy());
         assert_eq!(
             blocks[1],
             format!(r#"{{"type":"image","mimeType":"image/png","data":"iVBORw==","uri":"{}"}}"#, uri(&png))

@@ -97,6 +97,43 @@ static void test_parse(void)
   g_clear_error(&error);
 }
 
+/* "builtin": t-code's own plugins are reviewed at every commit; from any other repository it means nothing. */
+static void test_builtin(void)
+{
+  const char *json =
+      "{\"format\": 1, \"plugins\": [\n"
+      " {\"id\": \"own\", \"repository\": \"" REGISTRY_TCODE_REPOSITORY "\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\", \"builtin\": true},\n"
+      " {\"id\": \"own-row\", \"repository\": \"" REGISTRY_TCODE_REPOSITORY "\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\", \"builtin\": true, "
+      "\"versions\": [{\"commit\": \"fedcba9876543210fedcba9876543210fedcba98\", \"tree-sha256\": \"" FIXTURE_TREE
+      "\", \"api\": \"tapi_1\"}]},\n"
+      " {\"id\": \"claims\", \"repository\": \"https://github.com/a/b\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\", \"builtin\": true},\n"
+      " {\"id\": \"plain\", \"repository\": \"" REGISTRY_TCODE_REPOSITORY "\", \"commit\": "
+      "\"0123456789abcdef0123456789abcdef01234567\", \"tree-sha256\": \"" FIXTURE_TREE "\"}\n"
+      "]}";
+  GError *error = NULL;
+  GPtrArray *entries = registry_parse(json, &error);
+  RegistryEntry *e;
+
+  g_assert_no_error(error);
+  g_assert_cmpuint(entries->len, ==, 4);
+  e = g_ptr_array_index(entries, 0);
+  g_assert_true(e->builtin);
+  g_assert_true(e->reviewed);
+  e = g_ptr_array_index(entries, 1); /* a versions row: still t-code's own, still reviewed */
+  g_assert_true(e->builtin);
+  g_assert_true(e->reviewed);
+  e = g_ptr_array_index(entries, 2); /* another repository saying it is built-in */
+  g_assert_false(e->builtin);
+  g_assert_false(e->reviewed);
+  e = g_ptr_array_index(entries, 3); /* t-code's repository without the mark (an index from before it) */
+  g_assert_false(e->builtin);
+  g_assert_false(e->reviewed);
+  g_ptr_array_unref(entries);
+}
+
 /* "requires": a program or several, what for, optional, install commands by system; broken entries
  * left out with a warning. The command that fits a system: its ID, then its ID_LIKE, then "any". */
 static void test_needs(void)
@@ -149,6 +186,10 @@ static void test_needs(void)
   g_assert_cmpstr(need->why, ==, "");
   g_assert_null(plugin_need_command(need, fedora));
   g_assert_nonnull(plugin_systems()[0]);
+#ifdef G_OS_WIN32 /* no os-release: its own key, then any */
+  g_assert_cmpstr(plugin_systems()[0], ==, "windows");
+  g_assert_cmpstr(plugin_systems()[1], ==, "any");
+#endif
 
   g_strfreev(ubuntu);
   g_strfreev(mint);
@@ -159,8 +200,177 @@ static void test_needs(void)
   json_node_unref(root);
 }
 
+static void run_in(const char *dir, const char *const *argv)
+{
+  int status = 0;
+  g_assert_true(g_spawn_sync(dir, (char **)argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, &status, NULL));
+  g_assert_true(g_spawn_check_wait_status(status, NULL));
+}
+
+/* The executable bits as a .tar.gz keeps them (Windows' files keep none): run.sh's alone, in GNU tar's
+ * and pax's formats, long names too; with them the unpacked tree hashes as on Linux. */
+static void test_archive_executables(void)
+{
+  static const char *const formats[] = { "gnu", "pax", NULL };
+  char *dir = fixture("arch/top"), *parent = g_build_filename(tmp_dir, "arch", NULL);
+  char *long_name = g_strconcat("top/", "deep/", "a-name-long-enough-that-ustar-cannot-hold-it-in-its-hundred-bytes-",
+                                "of-name-field-and-then-some/tool", NULL);
+  GError *error = NULL;
+
+  g_free(write_at(parent, long_name, "#!/bin/sh\n", -1, 0755));
+  for (int i = 0; formats[i]; i++) {
+    char *format = g_strconcat("--format=", formats[i], NULL);
+    run_in(parent, (const char *const[]){ "tar", "-cf", "a.tar", format, "--mode=0644", "--exclude=run.sh",
+                                          "--exclude=tool", "top", NULL });
+    run_in(parent,
+           (const char *const[]){ "tar", "-rf", "a.tar", format, "--mode=0755", "top/run.sh", long_name, NULL });
+    run_in(parent, (const char *const[]){ "gzip", "-f", "a.tar", NULL });
+    char *archive = g_build_filename(parent, "a.tar.gz", NULL);
+    GHashTable *executables = registry_archive_executables(archive, &error);
+    g_assert_no_error(error);
+    g_assert_cmpuint(g_hash_table_size(executables), ==, 2);
+    g_assert_true(g_hash_table_contains(executables, "top/run.sh"));
+    g_assert_true(g_hash_table_contains(executables, long_name));
+    g_assert_false(g_hash_table_contains(executables, "top/plugin.json"));
+
+    char *deep = g_build_filename(parent, "top", "deep", NULL), *moved = g_build_filename(tmp_dir, "deep-aside", NULL);
+    g_assert_cmpint(g_rename(deep, moved), ==, 0); /* the fixture's own files only, for its hash */
+    char *hash = registry_tree_hash_with(dir, executables, "top", &error);
+    g_assert_no_error(error);
+    g_assert_cmpstr(hash, ==, FIXTURE_TREE);
+    g_assert_cmpint(g_rename(moved, deep), ==, 0);
+    g_free(hash);
+    g_free(moved);
+    g_free(deep);
+    g_hash_table_unref(executables);
+    g_unlink(archive);
+    g_free(archive);
+    g_free(format);
+  }
+
+  char *broken = g_build_filename(parent, "broken.tar.gz", NULL);
+  g_assert_true(g_file_set_contents(broken, "not gzip", -1, NULL));
+  g_assert_null(registry_archive_executables(broken, &error));
+  g_assert_nonnull(error);
+  g_clear_error(&error);
+  g_free(broken);
+  g_free(long_name);
+  g_free(parent);
+  g_free(dir);
+}
+
+/* A .tar.gz written by hand, with what tar would not make: names, types ('0' a file, '2' a link) and
+ * contents as given. */
+typedef struct {
+  const char *name;
+  char type;
+  const char *text;
+} TarItem;
+
+static char *hand_archive(const char *file, const TarItem *items)
+{
+  GByteArray *tar = g_byte_array_new();
+
+  for (const TarItem *item = items; item->name; item++) {
+    guchar header[512] = { 0 }, zeros[512] = { 0 };
+    gsize size = item->type == '0' && item->text ? strlen(item->text) : 0;
+    unsigned sum = 0;
+    memcpy(header, item->name, MIN(strlen(item->name), 99));
+    g_snprintf((char *)header + 100, 8, "%07o", item->type == '5' ? 0755 : 0644);
+    g_snprintf((char *)header + 124, 12, "%011o", (unsigned)size);
+    header[156] = (guchar)item->type;
+    if (item->type == '2')
+      memcpy(header + 157, "/etc", 4); /* where the link points */
+    memcpy(header + 257, "ustar\00000", 8);
+    memset(header + 148, ' ', 8);
+    for (int i = 0; i < 512; i++)
+      sum += header[i];
+    g_snprintf((char *)header + 148, 8, "%06o", sum);
+    g_byte_array_append(tar, header, 512);
+    if (size) {
+      g_byte_array_append(tar, (const guchar *)item->text, (guint)size);
+      g_byte_array_append(tar, zeros, (guint)((512 - size % 512) % 512));
+    }
+  }
+  guchar end[1024] = { 0 };
+  g_byte_array_append(tar, end, sizeof end);
+
+  GZlibCompressor *gzip = g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, -1);
+  GOutputStream *memory = g_memory_output_stream_new_resizable();
+  GOutputStream *out = g_converter_output_stream_new(memory, G_CONVERTER(gzip));
+  g_assert_true(g_output_stream_write_all(out, tar->data, tar->len, NULL, NULL, NULL));
+  g_assert_true(g_output_stream_close(out, NULL, NULL));
+  char *path = g_build_filename(tmp_dir, file, NULL);
+  g_assert_true(g_file_set_contents(path, g_memory_output_stream_get_data(G_MEMORY_OUTPUT_STREAM(memory)),
+                                    (gssize)g_memory_output_stream_get_data_size(G_MEMORY_OUTPUT_STREAM(memory)),
+                                    NULL));
+  g_object_unref(out);
+  g_object_unref(memory);
+  g_object_unref(gzip);
+  g_byte_array_unref(tar);
+  return path;
+}
+
+/* What the scan says of an archive for the plugin folder path: NULL when it passes, else its error. */
+static char *scan_problem(const TarItem *items, const char *path, char **top)
+{
+  char *archive = hand_archive("hand.tar.gz", items), *problem = NULL;
+  GError *error = NULL;
+  GHashTable *executables = registry_archive_scan(archive, path, top, &error);
+
+  if (executables)
+    g_hash_table_unref(executables);
+  else
+    problem = g_strdup(error->message);
+  g_clear_error(&error);
+  g_unlink(archive);
+  g_free(archive);
+  return problem;
+}
+
+/* An archive is read before tar writes anything: a name that leaves the folder it is unpacked in, a
+ * link inside the plugin or on the way to it, two top folders and a missing plugin folder are refused;
+ * links elsewhere in the repository are no concern (only the plugin's folder is unpacked). */
+static void test_archive_scan(void)
+{
+  char *top = NULL, *problem;
+
+#define REFUSED(items, path, words)                                                                                    \
+  do {                                                                                                                 \
+    problem = scan_problem(items, path, NULL);                                                                         \
+    g_assert_nonnull(problem);                                                                                         \
+    g_assert_nonnull(strstr(problem, words));                                                                          \
+    g_free(problem);                                                                                                   \
+  } while (0)
+
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/../evil", '0', "x" }, { NULL } }), "", "outside");
+  REFUSED(((TarItem[]){ { "/etc/evil", '0', "x" }, { NULL } }), "", "outside");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/a\\..\\..\\evil", '0', "x" }, { NULL } }), "",
+          "outside");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "C:/evil", '0', "x" }, { NULL } }), "", "outside");
+  /* a link, then a file written through it */
+  REFUSED(
+      ((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "top/out", '2', NULL }, { "top/out/x", '0', "x" }, { NULL } }),
+      "", "is a link");
+  REFUSED(((TarItem[]){ { "top/plugins", '2', NULL }, { "top/plugins/fix/plugin.json", '0', "{}" }, { NULL } }),
+          "plugins/fix", "is a link, not a folder");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { "other/x", '0', "x" }, { NULL } }), "", "one folder");
+  REFUSED(((TarItem[]){ { "top/plugin.json", '0', "{}" }, { NULL } }), "plugins/fix", "No plugin.json");
+
+  problem = scan_problem((TarItem[]){ { "top/", '5', NULL },
+                                      { "top/docs/link", '2', NULL },
+                                      { "top/plugins/fix/plugin.json", '0', "{}" },
+                                      { NULL } },
+                         "plugins/fix", &top);
+  g_assert_null(problem);
+  g_assert_cmpstr(top, ==, "top");
+  g_free(top);
+#undef REFUSED
+}
+
 /* The tree hash: the fixed value, another one when the executable bit or a byte changes, and no hash
- * for a folder with a symbolic link. */
+ * for a folder with a symbolic link. Not on Windows, whose files keep no executable bits. */
+#ifndef G_OS_WIN32
 static void test_tree_hash(void)
 {
   char *dir = fixture("tree"), *hash, *path;
@@ -188,6 +398,8 @@ static void test_tree_hash(void)
   g_free(path);
   g_free(dir);
 }
+
+#endif
 
 /* plugins.json's "registry": a record comes back as it was kept, the file's other members stay, and
  * NULL removes it. */
@@ -256,7 +468,7 @@ static char *install(RegistryEntry *entry, const char *plugins)
  * the cache. */
 static void test_install(void)
 {
-  char *repo = g_build_filename(tmp_dir, "repo", NULL), *repository = g_strconcat("file://", repo, NULL);
+  char *repo = g_build_filename(tmp_dir, "repo", NULL), *repository = g_filename_to_uri(repo, NULL, NULL);
   char *plugins = g_build_filename(tmp_dir, "plugins", NULL), *installed, *error, *top;
   char *cache = g_build_filename(tmp_dir, "cache", "t-code", NULL);
   const char *commit = "0123456789abcdef0123456789abcdef01234567";
@@ -270,7 +482,12 @@ static void test_install(void)
   char *script = g_build_filename(from, "b-0123456789abcdef0123456789abcdef01234567", "plugins", "fix", "run.sh", NULL);
   run((const char *const[]){ "touch", "-d", "@1000000000", script, NULL }); /* its commit's time: 2001 */
   g_free(script);
+#ifdef G_OS_WIN32 /* MSYS2's GNU tar reads "C:/..." as a host named C otherwise */
+  run((const char *const[]){ "tar", "--force-local", "-czf", top, "-C", from,
+                             "b-0123456789abcdef0123456789abcdef01234567", NULL });
+#else
   run((const char *const[]){ "tar", "-czf", top, "-C", from, "b-0123456789abcdef0123456789abcdef01234567", NULL });
+#endif
   g_free(from);
   g_free(top);
 
@@ -278,9 +495,13 @@ static void test_install(void)
   e.tree = FIXTURE_TREE;
   g_free(write_at(plugins, "fix/old-file", "from before\n", -1, 0644));
   error = install(&e, plugins);
-  g_assert_null(error);
+  g_assert_cmpstr(error, ==, NULL);
   installed = g_build_filename(plugins, "fix", "run.sh", NULL);
+#ifdef G_OS_WIN32
+  g_assert_true(g_file_test(installed, G_FILE_TEST_IS_REGULAR)); /* Windows keeps no executable bit */
+#else
   g_assert_true(g_file_test(installed, G_FILE_TEST_IS_EXECUTABLE));
+#endif
   GStatBuf st;
   g_assert_cmpint(g_stat(installed, &st), ==, 0);
   g_assert_cmpint(st.st_mtime, >, (gint64)time(NULL) - 600); /* dated now: a build going by times sees it new */
@@ -322,16 +543,26 @@ static void test_install(void)
   char *link = g_build_filename(link_root, "fix", NULL), *linked_from = g_build_filename(tmp_dir, "linked", NULL);
   g_mkdir_with_parents(link_root, 0755);
   GFile *link_file = g_file_new_for_path(link);
-  g_assert_true(g_file_make_symbolic_link(link_file, target, NULL, NULL));
+  gboolean made = g_file_make_symbolic_link(link_file, target, NULL, NULL);
+#ifndef G_OS_WIN32
+  g_assert_true(made);
+#endif
   g_object_unref(link_file);
   top = g_strdup_printf("%s/%s.tar.gz", repo, linked);
-  run((const char *const[]){ "tar", "-czf", top, "-C", linked_from, "b-2222222222222222222222222222222222222222",
-                             NULL });
-  e.commit = (char *)linked;
-  e.path = "plugins/fix";
-  error = install(&e, plugins);
-  g_assert_nonnull(strstr(error, "is a link"));
-  g_free(error);
+  if (made) { /* Windows makes links only for an administrator or in developer mode */
+#ifdef G_OS_WIN32
+    run((const char *const[]){ "tar", "--force-local", "-czf", top, "-C", linked_from,
+                               "b-2222222222222222222222222222222222222222", NULL });
+#else
+    run((const char *const[]){ "tar", "-czf", top, "-C", linked_from, "b-2222222222222222222222222222222222222222",
+                               NULL });
+#endif
+    e.commit = (char *)linked;
+    e.path = "plugins/fix";
+    error = install(&e, plugins);
+    g_assert_nonnull(strstr(error, "is a link"));
+    g_free(error);
+  }
 
   /* outside the tests only https: a file:// repository is not downloaded */
   g_unsetenv("TCODE_TESTING");
@@ -633,6 +864,144 @@ static void test_versions(void)
   g_ptr_array_unref(entries);
 }
 
+typedef struct {
+  gboolean done;
+  char *error;
+} PrebuiltWait;
+
+static void on_prebuilt_done(const char *error, gpointer data)
+{
+  PrebuiltWait *w = data;
+
+  w->error = g_strdup(error);
+  w->done = TRUE;
+}
+
+static char *install_prebuilt_sync(const RegistryEntry *e, const char *plugins_dir)
+{
+  PrebuiltWait w = { 0 };
+
+  registry_install_prebuilt(e, plugins_dir, on_prebuilt_done, &w);
+  while (!w.done)
+    g_main_context_iteration(NULL, TRUE);
+  return w.error;
+}
+
+/* Prebuilt binaries: parsed for the current platform, verified by sha256 before unpacking, refused
+ * when the sha256 does not match. */
+static void test_binaries(void)
+{
+  const char *plat = registry_current_platform();
+  char *src_root = g_build_filename(tmp_dir, "prebuilt-src", "pre", NULL);
+  char *src_parent = g_build_filename(tmp_dir, "prebuilt-src", NULL);
+  char *archive = g_build_filename(tmp_dir, "prebuilt-pkg.tar.gz", NULL);
+  char *plugins = g_build_filename(tmp_dir, "prebuilt-plugins", NULL);
+
+  g_mkdir_with_parents(src_root, 0755);
+  g_free(write_at(src_root, "plugin.json", "{\"id\":\"pre\",\"name\":\"Pre\",\"api\":\"tapi_1\"}\n", -1, 0644));
+  g_free(write_at(src_root, "pre.bin", "binary-payload", -1, 0755));
+#ifdef G_OS_WIN32
+  run((const char *const[]){ "tar", "--force-local", "-czf", archive, "-C", src_parent, "pre", NULL });
+#else
+  run((const char *const[]){ "tar", "-czf", archive, "-C", src_parent, "pre", NULL });
+#endif
+
+  char *bytes = NULL;
+  gsize len = 0;
+  g_assert_true(g_file_get_contents(archive, &bytes, &len, NULL));
+  char *sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, (const guchar *)bytes, len);
+  g_free(bytes);
+
+  char *url = g_filename_to_uri(archive, NULL, NULL);
+  char *json =
+      g_strdup_printf("{\"plugins\":[{\"id\":\"pre\",\"name\":\"Pre\",\"repository\":\"https://github.com/a/b\","
+                      "\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"tree-sha256\":\"%s\","
+                      "\"binaries\":{\"%s\":{\"url\":\"%s\",\"sha256\":\"%s\",\"size\":%" G_GSIZE_FORMAT "}}}]}",
+                      FIXTURE_TREE, plat, url, sha, len);
+  GError *err = NULL;
+  GPtrArray *entries = registry_parse(json, &err);
+  g_assert_no_error(err);
+  g_assert_cmpuint(entries->len, ==, 1);
+  RegistryEntry *e = g_ptr_array_index(entries, 0);
+  g_assert_cmpstr(e->binary_url, ==, url);
+  g_assert_cmpstr(e->binary_sha256, ==, sha);
+  g_assert_cmpint(e->binary_size, ==, (gint64)len);
+
+  /* Valid sha256 installs cleanly. */
+  char *inst_err = install_prebuilt_sync(e, plugins);
+  g_assert_null(inst_err);
+  char *installed = g_build_filename(plugins, "pre", "pre.bin", NULL);
+  g_assert_true(g_file_test(installed, G_FILE_TEST_IS_REGULAR));
+  g_free(installed);
+
+  /* Tampered sha256 is refused before unpacking. */
+  g_free(e->binary_sha256);
+  e->binary_sha256 = g_strdup("0000000000000000000000000000000000000000000000000000000000000000");
+  inst_err = install_prebuilt_sync(e, plugins);
+  g_assert_nonnull(inst_err);
+  g_assert_nonnull(strstr(inst_err, "sha256"));
+  g_free(inst_err);
+
+  g_ptr_array_unref(entries);
+  g_free(json);
+  g_free(url);
+  g_free(sha);
+  g_free(plugins);
+  g_free(archive);
+  g_free(src_parent);
+  g_free(src_root);
+}
+
+/* Signed index serial rollback protection and stale date warning. */
+static void test_serial_rollback(void)
+{
+  char *index_path = g_build_filename(tmp_dir, "serial-index.json", NULL);
+  char *sig_path = g_strconcat(index_path, ".sig", NULL);
+  const char *idx5 = "{\"serial\":5,\"date\":\"2026-12-19\",\"plugins\":[]}";
+  const char *idx4 = "{\"serial\":4,\"date\":\"2026-12-18\",\"plugins\":[]}";
+  const char *idx6_old = "{\"serial\":6,\"date\":\"2020-01-01\",\"plugins\":[]}";
+  Result r = { 0 };
+
+  g_setenv("TCODE_REGISTRY_KEY", TEST_REGISTRY_KEY, TRUE);
+
+  /* Serial 5 accepted and recorded. */
+  g_assert_true(g_file_set_contents(index_path, idx5, -1, NULL));
+  char *sig_b64 = test_sign(idx5, strlen(idx5));
+  g_assert_true(g_file_set_contents(sig_path, sig_b64, -1, NULL));
+  g_free(sig_b64);
+
+  fetch_from(&r, index_path);
+  g_assert_cmpint(r.entries, ==, 0);
+  g_assert_null(r.error);
+
+  /* Serial 4 is refused as a rollback (cached serial 5 returned with a note). */
+  g_assert_true(g_file_set_contents(index_path, idx4, -1, NULL));
+  sig_b64 = test_sign(idx4, strlen(idx4));
+  g_assert_true(g_file_set_contents(sig_path, sig_b64, -1, NULL));
+  g_free(sig_b64);
+
+  fetch_from(&r, index_path);
+  g_assert_nonnull(r.error);
+  g_assert_nonnull(strstr(r.error, "older than the last seen"));
+
+  /* Serial 6 accepted, with a stale-index warning for the 2020 date. */
+  g_assert_true(g_file_set_contents(index_path, idx6_old, -1, NULL));
+  sig_b64 = test_sign(idx6_old, strlen(idx6_old));
+  g_assert_true(g_file_set_contents(sig_path, sig_b64, -1, NULL));
+  g_free(sig_b64);
+
+  fetch_from(&r, index_path);
+  g_assert_cmpint(r.entries, ==, 0);
+  g_assert_nonnull(r.error);
+  g_assert_nonnull(strstr(r.error, "90 days"));
+
+  g_free(r.error);
+  g_unsetenv("TCODE_REGISTRY");
+  g_unsetenv("TCODE_REGISTRY_KEY");
+  g_free(sig_path);
+  g_free(index_path);
+}
+
 int main(int argc, char **argv)
 {
   tmp_dir = g_dir_make_tmp("t-code-test-registry-XXXXXX", NULL);
@@ -644,14 +1013,21 @@ int main(int argc, char **argv)
   g_free(cache);
   g_test_init(&argc, &argv, NULL);
   g_test_add_func("/registry/parse", test_parse);
+  g_test_add_func("/registry/builtin", test_builtin);
   g_test_add_func("/registry/needs", test_needs);
   g_test_add_func("/registry/tapi", test_tapi);
   g_test_add_func("/registry/versions", test_versions);
+#ifndef G_OS_WIN32
   g_test_add_func("/registry/tree-hash", test_tree_hash);
+#endif
+  g_test_add_func("/registry/archive-executables", test_archive_executables);
+  g_test_add_func("/registry/archive-scan", test_archive_scan);
   g_test_add_func("/registry/records", test_records);
   g_test_add_func("/registry/install", test_install);
   g_test_add_func("/registry/ed25519", test_ed25519);
   g_test_add_func("/registry/fetch", test_fetch);
+  g_test_add_func("/registry/binaries", test_binaries);
+  g_test_add_func("/registry/serial-rollback", test_serial_rollback);
 
   int status = g_test_run();
 

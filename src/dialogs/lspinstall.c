@@ -53,7 +53,11 @@ void show_lsp_install(App *t, const char *server)
 {
   const char *title = install_title(server), *note = install_note(server);
   char *os_release = install_os_release();
+#ifdef G_OS_WIN32
+  GStrv commands = install_commands(server, "windows");
+#else
   GStrv commands = install_commands(server, install_distro(os_release));
+#endif
   GtkWidget *box, *buttons, *close, *again, *heading;
   GtkEventController *keys;
   char *text;

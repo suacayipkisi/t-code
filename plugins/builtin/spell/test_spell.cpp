@@ -72,7 +72,12 @@ static void test_dictionaries()
 // hunspell for real, when it is there
 static void test_hunspell()
 {
-  if (!dictionary_exists("en_US") || system("command -v hunspell >/dev/null") != 0) {
+#ifdef _WIN32
+  const char *found = "hunspell -v >nul 2>&1"; // cmd's
+#else
+  const char *found = "command -v hunspell >/dev/null";
+#endif
+  if (!dictionary_exists("en_US") || system(found) != 0) {
     std::fprintf(stderr, "test_spell: no hunspell or en_US: its part skipped\n");
     return;
   }

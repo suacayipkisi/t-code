@@ -197,6 +197,7 @@ static void test_put(void)
   g_assert_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL);
   g_clear_error(&error);
 
+#ifndef G_OS_WIN32 /* no FIFOs there, and a symlink needs a right users seldom have */
   /* Into itself through a symlink: refused, not copied forever. */
   char *link = at("into-src");
   g_assert_cmpint(symlink(dir, link), ==, 0);
@@ -215,6 +216,7 @@ static void test_put(void)
   g_assert_true(S_ISFIFO(st.st_mode));
   g_free(dest);
   g_free(fifo);
+#endif
 
   g_assert_true(files_delete(dir, NULL));
   g_assert_false(exists("src"));

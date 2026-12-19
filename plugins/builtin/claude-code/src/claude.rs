@@ -3,21 +3,11 @@
 
 use crate::json::{self, Json};
 use crate::tcode::quote;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// The claude program on PATH, or where its installers put it.
 pub fn find_claude() -> Option<PathBuf> {
-    let executable = |p: &Path| p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    if let Some(found) = std::env::split_paths(&path).map(|dir| dir.join("claude")).find(|p| executable(p)) {
-        return Some(found);
-    }
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    [".local/bin/claude", ".claude/local/claude", ".npm-global/bin/claude"]
-        .iter()
-        .map(|candidate| home.join(candidate))
-        .find(|p| executable(p))
+    crate::tcode::find_program("claude", &[".local/bin/claude", ".claude/local/claude", ".npm-global/bin/claude"])
 }
 
 /// path relative to root when it is inside it, else the path as it is.
@@ -77,7 +67,9 @@ pub fn locate(root: &str, text: &str, exists: impl Fn(&Path) -> bool) -> Option<
             continue;
         }
         let line_end = colon + 1 + line_len;
-        let mut place = format!("{}:{}", path.display(), &text[colon + 1..line_end]);
+        let shown = path.display().to_string();
+        let shown = if cfg!(windows) { shown.replace('\\', "/") } else { shown }; // t-code's paths use '/'
+        let mut place = format!("{shown}:{}", &text[colon + 1..line_end]);
         if bytes.get(line_end) == Some(&b':') && digits(line_end + 1) > 0 {
             place.push_str(&text[line_end..line_end + 1 + digits(line_end + 1)]);
         }

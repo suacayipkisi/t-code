@@ -2,6 +2,7 @@
  * (src/git/gitstatus.c, included to reach poll_branch) when projects switch: nothing of the last project may stay in
  * a folder without git, in a repository without commits, or when git answers late. Uses real
  * repositories in a temporary folder; needs a display. */
+#define _DEFAULT_SOURCE /* realpath() under -std=c23: before gitstatus.c's first header */
 #include "git/gitstatus.c"
 
 #include "editor/editor.h"
@@ -1602,6 +1603,12 @@ int main(int argc, char **argv)
   g_test_init(&argc, &argv, NULL);
   ignore_gtk_noise();
   g_setenv("HGUSER", "t <t@t>", TRUE); /* hg commits without asking who */
+#ifdef G_OS_WIN32
+  /* Git for Windows' autocrlf would give the files back with "\r\n" */
+  g_setenv("GIT_CONFIG_COUNT", "1", TRUE);
+  g_setenv("GIT_CONFIG_KEY_0", "core.autocrlf", TRUE);
+  g_setenv("GIT_CONFIG_VALUE_0", "false", TRUE);
+#endif
   /* Local Subversion repositories go there, not in the user's data folder (set before GTK reads it). */
   data_home = g_dir_make_tmp("t-code-scm-data-XXXXXX", NULL);
   g_setenv("XDG_DATA_HOME", data_home, TRUE);
@@ -1609,7 +1616,12 @@ int main(int argc, char **argv)
     g_test_skip("no display");
     return g_test_run();
   }
-  tmp = g_dir_make_tmp("t-code-scm-XXXXXX", NULL);
+  /* spelled as t-code spells the project (its one name: on Windows a TMP of 8.3 names, UFUKDE~1, is
+   * spelled out), so that the paths the tests build are the ones t-code shows */
+  char *made = g_dir_make_tmp("t-code-scm-XXXXXX", NULL), *real = realpath(made, NULL);
+  tmp = g_strdup(real ? real : made);
+  free(real);
+  g_free(made);
   with_commits = make_dir("with-commits", "a.txt");
   git(with_commits, (const char *[]){ "init", "-q", NULL });
   git(with_commits, (const char *[]){ "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",

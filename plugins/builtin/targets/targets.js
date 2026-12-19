@@ -15,6 +15,14 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 
+const WINDOWS = process.platform === 'win32';
+
+// A path as t-code writes it: with '/' on Windows too (C:/like/this), where MSYS2's make also says
+// /c/like/this.
+function slash(p) {
+  return WINDOWS ? p.replace(/\\/g, '/').replace(/^\/([A-Za-z])\//, (_, drive) => `${drive.toUpperCase()}:/`) : p;
+}
+
 // Talking to t-code ------------------------------------------------------------------------------
 
 class TcodeError extends Error {
@@ -25,13 +33,19 @@ class TcodeError extends Error {
 }
 
 class Tcode {
-  // A tapi_1 connection, said hello to with the plugin's token.
+  // A tapi_1 connection, said hello to with the plugin's token. On Windows, where Node's sockets
+  // are named pipes, t-code also listens on TCP ($TCODE_TCP): there the key goes first.
   static async connect(socketPath = process.env.TCODE_SOCKET, token = process.env.TCODE_PLUGIN_TOKEN || '') {
-    const t = new Tcode(net.createConnection(socketPath));
+    const tcp = socketPath === process.env.TCODE_SOCKET ? process.env.TCODE_TCP : undefined;
+    const at = tcp ? tcp.lastIndexOf(':') : -1;
+    const t = new Tcode(
+      tcp ? net.createConnection(Number(tcp.slice(at + 1)), tcp.slice(0, at)) : net.createConnection(socketPath),
+    );
     await new Promise((resolve, reject) => {
       t.sock.once('connect', resolve);
       t.sock.once('error', reject);
     });
+    if (tcp) t.sock.write(`key ${process.env.TCODE_TCP_KEY || ''}\0`);
     await t.request('hello', `tapi_1 ${token}`.trim());
     return t;
   }
@@ -184,7 +198,7 @@ function findTargets(root) {
   const all = [];
   for (const source of SOURCES) {
     for (const name of source.files) {
-      const text = readFile(path.join(root, name));
+      const text = readFile(join(root, name));
       if (text === null) continue;
       for (const t of source.parse(text)) all.push({ tool: source.tool, name: t.name, doc: t.doc, file: name });
       break;
@@ -199,13 +213,19 @@ function quote(word) {
   return /^[A-Za-z0-9_.,:/=+-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`;
 }
 
+function join(...parts) {
+  return slash(path.join(...parts));
+}
+
 // The run's folder: in the user's runtime folder, else in the temp folder under a name of the user's own
-// (another user could have made a shared one first, and the script there runs).
+// (another user could have made a shared one first, and the script there runs). Windows' temp folder
+// is the user's own already.
 function runDir(root) {
   const runtime = process.env.XDG_RUNTIME_DIR;
-  const base = runtime ? path.join(runtime, 't-code-targets') : path.join(os.tmpdir(), `t-code-targets-${process.getuid()}`);
+  const own = WINDOWS ? 't-code-targets' : `t-code-targets-${process.getuid()}`;
+  const base = runtime ? join(runtime, 't-code-targets') : join(os.tmpdir(), own);
   const hash = crypto.createHash('sha256').update(root).digest('hex').slice(0, 12);
-  return path.join(base, hash);
+  return join(base, hash);
 }
 
 // Makes dir and the folder above it the user's alone; throws when one is a link or another user's.
@@ -217,16 +237,16 @@ function makeOwnDir(dir) {
       if (e.code !== 'EEXIST') throw e;
     }
     const info = fs.lstatSync(folder);
-    if (!info.isDirectory() || info.uid !== process.getuid()) throw new Error(`${folder} is not your own folder`);
-    fs.chmodSync(folder, 0o700);
+    if (!info.isDirectory() || (!WINDOWS && info.uid !== process.getuid())) throw new Error(`${folder} is not your own folder`);
+    if (!WINDOWS) fs.chmodSync(folder, 0o700); // Windows has no modes: its folder's ACL keeps others out
   }
 }
 
 // The script the terminal tab runs: the target, its output kept in log, its status in status (also
 // when the tab is closed under it).
 function scriptText(root, command, dir) {
-  const log = quote(path.join(dir, 'log'));
-  const status = quote(path.join(dir, 'status'));
+  const log = quote(join(dir, 'log'));
+  const status = quote(join(dir, 'status'));
   return [
     '#!/bin/sh',
     `trap 'echo 129 > ${status}; exit 129' HUP TERM`,
@@ -248,13 +268,13 @@ function parseProblems(log, root) {
   for (const line of log.split('\n')) {
     const entering = /^\S*make(?:\[\d+\])?: Entering directory [`'"](.+)['"]$/.exec(line);
     if (entering) {
-      dir = entering[1];
+      dir = slash(entering[1]);
       continue;
     }
     // no quotes in the file part: make echoes command lines, printf "a.c:1:2: error: ..." among them
     const m = /^([^\s:"'][^:"']*):(\d+):(?:(\d+):)? (fatal error|error|warning|note): (.*)$/.exec(line);
     if (!m) continue;
-    const file = path.resolve(dir, m[1]);
+    const file = slash(path.resolve(slash(dir), m[1]));
     const severity = m[4] === 'warning' ? 'warning' : m[4] === 'note' ? 'info' : 'error';
     const items = found.get(file) || [];
     items.push({ range: [Number(m[2]), Number(m[3] || 1)], severity, message: m[5], source: 'build' });
@@ -273,25 +293,25 @@ async function runTarget(t, root, target) {
   const command = `${target.tool} ${quote(target.name)}`;
   const dir = runDir(root);
   makeOwnDir(dir);
-  fs.writeFileSync(path.join(dir, 'last.json'), JSON.stringify(target));
-  for (const name of ['status', 'status.part', 'log']) fs.rmSync(path.join(dir, name), { force: true });
-  const script = path.join(dir, 'run.sh');
+  fs.writeFileSync(join(dir, 'last.json'), JSON.stringify(target));
+  for (const name of ['status', 'status.part', 'log']) fs.rmSync(join(dir, name), { force: true });
+  const script = join(dir, 'run.sh');
   fs.writeFileSync(script, scriptText(root, command, dir), { mode: 0o755 });
   await t.request('diagnostics-clear');
-  let tab = readFile(path.join(dir, 'tab'));
+  let tab = readFile(join(dir, 'tab'));
   try {
     if (!tab) throw new TcodeError('bad-argument', 'no tab yet');
     await t.request('terminal-send', `${tab} sh ${quote(script)}`);
   } catch (e) {
     if (e.code !== 'bad-argument') throw e;
     tab = await t.request('terminal-open', `Targets -- sh -c ${quote(`sh ${quote(script)}; exec "\${SHELL:-sh}"`)}`);
-    fs.writeFileSync(path.join(dir, 'tab'), tab);
+    fs.writeFileSync(join(dir, 'tab'), tab);
   }
   t.close();
-  const statusFile = path.join(dir, 'status');
+  const statusFile = join(dir, 'status');
   for (let waited = 0; !fs.existsSync(statusFile) && waited < 6 * 3600 * 1000; waited += 500) await sleep(500);
   const code = (readFile(statusFile) || '').trim();
-  const problems = parseProblems(readFile(path.join(dir, 'log')) || '', root);
+  const problems = parseProblems(readFile(join(dir, 'log')) || '', root);
   const after = await Tcode.connect();
   for (const [file, items] of problems) await after.json('diagnostics-set', { path: file, items });
   const count = [...problems.values()].reduce((n, items) => n + items.filter((i) => i.severity === 'error').length, 0);
@@ -330,7 +350,7 @@ async function again() {
   const root = await project(t);
   let last;
   try {
-    last = JSON.parse(readFile(path.join(runDir(root), 'last.json')));
+    last = JSON.parse(readFile(join(runDir(root), 'last.json')));
   } catch {
     last = null;
   }

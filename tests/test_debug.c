@@ -18,6 +18,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef G_OS_WIN32
+#include <windows.h>
+#endif
+
+/* A spawned child's pid: a handle on Windows. */
+static int pid_of(GPid child)
+{
+#ifdef G_OS_WIN32
+  return child ? (int)GetProcessId(child) : 0;
+#else
+  return child;
+#endif
+}
 
 #define TIMEOUT_MS 20000
 
@@ -82,6 +95,14 @@ static gboolean on_timeout(gpointer data)
   return G_SOURCE_CONTINUE;
 }
 
+#ifndef G_OS_WIN32 /* for the core dump, which Windows' gdb makes none of */
+/* The answer to a request whose answer comes late (attach: after configurationDone): "" or its error. */
+static void on_late_reply(gpointer data, JsonNode *body G_GNUC_UNUSED, const char *error)
+{
+  *(char **)data = g_strdup(error ? error : "");
+}
+#endif
+
 /* Runs the loop until it is quit (an answer, the wanted event); fails on the timeout. */
 static void wait_for(Run *r)
 {
@@ -136,7 +157,7 @@ static char *on_request(gpointer owner, const char *command, JsonNode *arguments
   if (g_spawn_async(json_string_at(arguments, "cwd"), (char **)argv->pdata, NULL,
                     G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &r->child,
                     &failed))
-    answer = g_strdup_printf("{\"processId\":%d}", (int)r->child);
+    answer = g_strdup_printf("{\"processId\":%d}", pid_of(r->child));
   else
     *error = g_strdup(failed->message);
   g_clear_error(&failed);
@@ -153,8 +174,8 @@ static Run new_run(void)
 
 static void free_run(Run *r)
 {
-  if (r->child > 0) {
-    kill(r->child, SIGKILL);
+  if (pid_of(r->child) > 0) {
+    kill(pid_of(r->child), SIGKILL);
     g_spawn_close_pid(r->child);
   }
   g_clear_pointer(&r->body, json_node_unref);
@@ -248,11 +269,13 @@ static void test_session(void)
   g_assert_cmpint(bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24, ==, 6); /* little-endian */
   g_free(bytes);
 
-  /* a core dump of it as it is now, opened below */
+  /* a core dump of it as it is now, opened below; gdb makes none on Windows */
   char *gcore = g_strdup_printf("{\"expression\":\"gcore %s\",\"context\":\"repl\"}", core);
+#ifndef G_OS_WIN32
   ask(&r, d, "evaluate", gcore);
   g_assert_null(r.error);
   g_assert_true(g_file_test(core, G_FILE_TEST_IS_REGULAR));
+#endif
 
   ask(&r, d, "stepOut", "{\"threadId\":1}"); /* back in main, on the call's line */
   wait_event(&r, "stopped");
@@ -266,21 +289,34 @@ static void test_session(void)
   dap_free(d);
 
   /* the core dump: stopped where it was, in twice, at line 5; nothing runs */
+#ifndef G_OS_WIN32
   d = dap_start(argv, dir, NULL, NULL, "gdb", on_event, NULL, &r, &error);
   g_assert_no_error(error);
   wait_event(&r, "initialized");
   const char *request = NULL;
   char *open = adapter_core(ADAPTER_GDB, exe, core, &request);
   g_assert_cmpstr(request, ==, "attach");
-  dap_request(d, request, open, NULL, NULL);
+  char *opened = NULL;
+  dap_request(d, request, open, on_late_reply, &opened);
   ask(&r, d, "configurationDone", NULL);
-  wait_event(&r, "stopped");
-  ask(&r, d, "stackTrace", "{\"threadId\":1,\"levels\":5}");
-  g_assert_cmpstr(json_string_at(r.body, "stackFrames.0.name"), ==, "twice");
-  g_assert_cmpint(json_int_at(r.body, "stackFrames.0.line", -1), ==, 5);
+  gint64 until = g_get_monotonic_time() + TIMEOUT_MS * 1000;
+  while (!opened && g_get_monotonic_time() < until)
+    g_main_context_iteration(NULL, TRUE);
+  g_assert_nonnull(opened);
+  if (strstr(opened, "'pid' or 'target'")) { /* gdb's DAP without coreFile: upstream gdb 17, Debian's, Ubuntu's */
+    g_test_message("this gdb opens no core dumps over DAP (no coreFile): that part is not tested");
+  } else {
+    g_assert_cmpstr(opened, ==, "");
+    wait_event(&r, "stopped");
+    ask(&r, d, "stackTrace", "{\"threadId\":1,\"levels\":5}");
+    g_assert_cmpstr(json_string_at(r.body, "stackFrames.0.name"), ==, "twice");
+    g_assert_cmpint(json_int_at(r.body, "stackFrames.0.line", -1), ==, 5);
+  }
+  g_free(opened);
   ask(&r, d, "disconnect", "{\"terminateDebuggee\":true}");
   dap_free(d);
   g_free(open);
+#endif
 
   g_free(gcore);
   g_free(read);
@@ -305,7 +341,11 @@ out:
 static void test_attach(void)
 {
   char *scope = NULL;
+#ifdef G_OS_WIN32 /* no Yama there: a debugger attaches to the user's own processes */
+  gboolean allowed = TRUE;
+#else
   gboolean allowed = g_file_get_contents("/proc/sys/kernel/yama/ptrace_scope", &scope, NULL, NULL) && atoi(scope) == 0;
+#endif
 
   g_free(scope);
   if (!have_tools() || !allowed) {
@@ -321,7 +361,7 @@ static void test_attach(void)
   GError *error = NULL;
   Dap *d = dap_start(argv, "/", NULL, NULL, "gdb", on_event, NULL, &r, &error);
   const char *request = NULL;
-  char *attach = adapter_attach(ADAPTER_GDB, pid, NULL, &request);
+  char *attach = adapter_attach(ADAPTER_GDB, pid_of(pid), NULL, &request);
 
   g_assert_no_error(error);
   wait_event(&r, "initialized");
@@ -332,8 +372,8 @@ static void test_attach(void)
     ask(&r, d, "disconnect", "{\"terminateDebuggee\":false}");
   }
   dap_free(d);
-  g_assert_cmpint(kill(pid, 0), ==, 0); /* it goes on */
-  kill(pid, SIGKILL);
+  g_assert_cmpint(kill(pid_of(pid), 0), ==, 0); /* it goes on */
+  kill(pid_of(pid), SIGKILL);
   g_spawn_close_pid(pid);
   g_free(attach);
   free_run(&r);
@@ -368,11 +408,15 @@ static void test_delve(void)
                       -1, NULL);
   Run r = new_run();
   GError *error = NULL;
+#ifdef G_OS_WIN32 /* no pty there: the program's output is not checked */
+  char *pts = NULL;
+#else
   int master = posix_openpt(O_RDWR | O_NOCTTY | O_NONBLOCK);
   g_assert_cmpint(master, >=, 0);
   g_assert_cmpint(grantpt(master), ==, 0);
   g_assert_cmpint(unlockpt(master), ==, 0);
   char *pts = g_strdup(ptsname(master));
+#endif
   Dap *d = dap_start((const char *const *)argv, dir, NULL, pts, adapter_id(ADAPTER_DELVE), on_event, NULL, &r, &error);
   AdapterTarget target = { .program = dir, .cwd = dir, .tty = pts };
   char *launch = adapter_launch(ADAPTER_DELVE, &target);
@@ -390,9 +434,11 @@ static void test_delve(void)
   g_assert_cmpint(stopped_line(&r, d), ==, 7);
   ask(&r, d, "continue", "{\"threadId\":1}");
   wait_event(&r, "terminated");
+#ifndef G_OS_WIN32
   char printed[256] = { 0 };
   g_assert_cmpint(read(master, printed, sizeof printed - 1), >, 0);
   g_assert_nonnull(strstr(printed, "42"));
+#endif
   ask(&r, d, "disconnect", "{\"terminateDebuggee\":true}");
   dap_free(d);
   g_free(where);
@@ -403,7 +449,9 @@ static void test_delve(void)
   char *bin = g_build_filename(dir, "__debug_bin", NULL);
   g_remove(bin);
   g_free(bin);
+#ifndef G_OS_WIN32
   close(master);
+#endif
   g_free(pts);
   g_remove(source);
   g_remove(mod);
@@ -446,7 +494,7 @@ static void test_debugpy(void)
   g_assert_null(r.error);
   ask(&r, d, "configurationDone", NULL);
   wait_event(&r, "stopped");
-  g_assert_cmpint(r.child, >, 0); /* started by the client */
+  g_assert_cmpint(pid_of(r.child), >, 0); /* started by the client */
   ask(&r, d, "threads", NULL);
   gint64 thread = json_int_at(r.body, "threads.0.id", 1);
   char *stack = g_strdup_printf("{\"threadId\":%" G_GINT64_FORMAT ",\"levels\":1}", thread);
@@ -503,7 +551,7 @@ static void test_lldb(void)
   g_assert_null(r.error);
   ask(&r, d, "configurationDone", NULL);
   wait_event(&r, "stopped");
-  g_assert_cmpint(r.child, >, 0); /* started by the client */
+  g_assert_cmpint(pid_of(r.child), >, 0); /* started by the client */
 
   ask(&r, d, "threads", NULL);
   gint64 thread = json_int_at(r.body, "threads.0.id", 1);
@@ -576,8 +624,12 @@ static void test_lldb_names(void)
   g_assert_nonnull(missing);
   g_clear_pointer(&missing, g_free);
 
+#ifdef G_OS_WIN32 /* a program there is a .exe */
+  char *older = write_at(dir, "lldb-dap-18.exe", "MZ", -1, 0), *newer = write_at(dir, "lldb-dap-19.exe", "MZ", -1, 0);
+#else
   char *older = write_at(dir, "lldb-dap-18", "#!/bin/sh\n", -1, 0755);
   char *newer = write_at(dir, "lldb-dap-19", "#!/bin/sh\n", -1, 0755);
+#endif
   argv = adapter_argv(ADAPTER_LLDB, NULL, NULL, &missing);
   g_assert_nonnull(argv);
   g_assert_cmpstr(argv[0], ==, newer);
@@ -698,17 +750,18 @@ static void test_core_dumps_async(void)
   char *path = g_strdup(g_getenv("PATH"));
   GPtrArray *list = NULL;
 
+  g_setenv("PATH", dir, TRUE);
+#ifndef G_OS_WIN32 /* systemd's: Windows has no coredumpctl, nor #! scripts to stand in for it */
   g_assert_true(g_file_set_contents(tool, script, -1, NULL));
   g_assert_cmpint(g_chmod(tool, 0755), ==, 0);
-  g_setenv("PATH", dir, TRUE);
   adapter_core_dumps_async(NULL, on_listed, &list);
   while (!list)
     g_main_context_iteration(NULL, TRUE);
   g_assert_cmpuint(list->len, ==, 1);
   g_assert_cmpint(((CoreDump *)g_ptr_array_index(list, 0))->pid, ==, 7);
   g_clear_pointer(&list, g_ptr_array_unref);
-
   g_remove(tool);
+#endif
   adapter_core_dumps_async(NULL, on_listed, &list); /* no coredumpctl: an empty list */
   while (!list)
     g_main_context_iteration(NULL, TRUE);
@@ -734,19 +787,19 @@ static void test_attachable(void)
                               &pid, NULL));
   GPtrArray *all = adapter_attachable(0), *others = adapter_attachable(getpid());
   for (guint i = 0; i < all->len; i++)
-    if (((Attachable *)g_ptr_array_index(all, i))->pid == pid) {
+    if (((Attachable *)g_ptr_array_index(all, i))->pid == pid_of(pid)) {
       found = TRUE;
       g_assert_cmpstr(((Attachable *)g_ptr_array_index(all, i))->command, ==, "sleep 30");
       g_assert_cmpstr(((Attachable *)g_ptr_array_index(all, i))->name, ==, "sleep");
     }
   for (guint i = 0; i < others->len; i++)
-    self |= ((Attachable *)g_ptr_array_index(others, i))->pid == pid ||
+    self |= ((Attachable *)g_ptr_array_index(others, i))->pid == pid_of(pid) ||
             ((Attachable *)g_ptr_array_index(others, i))->pid == getpid();
   g_assert_true(found);
   g_assert_false(self);
   g_ptr_array_unref(all);
   g_ptr_array_unref(others);
-  kill(pid, SIGKILL);
+  kill(pid_of(pid), SIGKILL);
   g_spawn_close_pid(pid);
 }
 
@@ -788,13 +841,28 @@ static gpointer listening_adapter(gpointer data)
   return NULL;
 }
 
+/* Listens on 127.0.0.1 alone: listening on every address asks Windows' firewall. */
+static guint16 listen_loopback(GSocketListener *listener, GError **error)
+{
+  GSocketAddress *local = g_inet_socket_address_new_from_string("127.0.0.1", 0), *effective = NULL;
+  guint16 port = 0;
+
+  if (g_socket_listener_add_address(listener, local, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, &effective,
+                                    error)) {
+    port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(effective));
+    g_object_unref(effective);
+  }
+  g_object_unref(local);
+  return port;
+}
+
 /* dap_connect: a debugger already listening on a port gets "initialize" over TCP; a port nobody listens
  * on is the debugger going away. */
 static void test_connect(void)
 {
   GSocketListener *listener = g_socket_listener_new();
   GError *error = NULL;
-  guint16 port = g_socket_listener_add_any_inet_port(listener, NULL, &error);
+  guint16 port = listen_loopback(listener, &error);
   Run r = new_run();
 
   g_assert_no_error(error);
@@ -860,6 +928,9 @@ static void test_gone_logged(void)
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
+#ifdef G_OS_WIN32
+  win32_job_init(); /* as t-code does: what GLib's spawn helper started is still its own */
+#endif
   g_test_add_func("/dap/session", test_session);
   g_test_add_func("/dap/attach", test_attach);
   g_test_add_func("/dap/delve", test_delve);

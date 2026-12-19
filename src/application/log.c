@@ -17,6 +17,17 @@
 #include <sys/file.h>
 #include <unistd.h>
 
+/* Where a crash is told of; %s: the program's name */
+#ifdef G_OS_WIN32
+#define CRASH_HINT "Event Viewer, Windows Logs > Application, %s.exe"
+#else
+#define CRASH_HINT "coredumpctl list %s"
+#endif
+
+#ifndef O_BINARY /* Windows: no "\r\n" in place of "\n", and no end at a ^Z */
+#define O_BINARY 0
+#endif
+
 #ifndef TCODE_VERSION /* set by the Makefile */
 #define TCODE_VERSION "unknown"
 #endif
@@ -84,6 +95,29 @@ static int pid_in(const char *line, gsize len)
   return -1;
 }
 
+/* All of fd's file, read through fd itself: on Windows the lock (LockFileEx) keeps any other handle,
+ * g_file_get_contents' among them, from reading it. */
+static gboolean read_all(int fd, char **text, gsize *size)
+{
+  GString *all = g_string_new(NULL);
+  char chunk[65536];
+  ssize_t n;
+
+  if (lseek(fd, 0, SEEK_SET) != 0) {
+    g_string_free(all, TRUE);
+    return FALSE;
+  }
+  while ((n = read(fd, chunk, sizeof chunk)) > 0)
+    g_string_append_len(all, chunk, n);
+  if (n < 0) {
+    g_string_free(all, TRUE);
+    return FALSE;
+  }
+  *size = all->len;
+  *text = g_string_free(all, FALSE);
+  return TRUE;
+}
+
 /* Keeps the last LOG_RUNS - 1 runs (this one comes after them), fewer when they hold over
  * LOG_MAX_BYTES; a run starts at a line "=== <date> t-code ...". The file is cut in place under a
  * lock: another t-code writing to it keeps its open file (a new file in its place would take its lines).
@@ -95,12 +129,12 @@ static int drop_old_runs(void)
   GArray *starts;
   int last_pid = 0;
   gboolean last_quit = TRUE;
-  int fd = g_open(file_path, O_RDWR | O_CLOEXEC, 0);
+  int fd = g_open(file_path, O_RDWR | O_CLOEXEC | O_BINARY, 0);
 
   if (fd < 0)
     return 0;
   flock(fd, LOCK_EX);
-  if (!g_file_get_contents(file_path, &text, &size, NULL)) {
+  if (!read_all(fd, &text, &size)) {
     close(fd); /* and the lock */
     return 0;
   }
@@ -257,18 +291,18 @@ void log_start(const char *path)
   g_mkdir_with_parents(folder, 0700);
   g_free(folder);
   int prev = drop_old_runs();
-  if ((file = g_fopen(file_path, "a"))) {
+  if ((file = g_fopen(file_path, "ab"))) { /* "b": "\n", not "\r\n", on Windows */
     char *format = g_strdup_printf("%%Y-%%m-%%d %%H:%%M:%%S t-code %s, pid %d", TCODE_VERSION, (int)getpid());
     write_mark(format);
     g_free(format);
     if (prev > 0 && kill(prev, 0) != 0 && errno == ESRCH) {
       flock(fileno(file), LOCK_EX);
-      fprintf(file, "=== previous run (pid %d) did not quit cleanly (try: coredumpctl list %s)\n", prev, TCODE_NAME);
+      fprintf(file, "=== previous run (pid %d) did not quit cleanly (try: " CRASH_HINT ")\n", prev, TCODE_NAME);
       fflush(file);
       flock(fileno(file), LOCK_UN);
     } else if (prev < 0) {
       flock(fileno(file), LOCK_EX);
-      fprintf(file, "=== previous run did not quit cleanly (try: coredumpctl list %s)\n", TCODE_NAME);
+      fprintf(file, "=== previous run did not quit cleanly (try: " CRASH_HINT ")\n", TCODE_NAME);
       fflush(file);
       flock(fileno(file), LOCK_UN);
     }

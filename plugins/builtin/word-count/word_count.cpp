@@ -1,13 +1,25 @@
-// Word Count for t-code, in C++17 with the standard library and POSIX sockets only.
+// Word Count for t-code, in C++17 with the standard library and sockets only (POSIX, Winsock).
 //
 // Started with the project ($1 = "start"), it keeps an item at the right of the status bar with the
 // active tab's words and lines, unsaved edits included, updated as typing pauses; a tab that is not
 // an editor hides it. "count" (Ctrl+Alt+W) says the count of the selection, or of the whole tab
-// without one. It speaks tapi_1 over $TCODE_SOCKET (t-code's docs/plugins.md); run.sh builds it.
+// without one. It speaks tapi_1 over $TCODE_SOCKET, or on Windows $TCODE_TCP (t-code's
+// docs/plugins.md); run.sh builds it.
 
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+using socket_t = SOCKET;
+#define close_socket closesocket
+#define MSG_NOSIGNAL 0
+#else
+#include <netdb.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+using socket_t = int;
+#define close_socket close
+#endif
 
 #include <cerrno>
 #include <cstdio>
@@ -203,9 +215,22 @@ struct Error : std::runtime_error {
 class Tcode
 {
 public:
-  // A tapi_1 connection to the socket at path, said hello to with the plugin's token.
+  // A tapi_1 connection to the socket at path, said hello to with the plugin's token. On Windows,
+  // where t-code also listens on TCP ($TCODE_TCP), it goes there and sends the key first.
   Tcode(const std::string &path, const std::string &token)
   {
+    const char *tcp = std::getenv("TCODE_TCP");
+    if (tcp && *tcp) {
+      connect_tcp(tcp);
+      const char *key = std::getenv("TCODE_TCP_KEY");
+      send_all(std::string("key ") + (key ? key : "") + '\0');
+      request("hello", token.empty() ? "tapi_1" : "tapi_1 " + token);
+      return;
+    }
+#ifdef _WIN32
+    (void)path;
+    throw Error("closed", "no $TCODE_TCP: t-code runs this plugin");
+#else
     fd_ = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd_ < 0)
       throw std::system_error(errno, std::generic_category(), "socket");
@@ -220,16 +245,17 @@ public:
       throw std::system_error(error, std::generic_category(), "connecting to t-code");
     }
     request("hello", token.empty() ? "tapi_1" : "tapi_1 " + token);
+#endif
   }
 
   // An already connected socket (the tests'), without a hello.
-  explicit Tcode(int fd) : fd_(fd)
+  explicit Tcode(socket_t fd) : fd_(fd)
   {
   }
 
   ~Tcode()
   {
-    close(fd_);
+    close_socket(fd_);
   }
   Tcode(const Tcode &) = delete;
   Tcode &operator=(const Tcode &) = delete;
@@ -239,14 +265,7 @@ public:
   {
     std::string message = command + " " + argument;
     message += '\0';
-    for (size_t sent = 0; sent < message.size();) {
-      ssize_t n = send(fd_, message.data() + sent, message.size() - sent, MSG_NOSIGNAL);
-      if (n < 0 && errno == EINTR)
-        continue;
-      if (n <= 0)
-        throw Error("closed", "t-code closed the connection");
-      sent += static_cast<size_t>(n);
-    }
+    send_all(message);
     auto answer = line();
     if (!answer)
       throw Error("closed", "t-code closed the connection");
@@ -273,8 +292,43 @@ public:
   }
 
 private:
-  int fd_;
+  socket_t fd_;
   std::string buffer_;
+
+  // host:port, as $TCODE_TCP has it.
+  void connect_tcp(const std::string &where)
+  {
+#ifdef _WIN32
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+      throw Error("closed", "no Winsock");
+#endif
+    size_t colon = where.rfind(':');
+    std::string host = where.substr(0, colon), port = colon == std::string::npos ? "" : where.substr(colon + 1);
+    addrinfo hints{}, *found = nullptr;
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(host.c_str(), port.c_str(), &hints, &found) != 0 || !found)
+      throw Error("closed", "bad $TCODE_TCP: " + where);
+    fd_ = socket(found->ai_family, found->ai_socktype, found->ai_protocol);
+    bool ok =
+        fd_ != static_cast<socket_t>(-1) && connect(fd_, found->ai_addr, static_cast<int>(found->ai_addrlen)) == 0;
+    freeaddrinfo(found);
+    if (!ok)
+      throw Error("closed", "cannot reach t-code at " + where);
+  }
+
+  void send_all(const std::string &message)
+  {
+    for (size_t sent = 0; sent < message.size();) {
+      auto n = send(fd_, message.data() + sent, static_cast<int>(message.size() - sent), MSG_NOSIGNAL);
+      if (n < 0 && errno == EINTR)
+        continue;
+      if (n <= 0)
+        throw Error("closed", "t-code closed the connection");
+      sent += static_cast<size_t>(n);
+    }
+  }
 
   std::optional<std::string> until(char end)
   {
@@ -286,7 +340,7 @@ private:
         return part;
       }
       char chunk[65536];
-      ssize_t n = read(fd_, chunk, sizeof chunk);
+      auto n = recv(fd_, chunk, sizeof chunk, 0);
       if (n < 0 && errno == EINTR)
         continue;
       if (n <= 0)
@@ -358,7 +412,7 @@ int main(int argc, char **argv)
 {
   using namespace word_count;
   std::string command = argc > 1 ? argv[1] : "", socket_path = env("TCODE_SOCKET");
-  if (socket_path.empty()) {
+  if (socket_path.empty() && env("TCODE_TCP").empty()) {
     std::fprintf(stderr, "word-count: no $TCODE_SOCKET: t-code runs this plugin\n");
     return 1;
   }

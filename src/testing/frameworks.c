@@ -3,14 +3,17 @@
  */
 #include "testing/frameworks.h"
 
-#include <arpa/inet.h>
 #include <glib/gstdio.h>
+#include <gio/gio.h>
 #include <json-glib/json-glib.h>
-#include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/socket.h>
 #include <unistd.h>
+#ifdef G_OS_WIN32
+#include <winsock2.h> /* before windows.h; ntohs() */
+#include <windows.h>
+#include <iphlpapi.h> /* GetExtendedTcpTable() */
+#endif
 
 #define SOURCE_MAX_BYTES (2 * 1024 * 1024) /* bigger files are not where tests are defined */
 #define SOURCE_MAX_FILES 50000             /* read when looking for a test's definition */
@@ -206,6 +209,21 @@ static char **argv_end(GPtrArray *argv)
   return (char **)g_ptr_array_free(argv, FALSE);
 }
 
+#ifdef G_OS_WIN32
+/* Windows has no sh, grep, find or sed: t-code itself does what this file's scripts do there
+ * ("t-code --test-helper NAME", testing/helpers.c). */
+static GPtrArray *helper_argv(const char *name)
+{
+  GPtrArray *argv = argv_new();
+  char *self = g_file_read_link("/proc/self/exe", NULL);
+
+  g_ptr_array_add(argv, self ? self : g_strdup("t-code"));
+  argv_add(argv, "--test-helper");
+  argv_add(argv, name);
+  return argv;
+}
+#endif
+
 static void add_cargo_flags(GPtrArray *argv, const char *flags)
 {
   char **words = NULL;
@@ -219,6 +237,9 @@ static void add_cargo_flags(GPtrArray *argv, const char *flags)
 /* JUnit: the lines of the Java files holding a test annotation that the listing reads (parse_junit_list):
  * packages, classes, test annotations and what may be a method's declaration. grep exits with 1 when
  * nothing matches, xargs with 123 when one of its greps did. */
+#define JUNIT_LIST_ANNOTATION                                                                                          \
+  "@([[:alnum:]_]+[.])*(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)([^[:alnum:]_]|$)"
+#ifndef G_OS_WIN32
 static const char junit_list_script[] =
     "grep -rlZE --include='*.java' --exclude-dir=.git --exclude-dir=target --exclude-dir=build "
     "--exclude-dir=node_modules --exclude-dir=.gradle --exclude-dir=out -e \"$1\" . | "
@@ -226,6 +247,7 @@ static const char junit_list_script[] =
     "-e '(class|interface|enum|record)[[:space:]]+[[:alnum:]_$]' "
     "-e '[[:alnum:]_$][[:alnum:]_$<>.,?]*[[:space:]]+[[:alnum:]_$]+[[:space:]]*[(]' "
     "-e \"$1\"; s=$?; [ $s -le 1 ] || [ $s -eq 123 ]";
+#endif
 
 char **test_list_argv(const TestSource *source, const char *python, const char *cargo_flags)
 {
@@ -233,18 +255,28 @@ char **test_list_argv(const TestSource *source, const char *python, const char *
 
   switch (source->kind) {
     case TEST_JUNIT:
-      for (const char *const *a = (const char *const[]){ "sh", "-c", junit_list_script, "sh",
-                                                         "@([[:alnum:]_]+[.])*(Test|ParameterizedTest|RepeatedTest|"
-                                                         "TestFactory|TestTemplate)([^[:alnum:]_]|$)",
-                                                         NULL };
+#ifdef G_OS_WIN32
+      g_ptr_array_free(argv, TRUE);
+      argv = helper_argv("junit-list");
+      argv_add(argv, JUNIT_LIST_ANNOTATION);
+#else
+      for (const char *const *a =
+               (const char *const[]){ "sh", "-c", junit_list_script, "sh", JUNIT_LIST_ANNOTATION, NULL };
            *a; a++)
         argv_add(argv, *a);
+#endif
       break;
     case TEST_CTEST:
       for (const char *const *a =
                (const char *const[]){ "ctest", "--test-dir", source->dir, "--show-only=json-v1", NULL };
            *a; a++)
         argv_add(argv, *a);
+#ifdef G_OS_WIN32
+      /* CMake's pick there may be Visual Studio's, whose builds have configurations: without one ctest
+       * lists no test. Debug: Build's (project/run/batch.c); a build without them takes it as well. */
+      argv_add(argv, "-C");
+      argv_add(argv, "Debug");
+#endif
       break;
     case TEST_PYTEST:
       for (const char *const *a =
@@ -317,6 +349,7 @@ static char *gtest_filter(GPtrArray *tests)
  * maven.surefire.debug, an init script's jvmArgs for Gradle), then Gradle's --tests arguments. The reports
  * written by this run (newer than a mark made first) become one report. Gradle's cleanTest: an up-to-date
  * test task would not run. */
+#ifndef G_OS_WIN32
 static const char junit_run_script[] =
     "r=\"$1\"; t=\"$2\"; d=\"$3\"; shift 3; : > \"$r.start\"; "
     "j=\"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=localhost:$d\"; "
@@ -330,6 +363,7 @@ static const char junit_run_script[] =
     "\"$g\" --console=plain cleanTest test \"$@\"; s=$?; p='*/test-results/*/TEST-*.xml'; fi; "
     "{ echo '<testsuites>'; find . -path \"$p\" -newer \"$r.start\" -exec sed '/^<?xml/d' {} +; "
     "echo '</testsuites>'; } > \"$r\"; rm -f \"$r.start\" \"$r.gradle\"; exit $s";
+#endif
 
 /* The JUnit tests as Maven's -Dtest ("a.B#c+d,e.F#g") and as Gradle's --tests arguments (added to argv). */
 static char *junit_filters(GPtrArray *tests, GPtrArray *gradle)
@@ -374,10 +408,15 @@ static char *junit_filters(GPtrArray *tests, GPtrArray *gradle)
 /* JUnit's run of tests (NULL: all), its JVM waiting for a debugger on port (0: not). */
 static char **junit_run_argv(GPtrArray *tests, const char *report, int port)
 {
-  GPtrArray *argv = argv_new(), *gradle = argv_new();
-
+  GPtrArray *gradle = argv_new();
+#ifdef G_OS_WIN32
+  GPtrArray *argv = helper_argv("junit-run");
+  argv_add(argv, report);
+#else
+  GPtrArray *argv = argv_new();
   for (const char *const *a = (const char *const[]){ "sh", "-c", junit_run_script, "sh", report, NULL }; *a; a++)
     argv_add(argv, *a);
+#endif
   g_ptr_array_add(argv, junit_filters(tests, gradle));
   g_ptr_array_add(argv, port > 0 ? g_strdup_printf("%d", port) : g_strdup(""));
   for (guint i = 0; i < gradle->len; i++)
@@ -393,17 +432,60 @@ char **test_debug_argv(const TestSource *source, GPtrArray *tests, const char *r
 
 int test_free_port(void)
 {
-  struct sockaddr_in address = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
-  socklen_t size = sizeof address;
-  int fd = socket(AF_INET, SOCK_STREAM, 0), port = 0;
+  GSocket *socket = g_socket_new(G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL);
+  GSocketAddress *any = g_inet_socket_address_new_from_string("127.0.0.1", 0), *bound = NULL;
+  int port = 0;
 
-  if (fd >= 0 && bind(fd, (struct sockaddr *)&address, sizeof address) == 0 &&
-      getsockname(fd, (struct sockaddr *)&address, &size) == 0)
-    port = ntohs(address.sin_port);
-  if (fd >= 0)
-    close(fd);
+  if (socket && g_socket_bind(socket, any, FALSE, NULL) && (bound = g_socket_get_local_address(socket, NULL)))
+    port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(bound));
+  g_clear_object(&bound);
+  g_object_unref(any);
+  if (socket) {
+    g_socket_close(socket, NULL);
+    g_object_unref(socket);
+  }
   return port;
 }
+
+#ifdef G_OS_WIN32
+/* The rows of one of Windows' TCP tables (family AF_INET or AF_INET6) of listening ports; NULL when it
+ * cannot be read. */
+static void *listening_table(ULONG family)
+{
+  DWORD size = 0;
+  void *table = NULL;
+
+  for (int tries = 0; tries < 4; tries++) {
+    DWORD got = GetExtendedTcpTable(table, &size, FALSE, family, TCP_TABLE_BASIC_LISTENER, 0);
+    if (got == NO_ERROR)
+      return table;
+    g_free(table);
+    table = NULL;
+    if (got != ERROR_INSUFFICIENT_BUFFER)
+      return NULL;
+    table = g_malloc(size);
+  }
+  g_free(table);
+  return NULL;
+}
+
+/* Whether a program listens on TCP port, IPv4 or IPv6 (Windows has no /proc/net/tcp). */
+static gboolean port_listening(int port)
+{
+  MIB_TCPTABLE *v4 = listening_table(AF_INET);
+  MIB_TCP6TABLE *v6 = listening_table(AF_INET6);
+  gboolean found = FALSE;
+
+  for (DWORD i = 0; v4 && i < v4->dwNumEntries && !found; i++)
+    found = ntohs((u_short)v4->table[i].dwLocalPort) == port;
+  for (DWORD i = 0; v6 && i < v6->dwNumEntries && !found; i++)
+    found = ntohs((u_short)v6->table[i].dwLocalPort) == port;
+  g_free(v4);
+  g_free(v6);
+  return found;
+}
+
+#endif
 
 gboolean test_port_listening(int port, const char *const *tables)
 {
@@ -411,6 +493,12 @@ gboolean test_port_listening(int port, const char *const *tables)
   char *wanted = g_strdup_printf(":%04X", port);
   gboolean found = FALSE;
 
+#ifdef G_OS_WIN32
+  if (!tables) { /* no /proc: Windows' own table of TCP ports */
+    g_free(wanted);
+    return port_listening(port);
+  }
+#endif
   for (const char *const *table = tables ? tables : proc; *table && !found; table++) {
     char *text = NULL;
     if (!g_file_get_contents(*table, &text, NULL, NULL))
@@ -442,6 +530,10 @@ char **test_run_argv(const TestSource *source, const char *python, const char *c
     case TEST_JUNIT: g_ptr_array_free(argv, TRUE); return junit_run_argv(tests, report, 0);
     case TEST_CTEST:
       /* What runs is what is built: build first, as Build would. */
+#ifdef G_OS_WIN32
+      g_ptr_array_free(argv, TRUE);
+      argv = helper_argv("ctest-run");
+#else
       argv_add(argv, "sh");
       argv_add(argv, "-c");
       /* GoogleTest programs write their results to report.gtest/ too (a CTest test running many cases);
@@ -450,6 +542,7 @@ char **test_run_argv(const TestSource *source, const char *python, const char *c
                      "{ [ -z \"$4\" ] || export GTEST_FILTER=\"$4\"; } && "
                      "exec ctest --test-dir \"$1\" --output-junit \"$2\" ${3:+-R \"$3\"}");
       argv_add(argv, "sh");
+#endif
       argv_add(argv, source->dir);
       argv_add(argv, report);
       if (tests) {
@@ -1107,19 +1200,22 @@ char **test_build_argv(const TestSource *source)
 
 gboolean test_is_program(const char *path)
 {
-  char magic[4] = { 0 };
+#ifdef G_OS_WIN32
+  static const char magic_wanted[] = "MZ"; /* a PE program: .exe */
+#else
+  static const char magic_wanted[] = "\x7f"
+                                     "ELF";
+#endif
+  char magic[sizeof magic_wanted - 1] = { 0 };
   FILE *file;
-  gboolean elf;
+  gboolean program;
 
   if (!path || !g_path_is_absolute(path) || !g_file_test(path, G_FILE_TEST_IS_EXECUTABLE) ||
       g_file_test(path, G_FILE_TEST_IS_DIR) || !(file = fopen(path, "rb")))
     return FALSE;
-  elf = fread(magic, 1, sizeof magic, file) == sizeof magic && memcmp(magic,
-                                                                      "\x7f"
-                                                                      "ELF",
-                                                                      4) == 0;
+  program = fread(magic, 1, sizeof magic, file) == sizeof magic && memcmp(magic, magic_wanted, sizeof magic) == 0;
   fclose(file);
-  return elf;
+  return program;
 }
 
 /* Where a test is defined -------------------------------------------------------------------- */
@@ -1547,12 +1643,16 @@ char **test_gtest_list_argv(const TestCase *test)
   for (int i = 1; test->command[i]; i++)
     if (g_str_has_prefix(test->command[i], "--gtest_"))
       return NULL; /* gtest_discover_tests' (one case) or the project's own choice */
+#ifdef G_OS_WIN32
+  argv = helper_argv("gtest-list");
+#else
   argv = argv_new();
   argv_add(argv, "sh");
   argv_add(argv, "-c");
   /* a program linked with GoogleTest: its help text, its library or its mangled names */
   argv_add(argv, "grep -qaE 'gtest_list_tests|libgtest|_ZN7testing8internal' \"$1\" && exec \"$@\" --gtest_list_tests");
   argv_add(argv, "sh");
+#endif
   for (int i = 0; test->command[i]; i++)
     argv_add(argv, test->command[i]);
   return argv_end(argv);

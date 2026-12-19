@@ -17,10 +17,17 @@ if [ ! -x "$program" ]; then
   fi
   mkdir -p "$dir"
   # its own temporary name: the start program and a command may build at the same time
-  "$compiler" -std=c++17 -O2 -o "$program.$$" "$here/word_count.cpp"
+  libs=
+  case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) libs=-lws2_32 ;; esac # Windows: Winsock
+  "$compiler" -std=c++17 -O2 -o "$program.$$" "$here/word_count.cpp" $libs
   mv -f "$program.$$" "$program"
   for old in "$dir"/word-count-*; do
     [ "$old" = "$program" ] || rm -f "$old"
   done
+fi
+# packaging (packaging/windows/build.sh): build only, and say where the program is
+if [ "${1:-}" = --build ]; then
+  echo "$program"
+  exit 0
 fi
 exec "$program" "$@"

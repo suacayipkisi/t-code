@@ -9,8 +9,85 @@
 
 #include <signal.h>
 #include <stdio.h>
-#include <sys/wait.h>
 #include <unistd.h>
+
+#ifdef G_OS_WIN32
+/* Windows has no sessions, process groups or fork: a leader's tree ends, its orphan included, while
+ * an unrelated process with the same name survives. */
+#include <windows.h>
+
+static GPid start(const char *const *argv)
+{
+  GPid handle = NULL;
+  GError *error = NULL;
+
+  g_assert_true(g_spawn_async(NULL, (char **)argv, NULL,
+                              G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL, NULL, NULL,
+                              &handle, &error));
+  g_assert_no_error(error);
+  return handle;
+}
+
+static gboolean running(int pid)
+{
+  return kill(pid, 0) == 0;
+}
+
+static void wait_count(Children *c, int want)
+{
+  for (int i = 0; i < 200 && children_signal(c, 0) != want; i++)
+    g_usleep(20000);
+  g_assert_cmpint(children_signal(c, 0), ==, want);
+}
+
+static void test_children_end(void)
+{
+  const char *leader_argv[] = { "cmd", "/c", "ping -n 300 127.0.0.1 >nul", NULL };
+  const char *stranger_argv[] = { "ping", "-n", "300", "127.0.0.1", NULL };
+  GPid stranger = start(stranger_argv), leader = start(leader_argv);
+  int leader_pid = (int)GetProcessId(leader), stranger_pid = (int)GetProcessId(stranger);
+
+  Children *c = children_new(leader_pid);
+  g_assert_nonnull(c);
+  wait_count(c, 2); /* cmd and its ping, not the stranger */
+  GArray *kids = win32_proc_children(leader_pid);
+  g_assert_cmpuint(kids->len, ==, 1);
+  int helper = g_array_index(kids, int, 0);
+  g_array_unref(kids);
+
+  /* the leader goes first: its orphaned ping is still known */
+  TerminateProcess(leader, 1);
+  WaitForSingleObject(leader, 10000);
+  wait_count(c, 1);
+
+  children_signal(c, SIGTERM);
+  for (int tries = 0; tries < 200 && running(helper); tries++)
+    g_usleep(20000);
+  g_assert_false(running(helper));
+  g_assert_cmpint(children_signal(c, 0), ==, 0);
+  g_assert_true(running(stranger_pid));
+
+  TerminateProcess(stranger, 1);
+  WaitForSingleObject(stranger, 10000);
+  g_spawn_close_pid(leader);
+  g_spawn_close_pid(stranger);
+  children_free(c);
+}
+
+static void test_children_none(void)
+{
+  const char *argv[] = { "cmd", "/c", "exit", NULL };
+  GPid gone = start(argv);
+  int pid = (int)GetProcessId(gone);
+
+  WaitForSingleObject(gone, 10000);
+  g_assert_null(children_new(0));
+  g_assert_null(children_new(pid));
+  g_spawn_close_pid(gone);
+  children_free(NULL);
+}
+#else
+#include <sys/wait.h>
 
 static void sleep_forever(void)
 {
@@ -124,9 +201,14 @@ static void test_children_none(void)
   children_free(NULL);
 }
 
+#endif
+
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
+#ifdef G_OS_WIN32
+  win32_job_init(); /* as t-code does: what GLib's spawn helper started stays in reach */
+#endif
   g_test_add_func("/children/end", test_children_end);
   g_test_add_func("/children/none", test_children_none);
   return g_test_run();

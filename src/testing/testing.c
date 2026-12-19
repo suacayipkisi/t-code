@@ -760,8 +760,17 @@ static void on_job_done(GObject *object, GAsyncResult *result, gpointer data)
 {
   Job *job = data;
   GSubprocess *proc = G_SUBPROCESS(object);
-  GBytes *bytes = NULL;
-  gboolean ok = g_subprocess_communicate_finish(proc, result, &bytes, NULL, NULL);
+  GBytes *bytes = NULL, *errors = NULL;
+  gboolean ok = g_subprocess_communicate_finish(proc, result, &bytes, &errors, NULL);
+
+  if (errors && g_bytes_get_size(errors) > 0) { /* Windows: stderr came apart, it goes after stdout */
+    GByteArray *all = bytes ? g_bytes_unref_to_array(bytes) : g_byte_array_new();
+    gsize size;
+    const guint8 *data = g_bytes_get_data(errors, &size);
+    g_byte_array_append(all, data, (guint)size);
+    bytes = g_byte_array_free_to_bytes(all);
+  }
+  g_clear_pointer(&errors, g_bytes_unref);
   gboolean stopped = job->stopped;
 
   int status = g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
@@ -826,7 +835,11 @@ static void start_next(void)
 
   while (!testing.job && (job = g_queue_pop_head(&testing.waiting))) {
     GSubprocessLauncher *launcher =
+#ifdef G_OS_WIN32 /* GLib merges stderr with stdout on Unix only: on_job_done puts it after */
+        g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
+#else
         g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE);
+#endif
     GError *error = NULL;
 
     g_subprocess_launcher_set_cwd(launcher, job->dir);

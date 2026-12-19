@@ -7,6 +7,15 @@
 
 #include <glib/gstdio.h>
 
+/* A venv's python and the one on PATH: on Windows python.org's venv layout, and programs end in .exe */
+#ifdef G_OS_WIN32
+#define VENV_PY "Scripts/python.exe"
+#define PATH_PY "python3.exe"
+#else
+#define VENV_PY "bin/python"
+#define PATH_PY "python3"
+#endif
+
 static char *root;
 
 /* Writes text to root/name, making its folders; executable when exec. */
@@ -17,7 +26,7 @@ static void put(const char *name, const char *text, gboolean exec)
 
 static void make_venv(const char *dir)
 {
-  char *config = g_build_filename(dir, "pyvenv.cfg", NULL), *python = g_build_filename(dir, "bin/python", NULL);
+  char *config = g_build_filename(dir, "pyvenv.cfg", NULL), *python = g_build_filename(dir, VENV_PY, NULL);
 
   put(config, "home = /usr/bin\n", FALSE);
   put(python, "#!/bin/sh\n", TRUE);
@@ -33,7 +42,7 @@ static char *in_root(const char *name)
 static void setup(void)
 {
   root = g_dir_make_tmp("t-code-langenv-XXXXXX", NULL);
-  put("bin/python3", "#!/bin/sh\n", TRUE); /* the only python3 on PATH */
+  put("bin/" PATH_PY, "#!/bin/sh\n", TRUE); /* the only python3 on PATH */
   char *bin = in_root("bin");
   g_setenv("PATH", bin, TRUE);
   g_unsetenv("VIRTUAL_ENV");
@@ -72,14 +81,13 @@ static void test_interpreters(void)
   make_venv("zeta");
   make_venv("venv");
   make_venv(".venv");
-  put("notenv/bin/python", "#!/bin/sh\n", TRUE);
+  put("notenv/" VENV_PY, "#!/bin/sh\n", TRUE);
   make_venv("outside/env");
   char *active = in_root("outside/env");
   g_setenv("VIRTUAL_ENV", active, TRUE);
 
   GPtrArray *list = langenv_interpreters(root);
-  const char *want[] = { ".venv/bin/python", "venv/bin/python", "zeta/bin/python", "outside/env/bin/python",
-                         "bin/python3" };
+  const char *want[] = { ".venv/" VENV_PY, "venv/" VENV_PY, "zeta/" VENV_PY, "outside/env/" VENV_PY, "bin/" PATH_PY };
   g_assert_cmpuint(list->len, ==, G_N_ELEMENTS(want));
   for (guint i = 0; i < list->len; i++) {
     char *path = in_root(want[i]);
@@ -111,7 +119,7 @@ static void test_venv_python(void)
 
   make_venv("project/venv");
   python = langenv_venv_python(project);
-  g_assert_true(g_str_has_suffix(python, "/project/venv/bin/python"));
+  g_assert_true(g_str_has_suffix(python, "/project/venv/" VENV_PY));
   g_free(python);
   g_free(project);
   g_free(active);
@@ -122,12 +130,12 @@ static void test_interpreter_name(void)
 {
   setup();
   make_venv(".venv");
-  char *venv = in_root(".venv/bin/python"), *system = in_root("bin/python3");
+  char *venv = in_root(".venv/" VENV_PY), *system = in_root("bin/" PATH_PY);
   char *name = langenv_interpreter_name(venv);
   g_assert_cmpstr(name, ==, "python (.venv)");
   g_free(name);
   name = langenv_interpreter_name(system);
-  g_assert_cmpstr(name, ==, "python3");
+  g_assert_cmpstr(name, ==, PATH_PY);
   g_free(name);
   g_free(system);
   g_free(venv);

@@ -21,6 +21,7 @@
  */
 #include "project/run/run.h"
 
+#include "application/identity.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "plugins/plugins.h"
@@ -31,9 +32,15 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
+#ifdef G_OS_WIN32 /* MinGW's gcc has no sanitizers */
+#define C_FLAGS "-std=c17 -Wall -Wextra -g"
+#define CXX_FLAGS "-std=c++20 -Wall -Wextra -g"
+#else
 #define C_FLAGS "-std=c17 -Wall -Wextra -g -fsanitize=address,undefined"
 #define CXX_FLAGS "-std=c++20 -Wall -Wextra -g -fsanitize=address,undefined"
+#endif
 
 static void project_clear(Project *p)
 {
@@ -41,6 +48,8 @@ static void project_clear(Project *p)
   g_free(p->python);
   g_free(p->interpreter);
   g_free(p->cargo_flags);
+  g_free(p->features);
+  g_free(p->target);
   g_free(p->task_name);
 }
 
@@ -84,10 +93,9 @@ static Project find_project(App *t)
     p.task_name = tasks_name(p.root);
   } else if (find_language_project(&p, start, top)) {
     if (p.kind == PROJECT_CARGO) {
-      char *features = toolchain_rust_features(t), *target = toolchain_rust_target(t);
-      p.cargo_flags = langenv_cargo_flags(features, target);
-      g_free(target);
-      g_free(features);
+      p.features = toolchain_rust_features(t);
+      p.target = toolchain_rust_target(t);
+      p.cargo_flags = langenv_cargo_flags(p.features, p.target);
     }
   } else if ((p.script = script_of(file))) {
     p.kind = PROJECT_SCRIPT;
@@ -313,6 +321,50 @@ char *project_summary(App *t)
   return text;
 }
 
+#ifdef G_OS_WIN32
+/* Whether the terminal's shell (as start_shell() picks it) speaks sh: Git Bash's, MSYS2's. */
+static gboolean posix_shell(void)
+{
+  static const char *const posix[] = { "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "yash", NULL };
+  const char *env = g_getenv("SHELL");
+  char *path = env && *env ? g_strdup(env) : vte_get_user_shell();
+  char *name = g_ascii_strdown(path ? path : "cmd", -1), *base = g_path_get_basename(name);
+
+  if (g_str_has_suffix(base, ".exe"))
+    base[strlen(base) - 4] = '\0';
+  gboolean posix_one = g_strv_contains(posix, base);
+  g_free(base);
+  g_free(name);
+  g_free(path);
+  return posix_one;
+}
+
+/* The line the terminal's shell runs, after clearing it. A Unix shell (Git Bash, MSYS2) gets the sh
+ * command as on Linux. cmd and PowerShell get a cmd script (batch.c; goal_command() made it): it goes
+ * into a file (one per t-code, written again each time) they run with no input: Ctrl+C then ends it
+ * without "Terminate batch job (Y/N)?" waiting for an answer (its steps' programs read the console). */
+static char *for_user_shell(const char *command)
+{
+  const char *env = g_getenv("SHELL");
+  char *path = env && *env ? g_strdup(env) : vte_get_user_shell();
+  char *name = g_ascii_strdown(path ? path : "cmd", -1);
+  gboolean powershell = strstr(name, "pwsh") || strstr(name, "powershell");
+
+  g_free(name);
+  g_free(path);
+  if (posix_shell())
+    return g_strconcat("clear; ", command, NULL);
+  char *script = g_strdup_printf("%s/" TCODE_NAME "-run-%d.cmd", g_get_user_runtime_dir(), getpid());
+  GError *error = NULL;
+  char *line = !g_file_set_contents(script, command, -1, &error) ? g_strdup_printf("echo t-code: %s", error->message)
+               : powershell ? g_strdup_printf("Clear-Host; cmd /d /c '\"%s\" <nul'", g_strdelimit(script, "/", '\\'))
+                            : g_strdup_printf("cls & \"%s\" <nul", g_strdelimit(script, "/", '\\'));
+
+  g_clear_error(&error);
+  g_free(script);
+  return line;
+}
+#else
 /* The commands use sh syntax (if/fi, var=$(...)); a shell that speaks something else (fish,
  * tcsh) gets them through sh -c. */
 static char *for_user_shell(const char *command)
@@ -330,6 +382,7 @@ static char *for_user_shell(const char *command)
   g_free(path);
   return line;
 }
+#endif
 
 /* The editors are saved: the command runs in the shell, after clearing it. */
 static void run_saved(App *t, gpointer data)
@@ -339,7 +392,12 @@ static void run_saved(App *t, gpointer data)
   if (!t->closing) {
     g_message("run: %s", command);
     char *line = for_user_shell(command);
+#ifdef G_OS_WIN32
+    char *with_clear = line; /* for_user_shell() put the shell's own clear before it */
+    line = NULL;
+#else
     char *with_clear = g_strdup_printf("clear; %s", line);
+#endif
     run_in_shell(t, with_clear);
     g_free(with_clear);
     g_free(line);
@@ -363,6 +421,18 @@ static char *goal_command(App *t, Goal goal, char **cwd)
 {
   Project p = find_project(t);
   char *command;
+
+#ifdef G_OS_WIN32
+  if (!posix_shell()) { /* no sh needed: a cmd script */
+    char *tcode = g_file_read_link("/proc/self/exe", NULL);
+    command = batch_command(&p, goal, tcode ? tcode : "t-code", win32_find_program);
+    if (cwd)
+      *cwd = run_folder(t, &p);
+    g_free(tcode);
+    project_clear(&p);
+    return command;
+  }
+#endif
 
   switch (p.kind) {
     case PROJECT_TASKS: command = tasks_command(p.root, goal); break;

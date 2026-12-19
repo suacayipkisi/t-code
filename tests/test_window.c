@@ -6,6 +6,9 @@
  * hand, debugging with gdb. Needs a display; skipped without one.
  */
 #include "editor/editor.h"
+#ifdef G_OS_WIN32
+#include <gdk/win32/gdkwin32.h>
+#endif
 #include "editor/preview/state.h" /* preview_follow */
 #include "project/trust.h"
 #include "debug/debugger.h"
@@ -755,6 +758,7 @@ static void test_save_keeps_format(void)
     gssize after_len;
   } cases[] = {
     { "crlf.txt", "one\r\ntwo\r\n", -1, "one\r\ntwo\r\nx", -1 },
+    { "mixed.txt", "one\r\ntwo\nthree\r\n", -1, "one\r\ntwo\nthree\r\nx", -1 },
     { "latin1.txt", "caf\xe9\n", -1, "caf\xe9\nx", -1 },
     { "bom.txt", "\xef\xbb\xbfhi\n", -1, "\xef\xbb\xbfhi\nx", -1 },
     { "utf16le.txt", "\xff\xfeh\0i\0\n\0", 8, "\xff\xfeh\0i\0\n\0x\0", 10 },
@@ -782,6 +786,21 @@ static void test_save_keeps_format(void)
     close_everything();
     g_free(path);
   }
+}
+
+/* Closes the message boxes show_error() opened (GtkAlertDialog shows a GtkMessageDialog). */
+static void close_alerts(void)
+{
+  GType type = g_type_from_name("GtkMessageDialog");
+  GListModel *toplevels = gtk_window_get_toplevels();
+
+  for (guint i = g_list_model_get_n_items(toplevels); i-- > 0;) {
+    GtkWindow *window = g_list_model_get_item(toplevels, i);
+    if (type && G_TYPE_CHECK_INSTANCE_TYPE(window, type))
+      gtk_window_destroy(window);
+    g_object_unref(window);
+  }
+  run_for(50);
 }
 
 /* A file that is not text opens read-only and is never written: its bytes stay. */
@@ -812,6 +831,7 @@ static void test_save_binary_refused(void)
   tab->view->save_failed = FALSE;
   gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(tab->buffer), FALSE);
   close_everything();
+  close_alerts(); /* the two message boxes: left open, one would keep the focus from the window */
   g_free(path);
 }
 
@@ -923,7 +943,11 @@ static void test_socket_while_closing(void)
  * line break. */
 static void test_socket_requests(void)
 {
+#ifdef G_OS_WIN32 /* a Windows name holds no line break: the NULs still end each request */
+  char *odd = g_build_filename(app.project.root, "two lines.txt", NULL);
+#else
   char *odd = g_build_filename(app.project.root, "two\nlines.txt", NULL);
+#endif
   char *plain = file("plain.txt");
   char *request = g_strdup_printf("open %s%copen %s", plain, '\0', odd);
   GSocketClient *client = g_socket_client_new();
@@ -1623,6 +1647,9 @@ static gboolean programs_ended;
  * that ended stays one, and kill(pid, 0) still succeeds on it). */
 static gboolean process_runs(int pid)
 {
+#ifdef G_OS_WIN32 /* no zombies there */
+  return kill(pid, 0) == 0;
+#endif
   char *path = g_strdup_printf("/proc/%d/stat", pid), *text = NULL;
   gboolean runs = g_file_get_contents(path, &text, NULL, NULL) && strrchr(text, ')') && strrchr(text, ')')[2] != 'Z';
 
@@ -1668,7 +1695,12 @@ static void test_end_programs(void)
   polite = g_strdup(answer + 3);
   g_free(answer);
   g_free(request);
+#ifdef G_OS_WIN32 /* MSYS2's $! is its own number: the process's Windows pid is in /proc */
+  request =
+      g_strdup_printf("terminal-open Rough -- sh -c 'setsid sleep 300 & cat /proc/$!/winpid > %s; wait'", pidfile);
+#else
   request = g_strdup_printf("terminal-open Rough -- sh -c 'setsid sleep 300 & echo $! > %s; wait'", pidfile);
+#endif
   answer = tapi(&c, request);
   rough = g_strdup(answer + 3);
   g_free(answer);
@@ -2957,6 +2989,39 @@ static void test_run_scripts(void)
   g_free(dir);
 }
 
+/* A fake program is a script: Windows runs no "#!" line, so there path.cmd runs it through the program on
+ * that line, for what looks programs up by PATHEXT (GLib, Python's which() and subprocess); an sh still
+ * finds the script itself. Nothing elsewhere. */
+static void add_cmd(const char *path)
+{
+#ifdef G_OS_WIN32
+  char **interpreter = win32_script_argv(path), *name = g_path_get_basename(path);
+  GString *line = g_string_new("@");
+  for (int i = 0; interpreter && interpreter[i]; i++)
+    g_string_append_printf(line, "\"%s\" ", interpreter[i]);
+  g_string_append_printf(line, "\"%%~dp0%s\" %%*\r\n", name);
+  char *cmd = g_strconcat(path, ".cmd", NULL);
+  g_assert_true(g_file_set_contents(cmd, line->str, -1, NULL));
+  g_free(cmd);
+  g_free(name);
+  g_string_free(line, TRUE);
+  g_strfreev(interpreter);
+#else
+  (void)path;
+#endif
+}
+
+/* Whether GLib finds the program name in the folder bin: on Windows it looks in the system's folders before
+ * PATH, so a fake curl in front of PATH still loses to System32's curl.exe. */
+static gboolean found_in(const char *bin, const char *name)
+{
+  char *found = g_find_program_in_path(name);
+  gboolean in = found && g_str_has_prefix(found, bin);
+
+  g_free(found);
+  return in;
+}
+
 /* Writes text to root/name, making its folders (mode: its permissions). */
 static char *put(const char *root, const char *name, const char *text, int mode)
 {
@@ -3018,7 +3083,7 @@ static void test_run_tests(void)
   g_free(path);
   g_free(put(fake_bin, "ctest", "#!/bin/sh\nexit 0\n", 0755));
   g_free(put(fake_bin, "meson", "#!/bin/sh\nexit 0\n", 0755));
-  path_env = g_strdup_printf("%s:%s", fake_bin, saved_path ? saved_path : "");
+  path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", fake_bin, saved_path ? saved_path : "");
   g_setenv("PATH", path_env, TRUE);
 
   g_free(put(cmake_root, "CMakeLists.txt", "cmake_minimum_required(VERSION 3.16)\nproject(test_runner NONE)\n", 0644));
@@ -3277,7 +3342,8 @@ static gboolean lines_are(gconstpointer data)
 static void test_preview_web_images(void)
 {
   char *bin = g_build_filename(app.project.root, "web-bin", NULL), *log = g_build_filename(bin, "started", NULL);
-  char *saved_path = g_strdup(g_getenv("PATH")), *path_env = g_strdup_printf("%s:%s", bin, saved_path);
+  char *saved_path = g_strdup(g_getenv("PATH")),
+       *path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", bin, saved_path ? saved_path : "");
   int tenths = 4 * time_scale(); /* each fetch outlasts starting the four (slower under a sanitizer) */
   char *script = g_strdup_printf("#!/bin/sh\necho x >> '%s'\nsleep %d.%d\nexit 22\n", log, tenths / 10, tenths % 10);
   GString *readme = g_string_new("# Badges\n\n");
@@ -3286,9 +3352,23 @@ static void test_preview_web_images(void)
 
   for (int i = 0; i < 10; i++)
     g_string_append_printf(readme, "![b%d](https://example.invalid/b%d.svg)\n", i, i);
-  g_free(put(bin, "curl", script, 0755));
+  char *curl = put(bin, "curl", script, 0755);
+  add_cmd(curl);
+  g_free(curl);
   path = put(app.project.root, "BADGES.md", readme->str, 0644);
   g_setenv("PATH", path_env, TRUE);
+  if (!found_in(bin, "curl")) {
+    g_test_skip("another curl is found before the fake one");
+    g_setenv("PATH", saved_path, TRUE);
+    g_string_free(readme, TRUE);
+    g_free(path);
+    g_free(script);
+    g_free(path_env);
+    g_free(saved_path);
+    g_free(log);
+    g_free(bin);
+    return;
+  }
   app.settings.web_images = TRUE; /* the default */
 
   open_preview_rendered(path);
@@ -3346,6 +3426,21 @@ static gboolean press_shortcut(const char *trigger)
   g_object_unref(controllers);
   g_assert_true(found);
   return handled;
+}
+
+/* Listens on 127.0.0.1 alone: listening on every address asks Windows' firewall. */
+static guint16 listen_loopback(GSocketListener *listener, GError **error)
+{
+  GSocketAddress *local = g_inet_socket_address_new_from_string("127.0.0.1", 0), *effective = NULL;
+  guint16 port = 0;
+
+  if (g_socket_listener_add_address(listener, local, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, &effective,
+                                    error)) {
+    port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(effective));
+    g_object_unref(effective);
+  }
+  g_object_unref(local);
+  return port;
 }
 
 #ifdef HAVE_WEBKIT
@@ -3501,7 +3596,7 @@ static void test_socket_tapi_web_views(void)
   char *page = put(app.project.root, "report.html", "<title>From a file</title><p>covered", 0644);
   TapiConn c = tapi_connect("hello tapi_1"), events = tapi_connect("hello tapi_1");
   GSocketService *server = g_socket_service_new();
-  guint16 port = g_socket_listener_add_any_inet_port(G_SOCKET_LISTENER(server), NULL, NULL);
+  guint16 port = listen_loopback(G_SOCKET_LISTENER(server), NULL);
   char *request, *message;
 
   g_setenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1", TRUE); /* as test_preview_html */
@@ -6646,7 +6741,7 @@ static void test_lsp_installed_while_open(void)
   update_status(&app);
   g_assert_true(gtk_widget_get_visible(app.status.no_lsp));
 
-  char *with_server = g_strconcat(dir, ":", saved_path ? saved_path : "", NULL);
+  char *with_server = g_strconcat(dir, G_SEARCHPATH_SEPARATOR_S, saved_path ? saved_path : "", NULL);
   g_setenv("PATH", with_server, TRUE);
   update_status(&app); /* any later update: a tab switch, a click in another panel */
   g_assert_false(gtk_widget_get_visible(app.status.no_lsp));
@@ -6892,8 +6987,13 @@ static void test_socket_and_links_private(void)
   char *path = put(app.project.root, "LINKS.md", "[a](ssh://evil.invalid/x)\n", 0644);
   Preview *p;
 
+#ifdef G_OS_WIN32 /* no such bits, and no stat of a socket: it is in the user's own temporary folder */
+  (void)st;
+  g_assert_true(g_file_test(app.paths.socket, G_FILE_TEST_EXISTS));
+#else
   g_assert_cmpint(g_stat(app.paths.socket, &st), ==, 0);
   g_assert_cmpint(st.st_mode & 0777, ==, 0600);
+#endif
 
   open_preview_rendered(path);
   p = current_tab(&app)->preview;
@@ -6913,14 +7013,27 @@ static void test_socket_and_links_private(void)
 static void test_update_check_now(void)
 {
   char *bin = g_build_filename(app.project.root, "update-bin", NULL);
-  char *saved_path = g_strdup(g_getenv("PATH")), *path_env = g_strdup_printf("%s:%s", bin, saved_path);
+  char *saved_path = g_strdup(g_getenv("PATH")),
+       *path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", bin, saved_path ? saved_path : "");
   char *same = g_strdup_printf("#!/bin/sh\necho '{\"tag_name\":\"v%s\",\"html_url\":\"https://example.invalid\"}'\n",
                                TCODE_VERSION);
   char *latest = g_strdup_printf("You have the latest release, t-code %s.", TCODE_VERSION);
   const char *offline = "Could not check for updates: no answer from GitHub (offline?).";
 
   g_setenv("PATH", path_env, TRUE);
-  g_free(put(bin, "curl", same, 0755));
+  char *curl = put(bin, "curl", same, 0755);
+  add_cmd(curl);
+  g_free(curl);
+  if (!found_in(bin, "curl")) {
+    g_test_skip("another curl is found before the fake one");
+    g_setenv("PATH", saved_path, TRUE);
+    g_free(latest);
+    g_free(same);
+    g_free(path_env);
+    g_free(saved_path);
+    g_free(bin);
+    return;
+  }
   updates_check_now(&app);
   run_until(shows, latest);
   g_assert_true(shows(latest));
@@ -6949,7 +7062,7 @@ static void test_update_check_now(void)
 }
 
 /* The open Settings window, or NULL. */
-static GtkWindow *settings_window(void)
+static GtkWindow *find_settings(void)
 {
   GtkWindow *settings = NULL;
 
@@ -6960,6 +7073,18 @@ static GtkWindow *settings_window(void)
     g_object_unref(window);
   }
   return settings;
+}
+
+static gboolean settings_shown(gconstpointer data G_GNUC_UNUSED)
+{
+  return find_settings() != NULL;
+}
+
+/* The Settings window, once it shows (it opens again after a preset: slower drawing takes longer). */
+static GtkWindow *settings_window(void)
+{
+  run_until(settings_shown, NULL);
+  return find_settings();
 }
 
 /* The widgets of type under widget. */
@@ -7512,7 +7637,14 @@ static void test_plugins_run_question(void)
   plugins = window_titled("Plugins");
   g_assert_nonnull(plugins);
   gtk_window_present(app.window);
-  run_for(50);
+  for (int i = 0; i < 40 && !gtk_window_is_active(app.window); i++)
+    run_for(50);
+  if (!gtk_window_is_active(app.window)) { /* Windows: a program not in front may not bring a window there */
+    gtk_window_destroy(plugins);
+    run_for(50);
+    g_test_skip("the system did not make the main window active");
+    return;
+  }
   plugins_confirm_run(&app, &quiet, "go");
   run_for(50);
   question = question_of("Quiet");
@@ -7557,6 +7689,13 @@ static void test_plugins_run_question(void)
   run_for(50);
 }
 
+/* A file URI before a path: Windows' paths start with the drive (file:///C:/...). */
+#ifdef G_OS_WIN32
+#define FILE_URI "file:///"
+#else
+#define FILE_URI "file://"
+#endif
+
 /* Browse: the registry's index ($TCODE_REGISTRY, a file here, signed with the test key) lists its plugins with their review
  * badges; Install on a reviewed one downloads its pinned archive (file:// here), checks it and puts it
  * in the user's plugins folder, switched on, with its record; the button then says Installed. */
@@ -7574,18 +7713,24 @@ static void test_plugins_browse(void)
   tree = registry_tree_hash(plugin, NULL);
   g_mkdir_with_parents(repo, 0755);
   archive = g_strdup_printf("%s/%s.tar.gz", repo, commit);
-  const char *tar[] = { "tar", "-czf", archive, "-C", work, "b-c0ffee", NULL };
+#ifdef G_OS_WIN32 /* Windows' own bsdtar, as registry.c takes: MSYS2's reads "C:" as a host */
+  char *tar_exe = g_build_filename(g_getenv("SystemRoot"), "System32", "tar.exe", NULL);
+#else
+  char *tar_exe = g_strdup("tar");
+#endif
+  const char *tar[] = { tar_exe, "-czf", archive, "-C", work, "b-c0ffee", NULL };
   g_assert_true(g_spawn_sync(NULL, (char **)tar, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL));
+  g_free(tar_exe);
   json = g_strdup_printf(
       "{\"plugins\": [{\"id\": \"tidy\", \"name\": \"Tidy\", \"provider\": \"Tidy Team\", \"api\": \"tapi_1\", "
-      "\"repository\": \"file://%s\", \"commit\": \"%s\", \"path\": \"tidy\", "
+      "\"repository\": \"" FILE_URI "%s\", \"commit\": \"%s\", \"path\": \"tidy\", "
       "\"tree-sha256\": \"%s\", \"reviewed\": true, \"categories\": [\"text\"], \"versions\": ["
       "{\"commit\": \"%s\", \"tree-sha256\": \"%s\", \"version\": \"1.0\", \"api\": \"tapi_1\", \"reviewed\": true},"
       "{\"commit\": \"beef000000000000000000000000000000000000\", \"tree-sha256\": \"%s\", \"version\": \"2.0\","
       " \"api\": \"tapi_1_99\"}]},"
-      " {\"id\": \"wild\", \"name\": \"Wild\", \"api\": \"tapi_1\", \"repository\": \"file://%s\","
+      " {\"id\": \"wild\", \"name\": \"Wild\", \"api\": \"tapi_1\", \"repository\": \"" FILE_URI "%s\","
       " \"commit\": \"%s\", \"tree-sha256\": \"%s\"},"
-      " {\"id\": \"future\", \"name\": \"Future\", \"api\": \"tapi_9\", \"repository\": \"file://%s\","
+      " {\"id\": \"future\", \"name\": \"Future\", \"api\": \"tapi_9\", \"repository\": \"" FILE_URI "%s\","
       " \"commit\": \"%s\", \"tree-sha256\": \"%s\"}]}",
       repo, commit, tree, commit, tree, tree, repo, commit, tree, repo, commit, tree);
   index = write_at(work, "index.json", json, -1, 0644);
@@ -7684,7 +7829,10 @@ static gboolean shows_diagnostic(gconstpointer data)
 
 static void write_program(const char *dir, const char *name, const char *text)
 {
-  g_free(write_at(dir, name, text, -1, 0755));
+  char *path = write_at(dir, name, text, -1, 0755);
+
+  add_cmd(path);
+  g_free(path);
 }
 
 /* plugins/builtin against this window, through the real socket: Text Tools edits the buffer (the
@@ -7695,9 +7843,14 @@ static void write_program(const char *dir, const char *name, const char *text)
  * with a fake JDK and shows its exception. */
 static void test_example_plugins(void)
 {
+#ifdef G_OS_WIN32
+  char *python = win32_find_program("python3");
+#else
   char *python = g_find_program_in_path("python3");
+#endif
   char *bin = g_dir_make_tmp("t-code-fake-bin-XXXXXX", NULL), *old_path = g_strdup(g_getenv("PATH"));
-  char *path_env = g_strconcat(bin, ":", old_path, NULL), *matlab = g_build_filename(bin, "matlab", NULL);
+  char *path_env = g_strconcat(bin, G_SEARCHPATH_SEPARATOR_S, old_path ? old_path : "", NULL),
+       *matlab = g_build_filename(bin, "matlab", NULL);
   char *text_file = file("tools.txt"), *script = file("check.sh"), *m_file = file("script1.m");
   char *lists = file("CMakeLists.txt");
   int shells = shell_count(&app);
@@ -7853,8 +8006,13 @@ static void test_example_plugins(void)
     g_assert_true(says(GTK_WIDGET(monitor), "t-code"));
     g_assert_true(says(GTK_WIDGET(monitor), "Plugin: Word Count"));
     g_assert_true(says(GTK_WIDGET(monitor), "Terminal: Terminal"));
+#ifdef G_OS_WIN32 /* Windows' own names for them */
+    g_assert_true(says(GTK_WIDGET(monitor), "Private"));
+    g_assert_true(says(GTK_WIDGET(monitor), "Working set"));
+#else
     g_assert_true(says(GTK_WIDGET(monitor), "Memory (PSS)"));
     g_assert_true(says(GTK_WIDGET(monitor), "RSS"));
+#endif
     MonitorEnd find = { GTK_WIDGET(monitor), g_strdup_printf("%d", word_count), NULL };
     /* the rows are rebuilt when a later look finds other processes: wait for Word Count's End button */
     run_until(monitor_end_found, &find);
@@ -8005,6 +8163,56 @@ static void test_example_plugins(void)
   g_free(lists);
 }
 
+#ifdef G_OS_WIN32
+/* What a window manager does, and Windows does not for a program that is not in front (the tests run on
+ * a desktop of their own, or behind the user's windows): a window that shows takes the focus, and when
+ * none of t-code's windows has it, the main window takes it back (as after a dialog closed). */
+static void activate(GtkWindow *active)
+{
+  GListModel *toplevels = gtk_window_get_toplevels();
+
+  for (guint i = 0; i < g_list_model_get_n_items(toplevels); i++) {
+    GtkWindow *window = g_list_model_get_item(toplevels, i);
+    if (window != active && gtk_widget_get_realized(GTK_WIDGET(window)) && gtk_window_is_active(window)) {
+      HWND other = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+      SendMessageW(other, WM_KILLFOCUS, 0, 0);
+      SendMessageW(other, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 0), 0);
+    }
+    g_object_unref(window);
+  }
+  HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(active)));
+  SendMessageW(hwnd, WM_ACTIVATE, MAKEWPARAM(WA_ACTIVE, 0), 0);
+  SendMessageW(hwnd, WM_SETFOCUS, 0, 0);
+}
+
+static gboolean on_window_mapped(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n G_GNUC_UNUSED, const GValue *values,
+                                 gpointer data G_GNUC_UNUSED)
+{
+  GObject *widget = g_value_get_object(&values[0]);
+
+  if (GTK_IS_WINDOW(widget) && !gtk_window_is_active(GTK_WINDOW(widget)))
+    activate(GTK_WINDOW(widget));
+  return TRUE; /* stays */
+}
+
+static gboolean refocus(gpointer data G_GNUC_UNUSED)
+{
+  GListModel *toplevels = gtk_window_get_toplevels();
+  gboolean any = FALSE;
+
+  if (!app.window || app.closing || !gtk_widget_get_mapped(GTK_WIDGET(app.window)))
+    return G_SOURCE_CONTINUE;
+  for (guint i = 0; i < g_list_model_get_n_items(toplevels) && !any; i++) {
+    GtkWindow *window = g_list_model_get_item(toplevels, i);
+    any = gtk_widget_get_mapped(GTK_WIDGET(window)) && gtk_window_is_active(window);
+    g_object_unref(window);
+  }
+  if (!any)
+    activate(app.window);
+  return G_SOURCE_CONTINUE;
+}
+#endif
+
 static void on_activate(GApplication *gapp, gpointer data G_GNUC_UNUSED)
 {
   int *status = g_object_get_data(G_OBJECT(gapp), "status");
@@ -8012,6 +8220,10 @@ static void on_activate(GApplication *gapp, gpointer data G_GNUC_UNUSED)
   build_window(&app, GTK_APPLICATION(gapp));
   app.settings.check_updates = FALSE; /* the tests must not ask GitHub for new releases */
   run_for(100);
+#ifdef G_OS_WIN32
+  g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_window_mapped, NULL, NULL);
+  g_timeout_add(50, refocus, NULL);
+#endif
   *status = g_test_run();
   app.closing = TRUE;
   gtk_window_destroy(app.window);
@@ -8156,7 +8368,7 @@ static void test_debugging_plugin_adapter(void)
 {
   FakeAdapter fake = { g_socket_listener_new(), g_build_filename(app.project.root, "App.java", NULL) };
   GError *error = NULL;
-  guint16 port = g_socket_listener_add_any_inet_port(fake.listener, NULL, &error);
+  guint16 port = listen_loopback(fake.listener, &error);
 
   g_assert_no_error(error);
   g_assert_true(
@@ -8525,6 +8737,10 @@ int main(int argc, char **argv)
   g_free(cache);
   start_broadway();
   gtk_test_init(&argc, &argv, NULL);
+#ifdef G_OS_WIN32
+  win32_job_init();    /* as t-code does: what GLib's spawn helper started stays in reach */
+  g_unsetenv("SHELL"); /* MSYS2's, which reports no folder: started from Windows, t-code has none */
+#endif
   ignore_gtk_noise();
   app.project.root = g_build_filename(home, "project", NULL);
   app.settings.font_scale = 1;

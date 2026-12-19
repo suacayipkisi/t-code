@@ -23,11 +23,25 @@ type Tcode struct {
 	r    *bufio.Reader
 }
 
-// Connect opens a tapi_1 connection to $TCODE_SOCKET and says hello with the plugin's token.
+// Connect opens a tapi_1 connection to $TCODE_SOCKET and says hello with the plugin's token. On
+// Windows, where t-code also listens on TCP ($TCODE_TCP), it connects there and sends the key first.
 func Connect() (*Tcode, error) {
-	conn, err := net.Dial("unix", os.Getenv("TCODE_SOCKET"))
+	tcp := os.Getenv("TCODE_TCP")
+	var conn net.Conn
+	var err error
+	if tcp != "" {
+		conn, err = net.Dial("tcp", tcp)
+	} else {
+		conn, err = net.Dial("unix", os.Getenv("TCODE_SOCKET"))
+	}
 	if err != nil {
 		return nil, err
+	}
+	if tcp != "" {
+		if _, err := conn.Write([]byte("key " + os.Getenv("TCODE_TCP_KEY") + "\x00")); err != nil {
+			conn.Close()
+			return nil, err
+		}
 	}
 	t := &Tcode{conn: conn, r: bufio.NewReader(conn)}
 	if _, err := t.Request("hello", strings.TrimSpace("tapi_1 "+os.Getenv("TCODE_PLUGIN_TOKEN"))); err != nil {

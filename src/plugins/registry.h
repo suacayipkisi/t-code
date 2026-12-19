@@ -45,6 +45,9 @@ char *const *plugin_systems(void);
 /* The install command of need that fits systems best, or NULL when it gives none for them. */
 const char *plugin_need_command(const PluginNeed *need, char *const *systems);
 
+/* t-code's own repository: its plugins in the registry are built-in ones (see RegistryEntry.builtin). */
+#define REGISTRY_TCODE_REPOSITORY "https://github.com/suacayipkisi/t-code"
+
 typedef struct {
   char *id, *name, *description, *version, *api;
   char *provider;   /* who publishes it; the repository's owner when the index does not say */
@@ -55,10 +58,24 @@ typedef struct {
   char **permissions, **categories;
   GPtrArray *needs; /* PluginNeed *: "requires", as in its plugin.json */
   gboolean reviewed;
+  /* One of t-code's own plugins ("builtin" in the entry, from t-code's repository): written by t-code's
+   * maintainers, so reviewed, with no warnings, and shown as built-in rather than reviewed. */
+  gboolean builtin;
   /* Its newest commit when this t-code cannot load it (its "versions" row asks for a newer plugin API:
    * the fields above are then the newest one it can), else NULL. */
   char *newer_version, *newer_api;
+  /* Prebuilt archive for registry_current_platform() ("binaries" in the entry or its picked version),
+   * NULL when none is offered for this platform. */
+  char *binary_url, *binary_sha256;
+  gint64 binary_size;
 } RegistryEntry;
+
+/* The platform key used in index.json's "binaries" map (e.g. "linux-x86_64", "windows-x86_64"). */
+const char *registry_current_platform(void);
+
+/* Reads optional top-level "serial" (0 if absent) and "date" ("YYYY-MM-DD", NULL if absent) from an
+ * index.json string. */
+gboolean registry_index_meta(const char *json, gint64 *serial, char **date);
 
 void registry_entry_free(RegistryEntry *entry);
 
@@ -72,6 +89,22 @@ GPtrArray *registry_parse(const char *json, GError **error);
 
 /* The tree hash of dir (see above), or NULL with error. */
 char *registry_tree_hash(const char *dir, GError **error);
+
+/* The tree hash of dir unpacked from a tar archive, whose executable bits come from executables (see
+ * registry_archive_executables) instead of the files: on Windows, which keeps none. inside is dir's
+ * path in the archive ("repo-commit/sub"). */
+char *registry_tree_hash_with(const char *dir, GHashTable *executables, const char *inside, GError **error);
+
+/* The paths of the regular files a .tar.gz holds with an executable bit (a set: path → path), or NULL
+ * with error when it cannot be read. Names come from ustar, pax ("path=") and GNU long-name headers. */
+GHashTable *registry_archive_executables(const char *archive, GError **error);
+
+/* Reads a .tar.gz before anything of it is unpacked: NULL with error when a name leaves the archive
+ * (absolute, "..", a drive, "\\"), when it holds more than one top folder, when the plugin's folder path
+ * ("" for the top; NULL: every file) is missing, holds anything but files and folders, or has a link on
+ * the way to it. Else its executables (as registry_archive_executables), and top gets the top folder's
+ * name. */
+GHashTable *registry_archive_scan(const char *archive, const char *path, char **top, GError **error);
 
 /* Where entry's commit can be downloaded: GitHub's archive of it, or <repository>/<commit>.tar.gz. */
 char *registry_archive_url(const RegistryEntry *entry);
@@ -90,6 +123,12 @@ void registry_fetch(RegistryFetched done, gpointer data);
  * plugins_dir/<id> (replacing an older one). done gets NULL, or what went wrong. */
 typedef void (*RegistryInstalled)(const char *error, gpointer data);
 void registry_install(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done, gpointer data);
+
+/* Downloads entry's prebuilt archive for the current platform, checks its sha256 against
+ * entry->binary_sha256 before unpacking, scans the archive, checks plugin.json's id, and installs it
+ * at plugins_dir/<id>. */
+void registry_install_prebuilt(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done,
+                               gpointer data);
 
 /* The warnings an unreviewed plugin has had. */
 typedef enum {

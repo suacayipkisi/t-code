@@ -101,3 +101,36 @@ jobs:
           files=$(find src -name '*.c' -o -name '*.h')
           test -n "$files"
           clang-format --dry-run --Werror $files
+  build-test-windows:
+    # Windows build (MSYS2 UCRT64, no VTE or WebKitGTK) and headless unit tests.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-gtksourceview5
+            mingw-w64-ucrt-x86_64-json-glib
+            mingw-w64-ucrt-x86_64-md4c
+            mingw-w64-ucrt-x86_64-gettext
+            mingw-w64-ucrt-x86_64-libvterm
+            mingw-w64-ucrt-x86_64-ripgrep
+      - name: Build
+        run: make -j"$(nproc)" build/t-code.exe
+      - name: Unit tests
+        run: |
+          tests="searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers lspinstall linediff fileops debug gitpatch repos vcs frameworks plugins update recovery registry"
+          make -j"$(nproc)" $(for t in $tests; do echo "build/test-$t"; done)
+          for t in $tests; do
+            echo "=== test-$t ==="
+            "build/test-$t"
+          done

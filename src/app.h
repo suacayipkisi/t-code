@@ -21,7 +21,11 @@
 
 #include <gtk/gtk.h>
 #include <gtksourceview/gtksource.h>
+#ifdef G_OS_WIN32
+#include "platform/vte-win32.h" /* no VTE on Windows: libvterm and ConPTY */
+#else
 #include <vte/vte.h>
+#endif
 
 #include "git/vcs.h"
 
@@ -165,6 +169,8 @@ struct App {
     char *icons;    /* desktop/ in the build tree, holding the app icon */
     char *temp;     /* old file versions for comparisons */
     char *socket;   /* $TCODE_SOCKET (ipc/socket.c) */
+    char *tcp;      /* Windows: $TCODE_TCP, host:port of the socket's TCP side, and ... */
+    char *tcp_key;  /* ... $TCODE_TCP_KEY, the first line a TCP connection sends */
   } paths;
 
   GSocketService *service;

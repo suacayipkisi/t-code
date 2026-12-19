@@ -11,7 +11,9 @@
 #include <glib/gstdio.h>
 #include <json-glib/json-glib.h>
 #include <string.h>
+#ifndef G_OS_WIN32
 #include <sys/utsname.h>
+#endif
 
 #define PACKAGE_NAME "t-code-ide" /* every distribution's package is called so */
 #define SNAP_INFO "https://api.snapcraft.io/v2/snaps/info/" PACKAGE_NAME
@@ -179,6 +181,18 @@ Install *install_detect(const char *exe)
   char *owner;
 
   install->exe = g_strdup(exe);
+#ifdef G_OS_WIN32
+  (void)appimage;
+  (void)owner;
+  char *bin = g_path_get_dirname(exe), *folder = g_path_get_dirname(bin);
+  char *uninstaller = g_build_filename(folder, "unins000.exe", NULL);
+  if (g_file_test(uninstaller, G_FILE_TEST_IS_REGULAR))
+    install->kind = INSTALL_WINDOWS;
+  g_free(uninstaller);
+  g_free(folder);
+  g_free(bin);
+  return install;
+#endif
   if (appimage && *appimage && g_path_is_absolute(appimage)) {
     install->kind = INSTALL_APPIMAGE;
     g_set_str(&install->exe, appimage);
@@ -357,9 +371,14 @@ char *install_source_version(const Install *install, GBytes *answer)
 
 static gboolean x86_64(void)
 {
+#ifdef G_OS_WIN32
+  return sizeof(void *) == 8 && !g_getenv("PROCESSOR_ARCHITEW6432") &&
+         g_strcmp0(g_getenv("PROCESSOR_ARCHITECTURE"), "AMD64") == 0;
+#else
   struct utsname name;
 
   return uname(&name) == 0 && strcmp(name.machine, "x86_64") == 0;
+#endif
 }
 
 gboolean install_wants(const Install *install, const char *name)
@@ -376,6 +395,8 @@ gboolean install_wants(const Install *install, const char *name)
              g_str_has_suffix(name, install->musl ? ".x86_64-musl.xbps" : ".x86_64.xbps");
     case INSTALL_PACMAN:
       return g_str_has_prefix(name, PACKAGE_NAME "-") && g_str_has_suffix(name, "-x86_64.pkg.tar.zst");
+    case INSTALL_WINDOWS:
+      return g_str_has_prefix(name, "t-code-") && g_str_has_suffix(name, "-windows-x86_64-setup.exe");
     default: return FALSE;
   }
 }
@@ -383,7 +404,8 @@ gboolean install_wants(const Install *install, const char *name)
 gboolean install_can_update(const Install *install)
 {
   switch (install->kind) {
-    case INSTALL_APPIMAGE: return x86_64();
+    case INSTALL_APPIMAGE:
+    case INSTALL_WINDOWS: return x86_64();
     case INSTALL_RPM:
     case INSTALL_DEB:
     case INSTALL_XBPS:
@@ -497,6 +519,12 @@ void install_cleanup(const char *appimage)
 static void add_step(GPtrArray *steps, const char *const *argv)
 {
   g_ptr_array_add(steps, g_strdupv((char **)argv));
+}
+
+char **install_setup_argv(const char *setup)
+{
+  return g_strdupv(
+      (char *[]){ (char *)setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TCODE_RESTART=1", NULL });
 }
 
 GPtrArray *install_steps(const Install *install, const char *file)

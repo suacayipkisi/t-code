@@ -11,6 +11,7 @@
 #include "application/processes.h"
 #include "editor/tabs.h"
 #include "files/fileops.h"
+#include "ipc/socket.h"
 #include "plugins/tapi.h"
 #include "lsp/client/client.h"
 #include "popups/picker.h"
@@ -131,26 +132,70 @@ static gboolean inside_plugin(const char *plugin_dir, const char *relative)
   return inside;
 }
 
-/* The program a plugin runs: plugin.json's "executable" (relative to its folder and inside it, or
- * absolute), else run.sh, plugin or a file named like its folder; NULL when it is not there or cannot run. */
+static PluginSource scanning; /* where plugins_scan_dir is looking */
+
+/* needs without those only for building the plugin ("for": "building the plugin once"), when its
+ * program came built. */
+static void drop_build_needs(GPtrArray *needs)
+{
+  for (guint i = needs ? needs->len : 0; i-- > 0;)
+    if (g_str_equal(((PluginNeed *)g_ptr_array_index(needs, i))->why, "building the plugin once"))
+      g_ptr_array_remove_index(needs, i);
+}
+
+/* Whether t-code can run path: executable, or on Windows a script with a "#!" line too (see
+ * win32_script_argv()). */
+static gboolean runnable(const char *path)
+{
+#ifdef G_OS_WIN32
+  if (g_file_test(path, G_FILE_TEST_IS_REGULAR) && win32_is_script(path))
+    return TRUE;
+#endif
+  return g_file_test(path, G_FILE_TEST_IS_EXECUTABLE);
+}
+
+#ifdef G_OS_WIN32
+/* The program the packaging built for one of t-code's own plugins (packaging/windows/build.sh): <folder>.exe
+ * beside its run.sh, which would otherwise need sh and a compiler; NULL without one. A user's plugin
+ * is run as it says (its folder has no program from t-code's packaging). */
+static char *prebuilt_executable(const char *plugin_dir, const char *dir_name)
+{
+  char *name = g_strconcat(dir_name, ".exe", NULL), *path = g_build_filename(plugin_dir, name, NULL);
+
+  g_free(name);
+  if (scanning != PLUGIN_FROM_USER && g_file_test(path, G_FILE_TEST_IS_REGULAR))
+    return path;
+  g_free(path);
+  return NULL;
+}
+#endif
+
+/* The program a plugin runs: on Windows a built-in one's prebuilt program, else plugin.json's
+ * "executable" (relative to its folder and inside it, or absolute), else run.sh, plugin or a file named
+ * like its folder; NULL when it is not there or cannot run. */
 static char *plugin_executable(const char *plugin_dir, const char *dir_name, const char *configured)
 {
   const char *defaults[] = { "run.sh", "plugin", dir_name, NULL };
 
+#ifdef G_OS_WIN32
+  char *prebuilt = prebuilt_executable(plugin_dir, dir_name);
+  if (prebuilt)
+    return prebuilt;
+#endif
   if (configured && *configured) {
     if (!g_path_is_absolute(configured) && !inside_plugin(plugin_dir, configured)) {
       g_warning("Plugin in %s: \"executable\" %s leaves the plugin's folder", plugin_dir, configured);
       return NULL;
     }
     char *path = g_path_is_absolute(configured) ? g_strdup(configured) : g_build_filename(plugin_dir, configured, NULL);
-    if (g_file_test(path, G_FILE_TEST_IS_EXECUTABLE))
+    if (runnable(path))
       return path;
     g_free(path);
     return NULL;
   }
   for (int i = 0; defaults[i]; i++) {
     char *path = g_build_filename(plugin_dir, defaults[i], NULL);
-    if (inside_plugin(plugin_dir, defaults[i]) && g_file_test(path, G_FILE_TEST_IS_EXECUTABLE))
+    if (inside_plugin(plugin_dir, defaults[i]) && runnable(path))
       return path;
     g_free(path);
   }
@@ -407,8 +452,6 @@ static char *plugin_folder(JsonObject *obj, const char *member, const char *plug
   return path;
 }
 
-static PluginSource scanning; /* where plugins_scan_dir is looking */
-
 /* The plugin plugin.json (obj) describes, or NULL: a warning says what is wrong with a broken one; one
  * with the id of a plugin found before is left out quietly. A plugin without commands or "start"
  * needs no program. */
@@ -489,6 +532,9 @@ static Plugin *plugin_from(App *t, JsonObject *obj, const char *plugin_dir, cons
   }
   p->servers = plugin_servers(obj, name, plugin_dir);
   p->needs = plugin_needs_of(obj, name);
+  if (g_str_has_suffix(executable ? executable : "", ".exe") &&
+      !g_str_has_suffix(string_member(obj, "executable") ?: "", ".exe"))
+    drop_build_needs(p->needs); /* the packaging built it: no compiler needed */
   p->run = plugin_run(obj, p, "run");
   p->debug = plugin_run(obj, p, "debug");
   p->language_specs = plugin_folder(obj, "language-specs", name, plugin_dir);
@@ -916,16 +962,25 @@ struct PluginRun {
   GSubprocess *proc;
   pid_t pid;             /* its process group: a script's children go with it */
   GDataInputStream *out; /* its stdout and stderr */
+  GDataInputStream *err; /* Windows: its stderr, where GLib merges it with stdout on Unix only */
   GCancellable *cancel;  /* reading them */
   gboolean start;        /* a plugin's start program (else one command's run) */
   gboolean stopping;     /* t-code stopped it: its end is no failure */
   gboolean ended;
   guint kill_id; /* SIGKILL when SIGTERM was not enough */
-  int refs;      /* the output reader and the wait */
+  int refs;      /* the output readers and the wait */
   guint logged;  /* its lines written to the log so far */
 };
 
 static GList *runs; /* PluginRun *: every program started and not ended */
+
+/* A program's stderr with its stdout: GLib merges them on Unix only, so on Windows it has a pipe of its
+ * own, read as stdout is. */
+#ifdef G_OS_WIN32
+#define STDERR_TOO G_SUBPROCESS_FLAGS_STDERR_PIPE
+#else
+#define STDERR_TOO G_SUBPROCESS_FLAGS_STDERR_MERGE
+#endif
 
 static void run_unref(PluginRun *run)
 {
@@ -934,6 +989,7 @@ static void run_unref(PluginRun *run)
   runs = g_list_remove(runs, run);
   g_clear_handle_id(&run->kill_id, g_source_remove);
   g_object_unref(run->out);
+  g_clear_object(&run->err);
   g_object_unref(run->cancel);
   g_object_unref(run->proc);
   g_free(run->plugin_id);
@@ -976,7 +1032,8 @@ static void on_output_line(GObject *source, GAsyncResult *result, gpointer data)
   keep_line(run, text);
   g_free(text);
   g_free(line);
-  g_data_input_stream_read_line_async(run->out, G_PRIORITY_DEFAULT, run->cancel, on_output_line, run);
+  g_data_input_stream_read_line_async(G_DATA_INPUT_STREAM(source), G_PRIORITY_DEFAULT, run->cancel, on_output_line,
+                                      run);
 }
 
 static void on_run_ended(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gpointer data)
@@ -1015,16 +1072,14 @@ static void child_setup(gpointer data G_GNUC_UNUSED)
 static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolean start, const char *file,
                               const char *test, int port)
 {
-  GSubprocessLauncher *launcher =
-      g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE);
+  GSubprocessLauncher *launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | STDERR_TOO);
   Tab *tab = current_tab(t);
   const char *active_file = file ? file : (tab && tab->kind == TAB_EDITOR && tab->path) ? tab->path : "";
   char *api = tapi_name(TAPI_LATEST); /* what the socket speaks */
   char **env = g_get_environ();
   GError *error = NULL;
 
-  if (t->paths.socket)
-    env = g_environ_setenv(env, "TCODE_SOCKET", t->paths.socket, TRUE);
+  env = socket_environ(t, env);
   env = g_environ_setenv(env, "TCODE_PLUGIN_ID", p->id, TRUE);
   env = g_environ_setenv(env, "TCODE_API", api, TRUE);
   env = g_environ_setenv(env, "TCODE_PLUGIN_TOKEN", p->token, TRUE);
@@ -1045,8 +1100,25 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   g_strfreev(env);
   g_free(api);
 
-  const char *argv[] = { p->executable, command_id, active_file, NULL };
-  GSubprocess *proc = g_subprocess_launcher_spawnv(launcher, argv, &error);
+  GPtrArray *argv = g_ptr_array_new();
+#ifdef G_OS_WIN32
+  /* Windows runs no "#!" line: the program it names runs the script */
+  char **interpreter = win32_is_script(p->executable) ? win32_script_argv(p->executable) : NULL;
+  if (win32_is_script(p->executable) && !interpreter)
+    g_set_error(&error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT, "%s: the program on its #! line is not installed",
+                p->executable);
+  for (int i = 0; interpreter && interpreter[i]; i++)
+    g_ptr_array_add(argv, interpreter[i]);
+#endif
+  g_ptr_array_add(argv, p->executable);
+  g_ptr_array_add(argv, (gpointer)command_id);
+  g_ptr_array_add(argv, (gpointer)active_file);
+  g_ptr_array_add(argv, NULL);
+  GSubprocess *proc = error ? NULL : g_subprocess_launcher_spawnv(launcher, (const char *const *)argv->pdata, &error);
+  g_ptr_array_unref(argv);
+#ifdef G_OS_WIN32
+  g_strfreev(interpreter);
+#endif
   g_object_unref(launcher);
   if (!proc) {
     g_warning("Plugin '%s' launch failed: %s", p->name, error->message);
@@ -1072,6 +1144,12 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   run->refs = 2;
   runs = g_list_prepend(runs, run);
   g_data_input_stream_read_line_async(run->out, G_PRIORITY_DEFAULT, run->cancel, on_output_line, run);
+#ifdef G_OS_WIN32
+  run->err = g_data_input_stream_new(g_subprocess_get_stderr_pipe(proc));
+  g_data_input_stream_set_newline_type(run->err, G_DATA_STREAM_NEWLINE_TYPE_ANY);
+  run->refs++;
+  g_data_input_stream_read_line_async(run->err, G_PRIORITY_DEFAULT, run->cancel, on_output_line, run);
+#endif
   g_subprocess_wait_async(proc, NULL, on_run_ended, run);
   return run;
 }

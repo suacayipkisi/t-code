@@ -111,6 +111,22 @@ const char *install_distro(const char *os_release)
   return found;
 }
 
+/* Each server's command on Windows, where the language's own installer runs without sudo, pipx or a
+ * Linux download: winget's package, else pip, go, rustup, npm or cargo. */
+static const struct {
+  const char *server, *command;
+} on_windows[] = {
+  { "clangd", "winget install --id LLVM.LLVM -e" },
+  { "pylsp", "py -m pip install --user \"python-lsp-server[all]\" python-lsp-ruff" },
+  { "gopls", "go install golang.org/x/tools/gopls@latest" },
+  { "rust-analyzer", "rustup component add rust-analyzer" },
+  { "typescript-language-server", "npm install -g typescript-language-server typescript@6" },
+  { "vscode-json-language-server", "npm install -g vscode-langservers-extracted" },
+  { "yaml-language-server", "npm install -g yaml-language-server" },
+  { "neocmakelsp", "cargo install neocmakelsp" },
+  { "marksman", "winget install --id Artempyanykh.Marksman -e" },
+};
+
 const char *install_title(const char *server)
 {
   const ServerInstall *s = find(server);
@@ -126,6 +142,14 @@ GStrv install_commands(const char *server, const char *distro)
   if (!s)
     return NULL;
   builder = g_strv_builder_new();
+  if (distro && strcmp(distro, "windows") == 0) {
+    for (size_t i = 0; i < G_N_ELEMENTS(on_windows); i++)
+      if (strcmp(on_windows[i].server, server) == 0)
+        g_strv_builder_add(builder, on_windows[i].command);
+    GStrv commands = g_strv_builder_end(builder);
+    g_strv_builder_unref(builder);
+    return commands;
+  }
   const char *packages[] = { s->fedora, s->debian, s->arch, s->void_linux };
   static const char *const names[] = { "fedora", "debian", "arch", "void" };
   for (size_t i = 0; i < G_N_ELEMENTS(packages); i++)

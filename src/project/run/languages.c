@@ -61,8 +61,10 @@ char *script_program(const Script *script)
 /* A Python file's project root: the nearest folder upwards with a project file or a venv. */
 char *python_root(const char *start, const char *top)
 {
-  static const char *const marks[] = { "pyproject.toml", "setup.py",         "setup.cfg",       "requirements.txt",
-                                       "Pipfile",        ".venv/bin/python", "venv/bin/python", NULL };
+  static const char *const marks[] = {
+    "pyproject.toml", "setup.py",         "setup.cfg",       "requirements.txt",
+    "Pipfile",        ".venv/pyvenv.cfg", "venv/pyvenv.cfg", NULL
+  }; /* a venv's, on Windows too */
 
   return langenv_find_up(start, marks, top);
 }
@@ -202,7 +204,7 @@ char *rustc_command(const char *file, Goal goal)
 
 /* Where cargo runs for a crate: the crate itself, or its workspace's root when the crate has nothing
  * to run (a library: cargo run there fails, the workspace's root runs its program). */
-static char *cargo_root(const char *crate)
+char *cargo_root(const char *crate)
 {
   char *main_rs = g_build_filename(crate, "src", "main.rs", NULL), *bin = g_build_filename(crate, "src", "bin", NULL);
   char *toml = g_build_filename(crate, "Cargo.toml", NULL), *text = NULL, *root = NULL;
@@ -230,29 +232,39 @@ static char *cargo_root(const char *crate)
   return root ? root : g_strdup(crate);
 }
 
-/* Cargo's target for a file: "--bin name" in src/bin/, "--example name" in examples/, else "". */
-static char *cargo_target(const char *root, const char *file)
+/* Cargo's target for a file: the name in src/bin/ (*example FALSE) or examples/ (TRUE), else NULL. */
+char *cargo_target_name(const char *root, const char *file, gboolean *example)
 {
   char *bin = g_build_filename(root, "src", "bin", NULL), *examples = g_build_filename(root, "examples", NULL);
-  char *dir = g_path_get_dirname(file), *base = g_path_get_basename(file), *target = NULL;
+  char *dir = g_path_get_dirname(file), *base = g_path_get_basename(file), *name = NULL;
   gboolean in_bin = g_str_has_prefix(file, bin) && file[strlen(bin)] == '/';
   gboolean in_examples = g_str_has_prefix(file, examples) && file[strlen(examples)] == '/';
 
   *strrchr(base, '.') = '\0';
-  if (in_bin || in_examples) {
-    /* src/bin/name.rs, or src/bin/name/main.rs */
-    char *name = strcmp(base, "main") == 0 && strcmp(dir, in_bin ? bin : examples) != 0 ? g_path_get_basename(dir)
-                                                                                        : g_strdup(base);
-    char *quoted = g_shell_quote(name);
-    target = g_strdup_printf(" %s %s", in_bin ? "--bin" : "--example", quoted);
-    g_free(quoted);
-    g_free(name);
-  }
+  if (in_bin || in_examples) /* src/bin/name.rs, or src/bin/name/main.rs */
+    name = strcmp(base, "main") == 0 && strcmp(dir, in_bin ? bin : examples) != 0 ? g_path_get_basename(dir)
+                                                                                  : g_strdup(base);
+  *example = in_examples && !in_bin;
   g_free(base);
   g_free(dir);
   g_free(examples);
   g_free(bin);
-  return target ? target : g_strdup("");
+  return name;
+}
+
+/* Cargo's target for a file as shell words: " --bin name", " --example name", else "". */
+static char *cargo_target(const char *root, const char *file)
+{
+  gboolean example;
+  char *name = cargo_target_name(root, file, &example), *target;
+
+  if (!name)
+    return g_strdup("");
+  char *quoted = g_shell_quote(name);
+  target = g_strdup_printf(" %s %s", example ? "--example" : "--bin", quoted);
+  g_free(quoted);
+  g_free(name);
+  return target;
 }
 
 /* The Node package manager the project uses, by its lock file. */
@@ -273,7 +285,7 @@ const char *node_manager(const char *root)
 }
 
 /* The first of names that package.json's "scripts" has, or NULL; the caller frees it. */
-static char *node_script(const char *root, const char *const *names)
+char *node_script(const char *root, const char *const *names)
 {
   char *path = g_build_filename(root, "package.json", NULL);
   JsonParser *parser = json_parser_new();
@@ -292,7 +304,7 @@ static char *node_script(const char *root, const char *const *names)
 }
 
 /* A Java class's full name from its package line and file name ("com.example.App"). */
-static char *java_class(const char *file)
+char *java_class(const char *file)
 {
   char *text = NULL, *base = g_path_get_basename(file), *name;
   GMatchInfo *match = NULL;

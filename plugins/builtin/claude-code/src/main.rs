@@ -27,8 +27,7 @@ mod tcode;
 use chat::{Action, ChatStream, Choice};
 use claude::Range;
 use json::Json;
-use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -355,8 +354,8 @@ fn control_path() -> String {
 /// New Chat: the start program, which holds the conversation, starts a new one.
 fn new_command() -> io::Result<()> {
     let mut p = Plugin::new()?;
-    match UnixStream::connect(control_path()) {
-        Ok(mut stream) => stream.write_all(b"new"),
+    match tcode::control_send(&control_path(), "new") {
+        Ok(()) => Ok(()),
         Err(_) => {
             open_chat(&mut p)?;
             p.say("the chat runs with a project: open a project folder first");
@@ -780,19 +779,11 @@ fn input_choice(event: &Json, known: &Choice) -> Choice {
 /// Takes the start program's commands (`new`) from the plugin's own commands, on a socket beside
 /// t-code's.
 fn listen(shared: Shared) {
-    let path = control_path();
-    let _ = std::fs::remove_file(&path); // the last project's
-    let Ok(listener) = UnixListener::bind(&path) else { return };
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            let mut word = String::new();
-            let _ = stream.take(16).read_to_string(&mut word);
-            if word.trim() == "new" {
-                if let Ok(mut t) = connect() {
-                    let _ = t.request(&format!("view-show {CHAT}"));
-                    new_conversation(&mut t, &shared);
-                }
+    tcode::control_listen(&control_path(), move |word| {
+        if word == "new" {
+            if let Ok(mut t) = connect() {
+                let _ = t.request(&format!("view-show {CHAT}"));
+                new_conversation(&mut t, &shared);
             }
         }
     });

@@ -19,9 +19,8 @@ mod tcode;
 
 use json::Json;
 use std::collections::HashMap;
-use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::PathBuf;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -113,14 +112,7 @@ fn cache_options(raw: &str) {
 
 /// The agent's program: on PATH, else in its usual places under the home folder.
 fn find_program() -> Option<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
-    let executable = |p: &Path| p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    if let Some(found) = std::env::split_paths(&path).map(|dir| dir.join(agent::PROGRAM)).find(|p| executable(p)) {
-        return Some(found);
-    }
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    agent::HOME_PLACES.iter().map(|place| home.join(place)).find(|p| executable(p))
+    tcode::find_program(agent::PROGRAM, agent::HOME_PLACES)
 }
 
 // The conversation ----------------------------------------------------------------------------------
@@ -775,8 +767,8 @@ fn open_chat(p: &mut Plugin) -> io::Result<()> {
 /// New Chat: the start program, which holds the conversation, starts a new one.
 fn new_command() -> io::Result<()> {
     let mut p = Plugin::new()?;
-    match UnixStream::connect(control_path()) {
-        Ok(mut stream) => stream.write_all(b"new"),
+    match tcode::control_send(&control_path(), "new") {
+        Ok(()) => Ok(()),
         Err(_) => {
             open_chat(&mut p)?;
             p.say("the chat runs with a project: open a project folder first");
@@ -818,19 +810,11 @@ fn mention_in_chat(selection: bool) -> io::Result<()> {
 
 /// Takes the commands' requests (`new`) on a socket beside t-code's.
 fn listen(shared: Shared) {
-    let path = control_path();
-    let _ = std::fs::remove_file(&path); // the last project's
-    let Ok(listener) = UnixListener::bind(&path) else { return };
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            let mut word = String::new();
-            let _ = stream.take(16).read_to_string(&mut word);
-            if word.trim() == "new" {
-                if let Ok(mut t) = connect() {
-                    let _ = t.request(&format!("view-show {CHAT}"));
-                    new_conversation(&mut t, &shared);
-                }
+    tcode::control_listen(&control_path(), move |word| {
+        if word == "new" {
+            if let Ok(mut t) = connect() {
+                let _ = t.request(&format!("view-show {CHAT}"));
+                new_conversation(&mut t, &shared);
             }
         }
     });
