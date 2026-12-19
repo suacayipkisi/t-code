@@ -319,7 +319,7 @@ typedef struct {
   double x, y; /* the pointer, in the view's coordinates */
   gboolean inside, ctrl;
   GtkTextMark *from, *to; /* the underlined text; NULL when none */
-  GdkCursor *cursor;      /* the view's own, while the pointer is a hand */
+  gboolean hand;          /* the pointer is a hand */
 } Link;
 
 /* The web link at: its text between start and end, the address to open returned (NULL: none). */
@@ -436,13 +436,11 @@ static void link_at(Link *l, const GtkTextIter *at)
     l->from = g_object_ref(gtk_text_buffer_create_mark(buffer, NULL, &start, TRUE));
     l->to = g_object_ref(gtk_text_buffer_create_mark(buffer, NULL, &end, FALSE));
   }
-  if (found && !l->cursor) {
-    GdkCursor *own = gtk_widget_get_cursor(GTK_WIDGET(l->tab->source));
-    l->cursor = own ? g_object_ref(own) : gdk_cursor_new_from_name("text", NULL);
-    gtk_widget_set_cursor_from_name(GTK_WIDGET(l->tab->source), "pointer");
-  } else if (!found && l->cursor) {
-    gtk_widget_set_cursor(GTK_WIDGET(l->tab->source), l->cursor);
-    g_clear_object(&l->cursor);
+  /* Back to "text", never to the cursor the view had before: that may be the "none" GtkTextView sets while
+   * typing, and the view shows the pointer again only if it hid it itself (it did not see our hand). */
+  if (found != l->hand) {
+    gtk_widget_set_cursor_from_name(GTK_WIDGET(l->tab->source), found ? "pointer" : "text");
+    l->hand = found;
   }
 }
 
@@ -486,7 +484,6 @@ static gboolean link_on_modifiers(GtkEventControllerKey *key G_GNUC_UNUSED, GdkM
 static void link_free(Link *l)
 {
   link_clear(l);
-  g_clear_object(&l->cursor);
   g_free(l);
 }
 

@@ -2446,6 +2446,12 @@ static void test_ctrl_link(void)
   link_at(l, NULL);
   g_assert_null(l->from);
 
+  /* Typing hid the pointer (GtkTextView's "none"), Ctrl over a name, Ctrl let go: the pointer shows again. */
+  gtk_widget_set_cursor_from_name(GTK_WIDGET(tab->source), "none");
+  link_at(l, &at);
+  link_at(l, NULL);
+  g_assert_cmpstr(gdk_cursor_get_name(gtk_widget_get_cursor(GTK_WIDGET(tab->source))), ==, "text");
+
   /* Without colors: the name around the pointer, not a comment or a number. */
   at = iter_at(tab, 0, 2);
   g_assert_true(link_range(tab, &at, FALSE, &start, &end));
