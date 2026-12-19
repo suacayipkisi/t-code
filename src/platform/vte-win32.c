@@ -956,6 +956,17 @@ static gboolean start_program(VteTerminal *term, const char *dir, char **argv, c
   SIZE_T size = 0;
   gboolean ok = FALSE;
 
+  /* Windows runs no "#!" line: the program it names runs the script (a plugin's tab can be one) */
+  if (win32_is_script(path)) {
+    char **interpreter = win32_script_argv(path);
+    if (!interpreter) {
+      g_set_error(error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT, "%s: the program on its #! line is not installed", path);
+      goto out;
+    }
+    for (int i = 0; interpreter[i]; i++)
+      append_argument(line, interpreter[i]);
+    g_strfreev(interpreter);
+  }
   append_argument(line, path);
   for (int i = 1; argv[i]; i++)
     append_argument(line, argv[i]);
