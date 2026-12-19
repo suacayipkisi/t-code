@@ -648,7 +648,9 @@ static void marker_space(Render *r, int start)
   pango_layout_set_font_description(layout, font);
   pango_layout_set_markup(layout, markup, -1);
   pango_layout_get_size(layout, &width, NULL);
-  int widen = MAX(INDENT * PANGO_SCALE - width, -2 * PANGO_SCALE); /* in Pango's units: no rounding */
+  /* in Pango's units: no rounding. Never below 0: a GtkTextTag refuses a negative letter-spacing (a
+   * marker wider than the indent, as with a wide font, then just pushes the text on). */
+  int widen = MAX(INDENT * PANGO_SCALE - width, 0);
   GtkTextTag *tag = g_hash_table_lookup(r->p->spacers, GINT_TO_POINTER(widen));
   if (!tag) {
     tag = gtk_text_buffer_create_tag(r->p->buffer, NULL, "letter-spacing", widen, NULL);
