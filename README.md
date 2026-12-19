@@ -191,9 +191,9 @@ Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 
 ### Windows (preview)
 
-A build for Windows 10 and 11 (x86_64) is coming; until then it builds in [MSYS2](https://www.msys2.org/)'s
-UCRT64 shell with `packaging/windows/build.sh` into a folder that runs where it is put
-([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
+A build for Windows 10 and 11 (x86_64) is coming; until then `packaging\windows\build.cmd`, run from
+PowerShell or cmd, builds it into a folder that runs where it is put, and installs what it needs for
+that first ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
 `gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-clang-tools-extra` and `-gdb`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash
 or MSYS2.
