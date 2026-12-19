@@ -707,11 +707,36 @@ static gboolean on_extend_selection(GtkTextView *view G_GNUC_UNUSED, GtkTextExte
   return GDK_EVENT_STOP;
 }
 
+/* Primary selection (middle-click paste on Linux): GtkTextView binds its buffer as a live
+ * selection clipboard, which clears PRIMARY when the selection collapses. Publishing a static copy
+ * with gdk_clipboard_set_text() after each non-empty selection takes ownership away from the live
+ * buffer provider, so clicking elsewhere leaves the last selected text pasteable here and in other
+ * apps. */
+static void on_primary_mark_set(GtkTextBuffer *buffer, const GtkTextIter *location G_GNUC_UNUSED, GtkTextMark *mark,
+                                gpointer data)
+{
+  GtkWidget *source = data;
+  GtkTextIter start, end;
+
+  if (mark != gtk_text_buffer_get_insert(buffer) && mark != gtk_text_buffer_get_selection_bound(buffer))
+    return;
+  if (!gtk_text_buffer_get_selection_bounds(buffer, &start, &end))
+    return;
+  GdkClipboard *primary = gtk_widget_get_primary_clipboard(source);
+  if (!primary)
+    return;
+  char *text = gtk_text_buffer_get_text(buffer, &start, &end, FALSE);
+  if (text && *text)
+    gdk_clipboard_set_text(primary, text);
+  g_free(text);
+}
+
 void editing_attach(Tab *tab)
 {
   GtkEventController *keys = gtk_event_controller_key_new();
 
   g_signal_connect(tab->source, "extend-selection", G_CALLBACK(on_extend_selection), NULL);
+  g_signal_connect_object(tab->buffer, "mark-set", G_CALLBACK(on_primary_mark_set), tab->source, G_CONNECT_AFTER);
   gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
   g_signal_connect(keys, "key-pressed", G_CALLBACK(on_typing_key), tab);
   gtk_widget_add_controller(GTK_WIDGET(tab->source), keys);
