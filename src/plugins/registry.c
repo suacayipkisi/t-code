@@ -47,6 +47,8 @@ void registry_entry_free(RegistryEntry *entry)
   g_free(entry->tree);
   g_free(entry->newer_version);
   g_free(entry->newer_api);
+  g_free(entry->binary_url);
+  g_free(entry->binary_sha256);
   g_strfreev(entry->permissions);
   g_strfreev(entry->categories);
   if (entry->needs)
@@ -327,6 +329,59 @@ static const char *version_problem(JsonObject *row)
   return NULL;
 }
 
+const char *registry_current_platform(void)
+{
+#if defined(G_OS_WIN32)
+#if defined(__aarch64__) || defined(_M_ARM64)
+  return "windows-aarch64";
+#else
+  return "windows-x86_64";
+#endif
+#else
+#if defined(__aarch64__)
+  return "linux-aarch64";
+#else
+  return "linux-x86_64";
+#endif
+#endif
+}
+
+/* Optional "binaries": { "<platform>": { "url": "...", "sha256": "...", "size": N } }. Keeps only
+ * the package matching registry_current_platform(), ignoring invalid entries with a warning. */
+static void parse_binary(RegistryEntry *e, JsonObject *obj)
+{
+  JsonNode *node = json_object_get_member(obj, "binaries");
+  JsonObject *map = node && JSON_NODE_HOLDS_OBJECT(node) ? json_node_get_object(node) : NULL;
+  JsonNode *plat = map ? json_object_get_member(map, registry_current_platform()) : NULL;
+  JsonObject *pkg = plat && JSON_NODE_HOLDS_OBJECT(plat) ? json_node_get_object(plat) : NULL;
+
+  g_clear_pointer(&e->binary_url, g_free);
+  g_clear_pointer(&e->binary_sha256, g_free);
+  e->binary_size = 0;
+  if (!pkg)
+    return;
+  const char *url = text_of(pkg, "url");
+  const char *sha = text_of(pkg, "sha256");
+  if (!url ||
+      !(g_str_has_prefix(url, "https://") || (g_str_has_prefix(url, "file:///") && g_getenv("TCODE_TESTING")))) {
+    g_warning("Registry: %s: prebuilt url for %s is not https://", e->id, registry_current_platform());
+    return;
+  }
+  if (!is_hex(sha, 64)) {
+    g_warning("Registry: %s: prebuilt sha256 for %s is not 64 lowercase hex digits", e->id,
+              registry_current_platform());
+    return;
+  }
+  e->binary_url = g_strdup(url);
+  e->binary_sha256 = g_strdup(sha);
+  JsonNode *size = json_object_get_member(pkg, "size");
+  if (size && JSON_NODE_HOLDS_VALUE(size) && json_node_get_value_type(size) == G_TYPE_INT64) {
+    gint64 n = json_node_get_int(size);
+    if (n > 0)
+      e->binary_size = n;
+  }
+}
+
 /* "versions": the plugin's commits, oldest first. e takes the newest one this t-code speaks (the entry's
  * own fields are the pin older t-codes read); a newer one it cannot load is noted in newer_version /
  * newer_api. Without a row it speaks, e keeps the entry's own pin. */
@@ -373,6 +428,7 @@ static void pick_version(RegistryEntry *e, JsonObject *obj)
   JsonNode *reviewed = json_object_get_member(picked, "reviewed"); /* a new commit starts unreviewed */
   e->reviewed = reviewed && JSON_NODE_HOLDS_VALUE(reviewed) && json_node_get_value_type(reviewed) == G_TYPE_BOOLEAN &&
                 json_node_get_boolean(reviewed);
+  parse_binary(e, picked);
 }
 
 static RegistryEntry *entry_from(JsonObject *obj)
@@ -413,6 +469,7 @@ static RegistryEntry *entry_from(JsonObject *obj)
     registry_entry_free(e);
     return NULL;
   }
+  parse_binary(e, obj);
   pick_version(e, obj);
   JsonNode *builtin = json_object_get_member(obj, "builtin");
   e->builtin = builtin && JSON_NODE_HOLDS_VALUE(builtin) && json_node_get_value_type(builtin) == G_TYPE_BOOLEAN &&
@@ -420,6 +477,31 @@ static RegistryEntry *entry_from(JsonObject *obj)
   if (e->builtin)
     e->reviewed = TRUE; /* every commit of it: t-code's maintainers wrote it */
   return e;
+}
+
+gboolean registry_index_meta(const char *json, gint64 *serial, char **date)
+{
+  JsonParser *parser = json_parser_new();
+  gboolean ok = FALSE;
+
+  if (serial)
+    *serial = 0;
+  if (date)
+    *date = NULL;
+  if (json && json_parser_load_from_data(parser, json, -1, NULL)) {
+    JsonNode *root = json_parser_get_root(parser);
+    if (root && JSON_NODE_HOLDS_OBJECT(root)) {
+      JsonObject *obj = json_node_get_object(root);
+      JsonNode *s = json_object_get_member(obj, "serial");
+      if (serial && s && JSON_NODE_HOLDS_VALUE(s) && json_node_get_value_type(s) == G_TYPE_INT64)
+        *serial = json_node_get_int(s);
+      if (date)
+        *date = g_strdup(text_of(obj, "date"));
+      ok = TRUE;
+    }
+  }
+  g_object_unref(parser);
+  return ok;
 }
 
 GPtrArray *registry_parse(const char *json, GError **error)
@@ -801,27 +883,87 @@ static char *read_text(const char *path, gsize *length)
   return path && g_file_get_contents(path, &text, length, NULL) ? text : NULL;
 }
 
+static gint64 read_serial(const char *path)
+{
+  char *text = read_text(path, NULL);
+  gint64 serial = 0;
+
+  if (text) {
+    serial = g_ascii_strtoll(g_strstrip(text), NULL, 10);
+    if (serial < 0)
+      serial = 0;
+  }
+  g_free(text);
+  return serial;
+}
+
+static void write_serial(const char *path, gint64 serial)
+{
+  char buf[32];
+  GError *error = NULL;
+
+  g_snprintf(buf, sizeof buf, "%" G_GINT64_FORMAT "\n", serial);
+  if (!g_file_set_contents(path, buf, -1, &error)) {
+    g_warning("cannot save %s: %s", path, error->message);
+    g_clear_error(&error);
+  }
+}
+
+/* Warning when the signed index's "date" (YYYY-MM-DD) is older than 90 days; NULL otherwise. */
+static char *stale_index_note(const char *date)
+{
+  int y = 0, m = 0, d = 0;
+
+  if (!date || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3)
+    return NULL;
+  GDateTime *issued = g_date_time_new_utc(y, m, d, 0, 0, 0);
+  if (!issued)
+    return NULL;
+  GDateTime *now = g_date_time_new_now_utc();
+  GTimeSpan age = g_date_time_difference(now, issued);
+  g_date_time_unref(now);
+  g_date_time_unref(issued);
+  if (age > (GTimeSpan)90 * G_TIME_SPAN_DAY)
+    return g_strdup_printf("Warning: the registry index is from %s (over 90 days old)", date);
+  return NULL;
+}
+
 /* index (NULL: could not be had, failure says why) and its signature are in: done gets them, or the kept
  * copy with a note, or what went wrong. */
 static void fetched(Fetch *f, const char *index, gsize length, const char *signature, const char *failure)
 {
   char *why = NULL, *message = NULL, *kept_signature_path = g_strconcat(f->kept, ".sig", NULL);
+  char *serial_path = g_strconcat(f->kept, ".serial", NULL);
   GPtrArray *entries = index ? checked(index, length, signature, &why) : NULL;
 
   if (entries) {
-    char *dir = g_path_get_dirname(f->kept);
-    GError *error = NULL;
-    g_mkdir_with_parents(dir, 0700);
-    if (!g_file_set_contents(f->kept, index, length, &error)) {
-      g_warning("cannot save %s: %s", f->kept, error->message);
-      g_clear_error(&error);
+    gint64 seen = read_serial(serial_path), incoming = 0;
+    char *date = NULL;
+    registry_index_meta(index, &incoming, &date);
+    if (seen > 0 && incoming < seen) {
+      why = g_strdup_printf("index serial %" G_GINT64_FORMAT " is older than the last seen %" G_GINT64_FORMAT, incoming,
+                            seen);
+      g_clear_pointer(&entries, g_ptr_array_unref);
+    } else {
+      char *dir = g_path_get_dirname(f->kept);
+      GError *error = NULL;
+      g_mkdir_with_parents(dir, 0700);
+      if (!g_file_set_contents(f->kept, index, length, &error)) {
+        g_warning("cannot save %s: %s", f->kept, error->message);
+        g_clear_error(&error);
+      }
+      if (!g_file_set_contents(kept_signature_path, signature, -1, &error)) {
+        g_warning("cannot save %s: %s", kept_signature_path, error->message);
+        g_clear_error(&error);
+      }
+      if (incoming > seen)
+        write_serial(serial_path, incoming);
+      g_free(dir);
+      message = stale_index_note(date);
     }
-    if (!g_file_set_contents(kept_signature_path, signature, -1, &error)) {
-      g_warning("cannot save %s: %s", kept_signature_path, error->message);
-      g_clear_error(&error);
-    }
-    g_free(dir);
-  } else {
+    g_free(date);
+  }
+  if (!entries) {
     gsize kept_length = 0;
     char *kept = read_text(f->kept, &kept_length), *kept_signature = read_text(kept_signature_path, NULL),
          *ignored = NULL;
@@ -845,6 +987,7 @@ static void fetched(Fetch *f, const char *index, gsize length, const char *signa
   f->done(entries, message, f->data);
   g_free(message);
   g_free(why);
+  g_free(serial_path);
   g_free(kept_signature_path);
   g_free(f->where);
   g_free(f->kept);
@@ -930,6 +1073,7 @@ void registry_fetch(RegistryFetched done, gpointer data)
 
 typedef struct {
   RegistryEntry entry; /* its own copy of the strings it needs */
+  gboolean prebuilt;   /* TRUE: binary_url + binary_sha256 instead of source commit + tree-sha256 */
   char *plugins_dir, *work, *archive;
   char *top;               /* the archive's top folder, read before unpacking (registry_archive_scan) */
   GHashTable *executables; /* its files with an executable bit: Windows keeps none */
@@ -969,6 +1113,8 @@ static void finish(Install *in, const char *error)
   g_free(in->entry.commit);
   g_free(in->entry.path);
   g_free(in->entry.tree);
+  g_free(in->entry.binary_url);
+  g_free(in->entry.binary_sha256);
   g_free(in->plugins_dir);
   g_free(in->work);
   g_free(in->archive);
@@ -1136,15 +1282,16 @@ static void on_unpacked(GObject *source, GAsyncResult *result, gpointer data)
   else if (!(top = archive_top(unpacked)))
     error = g_strdup("The archive does not hold one folder");
   else {
-    plugin = *in->entry.path ? g_build_filename(top, in->entry.path, NULL) : g_strdup(top);
+    const char *subpath = in->prebuilt ? "" : in->entry.path;
+    plugin = *subpath ? g_build_filename(top, subpath, NULL) : g_strdup(top);
     manifest = g_build_filename(plugin, "plugin.json", NULL);
-    if (!real_folders(top, in->entry.path))
-      error = g_strdup_printf("\"%s\" in that commit is a link, not a folder: not installed", in->entry.path);
+    if (!real_folders(top, subpath))
+      error = g_strdup_printf("\"%s\" in that commit is a link, not a folder: not installed", subpath);
     else if (!g_file_test(manifest, G_FILE_TEST_IS_REGULAR))
-      error = g_strdup_printf("No plugin.json at \"%s\" in that commit", in->entry.path);
-    else if (!(hash = unpacked_hash(in, plugin, &problem)))
+      error = g_strdup_printf("No plugin.json at \"%s\" in that archive", subpath);
+    else if (!in->prebuilt && !(hash = unpacked_hash(in, plugin, &problem)))
       error = g_strdup_printf("The plugin's files cannot be checked: %s", problem->message);
-    else if (strcmp(hash, in->entry.tree) != 0)
+    else if (!in->prebuilt && strcmp(hash, in->entry.tree) != 0)
       error = g_strdup("The download does not match the registry's tree-sha256: not installed");
     else if (!same_id(plugin, in->entry.id))
       error = g_strdup("Its plugin.json names another id than the registry: not installed");
@@ -1181,44 +1328,71 @@ static char *tar_program(void)
   return g_strdup("tar");
 }
 
+static char *archive_sha256(const char *path)
+{
+  char *data = NULL;
+  gsize length = 0;
+
+  if (!g_file_get_contents(path, &data, &length, NULL))
+    return NULL;
+  char *sum = g_compute_checksum_for_data(G_CHECKSUM_SHA256, (const guchar *)data, length);
+  g_free(data);
+  return sum;
+}
+
 static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
 {
   Install *in = data;
   char *unpacked = g_build_filename(in->work, "unpacked", NULL);
+  const char *subpath = in->prebuilt ? "" : in->entry.path;
   GSubprocess *tar;
 
   GError *problem = NULL;
 
   if (!g_subprocess_wait_check_finish(G_SUBPROCESS(source), result, NULL)) {
     finish(in, "Could not download the plugin: offline, or that commit is gone");
-  } else if (!(in->executables = registry_archive_scan(in->archive, in->entry.path, &in->top, &problem))) {
-    /* read before tar writes anything: a name outside the folder, a link to write through, ... */
-    char *said = g_strdup_printf("Not installed: %s", problem->message);
-    finish(in, said);
-    g_free(said);
+  } else if (in->prebuilt) {
+    char *sum = archive_sha256(in->archive);
+    gboolean match = sum && in->entry.binary_sha256 && strcmp(sum, in->entry.binary_sha256) == 0;
+    g_free(sum);
+    if (!match) {
+      finish(in, "Not installed: the prebuilt archive does not match the registry's sha256");
+      g_free(unpacked);
+      return;
+    }
+    goto scan_and_unpack;
   } else {
-    g_mkdir_with_parents(unpacked, 0700);
-    /* --no-same-owner / -permissions: the user's own files; -m: the files dated now, not at their commit
-     * (a build that goes by times, like cargo's, sees an update as new); GNU tar refuses ".." and leading "/" */
-    char *program = tar_program();
-    /* only the plugin's folder: the rest of the repository never reaches the disk */
-    char *member = *in->entry.path ? g_strconcat(in->top, "/", in->entry.path, NULL) : g_strdup(in->top);
-    tar = g_subprocess_new(G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, program, "-xzmf", in->archive, "-C", unpacked,
-                           "--no-same-owner", "--no-same-permissions", member, NULL);
-    g_free(member);
-    g_free(program);
-    if (tar) {
-      g_subprocess_wait_check_async(tar, NULL, on_unpacked, in);
-      g_object_unref(tar);
+  scan_and_unpack:
+    if (!(in->executables = registry_archive_scan(in->archive, subpath, &in->top, &problem))) {
+      /* read before tar writes anything: a name outside the folder, a link to write through, ... */
+      char *said = g_strdup_printf("Not installed: %s", problem->message);
+      finish(in, said);
+      g_free(said);
     } else {
-      finish(in, "Could not unpack the plugin: tar is not installed");
+      g_mkdir_with_parents(unpacked, 0700);
+      /* --no-same-owner / -permissions: the user's own files; -m: the files dated now, not at their commit
+       * (a build that goes by times, like cargo's, sees an update as new); GNU tar refuses ".." and leading "/" */
+      char *program = tar_program();
+      /* only the plugin's folder: the rest of the repository never reaches the disk */
+      char *member = *subpath ? g_strconcat(in->top, "/", subpath, NULL) : g_strdup(in->top);
+      tar = g_subprocess_new(G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, program, "-xzmf", in->archive, "-C", unpacked,
+                             "--no-same-owner", "--no-same-permissions", member, NULL);
+      g_free(member);
+      g_free(program);
+      if (tar) {
+        g_subprocess_wait_check_async(tar, NULL, on_unpacked, in);
+        g_object_unref(tar);
+      } else {
+        finish(in, "Could not unpack the plugin: tar is not installed");
+      }
     }
   }
   g_clear_error(&problem);
   g_free(unpacked);
 }
 
-void registry_install(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done, gpointer data)
+static void start_install(const RegistryEntry *entry, const char *plugins_dir, gboolean prebuilt,
+                          RegistryInstalled done, gpointer data)
 {
   Install *in = g_new0(Install, 1);
   char *cache = g_build_filename(g_get_user_cache_dir(), TCODE_NAME, NULL), *url;
@@ -1228,9 +1402,17 @@ void registry_install(const RegistryEntry *entry, const char *plugins_dir, Regis
   in->entry.commit = g_strdup(entry->commit);
   in->entry.path = g_strdup(entry->path);
   in->entry.tree = g_strdup(entry->tree);
+  in->entry.binary_url = g_strdup(entry->binary_url);
+  in->entry.binary_sha256 = g_strdup(entry->binary_sha256);
+  in->prebuilt = prebuilt;
   in->plugins_dir = g_strdup(plugins_dir);
   in->done = done;
   in->data = data;
+  if (prebuilt && (!entry->binary_url || !entry->binary_sha256)) {
+    g_free(cache);
+    finish(in, "No prebuilt package is available for this platform");
+    return;
+  }
   g_mkdir_with_parents(cache, 0700);
   in->work = g_build_filename(cache, "plugin-install-XXXXXX", NULL);
   g_free(cache);
@@ -1240,7 +1422,7 @@ void registry_install(const RegistryEntry *entry, const char *plugins_dir, Regis
     return;
   }
   in->archive = g_build_filename(in->work, "plugin.tar.gz", NULL);
-  url = registry_archive_url(entry);
+  url = prebuilt ? g_strdup(entry->binary_url) : registry_archive_url(entry);
   curl = g_subprocess_new(G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "curl", "-fsSL", "--max-time", DOWNLOAD_SECONDS,
                           "--proto", curl_protocols(), "--proto-redir", curl_protocols(), "--max-filesize",
                           ARCHIVE_BYTES, "-o", in->archive, "--url", url, NULL);
@@ -1251,6 +1433,17 @@ void registry_install(const RegistryEntry *entry, const char *plugins_dir, Regis
   }
   g_subprocess_wait_check_async(curl, NULL, on_downloaded, in);
   g_object_unref(curl);
+}
+
+void registry_install(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done, gpointer data)
+{
+  start_install(entry, plugins_dir, FALSE, done, data);
+}
+
+void registry_install_prebuilt(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done,
+                               gpointer data)
+{
+  start_install(entry, plugins_dir, TRUE, done, data);
 }
 
 /* plugins.json's "registry" ---------------------------------------------------------------------- */

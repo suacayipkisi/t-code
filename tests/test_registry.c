@@ -864,6 +864,144 @@ static void test_versions(void)
   g_ptr_array_unref(entries);
 }
 
+typedef struct {
+  gboolean done;
+  char *error;
+} PrebuiltWait;
+
+static void on_prebuilt_done(const char *error, gpointer data)
+{
+  PrebuiltWait *w = data;
+
+  w->error = g_strdup(error);
+  w->done = TRUE;
+}
+
+static char *install_prebuilt_sync(const RegistryEntry *e, const char *plugins_dir)
+{
+  PrebuiltWait w = { 0 };
+
+  registry_install_prebuilt(e, plugins_dir, on_prebuilt_done, &w);
+  while (!w.done)
+    g_main_context_iteration(NULL, TRUE);
+  return w.error;
+}
+
+/* Prebuilt binaries: parsed for the current platform, verified by sha256 before unpacking, refused
+ * when the sha256 does not match. */
+static void test_binaries(void)
+{
+  const char *plat = registry_current_platform();
+  char *src_root = g_build_filename(tmp_dir, "prebuilt-src", "pre", NULL);
+  char *src_parent = g_build_filename(tmp_dir, "prebuilt-src", NULL);
+  char *archive = g_build_filename(tmp_dir, "prebuilt-pkg.tar.gz", NULL);
+  char *plugins = g_build_filename(tmp_dir, "prebuilt-plugins", NULL);
+
+  g_mkdir_with_parents(src_root, 0755);
+  g_free(write_at(src_root, "plugin.json", "{\"id\":\"pre\",\"name\":\"Pre\",\"api\":\"tapi_1\"}\n", -1, 0644));
+  g_free(write_at(src_root, "pre.bin", "binary-payload", -1, 0755));
+#ifdef G_OS_WIN32
+  run((const char *const[]){ "tar", "--force-local", "-czf", archive, "-C", src_parent, "pre", NULL });
+#else
+  run((const char *const[]){ "tar", "-czf", archive, "-C", src_parent, "pre", NULL });
+#endif
+
+  char *bytes = NULL;
+  gsize len = 0;
+  g_assert_true(g_file_get_contents(archive, &bytes, &len, NULL));
+  char *sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, (const guchar *)bytes, len);
+  g_free(bytes);
+
+  char *url = g_filename_to_uri(archive, NULL, NULL);
+  char *json =
+      g_strdup_printf("{\"plugins\":[{\"id\":\"pre\",\"name\":\"Pre\",\"repository\":\"https://github.com/a/b\","
+                      "\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"tree-sha256\":\"%s\","
+                      "\"binaries\":{\"%s\":{\"url\":\"%s\",\"sha256\":\"%s\",\"size\":%" G_GSIZE_FORMAT "}}}]}",
+                      FIXTURE_TREE, plat, url, sha, len);
+  GError *err = NULL;
+  GPtrArray *entries = registry_parse(json, &err);
+  g_assert_no_error(err);
+  g_assert_cmpuint(entries->len, ==, 1);
+  RegistryEntry *e = g_ptr_array_index(entries, 0);
+  g_assert_cmpstr(e->binary_url, ==, url);
+  g_assert_cmpstr(e->binary_sha256, ==, sha);
+  g_assert_cmpint(e->binary_size, ==, (gint64)len);
+
+  /* Valid sha256 installs cleanly. */
+  char *inst_err = install_prebuilt_sync(e, plugins);
+  g_assert_null(inst_err);
+  char *installed = g_build_filename(plugins, "pre", "pre.bin", NULL);
+  g_assert_true(g_file_test(installed, G_FILE_TEST_IS_REGULAR));
+  g_free(installed);
+
+  /* Tampered sha256 is refused before unpacking. */
+  g_free(e->binary_sha256);
+  e->binary_sha256 = g_strdup("0000000000000000000000000000000000000000000000000000000000000000");
+  inst_err = install_prebuilt_sync(e, plugins);
+  g_assert_nonnull(inst_err);
+  g_assert_nonnull(strstr(inst_err, "sha256"));
+  g_free(inst_err);
+
+  g_ptr_array_unref(entries);
+  g_free(json);
+  g_free(url);
+  g_free(sha);
+  g_free(plugins);
+  g_free(archive);
+  g_free(src_parent);
+  g_free(src_root);
+}
+
+/* Signed index serial rollback protection and stale date warning. */
+static void test_serial_rollback(void)
+{
+  char *index_path = g_build_filename(tmp_dir, "serial-index.json", NULL);
+  char *sig_path = g_strconcat(index_path, ".sig", NULL);
+  const char *idx5 = "{\"serial\":5,\"date\":\"2026-12-19\",\"plugins\":[]}";
+  const char *idx4 = "{\"serial\":4,\"date\":\"2026-12-18\",\"plugins\":[]}";
+  const char *idx6_old = "{\"serial\":6,\"date\":\"2020-01-01\",\"plugins\":[]}";
+  Result r = { 0 };
+
+  g_setenv("TCODE_REGISTRY_KEY", TEST_REGISTRY_KEY, TRUE);
+
+  /* Serial 5 accepted and recorded. */
+  g_assert_true(g_file_set_contents(index_path, idx5, -1, NULL));
+  char *sig_b64 = test_sign(idx5, strlen(idx5));
+  g_assert_true(g_file_set_contents(sig_path, sig_b64, -1, NULL));
+  g_free(sig_b64);
+
+  fetch_from(&r, index_path);
+  g_assert_cmpint(r.entries, ==, 0);
+  g_assert_null(r.error);
+
+  /* Serial 4 is refused as a rollback (cached serial 5 returned with a note). */
+  g_assert_true(g_file_set_contents(index_path, idx4, -1, NULL));
+  sig_b64 = test_sign(idx4, strlen(idx4));
+  g_assert_true(g_file_set_contents(sig_path, sig_b64, -1, NULL));
+  g_free(sig_b64);
+
+  fetch_from(&r, index_path);
+  g_assert_nonnull(r.error);
+  g_assert_nonnull(strstr(r.error, "older than the last seen"));
+
+  /* Serial 6 accepted, with a stale-index warning for the 2020 date. */
+  g_assert_true(g_file_set_contents(index_path, idx6_old, -1, NULL));
+  sig_b64 = test_sign(idx6_old, strlen(idx6_old));
+  g_assert_true(g_file_set_contents(sig_path, sig_b64, -1, NULL));
+  g_free(sig_b64);
+
+  fetch_from(&r, index_path);
+  g_assert_cmpint(r.entries, ==, 0);
+  g_assert_nonnull(r.error);
+  g_assert_nonnull(strstr(r.error, "90 days"));
+
+  g_free(r.error);
+  g_unsetenv("TCODE_REGISTRY");
+  g_unsetenv("TCODE_REGISTRY_KEY");
+  g_free(sig_path);
+  g_free(index_path);
+}
+
 int main(int argc, char **argv)
 {
   tmp_dir = g_dir_make_tmp("t-code-test-registry-XXXXXX", NULL);
@@ -888,6 +1026,8 @@ int main(int argc, char **argv)
   g_test_add_func("/registry/install", test_install);
   g_test_add_func("/registry/ed25519", test_ed25519);
   g_test_add_func("/registry/fetch", test_fetch);
+  g_test_add_func("/registry/binaries", test_binaries);
+  g_test_add_func("/registry/serial-rollback", test_serial_rollback);
 
   int status = g_test_run();
 

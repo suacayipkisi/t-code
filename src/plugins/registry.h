@@ -64,7 +64,18 @@ typedef struct {
   /* Its newest commit when this t-code cannot load it (its "versions" row asks for a newer plugin API:
    * the fields above are then the newest one it can), else NULL. */
   char *newer_version, *newer_api;
+  /* Prebuilt archive for registry_current_platform() ("binaries" in the entry or its picked version),
+   * NULL when none is offered for this platform. */
+  char *binary_url, *binary_sha256;
+  gint64 binary_size;
 } RegistryEntry;
+
+/* The platform key used in index.json's "binaries" map (e.g. "linux-x86_64", "windows-x86_64"). */
+const char *registry_current_platform(void);
+
+/* Reads optional top-level "serial" (0 if absent) and "date" ("YYYY-MM-DD", NULL if absent) from an
+ * index.json string. */
+gboolean registry_index_meta(const char *json, gint64 *serial, char **date);
 
 void registry_entry_free(RegistryEntry *entry);
 
@@ -112,6 +123,12 @@ void registry_fetch(RegistryFetched done, gpointer data);
  * plugins_dir/<id> (replacing an older one). done gets NULL, or what went wrong. */
 typedef void (*RegistryInstalled)(const char *error, gpointer data);
 void registry_install(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done, gpointer data);
+
+/* Downloads entry's prebuilt archive for the current platform, checks its sha256 against
+ * entry->binary_sha256 before unpacking, scans the archive, checks plugin.json's id, and installs it
+ * at plugins_dir/<id>. */
+void registry_install_prebuilt(const RegistryEntry *entry, const char *plugins_dir, RegistryInstalled done,
+                               gpointer data);
 
 /* The warnings an unreviewed plugin has had. */
 typedef enum {
