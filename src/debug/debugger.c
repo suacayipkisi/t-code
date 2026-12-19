@@ -711,6 +711,10 @@ static void on_launched(gpointer data, JsonNode *body G_GNUC_UNUSED, const char 
           "session: sudo sysctl kernel.yama.ptrace_scope=0",
           atoi(scope));
     g_free(scope);
+  } else if (s->examining && strstr(error, "'pid' or 'target'")) { /* gdb's attach without coreFile */
+    say(s->app, TRUE, "This gdb cannot open core dumps: its DAP has no coreFile yet (Fedora's and RHEL's gdb have "
+                      "it, and newer gdb releases will). %s",
+        error);
   } else {
     say(s->app, TRUE, "Could not start the program: %s", error);
   }
