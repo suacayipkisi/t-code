@@ -1986,6 +1986,66 @@ static void test_breakpoints_stop(void)
   free_tab(tab);
 }
 
+static void on_primary_read(GObject *source, GAsyncResult *result, gpointer data)
+{
+  char **out = data;
+  *out = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(source), result, NULL);
+}
+
+static char *read_primary(GdkClipboard *primary)
+{
+  char *out = NULL;
+  gdk_clipboard_read_text_async(primary, NULL, on_primary_read, &out);
+  for (gint64 until = g_get_monotonic_time() + 2 * G_USEC_PER_SEC; !out && g_get_monotonic_time() < until;)
+    g_main_context_iteration(NULL, TRUE);
+  return out;
+}
+
+/* Primary selection: selecting text publishes a static copy to the primary clipboard, and clicking
+ * elsewhere (collapsing the selection) does not clear it so middle-click paste keeps working. */
+static void test_primary_selection(void)
+{
+  GtkWidget *window = gtk_window_new();
+  Tab *tab = new_tab("alpha beta gamma\n");
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GtkTextIter a, b;
+
+  gtk_window_set_child(GTK_WINDOW(window), tab->page);
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(50);
+
+  GdkClipboard *primary = gtk_widget_get_primary_clipboard(GTK_WIDGET(tab->source));
+  g_assert_nonnull(primary);
+
+  /* Select "beta" */
+  gtk_text_buffer_get_iter_at_offset(buffer, &a, 6);
+  gtk_text_buffer_get_iter_at_offset(buffer, &b, 10);
+  gtk_text_buffer_select_range(buffer, &a, &b);
+
+  /* Collapse the selection by moving the cursor elsewhere multiple times. */
+  gtk_text_buffer_get_iter_at_offset(buffer, &a, 0);
+  gtk_text_buffer_place_cursor(buffer, &a);
+  gtk_text_buffer_get_iter_at_offset(buffer, &a, 16);
+  gtk_text_buffer_place_cursor(buffer, &a);
+  g_assert_false(gtk_text_buffer_get_has_selection(buffer));
+
+  /* The primary clipboard still holds "beta" and pasting from it inserts "beta". */
+  char *text = read_primary(primary);
+  g_assert_cmpstr(text, ==, "beta");
+  g_free(text);
+
+  gtk_text_buffer_paste_clipboard(buffer, primary, &a, TRUE);
+  run_for(50);
+  gtk_text_buffer_get_bounds(buffer, &a, &b);
+  char *all = gtk_text_buffer_get_text(buffer, &a, &b, FALSE);
+  g_assert_cmpstr(all, ==, "alpha beta gammabeta\n");
+  g_free(all);
+
+  gtk_window_set_child(GTK_WINDOW(window), NULL);
+  gtk_window_destroy(GTK_WINDOW(window));
+  free_tab(tab);
+}
+
 int main(int argc, char **argv)
 {
   int status;
@@ -2065,6 +2125,7 @@ int main(int argc, char **argv)
   g_test_add_func("/multicursor/box", test_multi_box);
   g_test_add_func("/snippets/builtin", test_snippets_builtin);
   g_test_add_func("/snippets/user", test_snippets_user);
+  g_test_add_func("/editing/primary-selection", test_primary_selection);
   status = g_test_run();
   stop_broadway();
   return status;
