@@ -312,10 +312,11 @@ static void test_limit(void)
   g_signal_emit_by_name(entry(), "activate");
 
   gint64 until = g_get_monotonic_time() + 10 * G_USEC_PER_SEC;
-  while (!strstr(summary(), "search stopped there") && g_get_monotonic_time() < until) {
-    g_main_context_iteration(NULL, FALSE);
-    g_usleep(1000);
-  }
+  /* a short sleep only when nothing was waiting: rg's results come in many reads, and a sleep after
+   * each of them took more than 10 s for 2000 results on a busy Windows machine */
+  while (!strstr(summary(), "search stopped there") && g_get_monotonic_time() < until)
+    if (!g_main_context_iteration(NULL, FALSE))
+      g_usleep(1000);
   g_assert_cmpstr(summary(), ==, "2000 results in 1 file (search stopped there)");
   g_assert_cmpint(rows(FALSE, FALSE), ==, 2000);
 }
