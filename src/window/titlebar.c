@@ -1,5 +1,5 @@
 /*
- * The window's title bar (see docks/docks.h): the menu bar (Files, T-Code, Settings, Panels, About,
+ * The window's title bar (see docks/docks.h): the menu bar (File, Settings, Plugins, Panels, About,
  * Help) and the buttons that show or hide the sides. The Panels menu turns t-code's panels and parts of
  * the window on and off; with the menu bar off, t-code's icon opens the same menus. In the middle, the
  * search: Go to File's picker, where '#' first finds commands.
@@ -178,7 +178,7 @@ GMenu *panels_menu(void)
 /* The menu bar's titles in order, with their icons (title_bar_apply). */
 /* clang-format off */
 static const char *const titles[][2] = {
-  { NC_("menu bar", "Files"), "tcode-files-symbolic" },     { "T-Code", "tcode-logo" },     { NC_("menu bar", "Settings"), "tcode-settings-symbolic" },
+  { NC_("menu bar", "File"), "tcode-files-symbolic" },      { NC_("menu bar", "Settings"), "tcode-settings-symbolic" },
   { NC_("menu bar", "Plugins"), "tcode-plugins-symbolic" }, { NC_("menu bar", "Panels"), "tcode-panel-bottom-symbolic" },
   { NC_("menu bar", "About"), "tcode-info-symbolic" },      { NC_("menu bar", "Help"), "tcode-help-symbolic" },
 };
@@ -190,7 +190,7 @@ static const char *title(int i, gboolean names)
   return names ? i18n_context(titles[i][0]) : "";
 }
 
-/* Files, T-Code, Settings, Plugins, Panels (checked while turned on), About and Help; names FALSE: the titles
+/* File, Settings, Plugins, Panels (checked while turned on), About and Help; names FALSE: the titles
  * empty, for their icons alone. */
 static GMenu *menu_bar_model(App *t, gboolean names)
 {
@@ -204,18 +204,20 @@ static GMenu *menu_bar_model(App *t, gboolean names)
   g_object_unref(close);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
-  section = g_menu_new();
-  add_submenu(bar, title(0, names), menu);
 
-  menu = g_menu_new();
-  add_item(menu, _("New Window"), "app.new-window", NULL, NULL);
-  add_command(menu, _("Command Palette…"), "Command Palette…", "<Control><Shift>p");
-  add_command(menu, _("Process Monitor…"), "Help: Process Monitor", NULL);
-  add_command(menu, _("Check for Updates Now"), "Check for Updates Now", NULL);
+  section = g_menu_new();
+  add_item(section, _("New Window"), "app.new-window", NULL, NULL);
+  add_command(section, _("Command Palette…"), "Command Palette…", "<Control><Shift>p");
+  add_command(section, _("Process Monitor…"), "Help: Process Monitor", NULL);
+  add_command(section, _("Check for Updates Now"), "Check for Updates Now", NULL);
+  g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+  g_object_unref(section);
+
+  section = g_menu_new();
   add_item(section, _("Quit"), "win.quit", NULL, NULL);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
-  add_submenu(bar, title(1, names), menu);
+  add_submenu(bar, title(0, names), menu);
 
   menu = g_menu_new();
   section = g_menu_new();
@@ -226,7 +228,7 @@ static GMenu *menu_bar_model(App *t, gboolean names)
   add_command(section, _("Open Editor Colors"), "Preferences: Open Editor Colors", NULL);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
-  add_submenu(bar, title(2, names), menu);
+  add_submenu(bar, title(1, names), menu);
 
   menu = g_menu_new();
   section = g_menu_new();
@@ -238,19 +240,19 @@ static GMenu *menu_bar_model(App *t, gboolean names)
   add_command(section, _("Process Monitor…"), "Help: Process Monitor", NULL);
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
-  add_submenu(bar, title(3, names), menu);
+  add_submenu(bar, title(2, names), menu);
 
-  add_submenu(bar, title(4, names), panels_menu());
+  add_submenu(bar, title(3, names), panels_menu());
 
   menu = g_menu_new();
   add_item(menu, _("About t-code"), "win.about", NULL, NULL);
-  add_submenu(bar, title(5, names), menu);
+  add_submenu(bar, title(4, names), menu);
 
   menu = g_menu_new();
   add_command(menu, _("Having a Problem?…"), "Help: Having a Problem?", NULL);
   add_item(menu, _("Keyboard Shortcuts"), "win.keybinds", NULL, NULL);
   add_item(menu, _("Reset Panel Layout"), "win.reset-panels", NULL, NULL);
-  add_submenu(bar, title(6, names), menu);
+  add_submenu(bar, title(5, names), menu);
   return bar;
 }
 

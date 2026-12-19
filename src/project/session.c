@@ -277,9 +277,9 @@ static const Setting settings[] = {
                " The update window offers to download the new release, check its signature and install it (an"
                " AppImage, or a release package through pkexec); off: only the release page"),
   BOOL_SETTING("menu-bar", menu_bar, TRUE,
-               " The menus in the title bar (Files, T-Code, Settings, ...); off: they open from t-code's icon"),
+               " The menus in the title bar (File, Settings, Plugins, ...); off: they open from t-code's icon"),
   INT_SETTING("menu-titles", menu_titles, 0, 0, 2,
-              " The menu bar's titles (Files, T-Code, ...): 0 names, 1 icons, 2 icons and names"),
+              " The menu bar's titles (File, Settings, ...): 0 names, 1 icons, 2 icons and names"),
   BOOL_SETTING("status-bar", status_bar, TRUE, " The bar along the window's bottom (branch, problems, Ln / Col, ...)"),
   BOOL_SETTING("build-buttons", build_buttons, TRUE,
                " The status bar's Build and Run buttons (Ctrl+Shift+B and Ctrl+F5 work without them)"),
