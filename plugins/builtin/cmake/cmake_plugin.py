@@ -97,6 +97,13 @@ def parse_presets(text):
     return [(m.group(1), m.group(2)) for m in map(PRESET.match, text.split("\n")) if m]
 
 
+def run_cmake(argv, project):
+    """argv run in project, its output kept. cmake as which() finds it: on Windows also a cmake.cmd or
+    .bat, which a bare name does not run."""
+    return subprocess.run([shutil.which(argv[0]) or argv[0], *argv[1:]], cwd=project, capture_output=True, text=True,
+                          errors="replace")
+
+
 def configure_argv(project, state):
     if state.get("preset"):
         return ["cmake", "-S", project, "--preset", state["preset"]]
@@ -122,8 +129,7 @@ def configure(t, project):
     state = load_state(project)
     t.request("say", f"CMake: configuring{' (' + state['preset'] + ')' if state.get('preset') else ''}…")
     t.close()  # configuring may take a while: no connection held meanwhile
-    result = subprocess.run(configure_argv(project, state), cwd=project, capture_output=True, text=True,
-                            errors="replace")
+    result = run_cmake(configure_argv(project, state), project)
     output = result.stdout + result.stderr
     for line in output.split("\n"):
         written = WRITTEN.match(line)
@@ -147,8 +153,7 @@ def configure(t, project):
 
 
 def select_preset(t, project):
-    result = subprocess.run(["cmake", "--list-presets=configure"], cwd=project, capture_output=True, text=True,
-                            errors="replace")
+    result = run_cmake(["cmake", "--list-presets=configure"], project)
     presets = parse_presets(result.stdout)
     if not presets:
         t.request("say", "No configure presets (CMakePresets.json) in this project")
