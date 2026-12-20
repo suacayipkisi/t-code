@@ -12,36 +12,83 @@
 #define HOOKED "tcode-snap"
 
 static UINT move_message; /* posted to the window: Windows' move starts from its own message loop */
+static HWND styled;       /* the window that has the styles of the move, until Windows has snapped it */
+static LONG_PTR added;    /* which */
 static gboolean moving;
 
+#define UNSTYLE_TIMER 0x7463
+#define UNSTYLE_AFTER 1000 /* ms: no snap comes that late */
+#ifndef SWP_STATECHANGED   /* undocumented: maximized, minimized or restored (GDK uses it too) */
+#define SWP_STATECHANGED 0x8000
+#endif
+
+static void unstyle(void)
+{
+  if (!styled)
+    return;
+  KillTimer(styled, UNSTYLE_TIMER);
+  SetWindowLongPtr(styled, GWL_STYLE, GetWindowLongPtr(styled, GWL_STYLE) & ~added);
+  styled = NULL;
+}
+
 /* Windows snaps only a window it may resize and maximize: GTK's windows say neither (they draw their
- * own frame), so for the move they do, as GTK does for the window menu. With those styles Windows would
- * also give the window a frame of its own: while moving, the whole window stays client area. GTK never
- * sees the button let go inside Windows' move: it gets one afterwards, so it holds no grab. */
+ * own frame), so for the move they do, as GTK does for the window menu. Windows snaps once its move is
+ * over: the styles stay until it has (the window's size or state changes) or a second has passed, or a
+ * maximized window would only be made as large as the screen. With them Windows would also give the
+ * window a frame of its own: meanwhile the whole window stays client area. GTK never sees the button let
+ * go inside Windows' move: it gets one afterwards, so it holds no grab. */
 static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id,
                                    DWORD_PTR data G_GNUC_UNUSED)
 {
+  LRESULT result;
+
   if (message == move_message) {
     POINT at;
     int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
 
     if (!(GetAsyncKeyState(button) & 0x8000)) /* let go already */
       return 0;
+    unstyle();
     GetCursorPos(&at);
-    LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE), added = (WS_THICKFRAME | WS_MAXIMIZEBOX) & ~style;
+    LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+    added = (WS_THICKFRAME | WS_MAXIMIZEBOX) & ~style;
+    styled = hwnd;
     ReleaseCapture();
     SetWindowLongPtr(hwnd, GWL_STYLE, style | added);
     moving = TRUE;
     DefSubclassProc(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, MAKELPARAM((short)at.x, (short)at.y));
     moving = FALSE;
-    SetWindowLongPtr(hwnd, GWL_STYLE, GetWindowLongPtr(hwnd, GWL_STYLE) & ~added);
+    SetTimer(hwnd, UNSTYLE_TIMER, UNSTYLE_AFTER, NULL);
     GetCursorPos(&at);
     ScreenToClient(hwnd, &at);
     PostMessage(hwnd, WM_LBUTTONUP, 0, MAKELPARAM((short)at.x, (short)at.y));
     return 0;
   }
-  if (message == WM_NCCALCSIZE && wparam && moving)
-    return 0; /* no frame: the client area is the window */
+  if (hwnd == styled) {
+    switch (message) {
+      case WM_NCCALCSIZE:
+        if (wparam)
+          return 0; /* no frame: the client area is the window */
+        break;
+      case WM_GETMINMAXINFO: /* maximized as a window with a frame: (0, 0) is the work area's corner */
+        result = DefSubclassProc(hwnd, message, wparam, lparam);
+        ((MINMAXINFO *)lparam)->ptMaxPosition.x = ((MINMAXINFO *)lparam)->ptMaxPosition.y = 0;
+        return result;
+      case WM_WINDOWPOSCHANGED: /* snapped: GTK sees it, then the styles go */
+        result = DefSubclassProc(hwnd, message, wparam, lparam);
+        if (!moving &&
+            (((WINDOWPOS *)lparam)->flags & SWP_STATECHANGED || !(((WINDOWPOS *)lparam)->flags & SWP_NOSIZE)))
+          unstyle();
+        return result;
+      case WM_TIMER:
+        if (wparam == UNSTYLE_TIMER) {
+          unstyle();
+          return 0;
+        }
+        break;
+      case WM_NCDESTROY: styled = NULL; break;
+    }
+  }
   if (message == WM_NCDESTROY)
     RemoveWindowSubclass(hwnd, frame_proc, id);
   return DefSubclassProc(hwnd, message, wparam, lparam);
