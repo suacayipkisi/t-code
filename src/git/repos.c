@@ -25,8 +25,8 @@ static char *mark_top(const char *path, gsize len)
 
   for (int i = 0; i < 2; i++) {
     const char *at = g_strstr_len(path, len, marks[i]);
-    if (at)
-      return g_strndup(path, at - path);
+    if (at) /* nothing before the mark: the project itself, not one nested in it */
+      return at > path ? g_strndup(path, at - path) : NULL;
   }
   return NULL;
 }
@@ -98,8 +98,10 @@ GBytes *git_status_without(GBytes *out, const char *top, const GPtrArray *inner)
     gboolean loose = len > 2 && (p[0] == '?' || p[0] == '!');
     const char *path = !loose ? NULL : p[1] == ' ' ? p + 2 : len > 3 && p[2] == ' ' ? p + 3 : NULL;
     gboolean drop = FALSE;
-    for (guint i = 0; path && i < prefixes->len && !drop; i++)
-      drop = g_str_has_prefix(path, prefixes->pdata[i]);
+    for (guint i = 0; path && i < prefixes->len && !drop; i++) { /* within the record: the last may end without a NUL */
+      gsize n = strlen(prefixes->pdata[i]);
+      drop = (gsize)(p + len - path) >= n && memcmp(path, prefixes->pdata[i], n) == 0;
+    }
     /* A rename's or copy's old path follows its record (v2 "2 ...", v1 "R  " / " R " / "C  "...). */
     gboolean v1_moved = len > 3 && p[2] == ' ' && (strchr("RC", p[0]) || strchr("RC", p[1]));
     if (len && (p[0] == '2' || v1_moved) && next < end) {

@@ -195,6 +195,36 @@ static void test_other_kinds(void)
   g_ptr_array_unref(repos);
 }
 
+/* The output's last record may come without its NUL (git stopped short): it is read within its bytes.
+ * The output is copied to exactly its size, so ASan (make test-asan) sees a read past it. */
+static void test_unended_record(void)
+{
+  static const char out[] = "? hg/.hg/requires\0? h"; /* "h": shorter than the "hg/" it is held against */
+  gsize size = sizeof out - 1;
+  char *exact = g_memdup2(out, size);
+  GPtrArray *repos = git_nested_repos("/top", exact, size);
+
+  g_assert_cmpuint(repos->len, ==, 1);
+  g_assert_cmpstr(repos->pdata[0], ==, "/top/hg");
+  GBytes *whole = g_bytes_new_static(exact, size), *own = git_status_without(whole, "/top", repos);
+  g_assert_cmpmem(g_bytes_get_data(own, NULL), g_bytes_get_size(own), "? h", 3); /* not in hg */
+  g_bytes_unref(own);
+  g_bytes_unref(whole);
+  g_ptr_array_unref(repos);
+  g_free(exact);
+}
+
+/* A mark with nothing before it ("? /.hg/..."; git writes none such) is no repository nested in the
+ * project: it would be the project itself. */
+static void test_mark_at_top(void)
+{
+  static const char out[] = "? /.hg/store/data\0? /.svn/wc.db\0";
+  GPtrArray *repos = git_nested_repos("/top", out, sizeof out - 1);
+
+  g_assert_cmpuint(repos->len, ==, 0);
+  g_ptr_array_unref(repos);
+}
+
 /* A folder of repositories: each one found (not what is nested in them), not in hidden folders, down
  * to the depth asked, as many as asked at most. */
 static void test_find(void)
@@ -243,6 +273,8 @@ int main(int argc, char **argv)
   g_test_add_func("/repos/nested", test_nested);
   g_test_add_func("/repos/rename-record", test_rename_record);
   g_test_add_func("/repos/other-kinds", test_other_kinds);
+  g_test_add_func("/repos/unended-record", test_unended_record);
+  g_test_add_func("/repos/mark-at-top", test_mark_at_top);
   g_test_add_func("/repos/find", test_find);
   status = g_test_run();
 
