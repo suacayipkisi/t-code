@@ -61,17 +61,35 @@ static gboolean rounded = TRUE;
 #define DWMWCP_ROUNDSMALL 3
 #endif
 
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
+#define BORDER_NONE 0xFFFFFFFE    /* DWMWA_COLOR_NONE */
+#define BORDER_DEFAULT 0xFFFFFFFF /* DWMWA_COLOR_DEFAULT */
+
 /* Rounded corners drawn by Windows (11; earlier ones ignore it), which cuts the surface itself: nothing
  * transparent left. A window's as large as Windows' own, a menu's or tooltip's small; square for the
- * square theme. */
+ * square theme. A maximized or full screen window square and without the thin border Windows draws round
+ * a rounded one: it would show the window behind at the screen's edges and corners. */
 static void set_corners(GtkNative *native)
 {
   GdkSurface *surface = gtk_native_get_surface(native);
-  DWORD corners = !rounded ? DWMWCP_DONOTROUND : GTK_IS_WINDOW(native) ? DWMWCP_ROUND : DWMWCP_ROUNDSMALL;
+  gboolean whole = GTK_IS_WINDOW(native) &&
+                   (gtk_window_is_maximized(GTK_WINDOW(native)) || gtk_window_is_fullscreen(GTK_WINDOW(native)));
+  DWORD corners = !rounded || whole ? DWMWCP_DONOTROUND : GTK_IS_WINDOW(native) ? DWMWCP_ROUND : DWMWCP_ROUNDSMALL;
+  DWORD border = whole ? BORDER_NONE : BORDER_DEFAULT;
 
-  if (surface && GDK_IS_WIN32_SURFACE(surface))
-    DwmSetWindowAttribute(gdk_win32_surface_get_handle(surface), DWMWA_WINDOW_CORNER_PREFERENCE, &corners,
-                          sizeof corners);
+  if (!surface || !GDK_IS_WIN32_SURFACE(surface))
+    return;
+  HWND hwnd = gdk_win32_surface_get_handle(surface);
+  DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof corners);
+  DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof border);
+}
+
+static void on_window_state(GObject *window, GParamSpec *pspec G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  if (gtk_widget_get_mapped(GTK_WIDGET(window)))
+    set_corners(GTK_NATIVE(window));
 }
 
 static gboolean on_map(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, const GValue *values,
@@ -79,8 +97,14 @@ static gboolean on_map(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, const
 {
   GObject *widget = n ? g_value_get_object(&values[0]) : NULL;
 
-  if (GTK_IS_NATIVE(widget))
-    set_corners(GTK_NATIVE(widget));
+  if (!GTK_IS_NATIVE(widget))
+    return TRUE;
+  set_corners(GTK_NATIVE(widget));
+  if (GTK_IS_WINDOW(widget) && !g_object_get_data(widget, "tcode-corners")) {
+    g_object_set_data(widget, "tcode-corners", GINT_TO_POINTER(TRUE));
+    g_signal_connect(widget, "notify::maximized", G_CALLBACK(on_window_state), NULL);
+    g_signal_connect(widget, "notify::fullscreened", G_CALLBACK(on_window_state), NULL);
+  }
   return TRUE; /* stay */
 }
 

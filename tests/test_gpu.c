@@ -20,6 +20,14 @@ static gboolean quit_soon(gpointer loop)
   return G_SOURCE_REMOVE;
 }
 
+static void run_for(int ms)
+{
+  GMainLoop *loop = g_main_loop_new(NULL, FALSE);
+  g_timeout_add(ms, quit_soon, loop);
+  g_main_loop_run(loop);
+  g_main_loop_unref(loop);
+}
+
 /* The flag, then a window with a title bar of its own: its surface is the window, edge to edge. */
 static void test_no_client_shadow(void)
 {
@@ -82,17 +90,17 @@ static void test_title_bar(void)
     DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners);
     g_assert_cmpuint(corners, ==, 1);
     win32_gpu_set_rounded(TRUE);
+    gtk_window_maximize(GTK_WINDOW(window)); /* square: no window behind at the screen's corners */
+    run_for(300);
+    DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners);
+    g_assert_cmpuint(corners, ==, 1);
+    gtk_window_unmaximize(GTK_WINDOW(window));
+    run_for(300);
+    DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners);
+    g_assert_cmpuint(corners, ==, 2);
   }
   g_main_loop_unref(loop);
   gtk_window_destroy(GTK_WINDOW(window));
-}
-
-static void run_for(int ms)
-{
-  GMainLoop *loop = g_main_loop_new(NULL, FALSE);
-  g_timeout_add(ms, quit_soon, loop);
-  g_main_loop_run(loop);
-  g_main_loop_unref(loop);
 }
 
 /* Snapped to the top, a window that only fills the work area is maximized, and comes back to where it
