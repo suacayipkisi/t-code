@@ -15,6 +15,9 @@
 #include "lsp/inline/semantic.h"
 #include "popups/menus.h"
 #include "popups/picker.h"
+#ifdef G_OS_WIN32
+#include "platform/win32-gpu.h"
+#endif
 #include "project/session.h"
 #include "project/userfiles.h"
 #include "window/terminal.h"
@@ -210,6 +213,9 @@ void load_theme(App *t)
 
   if (square) /* loaded already: the welcome window came before the main window */
     return;
+#ifdef G_OS_WIN32
+  win32_gpu_look(gdk_display_get_default()); /* before any window is realized */
+#endif
   provider = gtk_css_provider_new();
   menus_init();
   g_object_set(gtk_settings_get_default(), "gtk-theme-name", "Adwaita", NULL);

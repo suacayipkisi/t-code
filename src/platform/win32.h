@@ -294,5 +294,8 @@ void win32_gpu_env_init(void);
 /* Once GTK has read them: the ones win32_gpu_env_init set go, so the programs t-code starts (a GTK
  * program run in the terminal) do not get them. */
 void win32_gpu_env_restore(void);
+/* Whether GTK draws through Direct Composition (GDK_DEBUG has dcomp, from win32_gpu_env_init or the user):
+ * then nothing it draws may be transparent (platform/win32-gpu.h). */
+gboolean win32_gpu_drawing(void);
 
 #endif /* _WIN32 */

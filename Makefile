@@ -292,6 +292,11 @@ build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadw
 build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c src/application/i18n.c $(APP_HDR) build/license.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c src/application/i18n.c \
 	  $(WIN32_TEST) $(if $(WIN32),src/platform/vte-win32.c) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
+# Drawing on the graphics card on Windows (nothing to test elsewhere).
+build/test-gpu: tests/test_gpu.c src/platform/win32-gpu.c src/platform/win32-gpu.h | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_gpu.c src/platform/win32-gpu.c $(WIN32_TEST) \
+	  $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
+
 build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialogs/welcome.c src/application/i18n.c src/dialogs/welcome.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_welcome.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
@@ -339,7 +344,7 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 
 # Every test program, in the order they run. All of them run, and the plugins' tests after them, also
 # when one fails: each failure is written to $(FAILED), listed at the end, and fails make test.
-TEST_PROGRAMS := searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers trust lspinstall linediff fileops lsp debug search-panel editing scm gitpatch repos vcs frameworks testing files window about welcome plugins update recovery registry
+TEST_PROGRAMS := searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers trust lspinstall linediff fileops lsp debug search-panel editing scm gitpatch repos vcs frameworks testing files window about welcome plugins update recovery registry gpu
 FAILED := build/test-failed
 ifneq ($(WIN32),)
 # gcc names a Windows program build/test-x.exe, while its rule is build/test-x: so that

@@ -753,8 +753,8 @@ fail:
   return NULL;
 }
 
-/* which of the two win32_gpu_env_init set (not the user) */
-static gboolean set_gdk_debug, set_gdk_disable;
+/* which of the two win32_gpu_env_init set (not the user); whether Direct Composition is on */
+static gboolean set_gdk_debug, set_gdk_disable, gpu_drawing;
 
 void win32_gpu_env_init(void)
 {
@@ -762,6 +762,13 @@ void win32_gpu_env_init(void)
     g_setenv("GDK_DEBUG", "dcomp", TRUE);
   if ((set_gdk_disable = !g_getenv("GDK_DISABLE")))
     g_setenv("GDK_DISABLE", "vulkan", TRUE);
+  const char *debug = g_getenv("GDK_DEBUG");
+  gpu_drawing = debug && strstr(debug, "dcomp");
+}
+
+gboolean win32_gpu_drawing(void)
+{
+  return gpu_drawing;
 }
 
 void win32_gpu_env_restore(void)
