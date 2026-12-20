@@ -295,10 +295,6 @@ static char *corners_css(int radius)
   return g_string_free(out, FALSE);
 }
 
-/* GtkPaned's separator is this much wider than its CSS size, the extra under the panel after it (where a
- * drag can start): measured with GTK 4.20, 1 px gives 9, 6 gives 14. */
-#define SEPARATOR_EXTRA 8
-
 const char *divider_color_for(App *t, const char *theme)
 {
   size_t n = theme ? strlen(theme) : 0;
@@ -353,25 +349,21 @@ static char *layout_css(App *t)
     g_string_append(out, " background: none; }");
   if (style == DIVIDER_DOTS && size >= 2) {
     /* ⋮ in a gap side by side, ⋯ in one above another: three 2 px squares. GTK draws no icon theme image
-     * on a separator, nor a picture narrower than it: the squares are bars across it, and a layer over
-     * them in the frame's color leaves 2 px in the middle of the gap. The separator is SEPARATOR_EXTRA
-     * wider than the gap, under the next panel: the middle is the gap's, not the separator's. */
+     * on a separator, so the squares are a gradient, placed from the gap's start: the separator's width
+     * past its CSS size (where a drag can start) differs between GTK versions, so its middle is not the
+     * gap's. */
     static const char *const stops = "%s 0%%, %s 14.3%%, transparent 14.3%%, transparent 42.9%%, %s 42.9%%,"
                                      " %s 57.1%%, transparent 57.1%%, transparent 85.7%%, %s 85.7%%, %s 100%%";
     char *bars = g_strdup_printf(stops, color, color, color, color, color, color);
-    double box = size + SEPARATOR_EXTRA, from = 100.0 * (size / 2 - 1) / box, to = 100.0 * (size / 2 + 1) / box;
-    char *mask = g_strdup_printf("var(--tc-frame) 0%%, var(--tc-frame) %.4f%%, transparent %.4f%%, transparent %.4f%%,"
-                                 " var(--tc-frame) %.4f%%, var(--tc-frame) 100%%",
-                                 from, from, to, to);
+    int at = size / 2 - 1;
     g_string_append_printf(out,
-                           "paned > separator { background-repeat: no-repeat; background-position: center; }"
-                           "paned.horizontal > separator { background-image: linear-gradient(to right, %s),"
-                           "  linear-gradient(to bottom, %s); background-size: 100%% 14px; }"
-                           "paned.vertical > separator { background-image: linear-gradient(to bottom, %s),"
-                           "  linear-gradient(to right, %s); background-size: 14px 100%%; }",
-                           mask, bars, mask, bars);
+                           "paned > separator { background-repeat: no-repeat; }"
+                           "paned.horizontal > separator { background-image: linear-gradient(to bottom, %s);"
+                           "  background-size: 2px 14px; background-position: %dpx center; }"
+                           "paned.vertical > separator { background-image: linear-gradient(to right, %s);"
+                           "  background-size: 14px 2px; background-position: center %dpx; }",
+                           bars, at, bars, at);
     g_free(bars);
-    g_free(mask);
   }
   if (!t->settings.square && style != DIVIDER_LINE && size != 6) /* the frame's margins as wide as its gaps */
     g_string_append_printf(out, ".tcode-workspace { margin: 0 %dpx; }", size);
