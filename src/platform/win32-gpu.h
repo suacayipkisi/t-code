@@ -19,7 +19,8 @@ gboolean win32_gpu_no_client_shadow(GdkDisplay *display);
  * strip outside the window, corners Windows rounds instead, and menus without arrows. Before the first window. */
 void win32_gpu_look(GdkDisplay *display);
 
-/* Rounded corners (drawn by Windows 11) on windows, menus and tooltips, or square ones (the square theme).
- * Windows already open change too. */
-void win32_gpu_set_rounded(gboolean rounded);
+/* The corners Windows 11 draws on windows, menus and tooltips, after the corner radius setting (0: square,
+ * also for the square theme). It has only two sizes: windows are rounded by 8 px from 6 up, by 4 px under
+ * it; menus by 4 px. Windows already open change too. */
+void win32_gpu_set_corner_radius(int px);
 #endif

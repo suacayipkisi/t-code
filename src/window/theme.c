@@ -273,6 +273,12 @@ static char *corners_css(int radius)
     g_string_append_printf(out, "%s { border-radius: %dpx; }", corners[i].selector,
                            (corners[i].at_ten * radius + 5) / 10);
   g_string_append_printf(out, ".tcode-tab { border-radius: %dpx %dpx 0 0; }", tab, tab);
+  /* windows GTK decorates (the main one, Settings, Keybinds, ...), as round as the panels, not while they
+   * fill the screen or a side of it; on Windows drawing on the graphics card Windows rounds them instead */
+  g_string_append_printf(out,
+                         "window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-bottom)"
+                         ":not(.tiled-left):not(.tiled-right) { border-radius: %dpx; }",
+                         radius);
   /* the title bar's search and its dropdown: one frame */
   int bar = (8 * radius + 5) / 10;
   g_string_append_printf(
@@ -428,7 +434,7 @@ void apply_theme(App *t)
 
   apply_interface_font(t);
 #ifdef G_OS_WIN32
-  win32_gpu_set_rounded(!t->settings.square && t->settings.corner_radius > 0); /* Windows rounds them too */
+  win32_gpu_set_corner_radius(t->settings.square ? 0 : t->settings.corner_radius); /* Windows rounds them */
 #endif
   if (!square)
     return;

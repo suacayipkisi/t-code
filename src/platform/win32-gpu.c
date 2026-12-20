@@ -52,7 +52,7 @@ static const char *const css = "window.csd { box-shadow: none; border-radius: 0;
                                "tooltip, tooltip.background { box-shadow: none; border-radius: 0; }"
                                "dnd { background: var(--tc-raised); }";
 
-static gboolean rounded = TRUE;
+static int radius = 10; /* the corner radius setting, 0 for the square theme */
 
 #ifndef DWMWA_WINDOW_CORNER_PREFERENCE /* Windows 11's, missing from older headers */
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
@@ -76,7 +76,11 @@ static void set_corners(GtkNative *native)
   GdkSurface *surface = gtk_native_get_surface(native);
   gboolean whole = GTK_IS_WINDOW(native) &&
                    (gtk_window_is_maximized(GTK_WINDOW(native)) || gtk_window_is_fullscreen(GTK_WINDOW(native)));
-  DWORD corners = !rounded || whole ? DWMWCP_DONOTROUND : GTK_IS_WINDOW(native) ? DWMWCP_ROUND : DWMWCP_ROUNDSMALL;
+  /* Windows rounds by 8 px or 4 px only: the nearer of them to what the setting gives the panels (windows)
+   * or menus (half as much: popups) */
+  DWORD corners = radius <= 0 || whole                   ? DWMWCP_DONOTROUND
+                  : GTK_IS_WINDOW(native) && radius >= 6 ? DWMWCP_ROUND
+                                                         : DWMWCP_ROUNDSMALL;
   DWORD border = whole ? BORDER_NONE : BORDER_DEFAULT;
 
   if (!surface || !GDK_IS_WIN32_SURFACE(surface))
@@ -138,9 +142,9 @@ void win32_gpu_look(GdkDisplay *display)
   g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_map, NULL, NULL);
 }
 
-void win32_gpu_set_rounded(gboolean round)
+void win32_gpu_set_corner_radius(int px)
 {
-  rounded = round;
+  radius = px;
   if (!win32_gpu_drawing())
     return;
   GList *windows = gtk_window_list_toplevels();

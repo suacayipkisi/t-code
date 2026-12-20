@@ -92,10 +92,13 @@ static void test_title_bar(void)
   DWORD corners = 0;
   if (SUCCEEDED(DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners))) { /* Windows 11 */
     g_assert_cmpuint(corners, ==, 2);
-    win32_gpu_set_rounded(FALSE);
+    win32_gpu_set_corner_radius(0);
     DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners);
     g_assert_cmpuint(corners, ==, 1);
-    win32_gpu_set_rounded(TRUE);
+    win32_gpu_set_corner_radius(4);
+    DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners);
+    g_assert_cmpuint(corners, ==, 3);
+    win32_gpu_set_corner_radius(10);
     gtk_window_maximize(GTK_WINDOW(window)); /* square: no window behind at the screen's corners */
     run_for(300);
     DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners);
