@@ -400,6 +400,39 @@ char *win32_read_link(const char *path, GError **error)
   return win32_slashes(g_file_read_link(path, error));
 }
 
+/* dir is base or a folder inside it, both with '/' (Windows' names: letters in any case) */
+static gboolean folder_within(const char *dir, const char *base)
+{
+  size_t n = strlen(base);
+  while (n > 0 && base[n - 1] == '/')
+    n--;
+  return n > 0 && g_ascii_strncasecmp(dir, base, n) == 0 && (dir[n] == '\0' || dir[n] == '/');
+}
+
+gboolean win32_start_folder(const char *dir)
+{
+  wchar_t buf[MAX_PATH * 4];
+  gboolean found = FALSE;
+  if (!dir)
+    return FALSE;
+  char *own = g_strdup(dir);
+  win32_slashes(own);
+  UINT n = GetSystemWindowsDirectoryW(buf, G_N_ELEMENTS(buf));
+  char *windows = n > 0 && n < G_N_ELEMENTS(buf) ? g_utf16_to_utf8((const gunichar2 *)buf, n, NULL, NULL, NULL) : NULL;
+  if (windows)
+    found = folder_within(own, win32_slashes(windows));
+  char *exe = found ? NULL : win32_read_link("/proc/self/exe", NULL);
+  if (exe) {
+    char *bin = g_path_get_dirname(exe);
+    found = g_ascii_strcasecmp(own, win32_slashes(bin)) == 0;
+    g_free(bin);
+  }
+  g_free(exe);
+  g_free(windows);
+  g_free(own);
+  return found;
+}
+
 /* GLib's directories live for good and are asked for often: each gets one copy with '/'. */
 const char *win32_dir_slashes(const char *dir)
 {

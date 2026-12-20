@@ -77,7 +77,14 @@ mkdir -p "$out/share/icons"
 cp -r "$prefix/share/icons/Adwaita" "$out/share/icons/"
 mkdir -p "$out/share/icons/hicolor/scalable/apps"
 cp "$prefix/share/icons/hicolor/index.theme" "$out/share/icons/hicolor/"
-cp desktop/io.github.suacayipkisi.tcode.svg "$out/share/icons/hicolor/scalable/apps/"
+# named as the application's ID, which is the icon's name (the welcome window's, About's); the dev
+# variant's is blue, as packaging/install.sh --dev installs it on Linux
+if [ "$dev" = 1 ]; then
+  sed -e 's/#FFD700/#3794FF/g' -e 's/#CCCCCC/#3794FF/g' desktop/io.github.suacayipkisi.tcode.svg \
+    > "$out/share/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.Devel.svg"
+else
+  cp desktop/io.github.suacayipkisi.tcode.svg "$out/share/icons/hicolor/scalable/apps/"
+fi
 
 # GtkSourceView keeps its languages, styles and snippets inside its DLL, but checks each file it reads
 # against these schemas, which it looks for on disk: without them no language loads (no colors).

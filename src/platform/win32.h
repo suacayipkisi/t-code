@@ -259,6 +259,11 @@ const char *win32_dir_slashes(const char *dir); /* a copy kept for good, for GLi
 char *win32_read_link(const char *path, GError **error);
 #define g_file_read_link(path, error) win32_read_link((path), (error))
 
+/* A folder t-code starts in when nothing chose one, which is no project: Windows' own and those in it
+ * (a shortcut without a working folder starts it in System32) and the program's own folder (a
+ * double-click on t-code.exe in Explorer). */
+gboolean win32_start_folder(const char *dir);
+
 /* Programs Unix has in known places. sh and bash: PATH's, else MSYS2's or Git for Windows'. python3
  * and python: the py launcher, else a python.exe that is not the Microsoft Store's stand-in. perl:
  * PATH's, else MSYS2's or Git's. Anything else: PATH's. NULL when it is nowhere. */

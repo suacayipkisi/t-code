@@ -216,6 +216,35 @@ static void test_processes_format(void)
   g_free(text);
 }
 
+#ifdef G_OS_WIN32
+/* The folders a shortcut or Explorer starts t-code in are no project: Windows' own and those in it, and
+ * the program's own folder (src/platform/win32.c) */
+static void test_start_folder(void)
+{
+  const char *windows = g_getenv("SystemRoot");
+  g_assert_nonnull(windows);
+  char *system32 = g_build_filename(windows, "System32", NULL), *other = g_strconcat(windows, "Apps", NULL);
+  char *backslashes = g_strdelimit(g_ascii_strup(system32, -1), "/", '\\');
+  char *exe = g_file_read_link("/proc/self/exe", NULL), *bin = g_path_get_dirname(exe);
+  char *below = g_build_filename(bin, "project", NULL);
+
+  g_assert_true(win32_start_folder(windows));
+  g_assert_true(win32_start_folder(system32));
+  g_assert_true(win32_start_folder(backslashes)); /* C:\WINDOWS\SYSTEM32 */
+  g_assert_true(win32_start_folder(bin));
+  g_assert_false(win32_start_folder(other)); /* C:\WindowsApps: not inside C:\Windows */
+  g_assert_false(win32_start_folder(below));
+  g_assert_false(win32_start_folder(g_get_home_dir()));
+  g_assert_false(win32_start_folder(NULL));
+  g_free(system32);
+  g_free(other);
+  g_free(backslashes);
+  g_free(exe);
+  g_free(bin);
+  g_free(below);
+}
+#endif
+
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
@@ -225,5 +254,8 @@ int main(int argc, char **argv)
   g_test_add_func("/processes/sample", test_processes_sample);
   g_test_add_func("/processes/tree", test_processes_tree);
   g_test_add_func("/processes/format", test_processes_format);
+#ifdef G_OS_WIN32
+  g_test_add_func("/processes/start-folder", test_start_folder);
+#endif
   return g_test_run();
 }

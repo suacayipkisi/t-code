@@ -378,6 +378,12 @@ int application_run(int argc, char **argv)
   GtkApplication *app = gtk_application_new(TCODE_APP_ID, G_APPLICATION_HANDLES_OPEN | G_APPLICATION_NON_UNIQUE);
   int status;
 
+#ifdef G_OS_WIN32
+  /* started from the Start menu or Explorer, in System32 or its own folder: no folder was meant, as when
+   * the app menu starts it in the home directory (the welcome window, or the last project) */
+  if (win32_start_folder(t.project.root))
+    g_set_str(&t.project.root, g_get_home_dir());
+#endif
   cli_add_options(G_APPLICATION(app));
   g_signal_connect(app, "handle-local-options", G_CALLBACK(start_log), NULL);
   g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions), NULL);
