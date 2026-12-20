@@ -11,84 +11,179 @@
 #define SUBCLASS_ID 0x74636f64 /* "tcod" */
 #define HOOKED "tcode-snap"
 
-static UINT move_message; /* posted to the window: Windows' move starts from its own message loop */
-static HWND styled;       /* the window that has the styles of the move, until Windows has snapped it */
-static LONG_PTR added;    /* which */
+static UINT move_message;     /* posted to the window: Windows' move starts from its own message loop */
+static UINT maximize_message; /* posted: the window filled the screen without being maximized */
+static RECT before;           /* the window's place when its move began: a maximized one goes back there */
+static gboolean restoring;    /* a maximized window being given its size back by GTK, for the move to start */
+static double grab_x;         /* where in it the pointer held the maximized window: a share of its width */
+static int grab_y;            /* and pixels from its top */
 static gboolean moving;
 
-#define UNSTYLE_TIMER 0x7463
-#define UNSTYLE_AFTER 1000 /* ms: no snap comes that late */
-#ifndef SWP_STATECHANGED   /* undocumented: maximized, minimized or restored (GDK uses it too) */
-#define SWP_STATECHANGED 0x8000
-#endif
-
-static void unstyle(void)
+/* Snapped to the top, the window fills the work area but Windows does not maximize it (GTK's windows
+ * cannot be, for Windows: they have no frame of its own): then GTK keeps its border and padding, and a
+ * drag does not bring its size back. Windows may leave out what it takes for the invisible part of a
+ * frame: up to 16 px (at 100 %) on each side. */
+static gboolean filled_not_maximized(HWND hwnd)
 {
-  if (!styled)
-    return;
-  KillTimer(styled, UNSTYLE_TIMER);
-  SetWindowLongPtr(styled, GWL_STYLE, GetWindowLongPtr(styled, GWL_STYLE) & ~added);
-  styled = NULL;
+  RECT rect, work;
+  MONITORINFO monitor = { .cbSize = sizeof monitor };
+  int slack = MulDiv(16, (int)GetDpiForWindow(hwnd), 96);
+
+  if (IsZoomed(hwnd) || !GetWindowRect(hwnd, &rect) ||
+      !GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor))
+    return FALSE;
+  work = monitor.rcWork;
+  return rect.left >= work.left && rect.top >= work.top && rect.right <= work.right && rect.bottom <= work.bottom &&
+         rect.left - work.left <= slack && rect.top - work.top <= slack && work.right - rect.right <= slack &&
+         work.bottom - rect.bottom <= slack;
 }
 
-/* Windows snaps only a window it may resize and maximize: GTK's windows say neither (they draw their
- * own frame), so for the move they do, as GTK does for the window menu. Windows snaps once its move is
- * over: the styles stay until it has (the window's size or state changes) or a second has passed, or a
- * maximized window would only be made as large as the screen. With them Windows would also give the
- * window a frame of its own: meanwhile the whole window stays client area. GTK never sees the button let
- * go inside Windows' move: it gets one afterwards, so it holds no grab. */
-static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id,
-                                   DWORD_PTR data G_GNUC_UNUSED)
+/* The place to come back to, in workspace coordinates (the primary monitor's work area's corner is 0, 0). */
+static RECT to_workspace(RECT rect, int sign)
 {
+  MONITORINFO primary = { .cbSize = sizeof primary };
+
+  if (GetMonitorInfo(MonitorFromPoint((POINT){ 0, 0 }, MONITOR_DEFAULTTOPRIMARY), &primary))
+    OffsetRect(&rect, sign * (primary.rcMonitor.left - primary.rcWork.left),
+               sign * (primary.rcMonitor.top - primary.rcWork.top));
+  return rect;
+}
+
+/* ... so GTK maximizes it, as for a double click on the title bar (maximized by Windows alone, it is
+ * given GTK's size again at once), and once it is, it gets the place it had before the move to come back
+ * to. */
+static gboolean remember_before; /* maximized by GTK at a snap: still to be told where it comes back to */
+
+static void maximize(HWND hwnd, GtkWindow *window)
+{
+  if (!window || !filled_not_maximized(hwnd))
+    return;
+  remember_before = TRUE;
+  gtk_window_maximize(window);
+}
+
+static void set_before(HWND hwnd)
+{
+  WINDOWPLACEMENT place = { .length = sizeof place };
+
+  remember_before = FALSE;
+  if (!IsZoomed(hwnd) || !GetWindowPlacement(hwnd, &place))
+    return;
+  place.rcNormalPosition = to_workspace(before, 1);
+  place.showCmd = SW_SHOWMAXIMIZED;
+  place.flags = 0;
+  SetWindowPlacement(hwnd, &place);
+}
+
+/* Where a move left the window last, when Windows snapped it to a side: dragged away again, it gets its
+ * size from before back before the move here starts, at its old place, no longer under the pointer. */
+static HWND snapped;
+static RECT snapped_rect;
+
+/* ... so it comes under the pointer, held where it was held in its snapped place: as much of its width
+ * in, as far down. Snapped some other way (Win+arrow), it is held in the middle of its title bar. */
+static void under_pointer(HWND hwnd, POINT at, RECT *rect)
+{
+  int width = rect->right - rect->left, height = rect->bottom - rect->top;
+  double share = 0.5;
+  int down = MulDiv(16, (int)GetDpiForWindow(hwnd), 96);
+
+  if (hwnd == snapped && snapped_rect.right > snapped_rect.left) {
+    share = CLAMP((double)(at.x - snapped_rect.left) / (snapped_rect.right - snapped_rect.left), 0.0, 1.0);
+    down = CLAMP(at.y - snapped_rect.top, 0, height - 1);
+  }
+  rect->left = at.x - (int)(share * width);
+  rect->top = at.y - down;
+  rect->right = rect->left + width;
+  rect->bottom = rect->top + height;
+  SetWindowPos(hwnd, NULL, rect->left, rect->top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+static gboolean button_down(void)
+{
+  return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000;
+}
+
+/* Windows' own move, with Snap; GTK never sees the button let go inside it, so it gets one afterwards
+ * and holds no grab. Windows snaps only a window it may resize and maximize, as it sees it when the move
+ * starts: GTK's windows say neither (they draw their own frame), so they do then, as GDK does for the
+ * window menu. GDK puts its own styles back as soon as GTK lays the window out again, the move goes on
+ * snapping. Meanwhile they would give the window a frame of Windows': it stays all client area. A maximized window Windows does not move (it has no frame of Windows'): GTK gives it
+ * its size back first, and it comes under the pointer where it was held, as Windows does. */
+static void move(HWND hwnd, GtkWindow *window, gboolean restored)
+{
+  POINT at;
+  RECT rect;
+
+  if (!button_down()) /* let go already */
+    return;
+  GetCursorPos(&at);
+  GetWindowRect(hwnd, &rect);
+  if (IsZoomed(hwnd)) {
+    if (!window)
+      return;
+    grab_x = (double)(at.x - rect.left) / MAX(rect.right - rect.left, 1);
+    grab_y = at.y - rect.top;
+    restoring = TRUE;
+    gtk_window_unmaximize(window);
+    return;
+  }
+  if (restored) {
+    int width = rect.right - rect.left;
+    OffsetRect(&rect, at.x - (int)(grab_x * width) - rect.left, at.y - grab_y - rect.top);
+    SetWindowPos(hwnd, NULL, rect.left, rect.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+  } else if (!PtInRect(&rect, at))
+    under_pointer(hwnd, at, &rect);
+  before = rect;
+  ReleaseCapture();
+  LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE), added = (WS_THICKFRAME | WS_MAXIMIZEBOX) & ~style;
+  SetWindowLongPtr(hwnd, GWL_STYLE, style | added);
+  moving = TRUE;
+  DefSubclassProc(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, MAKELPARAM((short)at.x, (short)at.y));
+  moving = FALSE;
+  snapped = NULL;
+  if (GetWindowRect(hwnd, &rect) && !EqualRect(&rect, &before) &&
+      (rect.right - rect.left != before.right - before.left || rect.bottom - rect.top != before.bottom - before.top)) {
+    snapped = hwnd; /* its size changed in the move: Windows snapped it */
+    snapped_rect = rect;
+  }
+  SetWindowLongPtr(hwnd, GWL_STYLE, GetWindowLongPtr(hwnd, GWL_STYLE) & ~added);
+  if (filled_not_maximized(hwnd))
+    PostMessage(hwnd, maximize_message, 0, 0);
+  GetCursorPos(&at);
+  ScreenToClient(hwnd, &at);
+  PostMessage(hwnd, WM_LBUTTONUP, 0, MAKELPARAM((short)at.x, (short)at.y));
+}
+
+static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id, DWORD_PTR data)
+{
+  GtkWindow *window = GTK_IS_WINDOW((gpointer)data) ? GTK_WINDOW((gpointer)data) : NULL;
   LRESULT result;
 
   if (message == move_message) {
-    POINT at;
-    int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-
-    if (!(GetAsyncKeyState(button) & 0x8000)) /* let go already */
-      return 0;
-    unstyle();
-    GetCursorPos(&at);
-    LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
-    added = (WS_THICKFRAME | WS_MAXIMIZEBOX) & ~style;
-    styled = hwnd;
-    ReleaseCapture();
-    SetWindowLongPtr(hwnd, GWL_STYLE, style | added);
-    moving = TRUE;
-    DefSubclassProc(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, MAKELPARAM((short)at.x, (short)at.y));
-    moving = FALSE;
-    SetTimer(hwnd, UNSTYLE_TIMER, UNSTYLE_AFTER, NULL);
-    GetCursorPos(&at);
-    ScreenToClient(hwnd, &at);
-    PostMessage(hwnd, WM_LBUTTONUP, 0, MAKELPARAM((short)at.x, (short)at.y));
+    move(hwnd, window, wparam != 0);
     return 0;
   }
-  if (hwnd == styled) {
-    switch (message) {
-      case WM_NCCALCSIZE:
-        if (wparam)
-          return 0; /* no frame: the client area is the window */
-        break;
-      case WM_GETMINMAXINFO: /* maximized as a window with a frame: (0, 0) is the work area's corner */
-        result = DefSubclassProc(hwnd, message, wparam, lparam);
-        ((MINMAXINFO *)lparam)->ptMaxPosition.x = ((MINMAXINFO *)lparam)->ptMaxPosition.y = 0;
-        return result;
-      case WM_WINDOWPOSCHANGED: /* snapped: GTK sees it, then the styles go */
-        result = DefSubclassProc(hwnd, message, wparam, lparam);
-        if (!moving &&
-            (((WINDOWPOS *)lparam)->flags & SWP_STATECHANGED || !(((WINDOWPOS *)lparam)->flags & SWP_NOSIZE)))
-          unstyle();
-        return result;
-      case WM_TIMER:
-        if (wparam == UNSTYLE_TIMER) {
-          unstyle();
-          return 0;
-        }
-        break;
-      case WM_NCDESTROY: styled = NULL; break;
-    }
+  if (message == maximize_message) {
+    if (wparam)
+      set_before(hwnd);
+    else
+      maximize(hwnd, window);
+    return 0;
   }
+  if (message == WM_WINDOWPOSCHANGED && (remember_before || restoring)) {
+    result = DefSubclassProc(hwnd, message, wparam, lparam); /* GTK sees it first */
+    if (remember_before && IsZoomed(hwnd)) {
+      remember_before = FALSE;
+      PostMessage(hwnd, maximize_message, 1, 0);
+    } else if (restoring && !IsZoomed(hwnd)) {
+      restoring = FALSE;
+      PostMessage(hwnd, move_message, 1, 0);
+    }
+    return result;
+  }
+  if (message == WM_NCCALCSIZE && wparam && moving)
+    return 0; /* no frame: the client area is the window */
   if (message == WM_NCDESTROY)
     RemoveWindowSubclass(hwnd, frame_proc, id);
   return DefSubclassProc(hwnd, message, wparam, lparam);
@@ -126,7 +221,7 @@ static void on_drag_update(GtkGestureDrag *drag, double dx, double dy, GtkWidget
   if (GDK_IS_TOPLEVEL(surface)) {
     if (button == GDK_BUTTON_PRIMARY && GDK_IS_WIN32_SURFACE(surface)) {
       HWND hwnd = gdk_win32_surface_get_handle(surface);
-      SetWindowSubclass(hwnd, frame_proc, SUBCLASS_ID, 0);
+      SetWindowSubclass(hwnd, frame_proc, SUBCLASS_ID, (DWORD_PTR)native);
       PostMessage(hwnd, move_message, 0, 0);
     } else
       gtk_move(handle, drag, surface);
@@ -172,6 +267,7 @@ void win32_snap_init(void)
   if (move_message)
     return;
   move_message = RegisterWindowMessageW(L"TCodeSnapMove");
+  maximize_message = RegisterWindowMessageW(L"TCodeSnapMaximize");
   g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, on_realize, NULL, NULL);
 }
 

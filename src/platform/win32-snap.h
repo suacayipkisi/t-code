@@ -1,6 +1,6 @@
 /*
  * Moving a window by its title bar on Windows, the way Windows does it: with Snap (dragged to a screen
- * edge it fills that half, to the top the screen) and its layouts. GTK 4.24 moves a window it decorates
+ * edge it fills that half, to the top it is maximized) and its layouts. GTK 4.24 moves a window it decorates
  * itself on its own, with SetWindowPos, so Windows never sees a move and never snaps it.
  */
 #pragma once

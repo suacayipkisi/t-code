@@ -8,7 +8,7 @@
 
 #ifdef G_OS_WIN32
 #include "platform/win32-gpu.h"
-#include "platform/win32-snap.h"
+#include "platform/win32-snap.c" /* for its static functions */
 
 #include <gdk/win32/gdkwin32.h>
 #include <windows.h>
@@ -86,6 +86,53 @@ static void test_title_bar(void)
   g_main_loop_unref(loop);
   gtk_window_destroy(GTK_WINDOW(window));
 }
+
+static void run_for(int ms)
+{
+  GMainLoop *loop = g_main_loop_new(NULL, FALSE);
+  g_timeout_add(ms, quit_soon, loop);
+  g_main_loop_run(loop);
+  g_main_loop_unref(loop);
+}
+
+/* Snapped to the top, a window that only fills the work area is maximized, and comes back to where it
+ * was before the move. */
+static void test_snap_maximize(void)
+{
+  win32_snap_init();
+  GtkWidget *window = gtk_window_new();
+  gtk_window_set_titlebar(GTK_WINDOW(window), gtk_header_bar_new());
+  gtk_window_set_default_size(GTK_WINDOW(window), 400, 300);
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(300);
+  HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+  MONITORINFO monitor = { .cbSize = sizeof monitor };
+  GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+  GetWindowRect(hwnd, &before);
+  SetWindowSubclass(hwnd, frame_proc, SUBCLASS_ID, (DWORD_PTR)window);
+  /* a few pixels in from the edges, as Windows may leave them */
+  SetWindowPos(hwnd, NULL, monitor.rcWork.left + 7, monitor.rcWork.top, monitor.rcWork.right - monitor.rcWork.left - 14,
+               monitor.rcWork.bottom - monitor.rcWork.top - 7, SWP_NOZORDER | SWP_NOACTIVATE);
+  run_for(200);
+  g_assert_true(filled_not_maximized(hwnd));
+  g_assert_false(gtk_window_is_maximized(GTK_WINDOW(window)));
+  PostMessage(hwnd, maximize_message, 0, 0);
+  run_for(300);
+  g_assert_true(IsZoomed(hwnd));
+  g_assert_true(gtk_window_is_maximized(GTK_WINDOW(window)));
+  RECT rect;
+  GetWindowRect(hwnd, &rect);
+  g_assert_true(EqualRect(&rect, &monitor.rcWork));
+  gtk_window_unmaximize(GTK_WINDOW(window));
+  run_for(300);
+  g_assert_false(gtk_window_is_maximized(GTK_WINDOW(window)));
+  GetWindowRect(hwnd, &rect);
+  g_assert_cmpint(rect.left, ==, before.left);
+  g_assert_cmpint(rect.top, ==, before.top);
+  g_assert_cmpint(rect.right - rect.left, ==, before.right - before.left);
+  g_assert_cmpint(rect.bottom - rect.top, ==, before.bottom - before.top);
+  gtk_window_destroy(GTK_WINDOW(window));
+}
 #endif
 
 int main(int argc, char **argv)
@@ -97,6 +144,7 @@ int main(int argc, char **argv)
 #ifdef G_OS_WIN32
   g_test_add_func("/gpu/no-client-shadow", test_no_client_shadow);
   g_test_add_func("/gpu/title-bar", test_title_bar);
+  g_test_add_func("/gpu/snap-maximize", test_snap_maximize);
 #endif
   return g_test_run();
 }

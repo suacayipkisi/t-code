@@ -294,7 +294,7 @@ build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/ab
 	  $(WIN32_TEST) $(if $(WIN32),src/platform/vte-win32.c) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 # Drawing on the graphics card and moving windows on Windows (nothing to test elsewhere).
 build/test-gpu: tests/test_gpu.c src/platform/win32-gpu.c src/platform/win32-gpu.h src/platform/win32-snap.c src/platform/win32-snap.h | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_gpu.c src/platform/win32-gpu.c src/platform/win32-snap.c $(WIN32_TEST) \
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_gpu.c src/platform/win32-gpu.c $(WIN32_TEST) \
 	  $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialogs/welcome.c src/application/i18n.c src/dialogs/welcome.h | build
