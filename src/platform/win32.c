@@ -753,15 +753,21 @@ fail:
   return NULL;
 }
 
-/* which of the two win32_gpu_env_init set (not the user); whether Direct Composition is on */
-static gboolean set_gdk_debug, set_gdk_disable, gpu_drawing;
+/* What GTK and GLib read as they start (win32.h), each unless the user set it; whether win32_gtk_env_init
+ * set it; whether Direct Composition is on. */
+static struct {
+  const char *name, *value;
+  gboolean set;
+} gtk_env[] = { { "GDK_DEBUG", "dcomp", FALSE },
+                { "GDK_DISABLE", "vulkan", FALSE },
+                { "DBUS_SESSION_BUS_ADDRESS", "disabled:", FALSE } };
+static gboolean gpu_drawing;
 
-void win32_gpu_env_init(void)
+void win32_gtk_env_init(void)
 {
-  if ((set_gdk_debug = !g_getenv("GDK_DEBUG")))
-    g_setenv("GDK_DEBUG", "dcomp", TRUE);
-  if ((set_gdk_disable = !g_getenv("GDK_DISABLE")))
-    g_setenv("GDK_DISABLE", "vulkan", TRUE);
+  for (guint i = 0; i < G_N_ELEMENTS(gtk_env); i++)
+    if ((gtk_env[i].set = !g_getenv(gtk_env[i].name)))
+      g_setenv(gtk_env[i].name, gtk_env[i].value, TRUE);
   const char *debug = g_getenv("GDK_DEBUG");
   gpu_drawing = debug && strstr(debug, "dcomp");
 }
@@ -771,13 +777,13 @@ gboolean win32_gpu_drawing(void)
   return gpu_drawing;
 }
 
-void win32_gpu_env_restore(void)
+void win32_gtk_env_restore(void)
 {
-  if (set_gdk_debug)
-    g_unsetenv("GDK_DEBUG");
-  if (set_gdk_disable)
-    g_unsetenv("GDK_DISABLE");
-  set_gdk_debug = set_gdk_disable = FALSE;
+  for (guint i = 0; i < G_N_ELEMENTS(gtk_env); i++)
+    if (gtk_env[i].set) {
+      g_unsetenv(gtk_env[i].name);
+      gtk_env[i].set = FALSE;
+    }
 }
 
 #endif /* G_OS_WIN32 */

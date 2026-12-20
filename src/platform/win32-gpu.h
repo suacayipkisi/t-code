@@ -1,5 +1,5 @@
 /*
- * Drawing on the graphics card on Windows, GTK's side of it (win32_gpu_env_init in win32.h turns it on).
+ * Drawing on the graphics card on Windows, GTK's side of it (win32_gtk_env_init in win32.h turns it on).
  * GTK draws there through Direct Composition, which shows what GTK leaves transparent as black: the shadow
  * strip around a window, a menu's shadow and rounded corners, its arrow. Nothing transparent is left.
  */

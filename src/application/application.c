@@ -264,7 +264,7 @@ static void on_startup(GApplication *app G_GNUC_UNUSED, App *t)
 #ifdef G_OS_WIN32
   (void)t;
   (void)on_shell_env;
-  win32_gpu_env_restore(); /* GTK has read them (main.c): not for the programs t-code starts */
+  win32_gtk_env_restore(); /* GTK has read them (main.c): not for the programs t-code starts */
 #else
   const char *shell = g_getenv("SHELL");
 

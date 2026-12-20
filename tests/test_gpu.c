@@ -146,7 +146,7 @@ static void test_snap_maximize(void)
 int main(int argc, char **argv)
 {
 #ifdef G_OS_WIN32
-  win32_gpu_env_init(); /* as t-code starts: Direct Composition, no Vulkan (which crashes without it) */
+  win32_gtk_env_init(); /* as t-code starts: Direct Composition, no Vulkan (which crashes without it) */
 #endif
   gtk_test_init(&argc, &argv, NULL);
 #ifdef G_OS_WIN32

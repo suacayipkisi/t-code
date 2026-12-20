@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     g_strfreev(args);
     return status;
   }
-  win32_gpu_env_init(); /* drawing on the graphics card: before GTK starts */
+  win32_gtk_env_init(); /* drawing on the graphics card, no D-Bus: before GTK starts */
   /* GLib's cache folder on Windows is Internet Explorer's (INetCache), and its runtime folder, where
    * the control sockets go, is that cache too: t-code's cache (with crash recovery) goes to
    * %LOCALAPPDATA%/cache instead and its sockets to %TEMP%. Its programs and plugins get the same. */

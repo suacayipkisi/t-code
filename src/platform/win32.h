@@ -286,15 +286,20 @@ void win32_path_add_unix_tools(void);
  * compilers) share instead of each opening a window: GLib starts them through a helper that would
  * give each one its own. */
 void win32_console_init(int argc, char **argv);
-/* Drawing on the graphics card: GTK 4.24 draws with OpenGL on Windows only through Direct Composition,
- * which it still keeps behind GDK_DEBUG=dcomp. Without it OpenGL fails, GTK falls back to Vulkan, which
- * crashed as the window was shown (AMD Radeon 780M), and with Vulkan off it draws with Cairo, on the
- * CPU. So, before GTK starts: GDK_DEBUG=dcomp and GDK_DISABLE=vulkan, each unless the user set it. */
-void win32_gpu_env_init(void);
-/* Once GTK has read them: the ones win32_gpu_env_init set go, so the programs t-code starts (a GTK
+/* What GTK and GLib read as they start, each unless the user set it:
+ * - drawing on the graphics card: GTK 4.24 draws with OpenGL on Windows only through Direct Composition,
+ *   which it still keeps behind GDK_DEBUG=dcomp. Without it OpenGL fails, GTK falls back to Vulkan, which
+ *   crashed as the window was shown (AMD Radeon 780M), and with Vulkan off it draws with Cairo, on the
+ *   CPU. So GDK_DEBUG=dcomp and GDK_DISABLE=vulkan.
+ * - no D-Bus: GApplication looks for a session bus, which on Windows means starting gdbus.exe to run one
+ *   and waiting for it, at every start (more after an install, the new gdbus.exe being looked through
+ *   first). t-code uses none (its own socket finds a running t-code): DBUS_SESSION_BUS_ADDRESS=disabled:,
+ *   which fails at once, and GApplication goes on without a bus. */
+void win32_gtk_env_init(void);
+/* Once GTK has read them: the ones win32_gtk_env_init set go, so the programs t-code starts (a GTK
  * program run in the terminal) do not get them. */
-void win32_gpu_env_restore(void);
-/* Whether GTK draws through Direct Composition (GDK_DEBUG has dcomp, from win32_gpu_env_init or the user):
+void win32_gtk_env_restore(void);
+/* Whether GTK draws through Direct Composition (GDK_DEBUG has dcomp, from win32_gtk_env_init or the user):
  * then nothing it draws may be transparent (platform/win32-gpu.h). */
 gboolean win32_gpu_drawing(void);
 

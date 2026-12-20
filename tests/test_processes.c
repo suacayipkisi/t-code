@@ -244,29 +244,32 @@ static void test_start_folder(void)
   g_free(below);
 }
 
-/* Drawing on the graphics card: GDK_DEBUG=dcomp and GDK_DISABLE=vulkan for GTK, then gone again, so the
- * programs t-code starts do not get them; what the user set stays as it is, before and after. */
+/* What GTK and GLib read as they start: GDK_DEBUG=dcomp, GDK_DISABLE=vulkan and no D-Bus, then gone again, so
+ * the programs t-code starts do not get them; what the user set stays as it is, before and after. */
 static void test_gpu_env(void)
 {
-  g_unsetenv("GDK_DEBUG");
-  g_unsetenv("GDK_DISABLE");
-  win32_gpu_env_init();
+  static const char *const names[] = { "GDK_DEBUG", "GDK_DISABLE", "DBUS_SESSION_BUS_ADDRESS" };
+
+  for (guint i = 0; i < G_N_ELEMENTS(names); i++)
+    g_unsetenv(names[i]);
+  win32_gtk_env_init();
   g_assert_cmpstr(g_getenv("GDK_DEBUG"), ==, "dcomp");
   g_assert_cmpstr(g_getenv("GDK_DISABLE"), ==, "vulkan");
-  win32_gpu_env_restore();
-  g_assert_null(g_getenv("GDK_DEBUG"));
-  g_assert_null(g_getenv("GDK_DISABLE"));
+  g_assert_cmpstr(g_getenv("DBUS_SESSION_BUS_ADDRESS"), ==, "disabled:");
+  win32_gtk_env_restore();
+  for (guint i = 0; i < G_N_ELEMENTS(names); i++)
+    g_assert_null(g_getenv(names[i]));
 
   g_setenv("GDK_DEBUG", "opengl", TRUE);
   g_setenv("GDK_DISABLE", "wgl", TRUE);
-  win32_gpu_env_init();
+  g_setenv("DBUS_SESSION_BUS_ADDRESS", "tcp:host=localhost,port=1", TRUE);
+  win32_gtk_env_init();
+  win32_gtk_env_restore();
   g_assert_cmpstr(g_getenv("GDK_DEBUG"), ==, "opengl");
   g_assert_cmpstr(g_getenv("GDK_DISABLE"), ==, "wgl");
-  win32_gpu_env_restore();
-  g_assert_cmpstr(g_getenv("GDK_DEBUG"), ==, "opengl");
-  g_assert_cmpstr(g_getenv("GDK_DISABLE"), ==, "wgl");
-  g_unsetenv("GDK_DEBUG");
-  g_unsetenv("GDK_DISABLE");
+  g_assert_cmpstr(g_getenv("DBUS_SESSION_BUS_ADDRESS"), ==, "tcp:host=localhost,port=1");
+  for (guint i = 0; i < G_N_ELEMENTS(names); i++)
+    g_unsetenv(names[i]);
 }
 #endif
 
