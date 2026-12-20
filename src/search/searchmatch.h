@@ -26,7 +26,9 @@ typedef void (*SearchHitFunc)(const SearchHit *hit, gpointer data);
  * "path\0line:text". ripgrep skips what .gitignore ignores; grep only skips .git and build. */
 char **search_argv(const SearchQuery *q, gboolean ripgrep);
 
-/* Finds the query in a line, to mark the matches. NULL with error for a bad regular expression. */
+/* Finds the query in a line, to mark the matches. NULL with error for a bad regular expression. The
+ * query's text, and every text the regex is then used on, must be valid UTF-8 (GRegex may crash on
+ * bytes that are not): the panel's entry gives UTF-8, and Replace checks a file before it. */
 GRegex *search_regex(const SearchQuery *q, GError **error);
 
 /* The command listing only the files with a match, each path followed by a '\0'. */

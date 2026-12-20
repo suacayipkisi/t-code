@@ -81,6 +81,18 @@ make test-asan       # the tests without a display, failing on any leak too
 make test-asan-gtk   # the editor page, language server client, panels and a whole window (no leak check)
 ```
 
+### Fuzzing
+The code that reads what comes from outside (signatures, SHA256SUMS, git diffs, search output, a
+file's text) is also given bytes libFuzzer makes up, under ASan and UBSan. Linux, with clang and its
+libFuzzer (Fedora: `clang compiler-rt`, Ubuntu: `clang libclang-rt-<version>-dev`):
+```bash
+make fuzz                  # each target a minute (FUZZ_TIME=<seconds> for longer), then the failures
+make fuzz-searchmatch      # one target, until Ctrl+C
+build/fuzz/fuzz-patch build/fuzz/crash-<id>   # an input that failed, run again
+```
+Each target in `tests/fuzz/` says what it tries and what it checks. A crash it finds gets a test in
+`tests/` that shows it, then the fix.
+
 ### Code Formatting
 Ensure all C source and header files comply with `clang-format`:
 ```bash
@@ -177,7 +189,8 @@ docs/                features.md, plugins.md (manifest and socket protocol), tas
 tests/               make test: editing, the language server client (with a fake server), the
                      debugger, search, the Files panel, Source Control, a whole window, plugins,
                      the update check, crash recovery and the GLib-only modules; make test-asan:
-                     the ones without a display under ASan; make test-asan-gtk: the GTK ones
+                     the ones without a display under ASan; make test-asan-gtk: the GTK ones;
+                     fuzz/: the fuzz targets (make fuzz)
 tools/               measuring memory and CPU: the running process tree, a headless t-code, clangd
 desktop/             app menu entry template and the app icon
 packaging/           install.sh, uninstall.sh, build.sh, test.sh: Fedora, Arch, AUR, Debian, Void

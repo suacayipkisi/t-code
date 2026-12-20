@@ -23,5 +23,6 @@ gboolean is_objc_m(const char *path, const char *text);
 
 /* The web link (http://, https://, ftp://, file://, mailto: or www.) in line (len bytes, -1: up to
  * its NUL) that covers the byte at index: its bytes [*start, *end), without the punctuation that
- * ends a sentence or closes brackets around it. FALSE: none there. */
+ * ends a sentence or closes brackets around it. FALSE: none there. line must be valid UTF-8 (a text
+ * buffer's is): a regular expression in UTF-8 mode reads it, and may crash on bytes that are not. */
 gboolean url_at(const char *line, gssize len, int index, int *start, int *end);

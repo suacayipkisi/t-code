@@ -87,6 +87,27 @@ jobs:
           trap 'rm -rf "$runtime_dir"' EXIT
           LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 XDG_RUNTIME_DIR="$runtime_dir" GSK_RENDERER=cairo \
             dbus-run-session -- xvfb-run -a make -j"$(nproc)" test-asan-gtk
+  fuzz:
+    # The code that reads what comes from outside (signatures, diffs, search output, a file's text),
+    # given bytes libFuzzer makes up, under ASan and UBSan: a minute for each target (tests/fuzz/).
+    runs-on: ubuntu-24.04
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: dnf -y install make clang compiler-rt glib2-devel json-glib-devel
+      - name: Fuzz
+        run: make fuzz FUZZ_TIME=60
+      - name: The inputs that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: |
+            build/fuzz/crash-*
+            build/fuzz/leak-*
+            build/fuzz/timeout-*
+            build/fuzz/*.log
   format:
     runs-on: ubuntu-24.04
     container: registry.fedoraproject.org/fedora:45

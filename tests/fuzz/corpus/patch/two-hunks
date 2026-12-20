@@ -1,0 +1,15 @@
+diff --git a/src/main.c b/src/main.c
+index 1111111..2222222 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -1,4 +1,4 @@
+ #include <stdio.h>
+-int x;
++int y;
+ int main(void)
+ {
+@@ -10,3 +10,4 @@ int main(void)
+   return 0;
+ }
++/* end */
+\ No newline at end of file
