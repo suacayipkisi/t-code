@@ -531,44 +531,46 @@ FUZZ_CC      ?= clang
 FUZZ_TIME    ?= 60
 FUZZ_FLAGS   := -g -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
                 -Wall -Wextra -std=c23 -Isrc -Itests
-FUZZ_TARGETS := ed25519 sums patch linediff searchmatch detect
-FUZZ_GLIB     = $(shell pkg-config --cflags --libs glib-2.0)
-build/fuzz/fuzz-ed25519: tests/fuzz/fuzz_ed25519.c tests/fuzz/fuzz.h tests/ed25519_sign.h src/plugins/ed25519.c
+FUZZ_TARGETS := ed25519 sums version patch linediff searchmatch detect archive registry repos testlist lsp
+# each target's t-code sources (fuzz_src), the other files it reads (fuzz_dep) and its pkg-config packages
+fuzz_src_ed25519     := src/plugins/ed25519.c
+fuzz_dep_ed25519     := tests/ed25519_sign.h
+fuzz_src_sums        := src/update/install.c src/plugins/ed25519.c
+fuzz_pkg_sums        := gio-2.0 json-glib-1.0
+fuzz_src_version     := $(fuzz_src_sums)
+fuzz_pkg_version     := $(fuzz_pkg_sums)
+fuzz_src_patch       := src/git/patch.c
+fuzz_src_linediff    := src/git/linediff.c
+fuzz_src_searchmatch := src/search/searchmatch.c
+fuzz_src_detect      := src/editor/text/detect.c src/editor/text/indentconf.c src/editor/text/blocks.c
+fuzz_src_archive     := src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c
+fuzz_pkg_archive     := gio-2.0 json-glib-1.0
+fuzz_src_registry    := $(fuzz_src_archive)
+fuzz_pkg_registry    := $(fuzz_pkg_archive)
+fuzz_src_repos       := src/git/repos.c src/git/vcs.c
+fuzz_src_testlist    := src/testing/frameworks.c src/testing/helpers.c
+fuzz_pkg_testlist    := json-glib-1.0
+fuzz_dep_lsp         := src/lsp/channel.c src/lsp/channel.h # included by the target
+fuzz_pkg_lsp         := gio-2.0
+define FUZZ_RULE
+build/fuzz/fuzz-$(1): tests/fuzz/fuzz_$(1).c tests/fuzz/fuzz.h $$(fuzz_src_$(1)) $$(fuzz_dep_$(1))
 	@mkdir -p build/fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -o $@ tests/fuzz/fuzz_ed25519.c src/plugins/ed25519.c $(FUZZ_GLIB)
-build/fuzz/fuzz-sums: tests/fuzz/fuzz_sums.c tests/fuzz/fuzz.h src/update/install.c src/plugins/ed25519.c
-	@mkdir -p build/fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -o $@ tests/fuzz/fuzz_sums.c src/update/install.c src/plugins/ed25519.c \
-	  $(shell pkg-config --cflags --libs gio-2.0 json-glib-1.0)
-build/fuzz/fuzz-patch: tests/fuzz/fuzz_patch.c tests/fuzz/fuzz.h src/git/patch.c
-	@mkdir -p build/fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -o $@ tests/fuzz/fuzz_patch.c src/git/patch.c $(FUZZ_GLIB)
-build/fuzz/fuzz-linediff: tests/fuzz/fuzz_linediff.c tests/fuzz/fuzz.h src/git/linediff.c
-	@mkdir -p build/fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -o $@ tests/fuzz/fuzz_linediff.c src/git/linediff.c $(FUZZ_GLIB)
-build/fuzz/fuzz-searchmatch: tests/fuzz/fuzz_searchmatch.c tests/fuzz/fuzz.h src/search/searchmatch.c
-	@mkdir -p build/fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -o $@ tests/fuzz/fuzz_searchmatch.c src/search/searchmatch.c $(FUZZ_GLIB)
-build/fuzz/fuzz-detect: tests/fuzz/fuzz_detect.c tests/fuzz/fuzz.h src/editor/text/detect.c src/editor/text/indentconf.c \
-                        src/editor/text/blocks.c
-	@mkdir -p build/fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -o $@ tests/fuzz/fuzz_detect.c src/editor/text/detect.c src/editor/text/indentconf.c \
-	  src/editor/text/blocks.c $(FUZZ_GLIB)
+	$$(FUZZ_CC) $$(FUZZ_FLAGS) -o $$@ tests/fuzz/fuzz_$(1).c $$(fuzz_src_$(1)) \
+	  $$(shell pkg-config --cflags --libs $$(or $$(fuzz_pkg_$(1)),glib-2.0))
+endef
+$(foreach t,$(FUZZ_TARGETS),$(eval $(call FUZZ_RULE,$(t))))
 
-# one run of a target: its corpus, then the examples; -timeout: one input taking that long counts
-FUZZ_RUN = ASAN_OPTIONS=detect_leaks=1 build/fuzz/fuzz-$(1) -artifact_prefix=build/fuzz/ -timeout=20 $(2) \
-           build/fuzz/corpus-$(1) $(wildcard tests/fuzz/corpus/$(1))
+# one target's run: what it learnt before, then the examples; -timeout: one input taking that long fails
+FUZZ_RUN = mkdir -p build/fuzz/corpus-$(1); ASAN_OPTIONS=detect_leaks=1 build/fuzz/fuzz-$(1) -artifact_prefix=build/fuzz/ \
+           -timeout=20 $(2) build/fuzz/corpus-$(1) $$(test -d tests/fuzz/corpus/$(1) && echo tests/fuzz/corpus/$(1))
 fuzz: $(addprefix build/fuzz/fuzz-,$(FUZZ_TARGETS))
 	@rm -f build/fuzz/failed
-	for t in $(FUZZ_TARGETS); do mkdir -p build/fuzz/corpus-$$t; echo "fuzz-$$t ($(FUZZ_TIME) s)"; \
-	  ASAN_OPTIONS=detect_leaks=1 build/fuzz/fuzz-$$t -artifact_prefix=build/fuzz/ -timeout=20 \
-	    -max_total_time=$(FUZZ_TIME) -print_final_stats=1 build/fuzz/corpus-$$t \
-	    $$(test -d tests/fuzz/corpus/$$t && echo tests/fuzz/corpus/$$t) 2> build/fuzz/$$t.log || \
+	for t in $(FUZZ_TARGETS); do echo "fuzz-$$t ($(FUZZ_TIME) s)"; \
+	  { $(call FUZZ_RUN,$$t,-max_total_time=$(FUZZ_TIME) -print_final_stats=1); } 2> build/fuzz/$$t.log || \
 	  { tail -40 build/fuzz/$$t.log; echo "fuzz-$$t" >> build/fuzz/failed; }; \
 	  grep -E "^stat::number_of_executed_units|^stat::peak_rss" build/fuzz/$$t.log | tr '\n' ' '; echo; done
 	@if [ -s build/fuzz/failed ]; then echo "Failed:"; sed 's/^/  /' build/fuzz/failed; exit 1; fi; echo "No failures."
 fuzz-%: build/fuzz/fuzz-%
-	mkdir -p build/fuzz/corpus-$*
 	$(call FUZZ_RUN,$*,)
 
 # System-wide install, used by the packages in packaging/ (install.sh installs into ~/.local).

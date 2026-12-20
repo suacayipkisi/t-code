@@ -54,3 +54,22 @@ static inline uint8_t fuzz_take_byte(FuzzInput *in)
   in->size--;
   return *in->data++;
 }
+
+/* GLib's log: what the code warns about broken input is dropped (it is expected, and slow to print);
+ * a critical (a g_return_if_fail broken: a bug) or an error ends the run like a crash. */
+static GLogWriterOutput fuzz_log(GLogLevelFlags level, const GLogField *fields, gsize n, gpointer data G_GNUC_UNUSED)
+{
+  if (!(level & (G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_ERROR)))
+    return G_LOG_WRITER_HANDLED;
+  g_log_writer_standard_streams(level, fields, n, NULL);
+  abort();
+}
+
+static inline void fuzz_quiet(void)
+{
+  static gboolean set;
+
+  if (!set)
+    g_log_set_writer_func(fuzz_log, NULL, NULL);
+  set = TRUE;
+}

@@ -1,0 +1,4 @@
+tests::one: test
+tests::two: test
+
+2 tests, 0 benchmarks
