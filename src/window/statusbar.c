@@ -66,8 +66,14 @@ static void log_missing(const char *server)
   if (g_hash_table_contains(logged, server))
     return;
   g_hash_table_add(logged, g_strdup(server)); /* a plugin's name goes when the plugins load again */
+#ifdef G_OS_WIN32
+  g_message("%s not found: not on PATH (%s), the registry's PATH, LLVM's or MSYS2's folders, ~/.local/bin, "
+            "~/.cargo/bin or Go's bin folder",
+            server, g_getenv("PATH") ? g_getenv("PATH") : "");
+#else
   g_message("%s not found: not on PATH (%s) nor in ~/.local/bin, ~/.cargo/bin or Go's bin folder", server,
             g_getenv("PATH") ? g_getenv("PATH") : "");
+#endif
 }
 
 void update_status(App *t)

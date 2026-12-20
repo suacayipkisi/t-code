@@ -266,7 +266,9 @@ gboolean win32_start_folder(const char *dir);
 
 /* Programs Unix has in known places. sh and bash: PATH's, else MSYS2's or Git for Windows'. python3
  * and python: the py launcher, else a python.exe that is not the Microsoft Store's stand-in. perl:
- * PATH's, else MSYS2's or Git's. Anything else: PATH's. NULL when it is nowhere. */
+ * PATH's, else MSYS2's or Git's. Anything else: PATH's; else the PATH the registry has now (set after t-code's
+ * environment was made), LLVM's folder or MSYS2's ucrt64 and clang64 (installed off PATH). NULL when it
+ * is nowhere. */
 char *win32_find_program(const char *name);
 /* Windows runs no script by its "#!" line: for a file that has one, the program it names (found as
  * above; "/usr/bin/env python3" is python3) and that line's arguments, as the argv to put before

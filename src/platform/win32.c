@@ -584,6 +584,90 @@ static char *first_existing(const char *const *paths)
   return NULL;
 }
 
+/* A Path value of the registry's (REG_EXPAND_SZ: expanded), or NULL. */
+static char *registry_path(HKEY root, const wchar_t *key)
+{
+  DWORD size = 0;
+  char *path = NULL;
+
+  if (RegGetValueW(root, key, L"Path", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, NULL, &size) != ERROR_SUCCESS ||
+      !size)
+    return NULL;
+  wchar_t *value = g_malloc(size);
+  if (RegGetValueW(root, key, L"Path", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, value, &size) == ERROR_SUCCESS)
+    path = g_utf16_to_utf8(value, -1, NULL, NULL, NULL);
+  g_free(value);
+  return path;
+}
+
+/* An installer's folder as the registry gives it (its key's default value), with sub after it. */
+static char *registry_folder(const wchar_t *key, const char *sub)
+{
+  wchar_t value[MAX_PATH];
+  DWORD size = sizeof value;
+
+  if (RegGetValueW(HKEY_LOCAL_MACHINE, key, NULL, RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, NULL, value, &size) !=
+      ERROR_SUCCESS)
+    return NULL;
+  char *dir = g_utf16_to_utf8(value, -1, NULL, NULL, NULL);
+  char *folder = dir ? g_build_filename(dir, sub, NULL) : NULL;
+  g_free(dir);
+  return folder;
+}
+
+/* Not on t-code's PATH, a program may still be installed:
+ * - in a folder put on PATH after t-code's environment was made (Explorer, which starts it, keeps the one
+ *   of when the user logged in): the registry has the Path as it is now;
+ * - where an installer leaves it off PATH unless asked: LLVM's clangd (its installer's default), MSYS2's
+ *   clang tools. */
+static char *find_installed(const char *name)
+{
+  char *now = NULL, *user = registry_path(HKEY_CURRENT_USER, L"Environment");
+  char *machine =
+      registry_path(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment");
+  char *found = NULL;
+
+  now = g_strjoin(";", machine ? machine : "", user ? user : "", NULL);
+  char **dirs = g_strsplit(now, ";", -1);
+  static const char *const extensions[] = { ".exe", ".cmd", ".bat", ".com" }; /* as PATHEXT has them */
+  gboolean has_extension = strchr(name, '.') != NULL;
+  for (char **dir = dirs; *dir && !found; dir++) {
+    if (!**dir)
+      continue;
+    for (size_t e = 0; e < G_N_ELEMENTS(extensions) && !found; e++) {
+      char *candidate = g_strconcat(*dir, "/", name, has_extension ? "" : extensions[e], NULL);
+      if (g_file_test(candidate, G_FILE_TEST_IS_REGULAR))
+        found = g_steal_pointer(&candidate);
+      g_free(candidate);
+    }
+  }
+  g_strfreev(dirs);
+  g_free(now);
+  g_free(user);
+  g_free(machine);
+  if (found)
+    return found;
+
+  const char *program_files = g_getenv("ProgramFiles"), *program_files_x86 = g_getenv("ProgramFiles(x86)");
+  char *folders[] = {
+    registry_folder(L"SOFTWARE\\LLVM\\LLVM", "bin"),
+    program_files ? g_build_filename(program_files, "LLVM", "bin", NULL) : NULL,
+    program_files_x86 ? g_build_filename(program_files_x86, "LLVM", "bin", NULL) : NULL,
+    g_strdup("C:/msys64/ucrt64/bin"),
+    g_strdup("C:/msys64/clang64/bin"),
+  };
+  char *file = g_str_has_suffix(name, ".exe") ? g_strdup(name) : g_strconcat(name, ".exe", NULL);
+  for (size_t i = 0; i < G_N_ELEMENTS(folders); i++) {
+    char *candidate = folders[i] ? g_build_filename(folders[i], file, NULL) : NULL;
+    if (!found && candidate && g_file_test(candidate, G_FILE_TEST_IS_EXECUTABLE))
+      found = g_steal_pointer(&candidate);
+    g_free(candidate);
+    g_free(folders[i]);
+  }
+  g_free(file);
+  return found;
+}
+
 char *win32_find_program(const char *name)
 {
   static const char *const sh[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe",
@@ -609,7 +693,7 @@ char *win32_find_program(const char *name)
     return first_existing(bash);
   if (g_str_equal(name, "perl"))
     return first_existing(perl);
-  return NULL;
+  return find_installed(name);
 }
 
 /* The output of a command line answer (--version) goes to the console t-code was started from, unless
