@@ -2301,7 +2301,9 @@ static gboolean widget_mapped(gconstpointer widget)
 
 /* The Problems panel lists every editor's diagnostics with their counts, the files on screen first
  * under their own heading, a row opens its place (a heading nothing), the same list again keeps its rows, a hidden panel is rebuilt only when it shows, and rebuilding the list
- * again and again leaves nothing behind. */
+ * again and again leaves nothing behind. A leak grows the heap in every round of rebuilds;
+ * memory GTK or GLib keeps once (a cache, a bigger buffer: Fedora rawhide measured 71 KB in one run) in
+ * one round only: after a round to warm up, two rounds are measured and the smaller growth must be small. */
 static void test_problems_panel(void)
 {
   GtkWidget *panel, *window = gtk_window_new();
@@ -2311,7 +2313,7 @@ static void test_problems_panel(void)
                            "{\"range\":{\"start\":{\"line\":1,\"character\":4},\"end\":{\"line\":1,"
                            "\"character\":5}},\"severity\":2,\"message\":\"unused b\"}]");
   GObject *row;
-  size_t before = 0;
+  size_t mark[3] = { 0 };
 
   panel = g_object_ref_sink(problems_panel(&app));
   gtk_window_set_child(GTK_WINDOW(window), panel);
@@ -2388,10 +2390,9 @@ static void test_problems_panel(void)
   flush_problems();
   g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 3);
 
-  for (int round = 0; round < 2; round++) {
-    if (round == 1) {
-      before = heap_used();
-    }
+  for (int round = 0; round < 3; round++) {
+    if (round > 0)
+      mark[round - 1] = heap_used();
     for (int i = 0; i < 500; i++) {
       g_clear_pointer(&pv.shown, g_free); /* built again each time */
       problems_update(&app);
@@ -2401,9 +2402,10 @@ static void test_problems_panel(void)
       gtk_widget_allocate(panel, 300, 200, -1, NULL);
     }
   }
-  size_t after = heap_used();
-  g_test_message("heap grew by %zd bytes", (ssize_t)(after - before));
-  g_assert_cmpint((gssize)(after - before), <, 8 * 1024); /* 500 leaked names are 16 KB */
+  mark[2] = heap_used();
+  gssize first = (gssize)(mark[1] - mark[0]), second = (gssize)(mark[2] - mark[1]);
+  g_test_message("heap grew by %zd and %zd bytes", first, second);
+  g_assert_cmpint(MIN(first, second), <, 8 * 1024); /* 500 leaked names are 16 KB a round */
 
   diagnostics_clear(tab);
   flush_problems();
