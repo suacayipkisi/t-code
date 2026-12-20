@@ -17,6 +17,7 @@
 #include "popups/picker.h"
 #ifdef G_OS_WIN32
 #include "platform/win32-gpu.h"
+#include "platform/win32-snap.h"
 #endif
 #include "project/session.h"
 #include "project/userfiles.h"
@@ -215,6 +216,7 @@ void load_theme(App *t)
     return;
 #ifdef G_OS_WIN32
   win32_gpu_look(gdk_display_get_default()); /* before any window is realized */
+  win32_snap_init();
 #endif
   provider = gtk_css_provider_new();
   menus_init();
@@ -415,6 +417,9 @@ void apply_theme(App *t)
   char *css_text;
 
   apply_interface_font(t);
+#ifdef G_OS_WIN32
+  win32_gpu_set_rounded(!t->settings.square);
+#endif
   if (!square)
     return;
   css_text = layout_css(t);

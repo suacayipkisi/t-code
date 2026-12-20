@@ -4,6 +4,11 @@
 #include "platform/win32-gpu.h"
 
 #ifdef G_OS_WIN32
+#include <gdk/win32/gdkwin32.h>
+#include <windows.h>
+#include <dwmapi.h>
+
+#include "platform/win32.h"
 
 /* The first words of GTK 4.24's GdkDisplayPrivate: gl_context and gl_error, then with EGL (MSYS2's
  * build has it) egl_display, egl_config and egl_config_high_depth, then the bits rgba, composited,
@@ -37,13 +42,47 @@ gboolean win32_gpu_no_client_shadow(GdkDisplay *display)
 }
 
 /* What Direct Composition would show black, gone: a window's shadow and rounded corners (it is resized
- * from its 3 px padding and 1 px border, inside it), and a menu's or tooltip's. Above the user's theme. */
+ * from its 3 px padding and 1 px border, inside it), a menu's or tooltip's, the transparent part of what
+ * is dragged. The corners Windows rounds instead (set_corners). Above the user's theme. */
 static const char *const css = "window.csd { box-shadow: none; border-radius: 0; margin: 0; padding: 3px;"
                                "  border: 1px solid var(--tc-border-strong); background: var(--tc-frame); }"
                                "window.csd.maximized, window.csd.fullscreen { padding: 0; border: none; }"
                                "popover > contents, popover.background > contents, GtkSourceAssistant > contents"
                                "  { box-shadow: none; border-radius: 0; }"
-                               "tooltip, tooltip.background { box-shadow: none; border-radius: 0; }";
+                               "tooltip, tooltip.background { box-shadow: none; border-radius: 0; }"
+                               "dnd { background: var(--tc-raised); }";
+
+static gboolean rounded = TRUE;
+
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE /* Windows 11's, missing from older headers */
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#define DWMWCP_DONOTROUND 1
+#define DWMWCP_ROUND 2
+#define DWMWCP_ROUNDSMALL 3
+#endif
+
+/* Rounded corners drawn by Windows (11; earlier ones ignore it), which cuts the surface itself: nothing
+ * transparent left. A window's as large as Windows' own, a menu's or tooltip's small; square for the
+ * square theme. */
+static void set_corners(GtkNative *native)
+{
+  GdkSurface *surface = gtk_native_get_surface(native);
+  DWORD corners = !rounded ? DWMWCP_DONOTROUND : GTK_IS_WINDOW(native) ? DWMWCP_ROUND : DWMWCP_ROUNDSMALL;
+
+  if (surface && GDK_IS_WIN32_SURFACE(surface))
+    DwmSetWindowAttribute(gdk_win32_surface_get_handle(surface), DWMWA_WINDOW_CORNER_PREFERENCE, &corners,
+                          sizeof corners);
+}
+
+static gboolean on_map(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, const GValue *values,
+                       gpointer data G_GNUC_UNUSED)
+{
+  GObject *widget = n ? g_value_get_object(&values[0]) : NULL;
+
+  if (GTK_IS_NATIVE(widget))
+    set_corners(GTK_NATIVE(widget));
+  return TRUE; /* stay */
+}
 
 /* A popover's arrow sits in a transparent corner of its surface: none. */
 static gboolean no_arrow(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, const GValue *values,
@@ -72,6 +111,19 @@ void win32_gpu_look(GdkDisplay *display)
                                              GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
   g_object_unref(provider);
   g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, no_arrow, NULL, NULL);
+  g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_map, NULL, NULL);
+}
+
+void win32_gpu_set_rounded(gboolean round)
+{
+  rounded = round;
+  if (!win32_gpu_drawing())
+    return;
+  GList *windows = gtk_window_list_toplevels();
+  for (GList *w = windows; w; w = w->next)
+    if (gtk_widget_get_mapped(w->data))
+      set_corners(GTK_NATIVE(w->data));
+  g_list_free(windows);
 }
 
 #endif /* G_OS_WIN32 */

@@ -8,11 +8,11 @@ WEBKIT  := 0
 EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
 # -mwindows: a GUI program, no console window opens with it (src/platform/win32.h: win32_console_init)
-WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -mwindows
+WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32 -mwindows
 # A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
 WIN32_TEST   := src/platform/win32.c
 TEST_TMP     := $(shell cygpath -m /tmp 2>/dev/null)
-WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt -liphlpapi
+WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32
 comma   := ,
 else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
@@ -292,9 +292,9 @@ build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadw
 build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c src/application/i18n.c $(APP_HDR) build/license.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c src/application/i18n.c \
 	  $(WIN32_TEST) $(if $(WIN32),src/platform/vte-win32.c) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
-# Drawing on the graphics card on Windows (nothing to test elsewhere).
-build/test-gpu: tests/test_gpu.c src/platform/win32-gpu.c src/platform/win32-gpu.h | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_gpu.c src/platform/win32-gpu.c $(WIN32_TEST) \
+# Drawing on the graphics card and moving windows on Windows (nothing to test elsewhere).
+build/test-gpu: tests/test_gpu.c src/platform/win32-gpu.c src/platform/win32-gpu.h src/platform/win32-snap.c src/platform/win32-snap.h | build
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_gpu.c src/platform/win32-gpu.c src/platform/win32-snap.c $(WIN32_TEST) \
 	  $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialogs/welcome.c src/application/i18n.c src/dialogs/welcome.h | build

@@ -15,7 +15,11 @@
  * CSS border and padding instead. Before any window is realized. */
 gboolean win32_gpu_no_client_shadow(GdkDisplay *display);
 
-/* When drawing is on the graphics card: the above, CSS without shadows, rounded corners or a resize strip
- * outside the window, and menus without arrows. Before the first window. */
+/* When drawing is on the graphics card: the above, CSS without shadows, CSS rounded corners or a resize
+ * strip outside the window, corners Windows rounds instead, and menus without arrows. Before the first window. */
 void win32_gpu_look(GdkDisplay *display);
+
+/* Rounded corners (drawn by Windows 11) on windows, menus and tooltips, or square ones (the square theme).
+ * Windows already open change too. */
+void win32_gpu_set_rounded(gboolean rounded);
 #endif
