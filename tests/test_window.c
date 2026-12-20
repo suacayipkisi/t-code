@@ -4561,6 +4561,22 @@ static void test_preview_svg_text(void)
   g_free(svg);
 }
 
+/* "Second" laid out below the line of "First": the text view lays its lines out a bit at a time when
+ * idle, and gives a line not laid out yet a place that is a guess (under ASan, 100 ms after the preview
+ * was rendered, 14 px below "First", which is 19 px high). */
+static gboolean second_below_first(gconstpointer data)
+{
+  GtkTextView *view = (GtkTextView *)data;
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  GdkRectangle first, second;
+  GtkTextIter iter = preview_find(buffer, "First");
+
+  gtk_text_view_get_iter_location(view, &iter, &first);
+  iter = preview_find(buffer, "Second");
+  gtk_text_view_get_iter_location(view, &iter, &second);
+  return second.y >= first.y + first.height;
+}
+
 /* A list item's text lines up: its first line after the marker (a tab), its wrapped lines and its next
  * paragraphs all start at the same x, and a loose list's paragraphs are apart. */
 static void test_preview_lists(void)
@@ -4578,6 +4594,7 @@ static void test_preview_lists(void)
   GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(tab->page)));
   GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
   GdkRectangle first, second, next, ten, eleven;
+  run_until(second_below_first, view);
   GtkTextIter iter = preview_find(buffer, "First");
 
   gtk_text_view_get_iter_location(view, &iter, &first);
