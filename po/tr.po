@@ -206,11 +206,11 @@ msgstr "Uygulama menüsünden başlatıldığında (terminalde bir klasörden de
 
 #: src/dialogs/settings.c:665
 msgid "Remember expanded folders"
-msgstr ""
+msgstr "Açık klasörleri hatırla"
 
 #: src/dialogs/settings.c:666
 msgid "The Files panel keeps each project's open folders between runs"
-msgstr ""
+msgstr "Dosyalar paneli her projenin açık klasörlerini açılışlar arasında korur"
 
 #: src/dialogs/settings.c:668
 msgid "Terminal with files alone"
@@ -1770,17 +1770,19 @@ msgstr "Başka bir dala geç ya da yeni dal oluştur"
 
 #: src/window/statusbar.c:624
 msgid "Errors and warnings in the open files (click to show Problems)"
-msgstr ""
+msgstr "Açık dosyalardaki hatalar ve uyarılar (Sorunlar'ı göstermek için tıklayın)"
 
 #: src/window/statusbar.c:654
 msgid "Large File"
-msgstr ""
+msgstr "Büyük Dosya"
 
 #: src/window/statusbar.c:656
 msgid ""
 "Over 50 000 lines or 2 MB: the minimap, the block around the cursor and line "
 "blame are off, so scrolling and typing stay fast"
 msgstr ""
+"50 000 satırın ya da 2 MB'ın üstü: küçük harita, imlecin çevresindeki blok ve "
+"satır blame kapalı, böylece kaydırma ve yazma hızlı kalır"
 
 #: src/window/titlebar.c:48
 msgid "Menu Bar"
@@ -1805,7 +1807,7 @@ msgstr "Pencere"
 #: src/window/titlebar.c:181
 msgctxt "menu bar"
 msgid "File"
-msgstr ""
+msgstr "Dosya"
 
 #: src/window/titlebar.c:181
 msgctxt "menu bar"
