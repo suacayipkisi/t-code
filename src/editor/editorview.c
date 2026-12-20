@@ -452,14 +452,59 @@ static void tcode_map_finalize(GObject *object)
   G_OBJECT_CLASS(tcode_map_parent_class)->finalize(object);
 }
 
+/* The minimap's glyphs at their own, fractional width. Rounded to whole pixels (GTK does on Windows),
+ * each of the 80 columns GtkSourceMap makes room for is a pixel at least: 84 px wide instead of 58.
+ * GTK sets the rounding again when the style or the font settings change. */
+static void unround_glyphs(GtkWidget *map)
+{
+  pango_context_set_round_glyph_positions(gtk_widget_get_pango_context(map), FALSE);
+  pango_context_set_round_glyph_positions(gtk_text_view_get_ltr_context(GTK_TEXT_VIEW(map)), FALSE);
+  pango_context_set_round_glyph_positions(gtk_text_view_get_rtl_context(GTK_TEXT_VIEW(map)), FALSE);
+}
+
+static void tcode_map_css_changed(GtkWidget *widget, GtkCssStyleChange *change)
+{
+  GTK_WIDGET_CLASS(tcode_map_parent_class)->css_changed(widget, change);
+  unround_glyphs(widget);
+}
+
+static void tcode_map_system_setting_changed(GtkWidget *widget, GtkSystemSetting setting)
+{
+  GTK_WIDGET_CLASS(tcode_map_parent_class)->system_setting_changed(widget, setting);
+  unround_glyphs(widget);
+}
+
+#ifdef G_OS_WIN32
+/* GtkSourceView draws the minimap in its BuilderBlocks font, which it adds through fontconfig: Windows'
+ * GTK has none, and draws the code in tiny letters instead. Its file is in GtkSourceView's share/
+ * (MSYS2's, or the one packaging/windows/build.sh puts beside t-code). */
+static void add_blocks_font(void)
+{
+  for (const char *const *dir = g_get_system_data_dirs(); *dir; dir++) {
+    char *file = g_build_filename(*dir, "gtksourceview-5", "fonts", "BuilderBlocks.ttf", NULL);
+    gboolean added = g_file_test(file, G_FILE_TEST_IS_REGULAR) &&
+                     pango_font_map_add_font_file(pango_cairo_font_map_get_default(), file, NULL);
+    g_free(file);
+    if (added)
+      return;
+  }
+}
+#endif
+
 static void tcode_map_class_init(TcodeMapClass *klass)
 {
   G_OBJECT_CLASS(klass)->finalize = tcode_map_finalize;
+  GTK_WIDGET_CLASS(klass)->css_changed = tcode_map_css_changed;
+  GTK_WIDGET_CLASS(klass)->system_setting_changed = tcode_map_system_setting_changed;
   GTK_TEXT_VIEW_CLASS(klass)->snapshot_layer = tcode_map_snapshot_layer;
+#ifdef G_OS_WIN32
+  add_blocks_font(); /* once, before the first minimap */
+#endif
 }
 
-static void tcode_map_init(TcodeMap *self G_GNUC_UNUSED)
+static void tcode_map_init(TcodeMap *self)
 {
+  unround_glyphs(GTK_WIDGET(self));
 }
 
 static GtkWidget *tcode_map_new(Tab *tab)

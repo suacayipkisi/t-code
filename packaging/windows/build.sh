@@ -85,6 +85,8 @@ for d in language-specs styles snippets; do
   mkdir -p "$out/share/gtksourceview-5/$d"
   cp "$prefix/share/gtksourceview-5/$d"/*.rng "$out/share/gtksourceview-5/$d/"
 done
+# and the minimap's BuilderBlocks font, which t-code adds itself (src/editor/editorview.c)
+cp -r "$prefix/share/gtksourceview-5/fonts" "$out/share/gtksourceview-5/"
 
 mkdir -p "$out/share/$name/styles" "$out/share/$name/snippets" "$out/share/$name/plugins"
 cp styles/*.xml "$out/share/$name/styles/"
