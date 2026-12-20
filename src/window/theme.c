@@ -249,11 +249,21 @@ static char *corners_css(int radius)
 {
   /* clang-format off */
   static const struct { const char *selector; int at_ten; } corners[] = {
+    { ".tcode-picker", 12 },
     { ".tcode-card, popover > contents", 10 },
-    { "button, entry, spinbutton, textview, .tcode-scm .message, tooltip, tooltip.background", 8 },
+    { ".tcode-commit-tip .ref, .tcode-plugins .pill, .tcode-search row .badge", 9 },
+    { "button, entry, spinbutton, textview, .tcode-scm .message, tooltip, tooltip.background,"
+      " .tcode-plugins .plugin-list row, .tcode-plugins .card, .tcode-plugins .browse-list row,"
+      " .tcode-view-input, .tcode-view-prompt", 8 },
     { "headerbar button, headerbar menubar > item, windowcontrols > button,"
-      " .tcode-sidebar stackswitcher button, .tcode-dock-close", 7 },
-    { ".tcode-tab button, .tcode-terminal-tab button, popover modelbutton, dropdown > popover listview > row", 6 },
+      " .tcode-sidebar stackswitcher button, .tcode-dock-close, .tcode-picker-list row", 7 },
+    { ".tcode-tab button, .tcode-terminal-tab button, popover modelbutton, dropdown > popover listview > row,"
+      " .tcode-terminals-strip .tcode-terminal-tab, .tcode-terminals-strip > button, .tcode-status button,"
+      " .tcode-scm row, .tcode-outline row, .tcode-testing row, .tcode-plugins-panel row,"
+      " .tcode-search .field, .tcode-search listview > row, .tcode-preview .tcode-copy-code,"
+      " .tcode-plugins .command, .tcode-view-input button, .tcode-view-chip", 6 },
+    { ".tcode-keybinds .keys, .tcode-signature, .tcode-find entry, .tcode-find button,"
+      " .tcode-search .field button.option", 4 },
   };
   /* clang-format on */
   GString *out = g_string_new(NULL);
@@ -418,7 +428,7 @@ void apply_theme(App *t)
 
   apply_interface_font(t);
 #ifdef G_OS_WIN32
-  win32_gpu_set_rounded(!t->settings.square);
+  win32_gpu_set_rounded(!t->settings.square && t->settings.corner_radius > 0); /* Windows rounds them too */
 #endif
   if (!square)
     return;
