@@ -664,8 +664,9 @@ static char *pax_path(const char *records, gsize size)
 
   while (at < size) {
     char *end = NULL;
-    guint64 length = g_ascii_strtoull(records + at, &end, 10);
-    if (!end || *end != ' ' || length == 0 || at + length > size)
+    /* digits only: strtoull takes "-6" too, as 2^64 - 6, which went back to the record before */
+    guint64 length = g_ascii_isdigit(records[at]) ? g_ascii_strtoull(records + at, &end, 10) : 0;
+    if (!end || *end != ' ' || length == 0 || length > size - at)
       return NULL;
     const char *key = end + 1, *stop = records + at + length - 1; /* the record's "\n" */
     if (stop > key + 5 && memcmp(key, "path=", 5) == 0)
@@ -739,7 +740,11 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
     }
     if (type == 'x' || type == 'L') { /* the next entry's name */
       char *data = g_malloc(padded + 1);
-      good = g_input_stream_read_all(in, data, padded, &got, NULL, error) && got == padded;
+      good = g_input_stream_read_all(in, data, padded, &got, NULL, error);
+      if (good && got != padded) { /* cut short: the installer shows why */
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive ends early");
+        good = FALSE;
+      }
       data[size] = '\0';
       g_free(next_name);
       next_name = !good ? NULL : type == 'L' ? g_strdup(data) : pax_path(data, (gsize)size);

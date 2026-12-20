@@ -267,6 +267,24 @@ typedef struct {
   const char *text;
 } TarItem;
 
+/* tar's bytes gzipped into file in tmp_dir; its path. */
+static char *gzip_into(const char *file, const guchar *tar, gsize length)
+{
+  GZlibCompressor *gzip = g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, -1);
+  GOutputStream *memory = g_memory_output_stream_new_resizable();
+  GOutputStream *out = g_converter_output_stream_new(memory, G_CONVERTER(gzip));
+  g_assert_true(g_output_stream_write_all(out, tar, length, NULL, NULL, NULL));
+  g_assert_true(g_output_stream_close(out, NULL, NULL));
+  char *path = g_build_filename(tmp_dir, file, NULL);
+  g_assert_true(g_file_set_contents(path, g_memory_output_stream_get_data(G_MEMORY_OUTPUT_STREAM(memory)),
+                                    (gssize)g_memory_output_stream_get_data_size(G_MEMORY_OUTPUT_STREAM(memory)),
+                                    NULL));
+  g_object_unref(out);
+  g_object_unref(memory);
+  g_object_unref(gzip);
+  return path;
+}
+
 static char *hand_archive(const char *file, const TarItem *items)
 {
   GByteArray *tar = g_byte_array_new();
@@ -294,19 +312,7 @@ static char *hand_archive(const char *file, const TarItem *items)
   }
   guchar end[1024] = { 0 };
   g_byte_array_append(tar, end, sizeof end);
-
-  GZlibCompressor *gzip = g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, -1);
-  GOutputStream *memory = g_memory_output_stream_new_resizable();
-  GOutputStream *out = g_converter_output_stream_new(memory, G_CONVERTER(gzip));
-  g_assert_true(g_output_stream_write_all(out, tar->data, tar->len, NULL, NULL, NULL));
-  g_assert_true(g_output_stream_close(out, NULL, NULL));
-  char *path = g_build_filename(tmp_dir, file, NULL);
-  g_assert_true(g_file_set_contents(path, g_memory_output_stream_get_data(G_MEMORY_OUTPUT_STREAM(memory)),
-                                    (gssize)g_memory_output_stream_get_data_size(G_MEMORY_OUTPUT_STREAM(memory)),
-                                    NULL));
-  g_object_unref(out);
-  g_object_unref(memory);
-  g_object_unref(gzip);
+  char *path = gzip_into(file, tar->data, tar->len);
   g_byte_array_unref(tar);
   return path;
 }
@@ -366,6 +372,54 @@ static void test_archive_scan(void)
   g_assert_cmpstr(top, ==, "top");
   g_free(top);
 #undef REFUSED
+}
+
+/* An archive that ends inside the long name of its next entry (GNU's 'L', pax's 'x': a download cut
+ * short) is refused with an error that says so; the plugin installer shows its message. */
+static void test_archive_cut(void)
+{
+  static const char types[] = { 'L', 'x' };
+
+  for (int i = 0; i < 2; i++) {
+    guchar tar[512 + 100] = { 0 };
+    memcpy(tar, "././@LongLink", 13);
+    g_snprintf((char *)tar + 124, 12, "%011o", 600u); /* 600 bytes of name, 100 come */
+    tar[156] = (guchar)types[i];
+    memset(tar + 512, 'a', 100);
+    char *archive = gzip_into("cut.tar.gz", tar, sizeof tar);
+    GError *error = NULL;
+    g_assert_null(registry_archive_scan(archive, "", NULL, &error));
+    g_assert_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA);
+    g_assert_nonnull(strstr(error->message, "ends early"));
+    g_clear_error(&error);
+    g_unlink(archive);
+    g_free(archive);
+  }
+}
+
+/* A pax record's length is a count of bytes: "-6" is none, not a step back to the record before (which
+ * read that one again, for ever). The entry after it keeps its own name. */
+static void test_archive_pax_length(void)
+{
+  static const char records[] = "6 a=b\n-6 x\n";
+  guchar tar[512 * 2 + 512 + 1024] = { 0 };
+
+  memcpy(tar, "PaxHeaders/plugin.json", 22);
+  g_snprintf((char *)tar + 124, 12, "%011o", (unsigned)(sizeof records - 1));
+  tar[156] = 'x';
+  memcpy(tar + 512, records, sizeof records - 1);
+  memcpy(tar + 1024, "top/plugin.json", 15);
+  g_snprintf((char *)tar + 1024 + 124, 12, "%011o", 0u);
+  tar[1024 + 156] = '0';
+  char *archive = gzip_into("pax.tar.gz", tar, sizeof tar), *top = NULL;
+  GError *error = NULL;
+  GHashTable *executables = registry_archive_scan(archive, "", &top, &error);
+  g_assert_no_error(error);
+  g_assert_cmpstr(top, ==, "top");
+  g_hash_table_unref(executables);
+  g_free(top);
+  g_unlink(archive);
+  g_free(archive);
 }
 
 /* The tree hash: the fixed value, another one when the executable bit or a byte changes, and no hash
@@ -1022,6 +1076,8 @@ int main(int argc, char **argv)
 #endif
   g_test_add_func("/registry/archive-executables", test_archive_executables);
   g_test_add_func("/registry/archive-scan", test_archive_scan);
+  g_test_add_func("/registry/archive-cut", test_archive_cut);
+  g_test_add_func("/registry/archive-pax-length", test_archive_pax_length);
   g_test_add_func("/registry/records", test_records);
   g_test_add_func("/registry/install", test_install);
   g_test_add_func("/registry/ed25519", test_ed25519);
