@@ -8,7 +8,7 @@ WEBKIT  := 0
 EXE     := .exe
 WIN32_CFLAGS := -include platform/win32.h -D_GNU_SOURCE -D__USE_MINGW_ANSI_STDIO=1
 # -mwindows: a GUI program, no console window opens with it (src/platform/win32.h: win32_console_init)
-WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32 -mwindows
+WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32 -lgdi32 -mwindows
 # A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
 WIN32_TEST   := src/platform/win32.c
 TEST_TMP     := $(shell cygpath -m /tmp 2>/dev/null)

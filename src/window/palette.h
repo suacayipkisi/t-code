@@ -82,6 +82,9 @@ typedef enum {
 /* Picks the theme id (an unknown one: Dark Classic): the panels' CSS variables and GTK's light or
  * dark. Before any window; window/theme.c's color_theme_apply() switches while t-code runs. */
 void palette_init(App *t, const char *id);
+/* Only the colors of theme id (for palette_rgba), without any CSS or display: what shows before GTK has
+ * started (window/splash.c). */
+void palette_select(const char *id);
 
 /* Adds a panel's CSS (which uses the palette's var(--tc-...) colors) for the whole display, at
  * application priority; the same string again does nothing, so a widget made many times may call

@@ -20,6 +20,7 @@
 #include "plugins/plugins.h"
 #include "project/session.h"
 #include "update/update.h"
+#include "window/splash.h"
 #include "window/terminal.h"
 #include "window/theme.h"
 #include "window/window.h"
@@ -241,6 +242,13 @@ static int start_log(void)
   return -1; /* go on */
 }
 
+/* Then the start-up screen (window/splash.h), with the settings' colors and corners. */
+static int show_splash(GApplication *app G_GNUC_UNUSED, GVariantDict *options G_GNUC_UNUSED, App *t)
+{
+  splash_start(t);
+  return -1; /* go on */
+}
+
 /* The login shell's environment came, or did not (see shellenv.h): the language servers it makes
  * findable start for the open tabs ("No LSP" goes), and the project's plugins, which waited for it,
  * start. Before the window is built nothing needs doing: it starts them itself. */
@@ -261,6 +269,7 @@ static void on_shell_env(gboolean changed, gpointer data)
  * written the Unix way. */
 static void on_startup(GApplication *app G_GNUC_UNUSED, App *t)
 {
+  splash_gtk_up(t);
 #ifdef G_OS_WIN32
   (void)t;
   (void)on_shell_env;
@@ -278,6 +287,7 @@ static void on_startup(GApplication *app G_GNUC_UNUSED, App *t)
 static void on_shutdown(GApplication *app G_GNUC_UNUSED, App *t)
 {
   t->closing = TRUE;
+  splash_close(); /* there when t-code ends without having shown a window */
   debug_end(t);
   stop_socket(t);
   files_stop(t);
@@ -387,6 +397,7 @@ int application_run(int argc, char **argv)
 #endif
   cli_add_options(G_APPLICATION(app));
   g_signal_connect(app, "handle-local-options", G_CALLBACK(start_log), NULL);
+  g_signal_connect(app, "handle-local-options", G_CALLBACK(show_splash), &t);
   g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions), NULL);
   session_load_settings(&t);
   /* before any text is shown; English unless a language (or the system's) was picked */

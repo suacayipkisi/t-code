@@ -602,6 +602,12 @@ void palette_add_css(const char *css)
   g_object_unref(provider);
 }
 
+void palette_select(const char *id)
+{
+  current_theme = pal_find(id);
+  pal_compute(current_theme);
+}
+
 void palette_init(App *t G_GNUC_UNUSED, const char *id)
 {
   current_theme = pal_find(id);
