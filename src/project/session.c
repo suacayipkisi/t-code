@@ -757,6 +757,18 @@ gboolean session_restore_tabs(App *t)
   return opened > 0;
 }
 
+/* Never a project: on Windows, the folders a shortcut or Explorer starts t-code in (System32, its own),
+ * which an older t-code opened, and put among the recent ones. */
+static gboolean no_project(const char *dir)
+{
+#ifdef G_OS_WIN32
+  return win32_start_folder(dir);
+#else
+  (void)dir;
+  return FALSE;
+#endif
+}
+
 /* root at the top of kf's recent folders. */
 static void put_recent(GKeyFile *kf, const char *root)
 {
@@ -765,7 +777,7 @@ static void put_recent(GKeyFile *kf, const char *root)
 
   g_ptr_array_add(list, (char *)root);
   for (int i = 0; old && old[i] && list->len < MAX_RECENT; i++)
-    if (strcmp(old[i], root) != 0)
+    if (strcmp(old[i], root) != 0 && !no_project(old[i]))
       g_ptr_array_add(list, old[i]);
   g_key_file_set_string_list(kf, "recent", "folders", (const char *const *)list->pdata, list->len);
   g_ptr_array_free(list, TRUE);
@@ -925,6 +937,15 @@ char **session_recent(void)
   char **recent = g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL);
 
   g_key_file_free(kf);
+  if (recent) { /* without the folders that are no project */
+    int kept = 0;
+    for (int i = 0; recent[i]; i++)
+      if (no_project(recent[i]))
+        g_free(recent[i]);
+      else
+        recent[kept++] = recent[i];
+    recent[kept] = NULL;
+  }
   return recent;
 }
 

@@ -337,76 +337,52 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 
-test: build/test-i18n build/test-log build/test-cli build/test-children build/test-shellenv build/test-errtail build/test-processes build/test-templates build/test-searchmatch build/test-detect build/test-langenv build/test-batch build/test-helpers build/test-trust build/test-lspinstall build/test-linediff build/test-fileops build/test-lsp build/test-debug \
-      build/test-search-panel build/test-editing build/test-scm build/test-gitpatch build/test-repos build/test-vcs build/test-frameworks build/test-testing build/test-files build/test-window build/test-about build/test-welcome \
-      build/test-plugins build/test-update build/test-recovery build/test-registry
-	build/test-searchmatch
-	build/test-i18n
-	build/test-log
-	build/test-cli
-	build/test-children
-	build/test-shellenv
-	build/test-errtail
-	build/test-processes
-	build/test-templates
-	build/test-detect
-	build/test-langenv
-	build/test-batch
-	build/test-helpers
-	build/test-trust
-	build/test-lspinstall
-	build/test-linediff
-	build/test-fileops
-	build/test-lsp
-	build/test-debug
-	build/test-search-panel
-	build/test-editing
-	build/test-scm
-	build/test-gitpatch
-	build/test-repos
-	build/test-vcs
-	build/test-frameworks
-	build/test-testing
-	build/test-files
-	build/test-window
-	build/test-about
-	build/test-welcome
-	build/test-plugins
-	build/test-update
-	build/test-recovery
-	build/test-registry
+# Every test program, in the order they run. All of them run, and the plugins' tests after them, also
+# when one fails: each failure is written to $(FAILED), listed at the end, and fails make test.
+TEST_PROGRAMS := searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers trust lspinstall linediff fileops lsp debug search-panel editing scm gitpatch repos vcs frameworks testing files window about welcome plugins update recovery registry
+FAILED := build/test-failed
+ifneq ($(WIN32),)
+# gcc names a Windows program build/test-x.exe, while its rule is build/test-x: so that
+# "make build/test-x.exe" builds it too (without this rule make found the old .exe, had no rule for it,
+# and built nothing)
+build/test-%.exe: build/test-% ;
+endif
+test: $(addprefix build/test-,$(TEST_PROGRAMS))
+	@rm -f $(FAILED)
+	for t in $(TEST_PROGRAMS); do echo "build/test-$$t"; build/test-$$t || echo "test-$$t" >> $(FAILED); done
 	for d in plugins/builtin/*/; do ls $$d/test_*.py >/dev/null 2>&1 || continue; \
-	  (cd $$d && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q) || exit 1; done
+	  (cd $$d && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q) || echo "python: $$d" >> $(FAILED); done
 	# plugins in C (pomodoro): their test_*.c, built and run
 	for t in plugins/builtin/*/test_*.c; do test -f $$t || continue; \
-	  $(CC) -std=c11 -Wall -Wextra -Werror -o build/$$(basename $$t .c) $$t $(if $(WIN32),-lws2_32) && build/$$(basename $$t .c) || exit 1; done
+	  $(CC) -std=c11 -Wall -Wextra -Werror -o build/$$(basename $$t .c) $$t $(if $(WIN32),-lws2_32) && build/$$(basename $$t .c) || echo "c: $$t" >> $(FAILED); done
 	# plugins in C++ (word-count): their test_*.cpp, built and run
 	for t in plugins/builtin/*/test_*.cpp; do test -f $$t || continue; \
-	  $(CXX) -std=c++17 -Wall -Wextra -Werror -o build/$$(basename $$t .cpp) $$t $(if $(WIN32),-lws2_32) && build/$$(basename $$t .cpp) || exit 1; done
+	  $(CXX) -std=c++17 -Wall -Wextra -Werror -o build/$$(basename $$t .cpp) $$t $(if $(WIN32),-lws2_32) && build/$$(basename $$t .cpp) || echo "c++: $$t" >> $(FAILED); done
 	# plugins in Go (format-on-save): go test, when go is there
 	for d in plugins/builtin/*/; do test -f $$d/go.mod || continue; \
-	  if command -v go >/dev/null; then (cd $$d && GOTOOLCHAIN=local GOPROXY=off go test ./...) || exit 1; \
+	  if command -v go >/dev/null; then (cd $$d && GOTOOLCHAIN=local GOPROXY=off go test ./...) || echo "go: $$d" >> $(FAILED); \
 	  else echo "no go: $$d not tested"; fi; done
 	# plugins in JavaScript (targets): node --test, when node is there
 	for t in plugins/builtin/*/test_*.js; do test -f $$t || continue; \
-	  if command -v node >/dev/null; then node --test $$t >/dev/null || { node --test $$t; exit 1; }; \
+	  if command -v node >/dev/null; then node --test $$t >/dev/null || { node --test $$t; echo "node: $$t" >> $(FAILED); }; \
 	  else echo "no node: $$t not tested"; fi; done
 	# plugins in Perl (forge-link): their test_*.pl
 	for t in plugins/builtin/*/test_*.pl; do test -f $$t || continue; \
-	  if command -v perl >/dev/null; then perl $$t >/dev/null || { perl $$t; exit 1; }; \
+	  if command -v perl >/dev/null; then perl $$t >/dev/null || { perl $$t; echo "perl: $$t" >> $(FAILED); }; \
 	  else echo "no perl: $$t not tested"; fi; done
 	# plugins in Rust (todos): their own tests, when cargo is there
 	for d in plugins/builtin/*/; do test -f $$d/Cargo.toml || continue; \
 	  if command -v cargo >/dev/null; then CARGO_TARGET_DIR=$(CURDIR)/build/cargo cargo test -q --offline --locked \
-	    --manifest-path $$d/Cargo.toml || exit 1; else echo "no cargo: $$d not tested"; fi; done
+	    --manifest-path $$d/Cargo.toml || echo "cargo: $$d" >> $(FAILED); else echo "no cargo: $$d not tested"; fi; done
 	# each plugin carries its own copy of the shared files: they must stay the same
-	for f in plugins/builtin/*/tcode.py; do cmp -s $$f plugins/builtin/matlab/tcode.py || { echo "$$f differs"; exit 1; }; done
-	for f in plugins/builtin/*/tcode.go; do cmp -s $$f plugins/builtin/format-on-save/tcode.go || { echo "$$f differs"; exit 1; }; done
-	for f in plugins/builtin/*/mlang.py; do cmp -s $$f plugins/builtin/matlab/mlang.py || { echo "$$f differs"; exit 1; }; done
+	for f in plugins/builtin/*/tcode.py; do cmp -s $$f plugins/builtin/matlab/tcode.py || { echo "$$f differs" | tee -a $(FAILED); }; done
+	for f in plugins/builtin/*/tcode.go; do cmp -s $$f plugins/builtin/format-on-save/tcode.go || { echo "$$f differs" | tee -a $(FAILED); }; done
+	for f in plugins/builtin/*/mlang.py; do cmp -s $$f plugins/builtin/matlab/mlang.py || { echo "$$f differs" | tee -a $(FAILED); }; done
 	for f in attach.rs json.rs tcode.rs; do for d in agy opencode; do \
-	  cmp -s plugins/builtin/$$d/src/$$f plugins/builtin/claude-code/src/$$f || { echo "$$d/src/$$f differs"; exit 1; }; done; done
+	  cmp -s plugins/builtin/$$d/src/$$f plugins/builtin/claude-code/src/$$f || { echo "$$d/src/$$f differs" | tee -a $(FAILED); }; done; done
 	for f in acp.rs main.rs; do cmp -s plugins/builtin/opencode/src/$$f plugins/builtin/agy/src/$$f || \
-	  { echo "opencode/src/$$f differs"; exit 1; }; done
+	  { echo "opencode/src/$$f differs" | tee -a $(FAILED); }; done
+	@if [ -s $(FAILED) ]; then echo "Failed:"; sed 's/^/  /' $(FAILED); exit 1; fi; echo "All tests passed."
 
 # The tests that need no display again, under AddressSanitizer and UBSan: out-of-bounds access, use
 # after free, undefined behavior, and (LeakSanitizer, at exit) every block that was not freed.

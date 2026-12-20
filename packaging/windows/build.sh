@@ -2,6 +2,10 @@
 # t-code for Windows as one folder that runs where it is put: build/windows/t-code, and a zip of it
 # beside it. Run it in MSYS2's UCRT64 shell from anywhere: packaging/windows/build.sh
 #
+# --dev builds the dev variant instead (make DEV=1): build/windows/t-code-dev, a folder of its own that
+# runs beside an installed t-code (its own name, settings and plugins), without a zip or an installer.
+# From PowerShell or cmd, packaging\windows\build.cmd [-Dev] runs this one and installs what it needs.
+#
 # The folder is laid out like an installed prefix, which is where GLib, GTK and t-code look for their
 # files when they run on Windows (next to bin/, the folder t-code.exe is in):
 #
@@ -22,7 +26,10 @@ set -eu
 top=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$top"
 prefix=${MINGW_PREFIX:-/ucrt64}
-out=build/windows/t-code
+dev=0
+[ "${1:-}" = --dev ] && dev=1
+if [ "$dev" = 1 ]; then name=t-code-dev; else name=t-code; fi
+out=build/windows/$name
 version=$(sed -n 's/^VERSION := //p' Makefile)
 
 case "$(uname -s)" in
@@ -30,8 +37,8 @@ case "$(uname -s)" in
   *) echo "build.sh: run this in MSYS2's UCRT64 shell" >&2; exit 1 ;;
 esac
 
-echo "Building t-code $version"
-make -j"${JOBS:-2}" build/t-code.exe
+echo "Building $name $version"
+make -j"${JOBS:-2}" DEV="$dev" "build/$name.exe"
 languages=$(sed 's/#.*//' po/LINGUAS)
 for l in $languages; do make "build/locale/$l/LC_MESSAGES/t-code.mo"; done
 
@@ -39,7 +46,7 @@ rm -rf "$out"
 mkdir -p "$out/bin" "$out/lib" "$out/share" "$out/licenses"
 
 # Programs ---------------------------------------------------------------------------------------------
-cp build/t-code.exe "$out/bin/"
+cp "build/$name.exe" "$out/bin/"
 for p in gspawn-win64-helper.exe gspawn-win64-helper-console.exe gdbus.exe rg.exe; do
   if [ -f "$prefix/bin/$p" ]; then
     cp "$prefix/bin/$p" "$out/bin/"
@@ -70,7 +77,14 @@ mkdir -p "$out/share/icons"
 cp -r "$prefix/share/icons/Adwaita" "$out/share/icons/"
 mkdir -p "$out/share/icons/hicolor/scalable/apps"
 cp "$prefix/share/icons/hicolor/index.theme" "$out/share/icons/hicolor/"
-cp desktop/io.github.suacayipkisi.tcode.svg "$out/share/icons/hicolor/scalable/apps/"
+# named as the application's ID, which is the icon's name (the welcome window's, About's); the dev
+# variant's is blue, as packaging/install.sh --dev installs it on Linux
+if [ "$dev" = 1 ]; then
+  sed -e 's/#FFD700/#3794FF/g' -e 's/#CCCCCC/#3794FF/g' desktop/io.github.suacayipkisi.tcode.svg \
+    > "$out/share/icons/hicolor/scalable/apps/io.github.suacayipkisi.tcode.Devel.svg"
+else
+  cp desktop/io.github.suacayipkisi.tcode.svg "$out/share/icons/hicolor/scalable/apps/"
+fi
 
 # GtkSourceView keeps its languages, styles and snippets inside its DLL, but checks each file it reads
 # against these schemas, which it looks for on disk: without them no language loads (no colors).
@@ -78,14 +92,16 @@ for d in language-specs styles snippets; do
   mkdir -p "$out/share/gtksourceview-5/$d"
   cp "$prefix/share/gtksourceview-5/$d"/*.rng "$out/share/gtksourceview-5/$d/"
 done
+# and the minimap's BuilderBlocks font, which t-code adds itself (src/editor/editorview.c)
+cp -r "$prefix/share/gtksourceview-5/fonts" "$out/share/gtksourceview-5/"
 
-mkdir -p "$out/share/t-code/styles" "$out/share/t-code/snippets" "$out/share/t-code/plugins"
-cp styles/*.xml "$out/share/t-code/styles/"
-cp snippets/*.snippets "$out/share/t-code/snippets/"
+mkdir -p "$out/share/$name/styles" "$out/share/$name/snippets" "$out/share/$name/plugins"
+cp styles/*.xml "$out/share/$name/styles/"
+cp snippets/*.snippets "$out/share/$name/snippets/"
 # the built-in plugins without their tests and what building or testing them left
 # (one tar: a cp for each file took minutes in MSYS2)
 tar -C plugins/builtin --exclude=target --exclude=node_modules --exclude=__pycache__ --exclude=build \
-  --exclude='test_*' --exclude='*_test.go' --exclude='*.pyc' -cf - . | tar -C "$out/share/t-code/plugins" -xf -
+  --exclude='test_*' --exclude='*_test.go' --exclude='*.pyc' -cf - . | tar -C "$out/share/$name/plugins" -xf -
 
 # The built-in plugins written in Go, Rust, C and C++, built now as <id>.exe beside their run.sh: t-code
 # runs that in place of run.sh (src/plugins/plugins.c), so they need neither sh nor a compiler. Each
@@ -105,11 +121,11 @@ for run in plugins/builtin/*/run.sh; do
   fi
   program=$(printf '%s\n' "$program" | tail -n 1)
   [ -f "$program" ] || program="$program.exe" # cargo's and the C++ ones' name it without .exe
-  cp "$program" "$out/share/t-code/plugins/$id/$id.exe"
+  cp "$program" "$out/share/$name/plugins/$id/$id.exe"
   # the DLLs it loads (a C++ one: libstdc++'s) beside it: a program looks in its own folder first
-  ldd "$out/share/t-code/plugins/$id/$id.exe" | sed -n "s|.* => \($prefix/bin/[^ ]*\.dll\) .*|\1|p" |
+  ldd "$out/share/$name/plugins/$id/$id.exe" | sed -n "s|.* => \($prefix/bin/[^ ]*\.dll\) .*|\1|p" |
     while read -r dll; do
-      cp "$dll" "$out/share/t-code/plugins/$id/"
+      cp "$dll" "$out/share/$name/plugins/$id/"
       echo "$dll" >> "$cache/dlls.txt"
     done
 done
@@ -132,7 +148,7 @@ cp packaging/windows/README.txt "$out/README.txt"
 cp LICENSE "$out/licenses/t-code-LICENSE.txt"
 cp THIRD-PARTY.md "$out/licenses/t-code-THIRD-PARTY.md"
 for f in "$out"/bin/*.dll "$out"/bin/*.exe "$out/$loaders/loaders/"*.dll; do
-  case "$f" in */t-code.exe) continue ;; esac
+  case "$f" in */"$name".exe) continue ;; esac
   pacman -Qqo "$prefix/${f#"$out"/}" 2>/dev/null || true
 done > "$cache/packages.txt"
 # and the built-in plugins' DLLs
@@ -146,6 +162,12 @@ sort -u "$cache/packages.txt" | while read -r package; do
   fi
   echo "$package $(pacman -Q "$package" | cut -d ' ' -f 2)"
 done > "$out/licenses/packages.txt"
+
+# The dev variant ends here: a folder to run, nothing to hand out
+if [ "$dev" = 1 ]; then
+  echo "Done: $out ($(du -sh "$out" | cut -f 1)): run $out/bin/$name.exe"
+  exit 0
+fi
 
 # The zip ----------------------------------------------------------------------------------------------
 zip="build/windows/t-code-$version-windows-x86_64.zip"

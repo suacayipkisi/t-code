@@ -37,16 +37,25 @@ inspection. The package build also runs tests that do not need a display.
 
 ## Windows
 
-The Windows build is a folder that runs where it is put, and a zip of it. It is built in
-[MSYS2](https://www.msys2.org/)'s UCRT64 shell, with the packages `make`, `diffutils` and
-`mingw-w64-ucrt-x86_64-{gcc,pkgconf,gtk4,gtksourceview5,json-glib,md4c,libvterm,librsvg,gettext-tools}`
-(and `mingw-w64-ucrt-x86_64-ripgrep`, which goes into it when installed):
+The Windows build is a folder that runs where it is put, and a zip of it. From PowerShell or cmd:
 
-```sh
-packaging/windows/build.sh         # build/windows/t-code/, its zip and, with Inno Setup 6, the installer
+```
+packaging\windows\build.cmd          # build\windows\t-code\, its zip and, with Inno Setup 6, the installer
+packaging\windows\build.cmd -Dev     # build\windows\t-code-dev\: the dev variant, beside an installed t-code
 ```
 
-With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed (`winget install JRSoftware.InnoSetup`)
+It needs nothing installed first: what is missing it names and, on yes, installs (`-Yes` installs
+without asking): [MSYS2](https://www.msys2.org/) with `winget` into `C:\msys64`, the MSYS2 packages
+t-code is built with (`pacman`, after it updates MSYS2), and for the installer Inno Setup 6. Then it
+runs `packaging/windows/build.sh` in MSYS2's UCRT64 shell, which can also be run there directly
+(`packaging/windows/build.sh [--dev]`). `build.cmd` runs `build.ps1` whatever PowerShell's execution
+policy is; MSYS2 somewhere else than `C:\msys64`: set `MSYS2_ROOT`.
+
+The dev variant (`make DEV=1`) is named `t-code-dev`: its own settings, plugins and single window
+next to an installed T-Code, no update check. It is a folder only: run
+`build\windows\t-code-dev\bin\t-code-dev.exe`, and replace the folder to update it.
+
+With Inno Setup 6 installed (`winget install JRSoftware.InnoSetup`)
 it also makes `build/windows/t-code-<version>-windows-x86_64-setup.exe` from
 `packaging/windows/t-code.iss`. The installer asks whether to install for the user alone (no
 administrator) or for everyone; it adds T-Code to the Start menu and to "Open with", and optionally
