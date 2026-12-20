@@ -7271,15 +7271,15 @@ static void test_problem_window(void)
   run_for(50);
 }
 
-/* The interface font: GTK's font for everything without one of its own; "System" on the Appearance page
- * gives the desktop's back; settings.ini keeps it (empty: the system's). */
+/* The interface font: GTK's font for everything without one of its own; t-code's own (Inter, built in)
+ * unless one is set; "System" on the Appearance page gives the desktop's, "Default" t-code's back;
+ * settings.ini keeps it (empty: t-code's, "system": the desktop's). */
 static void test_interface_font(void)
 {
   GtkSettings *settings = gtk_settings_get_default();
-  char *system = NULL, *now = NULL;
+  char *now = NULL;
   GtkWindow *window;
 
-  g_object_get(settings, "gtk-font-name", &system, NULL);
   g_set_str(&app.settings.ui_font, "Serif 13");
   apply_theme(&app);
   g_object_get(settings, "gtk-font-name", &now, NULL);
@@ -7295,20 +7295,37 @@ static void test_interface_font(void)
   run_for(50);
   window = settings_window();
   g_assert_nonnull(window);
-  GtkWidget *button = button_labeled(GTK_WIDGET(window), "System");
-  g_assert_nonnull(button);
-  g_assert_true(gtk_widget_get_sensitive(button));
-  g_signal_emit_by_name(button, "clicked");
-  g_assert_null(app.settings.ui_font);
-  g_assert_false(gtk_widget_get_sensitive(button));
+  GtkWidget *system = button_labeled(GTK_WIDGET(window), "System");
+  GtkWidget *standard = button_labeled(GTK_WIDGET(window), "Default");
+  g_assert_nonnull(system);
+  g_assert_nonnull(standard);
+  g_assert_true(gtk_widget_get_sensitive(system));
+  g_assert_true(gtk_widget_get_sensitive(standard));
+
+  g_signal_emit_by_name(system, "clicked"); /* the desktop's */
+  g_assert_cmpstr(app.settings.ui_font, ==, "system");
+  g_assert_false(gtk_widget_get_sensitive(system));
+  g_assert_true(gtk_widget_get_sensitive(standard));
   g_object_get(settings, "gtk-font-name", &now, NULL);
-  g_assert_cmpstr(now, ==, system);
+  g_assert_false(g_str_has_prefix(now, "Inter"));
   g_free(now);
-  session_load_settings(&app); /* saved empty: still the system's */
+  session_load_settings(&app);
+  g_assert_cmpstr(app.settings.ui_font, ==, "system");
+
+  g_signal_emit_by_name(standard, "clicked"); /* t-code's own: added from its resources */
+  g_assert_null(app.settings.ui_font);
+  g_assert_false(gtk_widget_get_sensitive(standard));
+  g_assert_true(gtk_widget_get_sensitive(system));
+  g_object_get(settings, "gtk-font-name", &now, NULL);
+  g_assert_true(g_str_has_prefix(now, "Inter Variable") && g_str_has_suffix(now, " 10.5"));
+  char *family = g_strndup(now, strlen(now) - strlen(" 10.5"));
+  g_assert_nonnull(pango_font_map_get_family(pango_cairo_font_map_get_default(), family));
+  g_free(family);
+  g_free(now);
+  session_load_settings(&app); /* saved empty: still t-code's */
   g_assert_null(app.settings.ui_font);
   gtk_window_destroy(window);
   run_for(50);
-  g_free(system);
 }
 
 /* The Settings window's language drop-down: the one whose second name is English. */

@@ -237,7 +237,19 @@ static PangoFontDescription *interface_font_now(void)
   return desc;
 }
 
-static void on_interface_font(GtkFontDialogButton *button, GParamSpec *spec G_GNUC_UNUSED, gpointer data)
+/* The interface font row's buttons: "Default" when another font than t-code's is set, "System" unless the
+ * desktop's is */
+static void sync_interface_buttons(App *t, GtkWidget *row)
+{
+  GtkWidget *button = gtk_widget_get_first_child(row), *standard = gtk_widget_get_next_sibling(button);
+  GtkWidget *system = gtk_widget_get_next_sibling(standard);
+  gboolean is_system = g_strcmp0(t->settings.ui_font, UI_FONT_SYSTEM) == 0;
+
+  gtk_widget_set_sensitive(standard, t->settings.ui_font != NULL);
+  gtk_widget_set_sensitive(system, !is_system);
+}
+
+static void on_interface_font(GtkFontDialogButton *button, GParamSpec *spec G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
 {
   App *t = app_of(GTK_WIDGET(button));
   PangoFontDescription *desc = gtk_font_dialog_button_get_font_desc(button);
@@ -247,44 +259,50 @@ static void on_interface_font(GtkFontDialogButton *button, GParamSpec *spec G_GN
   g_free(t->settings.ui_font);
   t->settings.ui_font = pango_font_description_to_string(desc);
   apply_interface_font(t);
-  gtk_widget_set_sensitive(GTK_WIDGET(data), TRUE);
+  sync_interface_buttons(t, gtk_widget_get_parent(GTK_WIDGET(button)));
   session_save_settings(t);
 }
 
-/* "System": the interface font setting emptied, the desktop's font again; the font button shows it. */
-static void on_interface_font_system(GtkButton *system, gpointer data)
+/* "Default" (t-code's own, Inter: no value) or "System" (the desktop's); the font button shows it. */
+static void on_interface_font_reset(GtkButton *clicked, gpointer data)
 {
-  App *t = app_of(GTK_WIDGET(system));
-  GtkFontDialogButton *button = data;
+  App *t = app_of(GTK_WIDGET(clicked));
+  GtkWidget *row = gtk_widget_get_parent(GTK_WIDGET(clicked));
+  GtkFontDialogButton *button = GTK_FONT_DIALOG_BUTTON(gtk_widget_get_first_child(row));
 
-  g_clear_pointer(&t->settings.ui_font, g_free);
+  g_set_str(&t->settings.ui_font, data);
   apply_interface_font(t);
   PangoFontDescription *desc = interface_font_now();
-  g_signal_handlers_block_by_func(button, on_interface_font, system);
+  g_signal_handlers_block_by_func(button, on_interface_font, NULL);
   gtk_font_dialog_button_set_font_desc(button, desc);
-  g_signal_handlers_unblock_by_func(button, on_interface_font, system);
+  g_signal_handlers_unblock_by_func(button, on_interface_font, NULL);
   pango_font_description_free(desc);
-  gtk_widget_set_sensitive(GTK_WIDGET(system), FALSE);
+  sync_interface_buttons(t, row);
   session_save_settings(t);
 }
 
-/* The interface font: a font button (any font) and "System", which goes back to the desktop's. */
+/* The interface font: a font button (any font), "Default", which goes back to t-code's own (Inter), and
+ * "System", the desktop's. */
 static GtkWidget *interface_font_row(App *t)
 {
   GtkFontDialog *dialog = gtk_font_dialog_new();
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *button = gtk_font_dialog_button_new(dialog);
+  GtkWidget *standard = gtk_button_new_with_label(_("Default"));
   GtkWidget *system = gtk_button_new_with_label(_("System"));
   PangoFontDescription *desc = interface_font_now();
 
   gtk_font_dialog_set_title(dialog, _("Font"));
   gtk_font_dialog_button_set_font_desc(GTK_FONT_DIALOG_BUTTON(button), desc);
   pango_font_description_free(desc);
+  gtk_widget_set_tooltip_text(standard, _("t-code's interface font, Inter"));
   gtk_widget_set_tooltip_text(system, _("The desktop's interface font"));
-  gtk_widget_set_sensitive(system, t->settings.ui_font != NULL);
-  g_signal_connect(button, "notify::font-desc", G_CALLBACK(on_interface_font), system);
-  g_signal_connect(system, "clicked", G_CALLBACK(on_interface_font_system), button);
+  g_signal_connect(button, "notify::font-desc", G_CALLBACK(on_interface_font), NULL);
+  g_signal_connect(standard, "clicked", G_CALLBACK(on_interface_font_reset), NULL);
+  g_signal_connect(system, "clicked", G_CALLBACK(on_interface_font_reset), (gpointer)UI_FONT_SYSTEM);
   gtk_box_append(GTK_BOX(box), button);
+  gtk_box_append(GTK_BOX(box), standard);
   gtk_box_append(GTK_BOX(box), system);
+  sync_interface_buttons(t, box);
   return box;
 }
 

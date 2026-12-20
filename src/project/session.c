@@ -482,7 +482,7 @@ void session_save_settings(App *t)
   g_key_file_set_string(kf, "settings", "interface-font", t->settings.ui_font ? t->settings.ui_font : "");
   explain(kf, "interface-font",
           " Menus, panels, the status bar and dialogs: a font name and size, like Adwaita Sans 11;\n"
-          " empty: the system's interface font");
+          " empty: t-code's own (Inter 10.5); system: the desktop's interface font");
   g_key_file_set_string(kf, "settings", "language", t->settings.language ? t->settings.language : "");
   explain(kf, "language",
           " The interface's language: tr, ...; system: the desktop's; empty: English (takes effect at the next start)");

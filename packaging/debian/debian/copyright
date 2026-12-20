@@ -27,9 +27,19 @@ Comment: The color themes' values come from these authors' themes; see THIRD-PAR
  Monokai's colors are Wimer Hazenberg's, credited there (no license was published for them).
 License: MIT
 
+Files: assets/fonts/InterVariable.ttf
+Copyright: 2016 The Inter Project Authors (https://github.com/rsms/inter)
+License: OFL-1.1
+Comment: The interface font, built into t-code; the license's full text is in THIRD-PARTY.md.
+
 Files: desktop/io.github.suacayipkisi.tcode.metainfo.xml
 Copyright: 2026 suacayipkisi
 License: CC0-1.0
+
+License: OFL-1.1
+ This Font Software is licensed under the SIL Open Font License, Version 1.1,
+ available with a FAQ at https://openfontlicense.org; its full text is in
+ THIRD-PARTY.md, installed with t-code.
 
 License: CC0-1.0
  On Debian systems, the full text of the CC0 1.0 Universal license can be

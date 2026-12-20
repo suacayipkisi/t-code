@@ -12,7 +12,7 @@ WIN32_LIBS   := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32 -lgdi
 # A test built with APP_CFLAGS (win32.h put before every file) links the shim too; no -mwindows, so it prints.
 WIN32_TEST   := src/platform/win32.c
 TEST_TMP     := $(shell cygpath -m /tmp 2>/dev/null)
-WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32
+WIN32_TEST_LIBS := -lws2_32 -lshlwapi -lbcrypt -liphlpapi -ldwmapi -lcomctl32 -lgdi32
 comma   := ,
 else
 PKGS    := gtk4 gtksourceview-5 json-glib-1.0 vte-2.91-gtk4 gio-unix-2.0 md4c
@@ -132,7 +132,9 @@ ICON_SVG := $(wildcard assets/icons/dark/*.svg assets/icons/light/*.svg)
 UI_SVG   := $(wildcard assets/icons/ui/*.svg)
 # t-code's own icon too, as scalable/apps/tcode-logo.svg (the top left dock's header shows it).
 LOGO_SVG := desktop/io.github.suacayipkisi.tcode.svg
-build/resources.xml: $(ICON_SVG) $(UI_SVG) $(LOGO_SVG) Makefile | build
+# and the interface font, Inter (window/theme.c), under /io/github/suacayipkisi/tcode/fonts
+UI_FONT  := assets/fonts/InterVariable.ttf
+build/resources.xml: $(ICON_SVG) $(UI_SVG) $(LOGO_SVG) $(UI_FONT) Makefile | build
 	@( echo '<?xml version="1.0" encoding="UTF-8"?>'; \
 	   echo '<gresources><gresource prefix="/io/github/suacayipkisi/tcode/icons">'; \
 	   for f in $(ICON_SVG); do n=$$(basename $$f .svg); case $$f in */light/*) n=$$n-light;; esac; \
@@ -140,8 +142,10 @@ build/resources.xml: $(ICON_SVG) $(UI_SVG) $(LOGO_SVG) Makefile | build
 	   for f in $(UI_SVG); do \
 	     echo "<file alias=\"scalable/actions/tcode-$$(basename $$f .svg)-symbolic.svg\">$$f</file>"; done; \
 	   echo "<file alias=\"scalable/apps/tcode-logo.svg\">$(LOGO_SVG)</file>"; \
+	   echo '</gresource><gresource prefix="/io/github/suacayipkisi/tcode/fonts">'; \
+	   echo "<file alias=\"InterVariable.ttf\">$(UI_FONT)</file>"; \
 	   echo '</gresource></gresources>' ) > $@
-build/resources.c: build/resources.xml $(ICON_SVG) $(UI_SVG) $(LOGO_SVG)
+build/resources.c: build/resources.xml $(ICON_SVG) $(UI_SVG) $(LOGO_SVG) $(UI_FONT)
 	glib-compile-resources --sourcedir=. --generate-source --target=$@ $<
 $(OBJ_DIR)/resources.o: build/resources.c
 	@mkdir -p $(dir $@)

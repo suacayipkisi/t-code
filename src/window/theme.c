@@ -23,7 +23,13 @@
 #include "project/userfiles.h"
 #include "window/terminal.h"
 
+#include <glib/gstdio.h>
+#ifdef G_OS_WIN32
+#include <windows.h>
+#endif
+#include <pango/pangocairo.h>
 #include <string.h>
+#include <unistd.h>
 
 #define CARD_RADIUS "10px"
 
@@ -399,20 +405,90 @@ static char *layout_css(App *t)
   return g_string_free(out, FALSE);
 }
 
+/* t-code's interface font: Inter, built in (THIRD-PARTY.md). Pango adds fonts from files only, so it is
+ * written to the cache folder once (again when it changed or went) and added from there. */
+#define UI_FONT_SIZE "10.5"
+#define UI_FONT_RESOURCE "/io/github/suacayipkisi/tcode/fonts/InterVariable.ttf"
+
+/* The file's own copy in the cache folder, written unless it is there already. */
+static char *ui_font_file(GBytes *bytes)
+{
+  char *dir = g_build_filename(g_get_user_cache_dir(), TCODE_NAME, "fonts", NULL);
+  char *path = g_build_filename(dir, "InterVariable.ttf", NULL);
+  GStatBuf st;
+
+  if (g_stat(path, &st) != 0 || (gsize)st.st_size != g_bytes_get_size(bytes)) {
+    /* through a file of its own, so that another t-code never adds half a font (on Windows the one in use
+     * cannot be replaced: that t-code keeps it, and this one adds it as it is) */
+    char *part = g_strdup_printf("%s.%d", path, (int)getpid());
+    gsize size;
+    const char *data = g_bytes_get_data(bytes, &size);
+    if (g_mkdir_with_parents(dir, 0700) == 0 && g_file_set_contents(part, data, (gssize)size, NULL) &&
+        g_rename(part, path) != 0)
+      g_unlink(part);
+    g_free(part);
+  }
+  g_free(dir);
+#ifdef G_OS_WIN32
+  /* Pango on Windows adds nothing from a path with a space (as C:\Users\First Last\...), and says
+   * nothing: the same file's short name has none */
+  wchar_t *wide = g_utf8_to_utf16(path, -1, NULL, NULL, NULL), shorter[MAX_PATH];
+  DWORD n = wide ? GetShortPathNameW(wide, shorter, MAX_PATH) : 0;
+  if (n > 0 && n < MAX_PATH) {
+    g_free(path);
+    path = g_utf16_to_utf8(shorter, -1, NULL, NULL, NULL);
+  }
+  g_free(wide);
+#endif
+  return path;
+}
+
+/* Inter's family, once it is added; NULL when it could not be. Its variable font's family is "Inter
+ * Variable" by fontconfig and "Inter Variable Text" by Windows. */
+static const char *ui_font_family(void)
+{
+  static gboolean tried;
+  static const char *family;
+
+  if (tried)
+    return family;
+  tried = TRUE;
+  GBytes *bytes = g_resources_lookup_data(UI_FONT_RESOURCE, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
+  if (!bytes)
+    return NULL;
+  char *path = ui_font_file(bytes);
+  PangoFontMap *map = pango_cairo_font_map_get_default();
+  if (g_file_test(path, G_FILE_TEST_IS_REGULAR) && pango_font_map_add_font_file(map, path, NULL))
+    for (const char *const *name = (const char *const[]){ "Inter Variable", "Inter Variable Text", NULL };
+         *name && !family; name++)
+      if (pango_font_map_get_family(map, *name))
+        family = *name;
+  if (!family)
+    g_warning("The interface font %s could not be added: the system's is used", path);
+  g_free(path);
+  g_bytes_unref(bytes);
+  return family;
+}
+
 void apply_interface_font(App *t)
 {
   GtkSettings *settings = gtk_settings_get_default();
+  const char *font = t->settings.ui_font;
+  gboolean system = font && strcmp(font, UI_FONT_SYSTEM) == 0;
 
   if (!settings)
     return;
-  if (t->settings.ui_font && *t->settings.ui_font)
-    g_object_set(settings, "gtk-font-name", t->settings.ui_font, NULL);
-  else /* the desktop's own again */
+  if (font && !system)
+    g_object_set(settings, "gtk-font-name", font, NULL);
+  else if (!system && ui_font_family()) { /* t-code's own */
+    char *name = g_strconcat(ui_font_family(), " " UI_FONT_SIZE, NULL);
+    g_object_set(settings, "gtk-font-name", name, NULL);
+    g_free(name);
+  } else { /* the desktop's own again */
     gtk_settings_reset_property(settings, "gtk-font-name");
 #ifdef G_OS_WIN32
-  /* Windows' is Segoe UI 9, which next to the editor's 11 is small: t-code's sizes are made for
-   * GNOME's 11. Its family stays. */
-  if (!t->settings.ui_font || !*t->settings.ui_font) {
+    /* Windows' is Segoe UI 9, which next to the editor's 11 is small: t-code's sizes are made for
+     * GNOME's 11. Its family stays. */
     char *name = NULL;
     g_object_get(settings, "gtk-font-name", &name, NULL);
     PangoFontDescription *desc = pango_font_description_from_string(name ? name : "Segoe UI");
@@ -424,8 +500,8 @@ void apply_interface_font(App *t)
     }
     pango_font_description_free(desc);
     g_free(name);
-  }
 #endif
+  }
 }
 
 void apply_theme(App *t)

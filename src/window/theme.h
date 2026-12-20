@@ -30,6 +30,8 @@ void apply_theme(App *t);
 
 /* t->settings.ui_font for everything that has no font of its own (menus, panels, the status bar, dialogs),
  * or the system's interface font again when it is NULL. Editors, terminals and the Files panel keep theirs. */
+/* The interface font setting's value for the desktop's own font; none (empty) is t-code's, Inter. */
+#define UI_FONT_SYSTEM "system"
 void apply_interface_font(App *t);
 
 /* ~/.config/t-code/theme.css (free it): the user's own CSS, over t-code's. */
