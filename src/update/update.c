@@ -43,7 +43,6 @@
 #define GIVE_UP_SECONDS "8"   /* a curl/wget stuck that long ends the check */
 #define STALL_SECONDS "60"    /* a download that gets nothing for that long ends */
 #define START_DELAY_SECONDS 4 /* nothing asks before the window has come up */
-#define VERSION_ROUNDS 8      /* versions do not carry more numbers than that */
 #define PROGRESS_MS 200       /* how often the download's bar moves */
 #define OUTPUT_LINES 6        /* a failed install shows its last lines */
 
@@ -128,44 +127,6 @@ static void check_unref(Check *check)
 }
 
 /* Versions ---------------------------------------------------------------------------------- */
-
-/* The next number of a dotted version: "0.3.0", "v0.4", "0.4.1-rc2" (a pre-release counts only by
- * its own numbers). next ends on the rest's first dot or the string's end. */
-static long next_number(const char *s, char **next)
-{
-  char *end;
-  long number = strtol(s, &end, 10);
-
-  if (*end) { /* nothing came out ("rc…"), or more of the version follows: to the next dot or the end */
-    const char *dot = strchr(end, '.');
-    *next = (char *)(dot ? dot + 1 : end + strlen(end));
-  } else
-    *next = end;
-  return number;
-}
-
-/* TRUE when theirs is a version above ours ("0.4" above "0.3.0"): number by number, and nothing
- * else — 0.3.0-rc2 sits with 0.3.0. */
-gboolean newer_version(const char *ours, const char *theirs)
-{
-  char *a, *b;
-
-  if (*ours == 'v')
-    ours++;
-  if (*theirs == 'v')
-    theirs++;
-  for (int round = 0; round < VERSION_ROUNDS; round++) {
-    long ours_number = next_number(ours, &a), theirs_number = next_number(theirs, &b);
-
-    if (ours_number != theirs_number)
-      return theirs_number > ours_number;
-    if (!*a && !*b)
-      break;
-    ours = a;
-    theirs = b;
-  }
-  return FALSE;
-}
 
 char *update_check_message(const char *ours, const char *latest)
 {

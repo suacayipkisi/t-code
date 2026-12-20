@@ -1,7 +1,8 @@
 /*
- * Updating t-code the way it was installed (GLib / GIO only): how it was installed, which release file fits
- * that, whether the release's SHA256SUMS is signed with t-code's release key and the file matches it,
- * and the steps that put the new version in place. The update window (update.c) runs them.
+ * Updating t-code the way it was installed (GLib / GIO only): whether a release is newer, how it was
+ * installed, which release file fits that, whether the release's SHA256SUMS is signed with t-code's release
+ * key and the file matches it, and the steps that put the new version in place. The update window
+ * (update.c) runs them.
  */
 #pragma once
 
@@ -87,3 +88,6 @@ GPtrArray *install_steps(const Install *install, const char *file);
 
 /* The steps as one line for the window, before they run. Free it. */
 char *install_steps_text(GPtrArray *steps);
+
+/* Compares two version strings: TRUE when theirs is newer than ours. */
+gboolean newer_version(const char *ours, const char *theirs);

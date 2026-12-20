@@ -10,6 +10,7 @@
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <json-glib/json-glib.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef G_OS_WIN32
 #include <sys/utsname.h>
@@ -365,6 +366,48 @@ char *install_source_version(const Install *install, GBytes *answer)
     g_object_unref(parser);
   }
   return version;
+}
+
+/* Versions ---------------------------------------------------------------------------------- */
+
+#define VERSION_ROUNDS 8 /* versions do not carry more numbers than that */
+
+/* The next number of a dotted version: "0.3.0", "v0.4", "0.4.1-rc2" (a pre-release counts only by
+ * its own numbers). next ends on the rest's first dot or the string's end. */
+static long next_number(const char *s, char **next)
+{
+  char *end;
+  long number = strtol(s, &end, 10);
+
+  if (*end) { /* nothing came out ("rc…"), or more of the version follows: to the next dot or the end */
+    const char *dot = strchr(end, '.');
+    *next = (char *)(dot ? dot + 1 : end + strlen(end));
+  } else
+    *next = end;
+  return number;
+}
+
+/* TRUE when theirs is a version above ours ("0.4" above "0.3.0"): number by number, and nothing
+ * else — 0.3.0-rc2 sits with 0.3.0. */
+gboolean newer_version(const char *ours, const char *theirs)
+{
+  char *a, *b;
+
+  if (*ours == 'v')
+    ours++;
+  if (*theirs == 'v')
+    theirs++;
+  for (int round = 0; round < VERSION_ROUNDS; round++) {
+    long ours_number = next_number(ours, &a), theirs_number = next_number(theirs, &b);
+
+    if (ours_number != theirs_number)
+      return theirs_number > ours_number;
+    if (!*a && !*b)
+      break;
+    ours = a;
+    theirs = b;
+  }
+  return FALSE;
 }
 
 /* Which release file ----------------------------------------------------------------------------- */
