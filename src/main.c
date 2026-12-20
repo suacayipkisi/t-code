@@ -17,9 +17,7 @@ int main(int argc, char **argv)
     g_strfreev(args);
     return status;
   }
-  /* GTK's OpenGL through WGL crashed in AMD's driver as the window was shown (Radeon 780M next to an
-   * NVIDIA GPU): without WGL GTK draws with Cairo. GDK_DISABLE set by the user is kept. */
-  g_setenv("GDK_DISABLE", "wgl", FALSE);
+  win32_gpu_env_init(); /* drawing on the graphics card: before GTK starts */
   /* GLib's cache folder on Windows is Internet Explorer's (INetCache), and its runtime folder, where
    * the control sockets go, is that cache too: t-code's cache (with crash recovery) goes to
    * %LOCALAPPDATA%/cache instead and its sockets to %TEMP%. Its programs and plugins get the same. */

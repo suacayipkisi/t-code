@@ -753,4 +753,24 @@ fail:
   return NULL;
 }
 
+/* which of the two win32_gpu_env_init set (not the user) */
+static gboolean set_gdk_debug, set_gdk_disable;
+
+void win32_gpu_env_init(void)
+{
+  if ((set_gdk_debug = !g_getenv("GDK_DEBUG")))
+    g_setenv("GDK_DEBUG", "dcomp", TRUE);
+  if ((set_gdk_disable = !g_getenv("GDK_DISABLE")))
+    g_setenv("GDK_DISABLE", "vulkan", TRUE);
+}
+
+void win32_gpu_env_restore(void)
+{
+  if (set_gdk_debug)
+    g_unsetenv("GDK_DEBUG");
+  if (set_gdk_disable)
+    g_unsetenv("GDK_DISABLE");
+  set_gdk_debug = set_gdk_disable = FALSE;
+}
+
 #endif /* G_OS_WIN32 */

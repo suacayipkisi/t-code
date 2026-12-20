@@ -323,7 +323,7 @@ static void log_renderer(App *t)
   static gboolean logged;
   GskRenderer *renderer = gtk_native_get_renderer(GTK_NATIVE(t->window));
   const char *asked = g_getenv("GSK_RENDERER"), *disabled = g_getenv("GDK_DISABLE");
-  /* GL turned off on purpose (main.c does on Windows): software drawing is what was asked for */
+  /* GL turned off on purpose by the user: software drawing is what was asked for */
   gboolean no_gl = disabled && (strstr(disabled, "gl") != NULL);
 
   if (logged || !renderer)

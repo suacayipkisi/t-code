@@ -243,6 +243,31 @@ static void test_start_folder(void)
   g_free(bin);
   g_free(below);
 }
+
+/* Drawing on the graphics card: GDK_DEBUG=dcomp and GDK_DISABLE=vulkan for GTK, then gone again, so the
+ * programs t-code starts do not get them; what the user set stays as it is, before and after. */
+static void test_gpu_env(void)
+{
+  g_unsetenv("GDK_DEBUG");
+  g_unsetenv("GDK_DISABLE");
+  win32_gpu_env_init();
+  g_assert_cmpstr(g_getenv("GDK_DEBUG"), ==, "dcomp");
+  g_assert_cmpstr(g_getenv("GDK_DISABLE"), ==, "vulkan");
+  win32_gpu_env_restore();
+  g_assert_null(g_getenv("GDK_DEBUG"));
+  g_assert_null(g_getenv("GDK_DISABLE"));
+
+  g_setenv("GDK_DEBUG", "opengl", TRUE);
+  g_setenv("GDK_DISABLE", "wgl", TRUE);
+  win32_gpu_env_init();
+  g_assert_cmpstr(g_getenv("GDK_DEBUG"), ==, "opengl");
+  g_assert_cmpstr(g_getenv("GDK_DISABLE"), ==, "wgl");
+  win32_gpu_env_restore();
+  g_assert_cmpstr(g_getenv("GDK_DEBUG"), ==, "opengl");
+  g_assert_cmpstr(g_getenv("GDK_DISABLE"), ==, "wgl");
+  g_unsetenv("GDK_DEBUG");
+  g_unsetenv("GDK_DISABLE");
+}
 #endif
 
 int main(int argc, char **argv)
@@ -256,6 +281,7 @@ int main(int argc, char **argv)
   g_test_add_func("/processes/format", test_processes_format);
 #ifdef G_OS_WIN32
   g_test_add_func("/processes/start-folder", test_start_folder);
+  g_test_add_func("/processes/gpu-env", test_gpu_env);
 #endif
   return g_test_run();
 }

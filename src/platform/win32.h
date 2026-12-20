@@ -286,5 +286,13 @@ void win32_path_add_unix_tools(void);
  * compilers) share instead of each opening a window: GLib starts them through a helper that would
  * give each one its own. */
 void win32_console_init(int argc, char **argv);
+/* Drawing on the graphics card: GTK 4.24 draws with OpenGL on Windows only through Direct Composition,
+ * which it still keeps behind GDK_DEBUG=dcomp. Without it OpenGL fails, GTK falls back to Vulkan, which
+ * crashed as the window was shown (AMD Radeon 780M), and with Vulkan off it draws with Cairo, on the
+ * CPU. So, before GTK starts: GDK_DEBUG=dcomp and GDK_DISABLE=vulkan, each unless the user set it. */
+void win32_gpu_env_init(void);
+/* Once GTK has read them: the ones win32_gpu_env_init set go, so the programs t-code starts (a GTK
+ * program run in the terminal) do not get them. */
+void win32_gpu_env_restore(void);
 
 #endif /* _WIN32 */
