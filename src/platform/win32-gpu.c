@@ -42,15 +42,20 @@ gboolean win32_gpu_no_client_shadow(GdkDisplay *display)
 }
 
 /* What Direct Composition would show black, gone: a window's shadow and rounded corners (Windows resizes
- * it from just inside its edges, platform/win32-snap.c: a 1 px border is all that shows), a menu's or
- * tooltip's, the transparent part of what is dragged. The corners Windows rounds instead (set_corners). Above the user's theme. */
-static const char *const css = "window.csd { box-shadow: none; border-radius: 0; margin: 0; padding: 0;"
-                               "  border: 1px solid var(--tc-border-strong); background: var(--tc-frame); }"
-                               "window.csd.maximized, window.csd.fullscreen { padding: 0; border: none; }"
-                               "popover > contents, popover.background > contents, GtkSourceAssistant > contents"
-                               "  { box-shadow: none; border-radius: 0; }"
-                               "tooltip, tooltip.background { box-shadow: none; border-radius: 0; }"
-                               "dnd { background: var(--tc-raised); }";
+ * it from just inside its edges, platform/win32-snap.c: a 1 px border is all that shows), a menu's,
+ * tooltip's or GtkSourceView's hover's and completion's (their margin for it too), the transparent part of what is dragged. The corners Windows rounds instead (set_corners). Above the user's theme. */
+static const char *const css =
+    "window.csd { box-shadow: none; border-radius: 0; margin: 0; padding: 0;"
+    "  border: 1px solid var(--tc-border-strong); background: var(--tc-frame); }"
+    "window.csd.maximized, window.csd.fullscreen { padding: 0; border: none; }"
+    "popover > contents, popover.background > contents, GtkSourceAssistant > contents"
+    "  { box-shadow: none; border-radius: 0; }"
+    /* GtkSourceView's hover and completion: a margin round them for their shadow,
+                                * and rounded inside it */
+    "GtkSourceAssistant, GtkSourceAssistant.completion, GtkSourceAssistant.completion.above-line"
+    "  { margin: 0; box-shadow: none; outline: none; border-radius: 0; }"
+    "tooltip, tooltip.background { box-shadow: none; border-radius: 0; }"
+    "dnd { background: var(--tc-raised); }";
 
 static int radius = 10; /* the corner radius setting, 0 for the square theme */
 
