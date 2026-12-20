@@ -155,6 +155,36 @@ static void move(HWND hwnd, GtkWindow *window, gboolean restored)
   PostMessage(hwnd, WM_LBUTTONUP, 0, MAKELPARAM((short)at.x, (short)at.y));
 }
 
+/* Resized from its edges by Windows, as its own windows are: within a few pixels inside the window
+ * (GTK's own resize strip would have to show, as padding round it), corners a little wider. Only when GTK
+ * leaves no strip outside the window for that (drawing on the graphics card: platform/win32-gpu.h); none
+ * while maximized or full screen, or when the window may not be resized. */
+static LRESULT edge_hit(HWND hwnd, GtkWindow *window, LPARAM lparam)
+{
+  POINT at = { (short)LOWORD(lparam), (short)HIWORD(lparam) };
+  RECT rect;
+
+  if (!window || gdk_display_supports_shadow_width(gtk_widget_get_display(GTK_WIDGET(window))) ||
+      !gtk_window_get_resizable(window) || IsZoomed(hwnd) || gtk_window_is_fullscreen(window) ||
+      !GetWindowRect(hwnd, &rect) || !PtInRect(&rect, at))
+    return HTNOWHERE;
+  int dpi = (int)GetDpiForWindow(hwnd), edge = MulDiv(5, dpi, 96), corner = MulDiv(14, dpi, 96);
+  gboolean left = at.x < rect.left + edge, right = at.x >= rect.right - edge;
+  gboolean top = at.y < rect.top + edge, bottom = at.y >= rect.bottom - edge;
+  gboolean near_left = at.x < rect.left + corner, near_right = at.x >= rect.right - corner;
+  gboolean near_top = at.y < rect.top + corner, near_bottom = at.y >= rect.bottom - corner;
+
+  if ((top && near_left) || (left && near_top))
+    return HTTOPLEFT;
+  if ((top && near_right) || (right && near_top))
+    return HTTOPRIGHT;
+  if ((bottom && near_left) || (left && near_bottom))
+    return HTBOTTOMLEFT;
+  if ((bottom && near_right) || (right && near_bottom))
+    return HTBOTTOMRIGHT;
+  return left ? HTLEFT : right ? HTRIGHT : top ? HTTOP : bottom ? HTBOTTOM : HTNOWHERE;
+}
+
 static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id, DWORD_PTR data)
 {
   GtkWindow *window = GTK_IS_WINDOW((gpointer)data) ? GTK_WINDOW((gpointer)data) : NULL;
@@ -180,6 +210,21 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
       restoring = FALSE;
       PostMessage(hwnd, move_message, 1, 0);
     }
+    return result;
+  }
+  if (message == WM_NCHITTEST) {
+    LRESULT hit = edge_hit(hwnd, window, lparam);
+    if (hit != HTNOWHERE)
+      return hit;
+  }
+  if (message == WM_NCLBUTTONDOWN && wparam >= HTLEFT && wparam <= HTBOTTOMRIGHT) {
+    /* Windows resizes only a window it may resize: for the size loop, as for the move (see move()) */
+    LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE), added = WS_THICKFRAME & ~style;
+    SetWindowLongPtr(hwnd, GWL_STYLE, style | added);
+    moving = TRUE;
+    result = DefSubclassProc(hwnd, message, wparam, lparam);
+    moving = FALSE;
+    SetWindowLongPtr(hwnd, GWL_STYLE, GetWindowLongPtr(hwnd, GWL_STYLE) & ~added);
     return result;
   }
   if (message == WM_NCCALCSIZE && wparam && moving)
@@ -244,6 +289,12 @@ static gboolean on_realize(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, c
 {
   GObject *widget = n ? g_value_get_object(&values[0]) : NULL;
 
+  if (GTK_IS_WINDOW(widget) && gtk_window_get_titlebar(GTK_WINDOW(widget))) { /* decorated by GTK */
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(widget));
+    if (GDK_IS_WIN32_SURFACE(surface))
+      SetWindowSubclass(gdk_win32_surface_get_handle(surface), frame_proc, SUBCLASS_ID, (DWORD_PTR)widget);
+    return TRUE;
+  }
   if (!GTK_IS_WINDOW_HANDLE(widget) || g_object_get_data(widget, HOOKED))
     return TRUE;
   GListModel *controllers = gtk_widget_observe_controllers(GTK_WIDGET(widget));

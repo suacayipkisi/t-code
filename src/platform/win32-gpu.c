@@ -41,10 +41,10 @@ gboolean win32_gpu_no_client_shadow(GdkDisplay *display)
   return FALSE;
 }
 
-/* What Direct Composition would show black, gone: a window's shadow and rounded corners (it is resized
- * from its 3 px padding and 1 px border, inside it), a menu's or tooltip's, the transparent part of what
- * is dragged. The corners Windows rounds instead (set_corners). Above the user's theme. */
-static const char *const css = "window.csd { box-shadow: none; border-radius: 0; margin: 0; padding: 3px;"
+/* What Direct Composition would show black, gone: a window's shadow and rounded corners (Windows resizes
+ * it from just inside its edges, platform/win32-snap.c: a 1 px border is all that shows), a menu's or
+ * tooltip's, the transparent part of what is dragged. The corners Windows rounds instead (set_corners). Above the user's theme. */
+static const char *const css = "window.csd { box-shadow: none; border-radius: 0; margin: 0; padding: 0;"
                                "  border: 1px solid var(--tc-border-strong); background: var(--tc-frame); }"
                                "window.csd.maximized, window.csd.fullscreen { padding: 0; border: none; }"
                                "popover > contents, popover.background > contents, GtkSourceAssistant > contents"

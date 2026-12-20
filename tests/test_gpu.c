@@ -83,6 +83,12 @@ static void test_title_bar(void)
   g_assert_true(win32_snap_hooked(handle));
 
   HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+  RECT rect; /* resized by Windows from just inside its edges, nowhere else */
+  GetWindowRect(hwnd, &rect);
+  int middle = (rect.top + rect.bottom) / 2;
+  g_assert_cmpint(SendMessage(hwnd, WM_NCHITTEST, 0, MAKELPARAM(rect.left + 1, middle)), ==, HTLEFT);
+  g_assert_cmpint(SendMessage(hwnd, WM_NCHITTEST, 0, MAKELPARAM(rect.right - 2, rect.bottom - 2)), ==, HTBOTTOMRIGHT);
+  g_assert_cmpint(SendMessage(hwnd, WM_NCHITTEST, 0, MAKELPARAM((rect.left + rect.right) / 2, middle)), ==, HTCLIENT);
   DWORD corners = 0;
   if (SUCCEEDED(DwmGetWindowAttribute(hwnd, 33, &corners, sizeof corners))) { /* Windows 11 */
     g_assert_cmpuint(corners, ==, 2);
