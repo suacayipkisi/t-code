@@ -7,6 +7,7 @@
 #include <gdk/win32/gdkwin32.h>
 #include <windows.h>
 #include <commctrl.h>
+#include <string.h>
 
 #define SUBCLASS_ID 0x74636f64 /* "tcod" */
 #define HOOKED "tcode-snap"
@@ -282,6 +283,24 @@ static void on_drag_update(GtkGestureDrag *drag, double dx, double dy, GtkWidget
   g_object_unref(controllers);
 }
 
+/* A tooltip lets the mouse through to what is under it. On Linux its surface takes no input; on Windows it
+ * did: one above the pointer is 4 px from it, so the mouse moving up a little was on the tooltip and off the
+ * row it belongs to, which hid it, which put the mouse on the row again: it flickered. */
+static LRESULT CALLBACK tooltip_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id,
+                                     DWORD_PTR data G_GNUC_UNUSED)
+{
+  if (message == WM_NCHITTEST)
+    return HTTRANSPARENT;
+  if (message == WM_NCDESTROY)
+    RemoveWindowSubclass(hwnd, tooltip_proc, id);
+  return DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+static void mouse_through(HWND hwnd)
+{
+  SetWindowSubclass(hwnd, tooltip_proc, SUBCLASS_ID, 0);
+}
+
 /* A title bar realized: its drag gesture's own handler blocked, this one in its place. Left as GTK's
  * when the handler is not found (a GTK that does it differently). */
 static gboolean on_realize(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, const GValue *values,
@@ -293,6 +312,12 @@ static gboolean on_realize(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, c
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(widget));
     if (GDK_IS_WIN32_SURFACE(surface))
       SetWindowSubclass(gdk_win32_surface_get_handle(surface), frame_proc, SUBCLASS_ID, (DWORD_PTR)widget);
+    return TRUE;
+  }
+  if (GTK_IS_NATIVE(widget) && strcmp(G_OBJECT_TYPE_NAME(widget), "GtkTooltipWindow") == 0) { /* a private type */
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(widget));
+    if (GDK_IS_WIN32_SURFACE(surface))
+      mouse_through(gdk_win32_surface_get_handle(surface));
     return TRUE;
   }
   if (!GTK_IS_WINDOW_HANDLE(widget) || g_object_get_data(widget, HOOKED))

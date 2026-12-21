@@ -150,6 +150,28 @@ static void test_snap_maximize(void)
   g_assert_cmpint(rect.bottom - rect.top, ==, before.bottom - before.top);
   gtk_window_destroy(GTK_WINDOW(window));
 }
+
+/* The mouse over a window that lets it through (a tooltip) is on the one under it. */
+static void test_mouse_through(void)
+{
+  GtkWidget *below = gtk_window_new(), *above = gtk_window_new();
+  HWND hwnds[2];
+
+  for (int i = 0; i < 2; i++) {
+    GtkWindow *window = GTK_WINDOW(i ? above : below);
+    gtk_window_set_decorated(window, FALSE);
+    gtk_window_set_default_size(window, 200, 200);
+    gtk_window_present(window);
+    run_for(200);
+    hwnds[i] = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+    SetWindowPos(hwnds[i], HWND_TOPMOST, 100, 100, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+  }
+  g_assert_true(WindowFromPoint((POINT){ 150, 150 }) == hwnds[1]);
+  mouse_through(hwnds[1]);
+  g_assert_true(WindowFromPoint((POINT){ 150, 150 }) == hwnds[0]);
+  gtk_window_destroy(GTK_WINDOW(above));
+  gtk_window_destroy(GTK_WINDOW(below));
+}
 #endif
 
 int main(int argc, char **argv)
@@ -162,6 +184,7 @@ int main(int argc, char **argv)
   g_test_add_func("/gpu/no-client-shadow", test_no_client_shadow);
   g_test_add_func("/gpu/title-bar", test_title_bar);
   g_test_add_func("/gpu/snap-maximize", test_snap_maximize);
+  g_test_add_func("/gpu/mouse-through", test_mouse_through);
 #endif
   return g_test_run();
 }
