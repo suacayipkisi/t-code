@@ -1754,6 +1754,38 @@ static void test_end_programs(void)
 
 static gboolean no_socket_event_clients(gconstpointer data G_GNUC_UNUSED);
 
+/* Word Count subscribes too, whenever its program is up: it is stopped while a test counts the
+ * subscribers. Returns whether it ran (for word_count_back()). */
+static gboolean word_count_away(void)
+{
+  Plugin *p = plugin_find(&app, "word-count");
+  gboolean ran = p && p->running;
+
+  if (ran)
+    plugin_stop(p);
+  run_until(no_socket_event_clients, NULL);
+  g_assert_true(no_socket_event_clients(NULL));
+  return ran;
+}
+
+static void word_count_back(gboolean ran)
+{
+  if (ran)
+    g_assert_true(plugin_start(&app, plugin_find(&app, "word-count")));
+}
+
+/* A connection to t-code's socket that programs t-code starts meanwhile do not hold open. */
+static GSocketConnection *connect_own(GSocketClient *client, GSocketAddress *address)
+{
+  GSocketConnection *conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
+
+  g_assert_nonnull(conn);
+#ifdef G_OS_WIN32
+  win32_socket_own(g_socket_connection_get_socket(conn));
+#endif
+  return conn;
+}
+
 /* The next event called name on a subscribed connection (the others before it are skipped). */
 static char *next_event(GDataInputStream *input, const char *name)
 {
@@ -1782,13 +1814,12 @@ static void test_socket_events(void)
   char *path = file("socket-events.c");
   GSocketClient *client = g_socket_client_new();
   GSocketAddress *address = g_unix_socket_address_new(app.paths.socket);
-  GSocketConnection *conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
-  GSocketConnection *plugin = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
+  gboolean counted = word_count_away();
+  GSocketConnection *conn = connect_own(client, address), *plugin = connect_own(client, address);
   GDataInputStream *input, *plugin_input;
   char *message, *expected;
   GOutputStream *out;
 
-  g_assert_nonnull(conn);
   out = g_io_stream_get_output_stream(G_IO_STREAM(conn));
   input = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(conn)));
   plugin_input = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(plugin)));
@@ -1862,6 +1893,8 @@ static void test_socket_events(void)
   g_object_unref(address);
   g_object_unref(client);
   run_until(no_socket_event_clients, NULL);
+  g_assert_true(no_socket_event_clients(NULL)); /* its end was seen */
+  word_count_back(counted);
   close_everything();
   g_free(path);
 }
@@ -1877,14 +1910,14 @@ static void test_socket_stalled_subscriber(void)
 {
   GSocketClient *client = g_socket_client_new();
   GSocketAddress *address = g_unix_socket_address_new(app.paths.socket);
-  GSocketConnection *conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
+  gboolean counted = word_count_away();
+  GSocketConnection *conn = connect_own(client, address);
   GInputStream *input;
   char *path = g_strdup_printf("%s/%0200d.c", app.project.root, 0), buffer[4096], *line;
   gsize received = 0;
   gssize got;
   int sent = 0;
 
-  g_assert_nonnull(conn);
   g_assert_true(
       g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(conn)), "subscribe\n", 10, NULL, NULL, NULL));
   GDataInputStream *lines = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(conn)));
@@ -1911,6 +1944,7 @@ static void test_socket_stalled_subscriber(void)
   g_assert_cmpint(got, ==, 0); /* the end, not an error */
   g_assert_cmpuint(received, <, (gsize)sent * (strlen(path) + 32));
 
+  word_count_back(counted);
   g_object_unref(conn);
   g_object_unref(address);
   g_object_unref(client);

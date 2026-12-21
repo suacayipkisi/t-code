@@ -305,4 +305,10 @@ void win32_gtk_env_restore(void);
  * then nothing it draws may be transparent (platform/win32-gpu.h). */
 gboolean win32_gpu_drawing(void);
 
+/* GLib's sockets are inheritable on Windows: every program started meanwhile holds a copy, and the other
+ * end does not see the connection close until the last of them ends. These keep a socket, and the ones a
+ * listener makes from now on (call it before adding addresses), t-code's own. */
+void win32_socket_own(GSocket *socket);
+void win32_listener_own(GSocketListener *listener);
+
 #endif /* _WIN32 */

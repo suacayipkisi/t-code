@@ -244,7 +244,7 @@ build/test-helpers: tests/test_helpers.c tests/util.h src/testing/helpers.c src/
 DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c
 build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src/debug/adapters.h src/lsp/channel.h src/lsp/json.h | build
 	$(CC) $(CFLAGS) $(WIN32_CFLAGS) -Isrc $(shell pkg-config --cflags $(CLI_PKGS)) -o $@ tests/test_debug.c $(DAP_SRC) \
-	  $(WIN32_TEST) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
+	  $(WIN32_TEST) $(if $(WIN32),src/platform/win32-socket.c) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
 
 SCM_SRC := $(wildcard src/git/scm/*.c)
 build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c $(APP_HDR) | build

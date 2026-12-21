@@ -216,6 +216,9 @@ static void on_accepted(GObject *source, GAsyncResult *result, gpointer data)
     return;
   }
   d = data;
+#ifdef G_OS_WIN32
+  win32_socket_own(g_socket_connection_get_socket(connection));
+#endif
   d->connection = G_IO_STREAM(connection);
   connect_channel(d, g_io_stream_get_input_stream(G_IO_STREAM(connection)),
                   g_io_stream_get_output_stream(G_IO_STREAM(connection)), G_OBJECT(connection));
@@ -246,6 +249,9 @@ static gboolean listen_socket(Dap *d, GError **error)
   g_unlink(d->socket_path);
   address = g_unix_socket_address_new(d->socket_path);
   d->listener = g_socket_listener_new();
+#ifdef G_OS_WIN32
+  win32_listener_own(d->listener);
+#endif
   ok = g_socket_listener_add_address(d->listener, address, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_DEFAULT, NULL, NULL,
                                      error);
   g_object_unref(address);
@@ -272,6 +278,9 @@ static void on_connected(GObject *source, GAsyncResult *result, gpointer data)
   }
   /* the client's timeout was for connecting: a program paused at a breakpoint sends nothing for long */
   g_socket_set_timeout(g_socket_connection_get_socket(connection), 0);
+#ifdef G_OS_WIN32
+  win32_socket_own(g_socket_connection_get_socket(connection));
+#endif
   d->connection = G_IO_STREAM(connection);
   connect_channel(d, g_io_stream_get_input_stream(G_IO_STREAM(connection)),
                   g_io_stream_get_output_stream(G_IO_STREAM(connection)), G_OBJECT(connection));

@@ -498,6 +498,9 @@ static gboolean on_incoming(GSocketService *service G_GNUC_UNUSED, GSocketConnec
   GDataInputStream *in = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(conn)));
   Client *c = g_new0(Client, 1);
 
+#ifdef G_OS_WIN32
+  win32_socket_own(g_socket_connection_get_socket(conn));
+#endif
   c->app = t;
   c->in = in;
   c->conn = g_object_ref(conn);
@@ -560,6 +563,9 @@ void start_socket(App *t)
   unlink(t->paths.socket);
   address = g_unix_socket_address_new(t->paths.socket);
   t->service = g_socket_service_new();
+#ifdef G_OS_WIN32
+  win32_listener_own(G_SOCKET_LISTENER(t->service));
+#endif
   /* the user's alone, also where GLib falls back to ~/.cache without $XDG_RUNTIME_DIR: made so (no
    * moment open to others), and set again in case the umask was not applied */
   mode_t mask = umask(0077);

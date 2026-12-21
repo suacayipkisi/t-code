@@ -925,6 +925,68 @@ static void test_gone_logged(void)
   free_run(&r);
 }
 
+#ifdef G_OS_WIN32
+static gboolean inheritable(GSocket *socket)
+{
+  DWORD flags = 0;
+
+  g_assert_true(GetHandleInformation((HANDLE)(gintptr)g_socket_get_fd(socket), &flags));
+  return (flags & HANDLE_FLAG_INHERIT) != 0;
+}
+
+static void on_listening(GSocketListener *listener G_GNUC_UNUSED, GSocketListenerEvent event, GSocket *socket,
+                         gpointer count)
+{
+  if (event != G_SOCKET_LISTENER_LISTENED)
+    return;
+  g_assert_false(inheritable(socket));
+  ++*(int *)count;
+}
+
+/* A connection's end is seen while a program started during it still runs: the program holds no copy
+ * of the socket. */
+static void test_sockets_own(void)
+{
+  GSocketListener *listener = g_socket_listener_new();
+  GSocketAddress *any = g_inet_socket_address_new_from_string("127.0.0.1", 0), *address = NULL;
+  GSocketClient *client = g_socket_client_new();
+  GSocketConnection *near_end, *far_end;
+  GSubprocess *child;
+  GError *error = NULL;
+  int listening = 0;
+  char byte;
+
+  win32_listener_own(listener);
+  g_signal_connect(listener, "event", G_CALLBACK(on_listening), &listening);
+  g_assert_true(
+      g_socket_listener_add_address(listener, any, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, NULL, &address, NULL));
+  g_assert_cmpint(listening, ==, 1);
+  far_end = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
+  g_assert_nonnull(far_end);
+  near_end = g_socket_listener_accept(listener, NULL, NULL, NULL);
+  g_assert_nonnull(near_end);
+  win32_socket_own(g_socket_connection_get_socket(near_end));
+  g_assert_false(inheritable(g_socket_connection_get_socket(near_end)));
+
+  child = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_SILENCE, NULL, "ping", "-n", "30", "127.0.0.1", NULL);
+  g_assert_nonnull(child);
+  g_assert_true(g_io_stream_close(G_IO_STREAM(near_end), NULL, NULL));
+  g_socket_set_timeout(g_socket_connection_get_socket(far_end), 5);
+  g_assert_cmpint(g_socket_receive(g_socket_connection_get_socket(far_end), &byte, 1, NULL, &error), ==, 0);
+  g_assert_no_error(error);
+
+  g_subprocess_force_exit(child);
+  g_object_unref(child);
+  g_object_unref(near_end);
+  g_object_unref(far_end);
+  g_object_unref(client);
+  g_object_unref(address);
+  g_object_unref(any);
+  g_socket_listener_close(listener);
+  g_object_unref(listener);
+}
+#endif
+
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
@@ -939,6 +1001,9 @@ int main(int argc, char **argv)
   g_test_add_func("/dap/missing", test_missing);
   g_test_add_func("/dap/gone-logged", test_gone_logged);
   g_test_add_func("/dap/connect", test_connect);
+#ifdef G_OS_WIN32
+  g_test_add_func("/dap/sockets-own", test_sockets_own);
+#endif
   g_test_add_func("/adapters/arguments", test_adapter_arguments);
   g_test_add_func("/adapters/lldb-names", test_lldb_names);
   g_test_add_func("/adapters/noise", test_noise);
