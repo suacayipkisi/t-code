@@ -139,6 +139,8 @@ static gboolean reload(gpointer data)
   UserFile which = GPOINTER_TO_INT(data);
 
   reload_ids[which] = 0;
+  if (app->closing) /* the window and its panels are gone, or going */
+    return G_SOURCE_REMOVE;
   if (which == USER_SETTINGS)
     reload_settings(app);
   else if (which == USER_THEME)
