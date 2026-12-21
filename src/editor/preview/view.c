@@ -49,6 +49,7 @@ void preview_color_tags(GtkTextBuffer *b)
     { "error", "foreground", PAL_ERROR },
     { "link", "foreground", PAL_LINK },
     { "caption", "foreground", PAL_FG_DIM },
+    { "code-flat", "foreground", PAL_FG_STRONG },
     { "code-flat", "background", PAL_BORDER_STRONG },
   };
   GtkTextTagTable *table = gtk_text_buffer_get_tag_table(b);
@@ -105,7 +106,8 @@ void preview_create_tags(GtkTextBuffer *b, const char *mono)
   gtk_text_buffer_create_tag(b, "strike", "strikethrough", TRUE, NULL);
   gtk_text_buffer_create_tag(b, "underline", "underline", PANGO_UNDERLINE_SINGLE, NULL);
   gtk_text_buffer_create_tag(b, "code", "family", mono, "scale", 0.90, NULL);
-  gtk_text_buffer_create_tag(b, "code-flat", NULL); /* inline code's background in a very long paragraph */
+  /* inline code in a very long paragraph: with a background of its own */
+  gtk_text_buffer_create_tag(b, "code-flat", "family", mono, "scale", 0.90, NULL);
   /* Wrapped: a line wider than the view would scroll the whole preview sideways. */
   gtk_text_buffer_create_tag(b, "pre", "family", mono, "scale", 0.92, "wrap-mode", GTK_WRAP_WORD_CHAR, NULL);
   for (int i = 0; i <= MAX_LEVEL; i++) { /* a code block's text, inside its box */

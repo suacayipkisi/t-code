@@ -104,14 +104,30 @@ static void flatten_code_spans(Render *r, int start)
     return;
   while (first > 0 && g_array_index(spans, CodeSpan, first - 1).start >= start)
     first--;
-  for (guint i = first; i < spans->len; i++) {
+  for (guint i = first; i < spans->len; i++)
+    g_array_index(spans, CodeSpan, i).flat = TRUE;
+}
+
+/* The tags of all inline code, once the text is there; the flat ones need no box and leave the list. A tag costs
+ * the pieces its line is already cut into, and so does every insert after it: tagging each span as it was
+ * appended took a paragraph with thousands of them tens of seconds. The last goes first: the text before it
+ * is still in one piece. */
+static void tag_code_spans(Preview *p)
+{
+  GArray *spans = p->code_spans;
+  guint kept = 0;
+
+  for (guint i = spans->len; i-- > 0;) {
     const CodeSpan *span = &g_array_index(spans, CodeSpan, i);
     GtkTextIter from, to;
-    gtk_text_buffer_get_iter_at_offset(r->p->buffer, &from, span->start);
-    gtk_text_buffer_get_iter_at_offset(r->p->buffer, &to, span->end);
-    gtk_text_buffer_apply_tag_by_name(r->p->buffer, "code-flat", &from, &to);
+    gtk_text_buffer_get_iter_at_offset(p->buffer, &from, span->start);
+    gtk_text_buffer_get_iter_at_offset(p->buffer, &to, span->end);
+    gtk_text_buffer_apply_tag_by_name(p->buffer, span->flat ? "code-flat" : "code", &from, &to);
   }
-  g_array_set_size(spans, first);
+  for (guint i = 0; i < spans->len; i++)
+    if (!g_array_index(spans, CodeSpan, i).flat)
+      g_array_index(spans, CodeSpan, kept++) = g_array_index(spans, CodeSpan, i);
+  g_array_set_size(spans, kept);
 }
 
 void preview_end_paragraph(Render *r, int start, const char *gap)
@@ -190,11 +206,10 @@ void preview_add_link(Render *r, int start, char *url, char *title)
 
 void preview_add_code_span(Render *r, int start)
 {
-  CodeSpan span = { start, preview_end_offset(r) };
+  CodeSpan span = { start, preview_end_offset(r), FALSE };
 
   if (span.end > span.start)
-    g_array_append_val(r->p->code_spans, span);
-  preview_tag(r, "code", NULL, start);
+    g_array_append_val(r->p->code_spans, span); /* tagged at the end (tag_code_spans) */
 }
 
 /* Names ---------------------------------------------------------------------------------------- */
@@ -433,12 +448,16 @@ static void append_code(Render *r, const char *text, const char *lang)
     preview_append(r, text, -1);
     return;
   }
-  if (!r->colors) {
-    r->colors = gtk_source_buffer_new(NULL);
-    gtk_source_buffer_set_style_scheme(r->colors, editor_style_scheme(r->p->app));
+  /* a buffer per language: changing a buffer's language builds its highlighting again, which a file that
+   * alternates between two paid at every block */
+  if (!r->colors)
+    r->colors = g_hash_table_new_full(NULL, NULL, NULL, g_object_unref);
+  source = g_hash_table_lookup(r->colors, language);
+  if (!source) {
+    source = gtk_source_buffer_new_with_language(language);
+    gtk_source_buffer_set_style_scheme(source, editor_style_scheme(r->p->app));
+    g_hash_table_insert(r->colors, language, source);
   }
-  source = r->colors;
-  gtk_source_buffer_set_language(source, language);
   gtk_text_buffer_set_text(GTK_TEXT_BUFFER(source), text, -1);
   gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(source), &at, &end);
   gtk_source_buffer_ensure_highlight(source, &at, &end);
@@ -1102,7 +1121,7 @@ void preview_render(Preview *p)
   if (r.code)
     g_string_free(r.code, TRUE);
   g_free(r.lang);
-  g_clear_object(&r.colors);
+  g_clear_pointer(&r.colors, g_hash_table_unref);
   g_free(text);
   g_free(r.dir);
   g_array_free(r.starts, TRUE);
@@ -1120,6 +1139,7 @@ void preview_render(Preview *p)
   if (r.table)
     preview_table_free(r.table);
   g_clear_pointer(&r.cell_widths, g_hash_table_unref);
+  tag_code_spans(p);
   gtk_text_buffer_get_bounds(p->buffer, &start, &end);
   gtk_text_buffer_apply_tag_by_name(p->buffer, "base", &start, &end);
   for (guint i = 0; i < p->details->len; i++)

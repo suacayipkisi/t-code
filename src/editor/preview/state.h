@@ -28,6 +28,7 @@ typedef struct {
 
 typedef struct {
   int start, end;
+  gboolean flat; /* in a very long paragraph: the text's own background, no box (while rendering) */
 } CodeSpan;
 
 /* What snapshot_layer draws below a block's text, within the text's column. */
@@ -246,8 +247,8 @@ typedef struct {
   int row, cell;          /* the cell in the table */
   GString *code;          /* inside a code block: its text */
   char *lang;
-  GtkSourceBuffer *colors; /* where code blocks are highlighted, made for the first one: one per render, as
-                            * a new buffer costs milliseconds (the style scheme's tags) */
+  GHashTable *colors;      /* language → the GtkSourceBuffer its code blocks are highlighted in, made for the first
+                       * one: a buffer's language context is slow to build */
   int hidden;              /* inside a shown image: its alt text is not added */
   gboolean html_block;     /* inside an HTML block: its lines flow like a paragraph's */
   int html_pre;            /* inside <pre> in raw HTML: its text as it is, line breaks and spaces kept */
