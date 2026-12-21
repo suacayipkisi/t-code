@@ -371,11 +371,10 @@ inline void show(Tcode &t, const std::string &path)
 
 inline void listen(const std::string &socket_path, const std::string &token)
 {
-  Tcode requests(socket_path, token);
+  Tcode requests(socket_path, token), events(socket_path, token);
+  events.request("subscribe"); // before the first count: an edit right after it is not missed
   std::string active = requests.request("get-file"); // opened before this started: its events are gone
   show(requests, active);
-  Tcode events(socket_path, token);
-  events.request("subscribe");
   while (auto event = events.line()) {
     std::string kind = json_member(*event, "event"), path = json_member(*event, "path");
     if (kind == "active_changed") {
