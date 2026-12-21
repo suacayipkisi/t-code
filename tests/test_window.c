@@ -2894,9 +2894,28 @@ static void test_plugin_themes(void)
   g_free(saved);
 }
 
-/* What a Build or Run command prints, run by sh as the shell would. */
+/* What a Build or Run command prints, run by sh as the shell would; on Windows it is a cmd script
+ * (batch.c), run by cmd from a file. */
 static char *shell_output(const char *command)
 {
+#ifdef G_OS_WIN32
+  if (g_str_has_prefix(command, "@echo off")) {
+    char *script = g_strdup_printf("%s/test-run.cmd", g_get_user_runtime_dir()), *text = NULL;
+    char *cmd[] = { "cmd", "/d", "/c", g_strdelimit(g_strdup(script), "/", '\\'), NULL };
+
+    g_assert_true(g_file_set_contents(script, command, -1, NULL));
+    g_assert_true(g_spawn_sync(NULL, cmd, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &text,
+                               NULL, NULL, NULL));
+    char **lines = g_strsplit(text, "\r\n", -1);
+    g_free(text);
+    text = g_strjoinv("\n", lines);
+    g_strfreev(lines);
+    g_unlink(script);
+    g_free(cmd[3]);
+    g_free(script);
+    return text;
+  }
+#endif
   char *argv[] = { "sh", "-c", (char *)command, NULL }, *out = NULL;
 
   g_assert_true(g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL,
@@ -2999,11 +3018,13 @@ static void test_run_scripts(void)
   }
   g_free(command);
 
+#ifndef G_OS_WIN32 /* no executable bit there: a file without an extension is no program */
   command = command_for(tool, TRUE);
   out = shell_output(command);
   g_assert_cmpstr(out, ==, "tool ran\n");
   g_free(out);
   g_free(command);
+#endif
 
   command = command_for(c, TRUE);
   g_assert_cmpint(debug_way(), ==, DEBUG_BUILT);
@@ -3065,6 +3086,10 @@ static char *put(const char *root, const char *name, const char *text, int mode)
 /* Configured and conventional project test commands run in the integrated shell's working tree. */
 static void test_run_tests(void)
 {
+#ifdef G_OS_WIN32
+  g_test_skip("the sh commands: Windows' cmd scripts are test_batch.c's");
+  return;
+#endif
   char *root = g_build_filename(app.project.root, "run tests", NULL);
   char *task_root = g_build_filename(root, "task project", NULL);
   char *make_root = g_build_filename(root, "make project", NULL);
@@ -3246,6 +3271,10 @@ static void check_run(const char *path, const char *part, const char *program, c
  * venv's python), Node's start script, Cargo's binary, Go's package, Maven's class, Gradle's wrapper. */
 static void test_run_projects(void)
 {
+#ifdef G_OS_WIN32
+  g_test_skip("the sh commands: Windows' cmd scripts are test_batch.c's");
+  return;
+#endif
   char *root = g_build_filename(app.project.root, "run projects", NULL), *path, *summary;
   char *py = g_build_filename(root, "py", NULL), *node = g_build_filename(root, "node", NULL);
   char *cargo = g_build_filename(root, "cargo", NULL), *other = g_build_filename(root, "other", NULL);
@@ -4474,7 +4503,9 @@ static void test_preview_table_widths(void)
   char *code = table_tabs(buffer, "\tthree", 0), *head = table_tabs(buffer, "h\tfour", 0);
   g_assert_cmpstr(one, ==, two);
   g_assert_cmpstr(one, !=, code);
+#ifndef G_OS_WIN32 /* its hinted letters are whole pixels wide, a bold w as wide as a regular one */
   g_assert_cmpstr(one, !=, head);
+#endif
   g_free(one);
   g_free(two);
   g_free(code);
@@ -4712,7 +4743,9 @@ static void test_preview_long_paragraph(void)
     g_string_append_printf(text, "word `code_%d` and ", i);
   g_string_append(text, "the end.\n");
   g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
+  gint64 opened = g_get_monotonic_time();
   open_preview_rendered(path);
+  g_test_message("rendered in %.1f s", (g_get_monotonic_time() - opened) / 1e6);
   Tab *tab = current_tab(&app);
   g_assert_true(tab->kind == TAB_PREVIEW);
   GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(tab->page)));
@@ -6786,6 +6819,7 @@ static void test_lsp_installed_while_open(void)
   char *body = g_strdup_printf("#!/bin/sh\ntouch '%s'\nexec cat >/dev/null\n", marker);
   char *server = write_at(dir, "yaml-language-server", body, -1, 0755);
 
+  add_cmd(server);
   g_setenv("PATH", "/nonexistent", TRUE);
   open_file(&app, path);
   run_for(20);
@@ -8017,8 +8051,8 @@ static void test_example_plugins(void)
 
   /* Word Count (installed in the user's folder by main, started with the project): the active tab's
    * count at the right of the status bar, unsaved edits included, following the typing; its command
-   * says the selection's count */
-  for (int i = 0; i < 100 && !label_under(GTK_WIDGET(app.status.plugins), "2 words, 2 lines"); i++)
+   * says the selection's count. Its program is compiled first, which takes a busy machine many seconds */
+  for (int i = 0; i < 600 && !label_under(GTK_WIDGET(app.status.plugins), "2 words, 2 lines"); i++)
     run_for(50);
   g_assert_nonnull(label_under(GTK_WIDGET(app.status.plugins), "2 words, 2 lines"));
   gtk_text_buffer_get_start_iter(GTK_TEXT_BUFFER(tab->buffer), &start);
