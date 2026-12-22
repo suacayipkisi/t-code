@@ -363,16 +363,22 @@ inline std::string env(const char *name)
 // The item for the active tab: its count, or no item when it is not an editor.
 inline void show(Tcode &t, const std::string &path)
 {
-  if (!path.empty())
-    t.request("status-set", std::string(ITEM) + " " + describe(t.text("get-text")));
-  else
-    t.request("status-clear", ITEM);
+  if (!path.empty()) {
+    try {
+      t.request("status-set", std::string(ITEM) + " " + describe(t.text("get-text")));
+      return;
+    } catch (const Error &e) {
+      if (e.code != "no-editor") // the tab closed since the event: no item, and the next event tells more
+        throw;
+    }
+  }
+  t.request("status-clear", ITEM);
 }
 
 inline void listen(const std::string &socket_path, const std::string &token)
 {
   Tcode requests(socket_path, token), events(socket_path, token);
-  events.request("subscribe"); // before the first count: an edit right after it is not missed
+  events.request("subscribe");                       // before the first count: an edit right after it is not missed
   std::string active = requests.request("get-file"); // opened before this started: its events are gone
   show(requests, active);
   while (auto event = events.line()) {

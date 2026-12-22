@@ -95,11 +95,33 @@ static void test_answers()
   close_socket(fds[1]);
 }
 
+// The tab closed between its event and get-text: the item goes, the plugin does not end.
+static void test_closed_tab()
+{
+  socket_t fds[2];
+  CHECK(socket_pair(fds));
+  const char answers[] = "error no-editor nothing open here\nok\n";
+  CHECK(send(fds[1], answers, sizeof answers - 1, 0) == static_cast<int>(sizeof answers - 1));
+  {
+    Tcode t(fds[0]);
+    try {
+      show(t, "/p/a.c");
+    } catch (const Error &) {
+      CHECK(false);
+    }
+    char sent[256] = { 0 };
+    auto n = recv(fds[1], sent, sizeof sent - 1, 0);
+    CHECK(n > 0 && std::string(sent, static_cast<size_t>(n)) == std::string("get-text \0status-clear words\0", 29));
+  }
+  close_socket(fds[1]);
+}
+
 int main()
 {
   test_count();
   test_events();
   test_answers();
+  test_closed_tab();
   if (failures)
     std::fprintf(stderr, "%d check(s) failed\n", failures);
   return failures ? 1 : 0;
