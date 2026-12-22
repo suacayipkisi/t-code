@@ -34,6 +34,7 @@ By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 ### AI Usage is Strictly Prohibited For Contributions
 * AI usage is strictly forbidden for contributing anymore. However you can open a discussion and explain the issue and the
 way to solve which is found with using AI. You can use AI for asking help and small templates of course.
+* **Exception:** the maintainer may waive this restriction for a contribution whose quality is found to be good enough.
 
 ---
 
