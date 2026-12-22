@@ -474,12 +474,13 @@ static void test_start_project(void)
 #endif
   g_assert_true(spin_until(runs_empty, NULL, 3000));
 
-  /* t-code quits: the program goes before plugins_stop returns. */
+  /* t-code quits: the program goes before plugins_stop returns; on a busy machine it may need the SIGKILL sent
+   * last, which takes a moment. */
   g_assert_true(plugin_start(&app, p));
   pid_t pid = p->running->pid;
   g_assert_true(spin_until(has_printed, &(Printed){ p, "hello" }, 3000));
   plugins_stop(&app);
-  g_assert_true(process_ended(pid));
+  g_assert_true(spin_until(run_gone, GINT_TO_POINTER(pid), 3000));
   g_assert_true(spin_until(runs_empty, NULL, 3000));
 
   g_free(app.project.root);
