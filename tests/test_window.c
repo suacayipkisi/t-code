@@ -4998,28 +4998,46 @@ static void test_preview_alert_icons(void)
   run_for(200);
   GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(current_tab(&app)->page)));
   GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+
+  /* what the view draws below its text, in the buffer's coordinates: the main window itself may not be drawn */
+  int width = gtk_widget_get_width(GTK_WIDGET(view)), height = gtk_widget_get_height(GTK_WIDGET(view));
+  g_assert_cmpint(width, >, 0);
+  g_assert_cmpint(height, >, 0);
+  GtkSnapshot *snapshot = gtk_snapshot_new();
+  GTK_TEXT_VIEW_GET_CLASS(view)->snapshot_layer(view, GTK_TEXT_VIEW_LAYER_BELOW_TEXT, snapshot);
+  GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+  g_assert_nonnull(node);
+  cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+  cairo_t *cr = cairo_create(surface);
+  gsk_render_node_draw(node, cr);
+  cairo_destroy(cr);
+  cairo_surface_flush(surface);
+  gsk_render_node_unref(node);
+  const guchar *data = cairo_image_surface_get_data(surface);
+  int stride = cairo_image_surface_get_stride(surface);
+
   for (int i = 0; i < (int)G_N_ELEMENTS(titles); i++) {
     GtkTextIter iter = preview_find(buffer, titles[i]);
     GdkRectangle at;
-    guchar pixel[4];
-    int x, y, colored = 0;
+    int colored = 0;
 
     gtk_text_iter_backward_chars(&iter, 2);
     g_assert_cmpuint(gtk_text_iter_get_char(&iter), ==, i < 5 ? 0x2003 : i == 5 ? 0x2610 : 0x2611);
     g_assert_true(i < 5 || has_tag(&iter, "unseen"));
     gtk_text_view_get_iter_location(view, &iter, &at);
     g_assert_cmpint(at.width, >, 8);
-    gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, at.x, at.y, &x, &y);
+    g_assert_cmpint(at.y + at.height, <=, height);
     const GdkRGBA *want = i < 5 ? preview_alert_color(i + 1) : palette_rgba(i == 5 ? PAL_FG_DIM : PAL_ACCENT);
-    for (int row = 0; row < at.height;
-         row++) { /* down the middle: its thin outline, blended with the dark background */
-      view_pixel(GTK_WIDGET(view), x + at.width / 2, y + row, pixel);
-      colored += ABS(pixel[0] - want->red * 255) < 110 && ABS(pixel[1] - want->green * 255) < 110 &&
-                 ABS(pixel[2] - want->blue * 255) < 110;
-    }
-    g_test_message("%s: %d of %d pixels", titles[i], colored, at.height);
-    g_assert_cmpint(colored, >=, 2);
+    for (int y = at.y; y < at.y + at.height; y++)
+      for (int x = at.x; x < at.x + at.width; x++) {
+        const guchar *px = data + y * stride + 4 * x; /* B, G, R, times A */
+        colored += px[3] > 100 && ABS(px[2] - want->red * px[3]) < 12 && ABS(px[1] - want->green * px[3]) < 12 &&
+                   ABS(px[0] - want->blue * px[3]) < 12;
+      }
+    g_test_message("%s: %d pixels in its color", titles[i], colored);
+    g_assert_cmpint(colored, >, 15);
   }
+  cairo_surface_destroy(surface);
   close_everything();
   g_unlink(path);
   g_free(path);
