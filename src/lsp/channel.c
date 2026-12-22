@@ -15,12 +15,20 @@ static void channel_unref(Channel *ch)
   if (--ch->refs > 0)
     return;
   g_queue_clear_full(&ch->writes, (GDestroyNotify)g_bytes_unref);
-  g_output_stream_close(ch->out, NULL, NULL); /* the server reads EOF, and exits */
+  g_output_stream_close(ch->out, NULL, NULL);
   g_input_stream_close(ch->in, NULL, NULL);
   g_object_unref(ch->keep);
   g_object_unref(ch->cancel);
   g_byte_array_unref(ch->buf);
   g_free(ch);
+}
+
+/* The server reads EOF now, and exits. Not left to the last reference: Windows cannot cancel a read from a
+ * pipe, so the read in flight would hold the pipe the server waits on, and the server the read. */
+static void close_out(Channel *ch)
+{
+  if (!ch->writing) /* else once it is written */
+    g_output_stream_close(ch->out, NULL, NULL);
 }
 
 void channel_close(Channel *ch)
@@ -29,6 +37,7 @@ void channel_close(Channel *ch)
     ch->closed = TRUE;
     g_cancellable_cancel(ch->cancel);
   }
+  close_out(ch);
   channel_unref(ch);
 }
 
@@ -122,7 +131,9 @@ static void on_written(GObject *source, GAsyncResult *result, gpointer data)
   gboolean ok = g_output_stream_write_all_finish(G_OUTPUT_STREAM(source), result, NULL, NULL);
 
   g_clear_pointer(&ch->writing, g_bytes_unref);
-  if (!ok)
+  if (ch->closed)
+    close_out(ch);
+  else if (!ok)
     channel_peer_closed(ch);
   else
     write_next(ch);

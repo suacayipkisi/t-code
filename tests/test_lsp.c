@@ -945,6 +945,36 @@ static void test_close_waiting(void)
   g_free(position);
 }
 
+static gboolean server_gone(GSubprocess *process)
+{
+  gint64 deadline = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+
+  while (g_subprocess_get_identifier(process) && g_get_monotonic_time() < deadline)
+    run_for(20);
+  return !g_subprocess_get_identifier(process);
+}
+
+/* A stopped server's program ends, whether it was quiet or had just been sent something. */
+static void test_stop_ends_server(void)
+{
+  for (int i = 0; i < 6; i++) {
+    Tab *tab = new_tab(TEST_TMP "/t-code-test/stop.c", "x\n");
+    GtkTextIter start;
+
+    lsp_open(tab);
+    g_assert_true(server_agrees(tab));
+    GSubprocess *process = g_object_ref(app.lsp->process);
+    if (i % 2) {
+      start = iter_at(tab, 0, 0);
+      gtk_text_buffer_insert(GTK_TEXT_BUFFER(tab->buffer), &start, "a", -1);
+    }
+    lsp_stop(&app);
+    g_assert_true(server_gone(process));
+    g_object_unref(process);
+    free_tab(tab);
+  }
+}
+
 /* Without editors the server stops (after settings.server_idle, 1 s here); the next one starts it again. */
 static void test_idle_stop(void)
 {
@@ -3054,6 +3084,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/inactive-regions", test_inactive_regions);
   g_test_add_func("/lsp/cancel", test_cancel);
   g_test_add_func("/lsp/close-waiting", test_close_waiting);
+  g_test_add_func("/lsp/stop-ends-server", test_stop_ends_server);
   g_test_add_func("/lsp/idle-stop", test_idle_stop);
   g_test_add_func("/lsp/idle-never", test_idle_never);
   g_test_add_func("/lsp/hidden-stop", test_hidden_stop);
