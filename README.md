@@ -199,7 +199,8 @@ need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when
 or MSYS2.
 The Windows build is not code-signed, so SmartScreen may say "Windows protected your PC": "More info", then
 "Run anyway". [packaging/windows/README.txt](packaging/windows/README.txt), which comes with it, says why and
-how to check the download's SHA-256 against the release's `SHA256SUMS.txt`.
+how to check the download's SHA-256 against the release's `SHA256SUMS`. It has no HTML preview yet
+("Open in Browser" shows the file).
 
 ### From the source
 

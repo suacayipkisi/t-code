@@ -33,11 +33,11 @@ OK. Windows then does not ask again for each program in the folder.
 
 Do this only for a file you downloaded from T-Code's GitHub releases page (link below). To
 check that the file is the one released, compare its SHA-256 checksum with the one in
-SHA256SUMS.txt on the same release page. In PowerShell:
+SHA256SUMS on the same release page. In PowerShell:
 
     Get-FileHash .\t-code-<version>-windows-x86_64-setup.exe
 
-The Hash printed must equal the line for that file in SHA256SUMS.txt. If it does not, do not
+The Hash printed must equal the line for that file in SHA256SUMS. If it does not, do not
 run the file. Since T-Code is open source, you can also read and build it yourself (below).
 
 
@@ -149,11 +149,11 @@ Tamam deyin. Windows klasördeki programların her biri için ayrıca sormaz.
 
 Bunu yalnız T-Code'un GitHub sürümler sayfasından (aşağıdaki bağlantı) indirdiğiniz dosya için
 yapın. Dosyanın yayımlanan dosya olduğunu doğrulamak için SHA-256 özetini aynı sayfadaki
-SHA256SUMS.txt ile karşılaştırın. PowerShell'de:
+SHA256SUMS ile karşılaştırın. PowerShell'de:
 
     Get-FileHash .\t-code-<sürüm>-windows-x86_64-setup.exe
 
-Çıkan Hash, SHA256SUMS.txt'teki o dosyanın satırıyla aynı olmalı; değilse dosyayı
+Çıkan Hash, SHA256SUMS'taki o dosyanın satırıyla aynı olmalı; değilse dosyayı
 çalıştırmayın. T-Code açık kaynak olduğu için kodunu okuyup kendiniz de derleyebilirsiniz.
 
 Kaldırma: Ayarlar > Uygulamalar > Yüklü uygulamalar > T-Code > Kaldır. Kaldırıcı kurulumun

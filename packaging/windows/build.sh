@@ -190,7 +190,7 @@ else
   echo "No installer: Inno Setup 6 is not installed (winget install JRSoftware.InnoSetup)"
 fi
 
-# The checksums README.txt tells to compare the downloads with (attached to the release with them)
+# The checksums of these files alone; a release has one SHA256SUMS of every package (packages.yml)
 (cd build/windows && sha256sum t-code-"$version"-windows-x86_64*.zip t-code-"$version"-windows-x86_64*-setup.exe \
   2>/dev/null > SHA256SUMS.txt || true)
 echo "Done: build/windows/SHA256SUMS.txt"

@@ -200,7 +200,8 @@ settings.ini) trusts every folder and never asks.
   Again** starts it once it is there.
 - When clangd cannot find includes and the project has no `compile_commands.json` or
   `compile_flags.txt`, the status bar shows **No compile flags**; a click explains how to give it
-  the flags (and points out a misnamed `compile-flags.txt`).
+  the flags (and points out a misnamed `compile-flags.txt`). **No C headers** means no C library or compiler
+  was found to bring `stdio.h`; a click says what to install.
 
 **Problems panel (`Ctrl+Shift+M`).** The language servers' errors, warnings and notes in every open
 file, in one list with their counts on top and `file:line:column` beside each; a click goes there.
@@ -210,7 +211,7 @@ It sits in the bottom dock and moves like any other panel.
 
 - the git branch (`*` when there are changes);
 - the language servers' errors and warnings in the open files;
-- **No compile flags** when clangd lacks them, **No LSP** when the file's language server is not
+- **No compile flags** or **No C headers** when clangd lacks them, **No LSP** when the file's language server is not
   installed;
 - **Build** and **Run** with what they would build (a plugin's or recovery's short messages show
   there too);
@@ -631,6 +632,7 @@ A newer release opens the update window. What it offers depends on how t-code wa
 | Copr, the PPA, the Snap Store, Flatpak | which package manager brings it (`dnf upgrade`, `apt upgrade`, `snap refresh`, `flatpak update`) |
 | an AppImage | **Install**: the new AppImage replaces the old file (the old one stays as `.old` until the next start) |
 | a release `.rpm`, `.pkg.tar.zst`, `.deb` or `.xbps` | **Install**: the package is installed through `pkexec` (the command is shown before it runs) |
+| the Windows installer | **Install**: the new installer is downloaded and runs, without questions, once t-code closes |
 | a build of its own | the release page |
 
 Copr, the PPA and the Snap Store (its stable channel) are asked first which version they have: until they have
@@ -718,7 +720,7 @@ without it, and for GeoJSON, TopoJSON and STL blocks, the code shows under a lin
 
 An HTML file opens in an editor like any text file; **Open Preview** (`Ctrl+Shift+V`, or the right-click
 menu of the file or its tab) shows it as a browser does, styles and scripts included (WebKitGTK; a build
-without it has no HTML preview). The preview follows the file as it is saved, keeping its scroll
+without it, the Windows one too, has no HTML preview). The preview follows the file as it is saved, keeping its scroll
 position, and `Ctrl+=` / `Ctrl+-` zoom it. HTML previews keep a size of their own, apart from the
 Markdown previews' (Settings → **HTML preview size**).
 

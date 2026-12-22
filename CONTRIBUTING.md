@@ -32,7 +32,7 @@ By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 * Write clear, descriptive commit messages summarizing what was changed and why (e.g., `feat(plugins): support custom shortcuts`, `fix(lsp): cancel debounce on tab close`).
 
 ### AI Usage is Strictly Prohibited For Contributions
-* AI usage is strictly forbidden for contributing anymore. However you can open a discussiın and explain the issue and the 
+* AI usage is strictly forbidden for contributing anymore. However you can open a discussion and explain the issue and the
 way to solve which is found with using AI. You can use AI for asking help and small templates of course.
 
 ---
@@ -53,6 +53,9 @@ Run the built executable:
 ```bash
 ./build/t-code
 ```
+
+On Windows, `packaging\windows\build.cmd -Dev` installs what is missing and builds a folder that runs
+([docs/packaging.md](docs/packaging.md#windows)); in MSYS2's UCRT64 shell, `make` builds `build/t-code.exe`.
 
 ---
 
@@ -178,7 +181,11 @@ src/                 t-code (src/app.h: struct App and struct Tab, the shared st
   project/           switching folders, the session, user files, build / run / tasks (run/), Python
                      and Rust toolchains, langenv.c (GLib-only)
   plugins/           plugins: manifests, palette commands and shortcuts, running them
-  update/            the new-release check
+  testing/           the Testing panel: finding and running a project's tests; helpers.c does on Windows
+                     what sh scripts do elsewhere
+  update/            the new-release check, installing the new version
+  platform/          Windows only: the POSIX names t-code uses (win32.h, put before every file), the
+                     terminal in place of VTE (vte-win32.c), drawing and window snapping
   ipc/               requests from scripts and tools over $TCODE_SOCKET (socket.c)
 styles/              the editor's colors: Dark Classic as a GtkSourceView style scheme
 snippets/            the built-in snippets
@@ -194,7 +201,8 @@ tests/               make test: editing, the language server client (with a fake
 tools/               measuring memory and CPU: the running process tree, a headless t-code, clangd
 desktop/             app menu entry template and the app icon
 packaging/           install.sh, uninstall.sh, build.sh, test.sh: Fedora, Arch, AUR, Debian, Void
-                     Linux, AppImage, Flatpak and Snap packages, built into packaging/packages/
+                     Linux, AppImage, Flatpak and Snap packages, built into packaging/packages/;
+                     windows/: the folder, zip and installer for Windows
 .clang-format        the code's style (2 spaces, 120 columns); clangd formats with it
 LICENSE
 Makefile             VERSION, make install; also writes build/compile_commands.json, so clangd
