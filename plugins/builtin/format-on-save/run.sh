@@ -30,10 +30,12 @@ if [ ! -x "$program" ]; then
     exit 1
   fi
   mkdir -p "$dir"
-  # its own temporary name: the start program and a command may build at the same time
+  # its own temporary name, not one the cleanup below removes: the start program and a command may build
+  # at the same time. (With a dot: gcc adds .exe to a name without one.) Windows replaces no program that
+  # runs: the other's is as good.
   (cd "$here" && GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 \
-    go build -trimpath -o "$program.$$" .)
-  mv -f "$program.$$" "$program"
+    go build -trimpath -o "$dir/building.$$" .)
+  mv -f "$dir/building.$$" "$program" 2>/dev/null || { rm -f "$dir/building.$$" && [ -x "$program" ]; }
   for old in "$dir"/format-on-save-*; do
     [ "$old" = "$program" ] || rm -f "$old"
   done
