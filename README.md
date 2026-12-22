@@ -10,24 +10,28 @@ Install on any distribution (x86_64), the right way for it ([what it does](#one-
 curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
 
-### Jump => [Latest Release v0.5.5](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.5) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
+### Jump => [Latest Release v0.5.6](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
 
 <sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
-**New in 0.5.5:** translations (Turkish first), an Interface font, Close Project and a new block
-comment key, with fixes to updates and menus.
+**New in 0.5.6:** a first preview for Windows, a built-in interface font, and faster big files,
+comparisons and previews.
 
-- Translations: Settings > General > Language picks Turkish (English stays the default); only t-code
-  changes language, the shells, compilers and language servers it starts keep your locale
-- An Interface font in Settings > Appearance for menus, panels, the status bar and dialogs
-- File > Close Project returns to the welcome window with the closed project first
-- `Alt+C` puts an empty `/*  */` at the cursor, `Shift+Alt+C` comments whole lines, and `Enter` in a
-  `/* */` comment lines up the next `*`
-- Updates: an `.rpm` install takes the release `.rpm` built for its Fedora, a restart with files alone
-  reopens those files, and the update window no longer takes a key meant for the editor
-- Menus no longer clip the tops of their letters with GTK's GL renderer
+- **Windows 10 and 11 (preview):** an installer and a zip, with language servers, git, search, build and run,
+  a terminal, debugging and the built-in plugins; [what it needs and what is missing](#windows-preview)
+- Inter, built in, is the interface font, and a start-up screen shows until the window has drawn itself
+- Help > Having a Problem? opens a new GitHub issue and has presets for clangd's memory and speed
+- The T-Code menu is part of File, the status bar's errors and warnings open the Problems panel, and each
+  project remembers its expanded folders
+- Faster: files over 50 000 lines or 2 MB, folded comparisons, inlay hints, the Outline, long Markdown paragraphs
+- Plugins from the registry can come ready built, and an archive is checked before it is unpacked
+- Fixes: a file keeps its line ends (mixed ones too), the last selection stays in the primary clipboard, and
+  sticky scroll shows a whole multi-line header
+
+**0.5.5** added translations (Turkish first), an Interface font setting, Close Project and a new block
+comment key, with fixes to updates and menus.
 
 **0.5.4** added updates from inside t-code with signed releases, plugin API 1.3 with web views, new
 plugins, and a website with a one-line installer.
@@ -161,17 +165,17 @@ sudo snap alias t-code-ide t-code    # optional: run it as t-code
 The Snap is strictly confined: it bundles its own compiler, clangd, gdb, CMake and Python, and sees
 the projects in your home folder.
 
-### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.5), x86_64)
+### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6), x86_64)
 
 ```sh
-sudo dnf install ./t-code-ide-0.5.5-1.fc44.x86_64.rpm        # Fedora 44
-sudo dnf install ./t-code-ide-0.5.5-1.fc45.x86_64.rpm        # Fedora 45
-sudo pacman -U t-code-ide-0.5.5-1-x86_64.pkg.tar.zst         # Arch Linux
-sudo apt install ./t-code-ide_0.5.5-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
-xbps-rindex -a t-code-ide-0.5.5_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
-flatpak install --user ./t-code-0.5.5-x86_64.flatpak         # Flatpak
-sudo snap install --dangerous ./t-code-ide_0.5.5_amd64.snap  # Snap (strict confinement)
-install -Dm755 t-code-0.5.5-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
+sudo dnf install ./t-code-ide-0.5.6-1.fc44.x86_64.rpm        # Fedora 44
+sudo dnf install ./t-code-ide-0.5.6-1.fc45.x86_64.rpm        # Fedora 45
+sudo pacman -U t-code-ide-0.5.6-1-x86_64.pkg.tar.zst         # Arch Linux
+sudo apt install ./t-code-ide_0.5.6-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
+xbps-rindex -a t-code-ide-0.5.6_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
+flatpak install --user ./t-code-0.5.6-x86_64.flatpak         # Flatpak
+sudo snap install --dangerous ./t-code-ide_0.5.6_amd64.snap  # Snap (strict confinement)
+install -Dm755 t-code-0.5.6-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:
@@ -191,16 +195,18 @@ Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 
 ### Windows (preview)
 
-A build for Windows 10 and 11 (x86_64) is coming; until then `packaging\windows\build.cmd`, run from
-PowerShell or cmd, builds it into a folder that runs where it is put, and installs what it needs for
-that first ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
+For Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6):
+`t-code-0.5.6-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
+`t-code-0.5.6-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
+from PowerShell or cmd, builds both ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
 `gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-clang-tools-extra` and `-gdb`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash
 or MSYS2.
 The Windows build is not code-signed, so SmartScreen may say "Windows protected your PC": "More info", then
 "Run anyway". [packaging/windows/README.txt](packaging/windows/README.txt), which comes with it, says why and
-how to check the download's SHA-256 against the release's `SHA256SUMS`. It has no HTML preview yet
-("Open in Browser" shows the file).
+how to check the download's SHA-256 against the release's `SHA256SUMS`. Missing so far: HTML
+previews ("Open in Browser" shows the file) and the plugins' web views; a program debugged with gdb opens in a console
+window of its own.
 
 ### From the source
 

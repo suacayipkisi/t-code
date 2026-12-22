@@ -36,6 +36,21 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.5.6" date="2026-12-22">
+      <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6</url>
+      <description>
+        <p>A first preview for Windows, a built-in interface font and faster big files:</p>
+        <ul>
+          <li>A first preview for Windows 10 and 11, with an installer</li>
+          <li>Inter, built in, is the interface font</li>
+          <li>A start-up screen, and a Having a Problem? window in the Help menu</li>
+          <li>The status bar's errors and warnings open the Problems panel, and each project remembers its expanded folders</li>
+          <li>Faster big files, comparisons, inlay hints and Markdown previews</li>
+          <li>Plugins from the registry can come ready built</li>
+          <li>Fixes: a file keeps its line ends, the last selection stays in the primary clipboard, and sticky scroll shows a whole multi-line header</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.5" date="2026-12-13">
       <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.5</url>
       <description>

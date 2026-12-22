@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.5
+Version:        0.5.6
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -109,6 +109,14 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Tue Dec 22 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.6-1
+- Inter, built in, is the interface font; the branch, alert and task box icons are drawn, not taken from a font
+- A start-up screen until the first window has drawn itself, and Help > Having a Problem? with clangd's presets and a new GitHub issue
+- The T-Code menu is part of the File menu, the status bar's errors and warnings open the Problems panel, and each project remembers its expanded folders
+- Faster: files over 50 000 lines or 2 MB, folded comparisons, inlay hints, the Outline and Markdown previews with long paragraphs
+- Plugins: ready-built packages from the registry, archives checked before they are unpacked, an older registry index refused
+- Fixes: a file keeps its line ends, mixed ones too; the last selection stays in the primary clipboard; sticky scroll shows a whole multi-line header
+
 * Sun Dec 13 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.5-1
 - Translations read by t-code itself, with Turkish first: Settings > General > Language, English by default; the programs t-code starts keep the user's locale
 - An Interface font for menus, panels, the status bar and dialogs

@@ -1,4 +1,4 @@
-VERSION := 0.5.5
+VERSION := 0.5.6
 # Windows (MSYS2 UCRT64): no VTE, gio-unix or WebKitGTK there. src/platform/vte-win32.c stands in for
 # VTE, and src/platform/win32.h, put before every file, gives the POSIX names t-code uses.
 ifneq ($(filter Windows_NT,$(OS))$(findstring _NT,$(shell uname -s 2>/dev/null)),)
