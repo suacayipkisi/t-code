@@ -104,7 +104,21 @@ for _ in $(seq 100); do
   sleep 0.1
 done
 [[ -n "$tcode" ]] || { echo "Bail out! t-code did not start"; cat "$work/stderr.log"; exit 1; }
-window=$(xdotool search --sync --onlyvisible --pid "$tcode" | tail -1)
+# The start-up screen (window/splash.c) is a small window of its own, named t-code, shown while the first
+# window is built; it goes once that window has drawn a frame. The scenarios need the project's window,
+# so it is the first visible window with another name, looked for every 50 ms for up to 15 seconds.
+splash= window=
+for _ in $(seq 300); do
+  for w in $(xdotool search --onlyvisible --pid "$tcode" 2>/dev/null); do
+    if [[ "$(xdotool getwindowname "$w" 2>/dev/null)" == t-code ]]; then splash=$w; else window=$w; fi
+  done
+  [[ -n "$window" ]] && break
+  sleep 0.05
+done
+[[ -n "$window" ]] || { echo "Bail out! t-code showed no project window"; cat "$work/stderr.log"; exit 1; }
+splash_gone() { ! xdotool search --all --onlyvisible --pid "$tcode" --name '^t-code$' >/dev/null 2>&1; }
+check "the start-up screen shows before the window" test -n "$splash"
+check "the start-up screen goes once the window is shown" eventually splash_gone
 xdotool windowsize "$window" 1400 900 windowmove "$window" 0 0 windowfocus --sync "$window"
 sleep 1
 check "the window opens and its socket answers" eventually test -n "$(send get-project)"
@@ -246,8 +260,8 @@ tcode=
 # Nothing went wrong on the way: besides this run's start and quit lines, the log holds only notes
 # ("MESSAGE": a server started, the login shell's PATH), no warning or worse (nor the further lines of
 # one, a server's last output). stderr goes to the log too: the graphics driver's own lines (Mesa on
-# Xvfb, which has no DRI3) are not t-code's.
-problems=$(grep -v -e '^===' -e '^[0-9:.]* [A-Za-z-]*MESSAGE: ' -e '^MESA' "$log" 2>/dev/null)
+# Xvfb, which has no DRI3, and its "Note: ... enable DRI3" line) are not t-code's.
+problems=$(grep -v -e '^===' -e '^[0-9:.]* [A-Za-z-]*MESSAGE: ' -e '^MESA' -e '^Note: you can probably enable DRI3' "$log" 2>/dev/null)
 if [[ -z "$problems" ]]; then
   ok "t-code logged no warning"
 else
