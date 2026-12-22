@@ -742,20 +742,33 @@ void win32_console_init(int argc, char **argv)
   }
 }
 
-/* PATH gets the folder of the first of programs that exists, at its end. */
-static void path_add_folder_of(const char *const *programs)
+/* PATH gets the folder of the first of programs that exists, at its end, or first of all. */
+static void path_add_folder_of(const char *const *programs, gboolean first)
 {
   char *program = first_existing(programs);
 
   if (program) {
     char *dir = g_path_get_dirname(program);
     const char *path = g_getenv("PATH");
-    char *longer = path && *path ? g_strconcat(path, ";", dir, NULL) : g_strdup(dir);
+    char *longer = !path || !*path ? g_strdup(dir)
+                   : first         ? g_strconcat(dir, ";", path, NULL)
+                                   : g_strconcat(path, ";", dir, NULL);
     g_setenv("PATH", longer, TRUE);
     g_free(longer);
     g_free(dir);
     g_free(program);
   }
+}
+
+/* Whether program is one of MSYS2's own (msys-2.0.dll beside it), whose paths are /c/... */
+static gboolean is_msys(const char *program)
+{
+  char *dir = g_path_get_dirname(program), *dll = g_build_filename(dir, "msys-2.0.dll", NULL);
+  gboolean msys = g_file_test(dll, G_FILE_TEST_EXISTS);
+
+  g_free(dll);
+  g_free(dir);
+  return msys;
 }
 
 void win32_path_add_unix_tools(void)
@@ -769,9 +782,11 @@ void win32_path_add_unix_tools(void)
   char *found_sh = g_find_program_in_path("sh");
 
   if (!found_git)
-    path_add_folder_of(git);
+    path_add_folder_of(git, FALSE);
+  else if (is_msys(found_git)) /* MSYS2's usr/bin before Git for Windows' folder, which has git and little else */
+    path_add_folder_of((const char *const[]){ git[0], NULL }, TRUE);
   if (!found_sh)
-    path_add_folder_of(sh);
+    path_add_folder_of(sh, FALSE);
   g_free(found_git);
   g_free(found_sh);
 }

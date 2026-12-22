@@ -280,7 +280,7 @@ gboolean win32_is_script(const char *path);
 /* When PATH has no sh but MSYS2 or Git for Windows is installed, adds its usr/bin to the end of
  * PATH: the sh scripts plugins and builds run also want cat, tee, sed and the rest from there.
  * Without git on PATH, an installed Windows git's folder comes before it (Git for Windows' cmd,
- * MSYS2's ucrt64/bin), not usr/bin's MSYS git. */
+ * MSYS2's ucrt64/bin), not usr/bin's MSYS git; Git for Windows goes before an MSYS git found on PATH. */
 void win32_path_add_unix_tools(void);
 /* t-code.exe is a GUI program (no console window opens with it). With --version, --help, --send,
  * --find-program or --cargo-program it writes to the console it was started from (or the pipe it was
