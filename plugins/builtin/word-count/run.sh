@@ -16,11 +16,13 @@ if [ ! -x "$program" ]; then
     exit 1
   fi
   mkdir -p "$dir"
-  # its own temporary name: the start program and a command may build at the same time
+  # its own temporary name, not one the cleanup below removes: the start program and a command may build
+  # at the same time. (With a dot: gcc adds .exe to a name without one.) Windows replaces no program that
+  # runs: the other's is as good.
   libs=
   case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) libs=-lws2_32 ;; esac # Windows: Winsock
-  "$compiler" -std=c++17 -O2 -o "$program.$$" "$here/word_count.cpp" $libs
-  mv -f "$program.$$" "$program"
+  "$compiler" -std=c++17 -O2 -o "$dir/building.$$" "$here/word_count.cpp" $libs
+  mv -f "$dir/building.$$" "$program" 2>/dev/null || { rm -f "$dir/building.$$" && [ -x "$program" ]; }
   for old in "$dir"/word-count-*; do
     [ "$old" = "$program" ] || rm -f "$old"
   done
