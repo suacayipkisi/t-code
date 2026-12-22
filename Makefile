@@ -155,19 +155,27 @@ $(OBJ_DIR)/resources.o: build/resources.c
 build/license.h: LICENSE | build
 	sed 's/\\/\\\\/g; s/"/\\"/g; s/.*/"&\\n"/' $< > $@
 
+# clangd is a Windows program there: it knows no /c/..., and finds the headers through the compiler's path.
+ifdef WIN32
+DB_DIR = $(shell cygpath -m "$(CURDIR)")
+DB_CC  = $(shell cygpath -m "$$(command -v cc)") --target=$(shell cc -dumpmachine)
+else
+DB_DIR = $(CURDIR)
+DB_CC  = cc
+endif
 # How each file is compiled, so clangd (in t-code or another editor) finds the GTK, VTE and md4c headers.
 build/compile_commands.json: Makefile $(APP_SRC) $(TEST_SRC) $(TOOL_SRC) | build
 	@( printf '['; sep=; \
 	   for f in $(APP_SRC); do \
 	     d=$$(case $$f in src/application/*|src/main.c) echo t-code;; src/plugins/*) echo t-code-plugin;; *) printf 't-code-%s' "$${f#src/}" | cut -d/ -f1;; esac); \
-	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "cc %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -DG_LOG_DOMAIN=\\\\\\"%s\\\\\\" -c %s"}' \
-	       "$$sep" "$(CURDIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$d" "$$f"; sep=,; done; \
+	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "$(DB_CC) %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -DG_LOG_DOMAIN=\\\\\\"%s\\\\\\" -c %s"}' \
+	       "$$sep" "$(DB_DIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$d" "$$f"; sep=,; done; \
 	   for f in $(TEST_SRC); do \
-	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "cc %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -c %s"}' \
-	       "$$sep" "$(CURDIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$f"; sep=,; done; \
+	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "$(DB_CC) %s -DTCODE_VERSION=\\\\\\"%s\\\\\\" -c %s"}' \
+	       "$$sep" "$(DB_DIR)" "$$f" "$(CFLAGS) $(APP_CFLAGS)" "$(VERSION)" "$$f"; sep=,; done; \
 	   for f in $(TOOL_SRC); do \
-	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "cc %s -c %s"}' \
-	       "$$sep" "$(CURDIR)" "$$f" "$(CFLAGS)" "$$f"; sep=,; done; \
+	     printf '%s\n  {"directory": "%s", "file": "%s", "command": "$(DB_CC) %s -c %s"}' \
+	       "$$sep" "$(DB_DIR)" "$$f" "$(CFLAGS)" "$$f"; sep=,; done; \
 	   printf '\n]\n' ) > $@
 
 # Tests: searchmatch.c, editor/text/detect.c, git/linediff.c, git/vcs.c and files/{fileops,folder,gitmarks}.c alone (GLib); the Search

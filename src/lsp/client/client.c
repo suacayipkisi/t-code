@@ -493,10 +493,15 @@ char *lsp_flags_hint(App *t, const char **problem)
       *problem = "No C headers";
       hint = g_strdup_printf("clangd cannot find the headers %s includes: the C library's headers (stdio.h and the "
                              "others) are not installed. They come with the compiler:\n"
+#ifdef G_OS_WIN32
+                             "  • MSYS2: pacman -S mingw-w64-ucrt-x86_64-gcc\n"
+                             "  • or Visual Studio Build Tools, with \"Desktop development with C++\"\n\n"
+#else
                              "  • Fedora: sudo dnf install gcc gcc-c++ make\n"
                              "  • Debian / Ubuntu: sudo apt install build-essential\n"
                              "  • Arch Linux: sudo pacman -S --needed base-devel\n"
                              "  • Void Linux: sudo xbps-install base-devel\n\n"
+#endif
                              "Then run \"Restart Language Servers\".",
                              name);
       g_free(name);

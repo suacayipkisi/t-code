@@ -1906,6 +1906,10 @@ static void test_compile_db(void)
   g_assert_false(compile_db_system_headers(root, TRUE)); /* nor a C++ one */
   put(root, "usr/include/c++/14/vector", "");
   g_assert_true(compile_db_system_headers(root, TRUE));
+#ifdef G_OS_WIN32 /* no /usr/include there: the headers of the gcc that built this */
+  g_assert_true(compile_db_system_headers("/", FALSE));
+  g_assert_true(compile_db_system_headers("/", TRUE));
+#endif
 
   g_free(file);
   g_free(root); /* left in the temporary folder */
@@ -1931,7 +1935,11 @@ static void test_flags_hint(void)
   g_assert_true(server_agrees(tab));
   hint = lsp_flags_hint(&app, &problem);
   g_assert_cmpstr(problem, ==, "No C headers");
+#ifdef G_OS_WIN32
+  g_assert_nonnull(strstr(hint, "pacman -S mingw-w64-ucrt-x86_64-gcc"));
+#else
   g_assert_nonnull(strstr(hint, "sudo apt install build-essential"));
+#endif
   g_free(hint);
 
   put(root, "usr/include/stdio.h", "");
