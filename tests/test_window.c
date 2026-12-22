@@ -273,6 +273,11 @@ static Tab *old_version_of(const char *path)
   return NULL;
 }
 
+static gboolean compare_done(gconstpointer data G_GNUC_UNUSED)
+{
+  return !compare_busy();
+}
+
 static gboolean compared(gconstpointer path)
 {
   return old_version_of(path) != NULL;
@@ -335,7 +340,8 @@ static void test_comparison_one_tab(void)
   compare_with_head(&app, path);
   run_until(compared, path);
   compare_with_head(&app, path); /* again: still one comparison */
-  run_for(300);
+  run_until(compare_done, NULL);
+  run_for(50);
   assert_tabs("tracked.txt tracked.txt");
   quit_editor(tab_nth(&app, 1)); /* closes both sides */
   run_for(50);
@@ -371,6 +377,9 @@ static void test_comparison_excerpts(void)
   app.project.repo_top = g_canonicalize_filename(app.project.root, NULL);
   g_set_str(&app.project.scm_top, app.project.repo_top);
 
+  /* no scrolling animations: where the window is not drawn (Windows' hidden desktop) they never end, and GTK
+   * warns of the one left when the window goes */
+  g_object_set(gtk_settings_get_default(), "gtk-enable-animations", FALSE, NULL);
   compare_with_head(&app, path);
   run_until(compared, path);
   tab = comparison_of(path);
@@ -417,6 +426,7 @@ static void test_comparison_excerpts(void)
   assert_tabs("");
   g_assert_null(sides[0]);
   g_assert_null(sides[1]);
+  g_object_set(gtk_settings_get_default(), "gtk-enable-animations", TRUE, NULL);
   g_string_free(text, TRUE);
   g_free(path);
 }
@@ -5010,6 +5020,7 @@ static void test_preview_alert_icons(void)
     g_test_message("%s: %d of %d pixels", titles[i], colored, at.height);
     g_assert_cmpint(colored, >=, 2);
   }
+  close_everything();
   g_unlink(path);
   g_free(path);
 }
@@ -6260,6 +6271,11 @@ static gboolean has_height(gconstpointer widget)
   return gtk_widget_get_height(GTK_WIDGET(widget)) > 0;
 }
 
+static gboolean has_image(gconstpointer widget)
+{
+  return find_widget((GtkWidget *)widget, GTK_TYPE_IMAGE, NULL, NULL) != NULL;
+}
+
 /* The thin layout: the terminals' tabs in the bottom dock's header row, the left docks' tab bar as a
  * column, the menu bar's titles as icons, menus with icons for the often used items and their whole height. */
 static void test_thin_layout(void)
@@ -6366,6 +6382,7 @@ static void test_thin_layout(void)
   run_for(100);
   GtkWidget *popover = find_widget(GTK_WIDGET(current_shell(&app)), GTK_TYPE_POPOVER_MENU, NULL, NULL);
   g_assert_nonnull(popover);
+  run_until(has_image, popover); /* the icons come once it shows */
   GtkWidget *image = find_widget(popover, GTK_TYPE_IMAGE, NULL, NULL);
   g_assert_nonnull(image);
   g_assert_true(gtk_widget_get_visible(image));
@@ -8324,6 +8341,8 @@ static void test_example_plugins(void)
 /* What a window manager does, and Windows does not for a program that is not in front (the tests run on
  * a desktop of their own, or behind the user's windows): a window that shows takes the focus, and when
  * none of t-code's windows has it, the main window takes it back (as after a dialog closed). */
+static GtkWindow *given; /* the window activate() was last called for, while it lives */
+
 static void activate(GtkWindow *active)
 {
   GListModel *toplevels = gtk_window_get_toplevels();
@@ -8340,6 +8359,7 @@ static void activate(GtkWindow *active)
   HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(active)));
   SendMessageW(hwnd, WM_ACTIVATE, MAKEWPARAM(WA_ACTIVE, 0), 0);
   SendMessageW(hwnd, WM_SETFOCUS, 0, 0);
+  g_set_weak_pointer(&given, active);
 }
 
 static gboolean on_window_mapped(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n G_GNUC_UNUSED, const GValue *values,
@@ -8355,6 +8375,7 @@ static gboolean on_window_mapped(GSignalInvocationHint *hint G_GNUC_UNUSED, guin
 static gboolean refocus(gpointer data G_GNUC_UNUSED)
 {
   GListModel *toplevels = gtk_window_get_toplevels();
+  static int none; /* turns in a row */
   gboolean any = FALSE;
 
   if (!app.window || app.closing || !gtk_widget_get_mapped(GTK_WIDGET(app.window)))
@@ -8364,7 +8385,10 @@ static gboolean refocus(gpointer data G_GNUC_UNUSED)
     any = gtk_widget_get_mapped(GTK_WIDGET(window)) && gtk_window_is_active(window);
     g_object_unref(window);
   }
-  if (!any)
+  none = any ? 0 : none + 1;
+  /* GTK says that a window just activated is active only later, on a busy machine much later: a shown one
+   * keeps the focus meanwhile */
+  if (none >= (given && given != app.window && gtk_widget_get_mapped(GTK_WIDGET(given)) ? 40 : 1))
     activate(app.window);
   return G_SOURCE_CONTINUE;
 }
@@ -8895,8 +8919,9 @@ int main(int argc, char **argv)
   start_broadway();
   gtk_test_init(&argc, &argv, NULL);
 #ifdef G_OS_WIN32
-  win32_job_init();    /* as t-code does: what GLib's spawn helper started stays in reach */
-  g_unsetenv("SHELL"); /* MSYS2's, which reports no folder: started from Windows, t-code has none */
+  win32_job_init();            /* as t-code does: what GLib's spawn helper started stays in reach */
+  win32_path_add_unix_tools(); /* and a git with Windows' paths */
+  g_unsetenv("SHELL");         /* MSYS2's, which reports no folder: started from Windows, t-code has none */
 #endif
   ignore_gtk_noise();
   app.project.root = g_build_filename(home, "project", NULL);
