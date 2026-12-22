@@ -714,6 +714,10 @@ static int enter_block(MD_BLOCKTYPE type, void *detail, void *data)
       int marker = preview_end_offset(r);
       if (li->is_task) {
         preview_append(r, li->task_mark == ' ' ? "☐" : "☑", -1);
+        /* the character stays, unseen, for copying and searching: view.c draws the box */
+        preview_tag(r, "unseen", NULL, marker);
+        preview_add_block(r, BLOCK_TASK, marker, r->level);
+        g_array_index(r->p->blocks, Block, r->p->blocks->len - 1).alert = li->task_mark != ' ';
       } else if (list >= 0 && r->lists[list] > 0) {
         char *number = g_strdup_printf("%d.", r->lists[list]++);
         preview_append(r, number, -1);

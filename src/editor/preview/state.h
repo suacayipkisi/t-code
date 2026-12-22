@@ -32,13 +32,13 @@ typedef struct {
 } CodeSpan;
 
 /* What snapshot_layer draws below a block's text, within the text's column. */
-typedef enum { BLOCK_QUOTE, BLOCK_PRE, BLOCK_RULE, BLOCK_HR } BlockKind;
+typedef enum { BLOCK_QUOTE, BLOCK_PRE, BLOCK_RULE, BLOCK_HR, BLOCK_TASK } BlockKind;
 
 typedef struct {
   BlockKind kind;
   int start, end; /* the block's text: a heading's for the rule under it */
   int level;      /* lists and quotes around it */
-  int alert;      /* BLOCK_QUOTE: a GitHub alert's kind (1 note ... 5 caution), or 0 */
+  int alert;      /* BLOCK_QUOTE: a GitHub alert's kind (1 note ... 5 caution), or 0; BLOCK_TASK: 1 when done */
 } Block;
 
 /* <details>: its content shows when it is open; a click on its summary opens or closes it. */

@@ -15,6 +15,8 @@ static const double heading_scale[] = { 1.85, 1.45, 1.25, 1.1, 1.0, 0.9 };
 
 /* GitHub's alerts: note, tip, important, warning, caution. */
 static const PalColor alert_colors[] = { PAL_INFO, PAL_GIT_ADDED, PAL_ACCENT, PAL_WARNING, PAL_ERROR };
+static const char *const alert_icons[] = { "tcode-info-symbolic", "tcode-tip-symbolic", "tcode-important-symbolic",
+                                           "tcode-warning-symbolic", "tcode-caution-symbolic" };
 
 double preview_heading_scale(int level)
 {
@@ -135,6 +137,8 @@ void preview_create_tags(GtkTextBuffer *b, const char *mono)
     g_snprintf(name, sizeof name, "alert%d", i);
     gtk_text_buffer_create_tag(b, name, NULL);
   }
+  /* a task's box, in an icon's place: not quite 0, which Pango takes for no alpha and draws black */
+  gtk_text_buffer_create_tag(b, "unseen", "foreground-rgba", &(GdkRGBA){ 0, 0, 0, 0.002f }, NULL);
   preview_color_tags(b);
 }
 
@@ -275,25 +279,29 @@ static void fill(GtkSnapshot *snapshot, const GdkRGBA *color, float x, float y, 
   gtk_snapshot_pop(snapshot);
 }
 
-/* An alert's icon, in the wide space its title starts with (find_alert) and as wide. */
-static void draw_alert_icon(GtkTextView *view, const Block *block, GtkSnapshot *snapshot)
+/* An icon over the character at offset, an alert's (as wide as the wide space its title starts with,
+ * find_alert) or a task's box (as tall as the line: thin lines need the size). */
+static void draw_icon(GtkTextView *view, int offset, gboolean tall, const char *name, const GdkRGBA *color,
+                      GtkSnapshot *snapshot)
 {
-  static const char *const icons[] = { "tcode-info-symbolic", "tcode-tip-symbolic", "tcode-important-symbolic",
-                                       "tcode-warning-symbolic", "tcode-caution-symbolic" };
   GtkTextIter iter;
   GdkRectangle at;
 
-  gtk_text_buffer_get_iter_at_offset(gtk_text_view_get_buffer(view), &iter, block->start);
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  gtk_text_buffer_get_iter_at_offset(buffer, &iter, offset);
+  if (gtk_text_iter_has_tag(&iter, gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer), "hidden")))
+    return; /* in a closed <details> */
   gtk_text_view_get_iter_location(view, &iter, &at);
   if (at.width <= 0)
     return;
-  GtkIconPaintable *icon = gtk_icon_theme_lookup_icon(
-      gtk_icon_theme_get_for_display(gtk_widget_get_display(GTK_WIDGET(view))), icons[CLAMP(block->alert, 1, 5) - 1],
-      NULL, at.width, gtk_widget_get_scale_factor(GTK_WIDGET(view)), GTK_TEXT_DIR_NONE, 0);
+  /* even: 16 at the usual text size, the icons' own; not over the item's text when zoomed */
+  int size = tall ? MIN((at.height + 1) & ~1, MAX(INDENT - 4, at.width)) : at.width;
+  GtkIconPaintable *icon =
+      gtk_icon_theme_lookup_icon(gtk_icon_theme_get_for_display(gtk_widget_get_display(GTK_WIDGET(view))), name, NULL,
+                                 size, gtk_widget_get_scale_factor(GTK_WIDGET(view)), GTK_TEXT_DIR_NONE, 0);
   gtk_snapshot_save(snapshot);
-  gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT((float)at.x, (float)at.y + (float)(at.height - at.width) / 2));
-  gtk_symbolic_paintable_snapshot_symbolic(GTK_SYMBOLIC_PAINTABLE(icon), GDK_SNAPSHOT(snapshot), at.width, at.width,
-                                           preview_alert_color(block->alert), 1);
+  gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT((float)at.x, (float)(at.y + (at.height - size) / 2)));
+  gtk_symbolic_paintable_snapshot_symbolic(GTK_SYMBOLIC_PAINTABLE(icon), GDK_SNAPSHOT(snapshot), size, size, color, 1);
   gtk_snapshot_restore(snapshot);
   g_object_unref(icon);
 }
@@ -333,12 +341,17 @@ static void draw_blocks(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, in
         GdkRGBA line = block->alert ? *preview_alert_color(block->alert) : *palette_rgba(PAL_BORDER_STRONG);
         fill(snapshot, &line, left, top - 4, BAR_WIDTH, bottom - top - 6, 0);
         if (block->alert)
-          draw_alert_icon(view, block, snapshot);
+          draw_icon(view, block->start, FALSE, alert_icons[CLAMP(block->alert, 1, 5) - 1], &line, snapshot);
         break;
       }
       case BLOCK_PRE: fill(snapshot, &box, left, top, right - left, bottom - top, 6); break;
       case BLOCK_RULE: fill(snapshot, &rule, left, bottom - 8, right - left, 1, 0); break;
       case BLOCK_HR: fill(snapshot, &hr, left, (top + bottom) / 2 - 1, right - left, 2, 0); break;
+      case BLOCK_TASK:
+        draw_icon(view, block->start, TRUE,
+                  block->alert ? "tcode-checkbox-checked-symbolic" : "tcode-checkbox-symbolic",
+                  palette_rgba(block->alert ? PAL_ACCENT : PAL_FG_DIM), snapshot);
+        break;
     }
   }
 }

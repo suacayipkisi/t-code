@@ -4973,32 +4973,34 @@ static void view_pixel(GtkWidget *view, int x, int y, guchar pixel[4])
   g_object_unref(paintable);
 }
 
-/* A preview's alerts: each title has its icon drawn in the alert's color, in the wide space it starts with. */
+/* A preview's alerts: each title has its icon drawn in the alert's color, in the wide space it starts with.
+ * Task lists: a box drawn over each unseen ☐ or ☑. */
 static void test_preview_alert_icons(void)
 {
-  static const char *const titles[] = { "Note", "Tip", "Important", "Warning", "Caution" };
+  static const char *const titles[] = { "Note", "Tip", "Important", "Warning", "Caution", "open", "done" };
   char *path = g_build_filename(app.project.root, "alerts.md", NULL);
 
   g_assert_true(g_file_set_contents(path,
                                     "> [!NOTE]\n> one\n\n> [!TIP]\n> two\n\n> [!IMPORTANT]\n> three\n\n"
-                                    "> [!WARNING]\n> four\n\n> [!CAUTION]\n> five\n",
+                                    "> [!WARNING]\n> four\n\n> [!CAUTION]\n> five\n\n- [ ] open\n- [x] done\n",
                                     -1, NULL));
   open_preview_rendered(path);
   run_for(200);
   GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(current_tab(&app)->page)));
   GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < (int)G_N_ELEMENTS(titles); i++) {
     GtkTextIter iter = preview_find(buffer, titles[i]);
     GdkRectangle at;
     guchar pixel[4];
     int x, y, colored = 0;
 
     gtk_text_iter_backward_chars(&iter, 2);
-    g_assert_cmpuint(gtk_text_iter_get_char(&iter), ==, 0x2003);
+    g_assert_cmpuint(gtk_text_iter_get_char(&iter), ==, i < 5 ? 0x2003 : i == 5 ? 0x2610 : 0x2611);
+    g_assert_true(i < 5 || has_tag(&iter, "unseen"));
     gtk_text_view_get_iter_location(view, &iter, &at);
     g_assert_cmpint(at.width, >, 8);
     gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, at.x, at.y, &x, &y);
-    const GdkRGBA *want = preview_alert_color(i + 1);
+    const GdkRGBA *want = i < 5 ? preview_alert_color(i + 1) : palette_rgba(i == 5 ? PAL_FG_DIM : PAL_ACCENT);
     for (int row = 0; row < at.height;
          row++) { /* down the middle: its thin outline, blended with the dark background */
       view_pixel(GTK_WIDGET(view), x + at.width / 2, y + row, pixel);
@@ -7390,7 +7392,11 @@ static void test_interface_font(void)
   g_set_str(&app.settings.ui_font, "Serif 13");
   apply_theme(&app);
   g_object_get(settings, "gtk-font-name", &now, NULL);
+#ifdef G_OS_WIN32 /* and a font with the symbols it may not have */
+  g_assert_cmpstr(now, ==, "Serif,Segoe UI 13");
+#else
   g_assert_cmpstr(now, ==, "Serif 13");
+#endif
   g_free(now);
 
   session_save_settings(&app);

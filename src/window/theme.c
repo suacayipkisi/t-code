@@ -400,13 +400,6 @@ static char *layout_css(App *t)
 /* t-code's interface font: Inter, built in (THIRD-PARTY.md). Pango adds fonts from files only, so it is
  * written to the cache folder once (again when it changed or went) and added from there. */
 #define UI_FONT_SIZE "10.5"
-#ifdef G_OS_WIN32
-/* Pango finds a symbol Inter does not have only in the fonts Windows links to a family named here: without
- * one it draws a box with the character's code. */
-#define UI_FONT_FALLBACK ",Segoe UI"
-#else
-#define UI_FONT_FALLBACK "" /* fontconfig looks in every font */
-#endif
 #define UI_FONT_RESOURCE "/io/github/suacayipkisi/tcode/fonts/InterVariable.ttf"
 
 /* The file's own copy in the cache folder, written unless it is there already. */
@@ -469,6 +462,29 @@ static const char *ui_font_family(void)
   return family;
 }
 
+#ifdef G_OS_WIN32
+/* Segoe UI after the interface font, whichever it is: Pango finds a symbol the font does not have only in the
+ * fonts Windows links to a family named here, and else draws a box with the character's code. */
+static void add_symbol_fallback(GtkSettings *settings)
+{
+  char *name = NULL;
+
+  g_object_get(settings, "gtk-font-name", &name, NULL);
+  PangoFontDescription *desc = pango_font_description_from_string(name ? name : "Segoe UI 11");
+  const char *family = pango_font_description_get_family(desc);
+  if (family && !strstr(family, "Segoe UI")) {
+    char *both = g_strconcat(family, ",Segoe UI", NULL);
+    pango_font_description_set_family(desc, both);
+    char *full = pango_font_description_to_string(desc);
+    g_object_set(settings, "gtk-font-name", full, NULL);
+    g_free(full);
+    g_free(both);
+  }
+  pango_font_description_free(desc);
+  g_free(name);
+}
+#endif
+
 void apply_interface_font(App *t)
 {
   GtkSettings *settings = gtk_settings_get_default();
@@ -480,7 +496,7 @@ void apply_interface_font(App *t)
   if (font && !system)
     g_object_set(settings, "gtk-font-name", font, NULL);
   else if (!system && ui_font_family()) { /* t-code's own */
-    char *name = g_strconcat(ui_font_family(), UI_FONT_FALLBACK " " UI_FONT_SIZE, NULL);
+    char *name = g_strconcat(ui_font_family(), " " UI_FONT_SIZE, NULL);
     g_object_set(settings, "gtk-font-name", name, NULL);
     g_free(name);
   } else { /* the desktop's own again */
@@ -501,6 +517,9 @@ void apply_interface_font(App *t)
     g_free(name);
 #endif
   }
+#ifdef G_OS_WIN32
+  add_symbol_fallback(settings);
+#endif
 }
 
 void apply_theme(App *t)
