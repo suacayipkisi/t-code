@@ -4983,6 +4983,19 @@ static void view_pixel(GtkWidget *view, int x, int y, guchar pixel[4])
   g_object_unref(paintable);
 }
 
+/* The view has its size, and room for its last line. */
+static gboolean last_line_in_view(gconstpointer data)
+{
+  GtkTextView *view = GTK_TEXT_VIEW(data);
+  GtkTextIter end;
+  GdkRectangle at;
+
+  gtk_text_buffer_get_end_iter(gtk_text_view_get_buffer(view), &end);
+  gtk_text_view_get_iter_location(view, &end, &at);
+  return gtk_widget_get_width(GTK_WIDGET(view)) > 0 && at.y > 0 &&
+         at.y + at.height <= gtk_widget_get_height(GTK_WIDGET(view));
+}
+
 /* A preview's alerts: each title has its icon drawn in the alert's color, in the wide space it starts with.
  * Task lists: a box drawn over each unseen ☐ or ☑. */
 static void test_preview_alert_icons(void)
@@ -4995,14 +5008,13 @@ static void test_preview_alert_icons(void)
                                     "> [!WARNING]\n> four\n\n> [!CAUTION]\n> five\n\n- [ ] open\n- [x] done\n",
                                     -1, NULL));
   open_preview_rendered(path);
-  run_for(200);
   GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(current_tab(&app)->page)));
   GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  run_until(last_line_in_view, view); /* a slow runner has not given it a size yet */
+  g_assert_true(last_line_in_view(view));
 
   /* what the view draws below its text, in the buffer's coordinates: the main window itself may not be drawn */
   int width = gtk_widget_get_width(GTK_WIDGET(view)), height = gtk_widget_get_height(GTK_WIDGET(view));
-  g_assert_cmpint(width, >, 0);
-  g_assert_cmpint(height, >, 0);
   GtkSnapshot *snapshot = gtk_snapshot_new();
   GTK_TEXT_VIEW_GET_CLASS(view)->snapshot_layer(view, GTK_TEXT_VIEW_LAYER_BELOW_TEXT, snapshot);
   GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
@@ -5025,16 +5037,17 @@ static void test_preview_alert_icons(void)
     g_assert_cmpuint(gtk_text_iter_get_char(&iter), ==, i < 5 ? 0x2003 : i == 5 ? 0x2610 : 0x2611);
     g_assert_true(i < 5 || has_tag(&iter, "unseen"));
     gtk_text_view_get_iter_location(view, &iter, &at);
-    g_assert_cmpint(at.width, >, 8);
+    g_assert_cmpint(at.width, >, 0);
+    int right = MIN(at.x + MAX(at.width, 16), width); /* a task's box is wider than its ☐ in some fonts */
     g_assert_cmpint(at.y + at.height, <=, height);
     const GdkRGBA *want = i < 5 ? preview_alert_color(i + 1) : palette_rgba(i == 5 ? PAL_FG_DIM : PAL_ACCENT);
     for (int y = at.y; y < at.y + at.height; y++)
-      for (int x = at.x; x < at.x + at.width; x++) {
+      for (int x = at.x; x < right; x++) {
         const guchar *px = data + y * stride + 4 * x; /* B, G, R, times A */
         colored += px[3] > 100 && ABS(px[2] - want->red * px[3]) < 12 && ABS(px[1] - want->green * px[3]) < 12 &&
                    ABS(px[0] - want->blue * px[3]) < 12;
       }
-    g_test_message("%s: %d pixels in its color", titles[i], colored);
+    g_test_message("%s: %d pixels in its color, %d wide", titles[i], colored, at.width);
     g_assert_cmpint(colored, >, 15);
   }
   cairo_surface_destroy(surface);
