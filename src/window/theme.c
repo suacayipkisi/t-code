@@ -400,6 +400,13 @@ static char *layout_css(App *t)
 /* t-code's interface font: Inter, built in (THIRD-PARTY.md). Pango adds fonts from files only, so it is
  * written to the cache folder once (again when it changed or went) and added from there. */
 #define UI_FONT_SIZE "10.5"
+#ifdef G_OS_WIN32
+/* Pango finds a symbol Inter does not have only in the fonts Windows links to a family named here: without
+ * one it draws a box with the character's code. */
+#define UI_FONT_FALLBACK ",Segoe UI"
+#else
+#define UI_FONT_FALLBACK "" /* fontconfig looks in every font */
+#endif
 #define UI_FONT_RESOURCE "/io/github/suacayipkisi/tcode/fonts/InterVariable.ttf"
 
 /* The file's own copy in the cache folder, written unless it is there already. */
@@ -473,7 +480,7 @@ void apply_interface_font(App *t)
   if (font && !system)
     g_object_set(settings, "gtk-font-name", font, NULL);
   else if (!system && ui_font_family()) { /* t-code's own */
-    char *name = g_strconcat(ui_font_family(), " " UI_FONT_SIZE, NULL);
+    char *name = g_strconcat(ui_font_family(), UI_FONT_FALLBACK " " UI_FONT_SIZE, NULL);
     g_object_set(settings, "gtk-font-name", name, NULL);
     g_free(name);
   } else { /* the desktop's own again */

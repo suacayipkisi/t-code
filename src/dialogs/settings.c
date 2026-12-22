@@ -226,7 +226,8 @@ static GtkWidget *font_for(char **setting, gboolean monospace)
   return button;
 }
 
-/* The font GTK uses now where nothing sets one: the interface font setting's, else the system's. */
+/* The font GTK uses now where nothing sets one: the interface font setting's, else the system's; without the
+ * families after the first, which only fill in symbols. */
 static PangoFontDescription *interface_font_now(void)
 {
   char *name = NULL;
@@ -234,6 +235,12 @@ static PangoFontDescription *interface_font_now(void)
   g_object_get(gtk_settings_get_default(), "gtk-font-name", &name, NULL);
   PangoFontDescription *desc = pango_font_description_from_string(name ? name : "Sans 11");
   g_free(name);
+  const char *families = pango_font_description_get_family(desc), *comma = families ? strchr(families, ',') : NULL;
+  if (comma) {
+    char *first = g_strndup(families, (gsize)(comma - families));
+    pango_font_description_set_family(desc, first);
+    g_free(first);
+  }
   return desc;
 }
 

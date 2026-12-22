@@ -556,11 +556,12 @@ static void after_display(Render *r)
 /* Alerts ------------------------------------------------------------------------------------- */
 
 /* A quote's first paragraph (from start) that begins with [!NOTE], [!TIP], ...: the marker becomes
- * the alert's title, in its color, and the quote is drawn in it. */
+ * the alert's title, in its color with its icon, and the quote is drawn in it. */
 static void find_alert(Render *r, int start)
 {
   static const char *const markers[] = { "[!NOTE]", "[!TIP]", "[!IMPORTANT]", "[!WARNING]", "[!CAUTION]" };
-  static const char *const titles[] = { "ⓘ  Note", "✱  Tip", "❢  Important", "⚠  Warning", "⊘  Caution" };
+  static const char *const titles[] = { "\u2003 Note", "\u2003 Tip", "\u2003 Important", "\u2003 Warning",
+                                        "\u2003 Caution" }; /* view.c draws the icon in the wide space */
   GtkTextBuffer *b = r->p->buffer;
   GtkTextIter from, to;
   char *text;

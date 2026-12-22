@@ -39,7 +39,7 @@ void status_pick_indent(App *t);
 /* Only the cursor position: it changes with every key, the rest of the bar does not. */
 void status_show_position(App *t);
 
-/* The branch label: "⎇ name", with "*" when the work tree has changes; branch NULL hides it
+/* The branch: an icon and its name, with "*" when the work tree has changes; branch NULL hides it
  * (not a repository). */
 void status_show_branch(App *t, const char *branch, gboolean dirty);
 /* A language server's progress changed: the bar shows lsp_progress() shortly after (servers report

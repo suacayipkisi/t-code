@@ -275,6 +275,29 @@ static void fill(GtkSnapshot *snapshot, const GdkRGBA *color, float x, float y, 
   gtk_snapshot_pop(snapshot);
 }
 
+/* An alert's icon, in the wide space its title starts with (find_alert) and as wide. */
+static void draw_alert_icon(GtkTextView *view, const Block *block, GtkSnapshot *snapshot)
+{
+  static const char *const icons[] = { "tcode-info-symbolic", "tcode-tip-symbolic", "tcode-important-symbolic",
+                                       "tcode-warning-symbolic", "tcode-caution-symbolic" };
+  GtkTextIter iter;
+  GdkRectangle at;
+
+  gtk_text_buffer_get_iter_at_offset(gtk_text_view_get_buffer(view), &iter, block->start);
+  gtk_text_view_get_iter_location(view, &iter, &at);
+  if (at.width <= 0)
+    return;
+  GtkIconPaintable *icon = gtk_icon_theme_lookup_icon(
+      gtk_icon_theme_get_for_display(gtk_widget_get_display(GTK_WIDGET(view))), icons[CLAMP(block->alert, 1, 5) - 1],
+      NULL, at.width, gtk_widget_get_scale_factor(GTK_WIDGET(view)), GTK_TEXT_DIR_NONE, 0);
+  gtk_snapshot_save(snapshot);
+  gtk_snapshot_translate(snapshot, &GRAPHENE_POINT_INIT((float)at.x, (float)at.y + (float)(at.height - at.width) / 2));
+  gtk_symbolic_paintable_snapshot_symbolic(GTK_SYMBOLIC_PAINTABLE(icon), GDK_SNAPSHOT(snapshot), at.width, at.width,
+                                           preview_alert_color(block->alert), 1);
+  gtk_snapshot_restore(snapshot);
+  g_object_unref(icon);
+}
+
 /* Quotes (a bar and a light background), code blocks (a box), the line under h1 and h2 and horizontal
  * rules: within the text's column, not to the view's edge. */
 /* Whether the characters start..end lie outside the visible ones (from..to, offsets): told without asking the
@@ -309,6 +332,8 @@ static void draw_blocks(GtkTextView *view, Preview *p, GtkSnapshot *snapshot, in
       case BLOCK_QUOTE: { /* a bar left of it, as GitHub draws it; its last line's gap below it left out */
         GdkRGBA line = block->alert ? *preview_alert_color(block->alert) : *palette_rgba(PAL_BORDER_STRONG);
         fill(snapshot, &line, left, top - 4, BAR_WIDTH, bottom - top - 6, 0);
+        if (block->alert)
+          draw_alert_icon(view, block, snapshot);
         break;
       }
       case BLOCK_PRE: fill(snapshot, &box, left, top, right - left, bottom - top, 6); break;

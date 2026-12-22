@@ -41,6 +41,8 @@ static const char *const css =
     /* Icons before the text: one gap between them, the label's own padding goes. */
     ".tcode-status image.icon { -gtk-icon-size: 14px; color: var(--tc-fg); }"
     ".tcode-status button > box > label { padding: 0; }"
+    ".tcode-status box.branch { padding: 0 8px; }"
+    ".tcode-status box.branch > label { padding: 0; }"
     ".tcode-status button.warning label, .tcode-status button.warning image.icon { color: var(--tc-warning); }"
     ".tcode-status button > box.problems { padding: 0; }"
     ".tcode-status button > box.problems > label { padding: 0 6px 0 0; }"
@@ -253,11 +255,11 @@ void status_show_branch(App *t, const char *branch, gboolean dirty)
   if (!t->status.branch)
     return;
   if (branch) {
-    char *text = g_strdup_printf("⎇ %s%s", branch, dirty ? "*" : "");
+    char *text = g_strdup_printf("%s%s", branch, dirty ? "*" : "");
     gtk_label_set_text(t->status.branch, text);
     g_free(text);
   }
-  gtk_widget_set_visible(GTK_WIDGET(t->status.branch), branch != NULL);
+  gtk_widget_set_visible(gtk_widget_get_parent(GTK_WIDGET(t->status.branch)), branch != NULL); /* with its icon */
 }
 
 static gboolean said(gpointer data)
@@ -602,14 +604,18 @@ GtkWidget *status_bar(App *t)
   g_signal_connect(right, "pressed", G_CALLBACK(on_bar_right_click), t);
   gtk_widget_add_controller(bar, GTK_EVENT_CONTROLLER(right));
 
-  t->status.branch = status_label(status_slot(bar, "branch"), FALSE);
-  gtk_widget_set_visible(GTK_WIDGET(t->status.branch), FALSE);
+  GtkWidget *branch = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+  gtk_widget_add_css_class(branch, "branch");
+  status_icon(branch, "tcode-source-control-symbolic");
+  t->status.branch = status_label(branch, FALSE);
+  gtk_box_append(GTK_BOX(status_slot(bar, "branch")), branch);
+  gtk_widget_set_visible(branch, FALSE);
   /* A click switches branches (or makes one). */
   GtkGesture *branch_click = gtk_gesture_click_new();
   g_signal_connect_swapped(branch_click, "released", G_CALLBACK(scm_switch_branch), NULL);
-  gtk_widget_add_controller(GTK_WIDGET(t->status.branch), GTK_EVENT_CONTROLLER(branch_click));
-  gtk_widget_set_cursor_from_name(GTK_WIDGET(t->status.branch), "pointer");
-  gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.branch), _("Switch to another branch, or create one"));
+  gtk_widget_add_controller(branch, GTK_EVENT_CONTROLLER(branch_click));
+  gtk_widget_set_cursor_from_name(branch, "pointer");
+  gtk_widget_set_tooltip_text(branch, _("Switch to another branch, or create one"));
   GtkWidget *problems_btn = gtk_button_new();
   GtkWidget *problems = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
   gtk_widget_add_css_class(problems, "problems");

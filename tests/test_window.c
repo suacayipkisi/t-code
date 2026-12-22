@@ -4973,6 +4973,45 @@ static void view_pixel(GtkWidget *view, int x, int y, guchar pixel[4])
   g_object_unref(paintable);
 }
 
+/* A preview's alerts: each title has its icon drawn in the alert's color, in the wide space it starts with. */
+static void test_preview_alert_icons(void)
+{
+  static const char *const titles[] = { "Note", "Tip", "Important", "Warning", "Caution" };
+  char *path = g_build_filename(app.project.root, "alerts.md", NULL);
+
+  g_assert_true(g_file_set_contents(path,
+                                    "> [!NOTE]\n> one\n\n> [!TIP]\n> two\n\n> [!IMPORTANT]\n> three\n\n"
+                                    "> [!WARNING]\n> four\n\n> [!CAUTION]\n> five\n",
+                                    -1, NULL));
+  open_preview_rendered(path);
+  run_for(200);
+  GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(current_tab(&app)->page)));
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  for (int i = 0; i < 5; i++) {
+    GtkTextIter iter = preview_find(buffer, titles[i]);
+    GdkRectangle at;
+    guchar pixel[4];
+    int x, y, colored = 0;
+
+    gtk_text_iter_backward_chars(&iter, 2);
+    g_assert_cmpuint(gtk_text_iter_get_char(&iter), ==, 0x2003);
+    gtk_text_view_get_iter_location(view, &iter, &at);
+    g_assert_cmpint(at.width, >, 8);
+    gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, at.x, at.y, &x, &y);
+    const GdkRGBA *want = preview_alert_color(i + 1);
+    for (int row = 0; row < at.height;
+         row++) { /* down the middle: its thin outline, blended with the dark background */
+      view_pixel(GTK_WIDGET(view), x + at.width / 2, y + row, pixel);
+      colored += ABS(pixel[0] - want->red * 255) < 110 && ABS(pixel[1] - want->green * 255) < 110 &&
+                 ABS(pixel[2] - want->blue * 255) < 110;
+    }
+    g_test_message("%s: %d of %d pixels", titles[i], colored, at.height);
+    g_assert_cmpint(colored, >=, 2);
+  }
+  g_unlink(path);
+  g_free(path);
+}
+
 /* The view is shown with its size and the focus: view_pixel has something to render. */
 static gboolean view_drawn(gconstpointer view)
 {
@@ -6435,7 +6474,7 @@ static void test_interface_off(void)
   g_assert_true(panel_shown(&app, "files"));
   GtkWidget *scm = gtk_stack_get_child_by_name(panel_stack(&app, "scm"), "scm");
   g_assert_false(gtk_widget_get_visible(scm));
-  g_assert_false(gtk_widget_get_visible(GTK_WIDGET(app.status.branch)));
+  g_assert_false(gtk_widget_get_visible(gtk_widget_get_parent(GTK_WIDGET(app.status.branch))));
   g_assert_null(app.project.repo_top);
 
   /* the right side's panels all off: its dock and the side hide; one back on shows them */
@@ -7387,9 +7426,19 @@ static void test_interface_font(void)
   g_object_get(settings, "gtk-font-name", &now, NULL);
   g_assert_true(g_str_has_prefix(now, "Inter Variable") && g_str_has_suffix(now, " 10.5"));
   char *family = g_strndup(now, strlen(now) - strlen(" 10.5"));
+  g_strdelimit(family, ",", '\0'); /* the first: the one after it only fills in symbols */
   g_assert_nonnull(pango_font_map_get_family(pango_cairo_font_map_get_default(), family));
   g_free(family);
   g_free(now);
+#ifdef G_OS_WIN32 /* symbols Inter does not have; elsewhere it depends on the fonts installed */
+  run_for(50);
+  PangoLayout *symbols = gtk_widget_create_pango_layout(app.status.bar, "\u23f8 \u26a0 \u27f6 \u2387");
+  g_assert_cmpint(pango_layout_get_unknown_glyphs_count(symbols), ==, 0);
+  g_object_unref(symbols);
+#endif
+  GtkWidget *shown = gtk_widget_get_first_child(gtk_widget_get_parent(system));
+  g_assert_null(strchr(
+      pango_font_description_get_family(gtk_font_dialog_button_get_font_desc(GTK_FONT_DIALOG_BUTTON(shown))), ','));
   session_load_settings(&app); /* saved empty: still t-code's */
   g_assert_null(app.settings.ui_font);
   gtk_window_destroy(window);
@@ -8890,6 +8939,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/search-bar", test_search_bar);
   g_test_add_func("/window/panel-resize", test_panel_resize);
   g_test_add_func("/window/own-icons", test_own_icons);
+  g_test_add_func("/window/preview-alert-icons", test_preview_alert_icons);
   g_test_add_func("/window/dock-tree", test_dock_tree);
   g_test_add_func("/window/panel-drop", test_panel_drop);
   g_test_add_func("/window/terminal-tabs", test_terminal_tabs);
