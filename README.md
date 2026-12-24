@@ -199,14 +199,27 @@ For Windows 10 and 11 (x86_64), from the [latest release](https://github.com/sua
 `t-code-0.5.6-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
 `t-code-0.5.6-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
 from PowerShell or cmd, builds both ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
-`gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-clang-tools-extra` and `-gdb`); Python plugins
+`gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-gcc`, `-clang-tools-extra` and `-gdb`, and `make`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash
 or MSYS2.
-The Windows build is not code-signed, so SmartScreen may say "Windows protected your PC": "More info", then
+The Windows build is not code-signed, so Edge may stop the download ("isn't commonly downloaded"): "..." beside
+it, "Keep", then "Keep anyway" under the arrow. SmartScreen may say "Windows protected your PC": "More info", then
 "Run anyway". [packaging/windows/README.txt](packaging/windows/README.txt), which comes with it, says why and
 how to check the download's SHA-256 against the release's `SHA256SUMS`. Missing so far: HTML
 previews ("Open in Browser" shows the file) and the plugins' web views; a program debugged with gdb opens in a console
 window of its own.
+
+### How the packages are built
+
+The programs in every release are compiled from the source in this repository, at the release's tag, with nothing
+added that is not in it. The packages that bring their own libraries and tools (AppImage, Flatpak, Snap, Windows) take
+them from Debian, GNOME's Flatpak SDK, Ubuntu and MSYS2, or build them from their projects' own releases. GitHub Actions builds and tests the packages in the open:
+[the workflow](.github/workflows/packages.yml) and [its runs, with their logs](https://github.com/suacayipkisi/t-code/actions/workflows/packages.yml).
+(The Fedora 44 `.rpm` is built from the same source outside it.)
+
+You can build the same packages yourself from the tag, with the same scripts: `packaging/build.sh` on Linux,
+`packaging\windows\build.cmd` on Windows ([docs/packaging.md](docs/packaging.md)). They will work the same, but the files are not
+the same byte for byte, so their checksums differ from `SHA256SUMS`.
 
 ### From the source
 
