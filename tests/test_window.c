@@ -8632,6 +8632,37 @@ static void test_debugging_plugin_adapter(void)
   g_object_unref(fake.listener);
 }
 
+/* F5's list of a Makefile project's programs: what a build made, not a script or a library. */
+static void test_debug_program_list(void)
+{
+#ifdef G_OS_WIN32
+  static const char program[] = "MZ\x90", *const names[] = { "prog.exe", "run.cmd", "lib.dll" };
+#else
+  static const char program[] = "\x7f"
+                                "ELF",
+                    *const names[] = { "prog", "run.sh", "lib.so" };
+#endif
+  char *paths[G_N_ELEMENTS(names)];
+
+  for (guint i = 0; i < G_N_ELEMENTS(names); i++) {
+    paths[i] = g_build_filename(app.project.root, names[i], NULL);
+    g_assert_true(g_file_set_contents(paths[i], i == 1 ? "#!/bin/sh\n" : program, -1, NULL));
+    g_assert_cmpint(g_chmod(paths[i], 0755), ==, 0);
+  }
+  debug_select_program(&app);
+  run_until(entry_focused, NULL);
+  run_for(50);
+  GtkListBox *list = GTK_LIST_BOX(find_widget(app.layout.search_bar, GTK_TYPE_LIST_BOX, NULL, NULL));
+  g_assert_cmpstr(first_row_label(list), ==, names[0]);
+  g_assert_null(gtk_list_box_get_row_at_index(list, 1));
+  g_signal_emit_by_name(focused_entry(), "stop-search");
+  run_for(50);
+  for (guint i = 0; i < G_N_ELEMENTS(names); i++) {
+    g_unlink(paths[i]);
+    g_free(paths[i]);
+  }
+}
+
 /* A program built with -g runs under gdb: it stops at a breakpoint, which the editor shows; it steps
  * over, out, on to a breakpoint put in while it is stopped, and to its end; Stop ends it at once. */
 static void test_debugging(void)
@@ -9086,6 +9117,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/run-scripts", test_run_scripts);
   g_test_add_func("/window/run-tests", test_run_tests);
   g_test_add_func("/window/run-projects", test_run_projects);
+  g_test_add_func("/window/debug-program-list", test_debug_program_list);
   g_test_add_func("/window/debugging", test_debugging);
   g_test_add_func("/window/debugging-plugin-adapter", test_debugging_plugin_adapter);
   g_test_add_func("/window/debugging-arguments", test_debugging_arguments);

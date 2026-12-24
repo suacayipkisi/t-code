@@ -988,23 +988,26 @@ static void start(App *t, const char *program, const char *const *args, const ch
 
 /* Which program (Makefile projects) ---------------------------------------------------------- */
 
-/* Whether path is a program: an executable ELF file. */
+/* Whether path is a program: an executable ELF file, on Windows an .exe. */
 static gboolean is_program(const char *path)
 {
-  char magic[4] = { 0 };
+#ifdef G_OS_WIN32
+  static const char magic[] = { 'M', 'Z' };
+  gboolean named = g_str_has_suffix(path, ".exe") || g_str_has_suffix(path, ".EXE"); /* a .dll is MZ too */
+#else
+  static const char magic[] = { 0x7f, 'E', 'L', 'F' };
+  gboolean named = !strstr(path, ".so");
+#endif
+  char start[sizeof magic];
   FILE *file;
-  gboolean elf;
 
-  if (!g_file_test(path, G_FILE_TEST_IS_REGULAR) || !g_file_test(path, G_FILE_TEST_IS_EXECUTABLE))
+  if (!named || !g_file_test(path, G_FILE_TEST_IS_REGULAR) || !g_file_test(path, G_FILE_TEST_IS_EXECUTABLE))
     return FALSE;
-  if (!(file = fopen(path, "rb")))
+  if (!(file = g_fopen(path, "rb")))
     return FALSE;
-  elf = fread(magic, 1, 4, file) == 4 && memcmp(magic,
-                                                "\x7f"
-                                                "ELF",
-                                                4) == 0;
+  gboolean program = fread(start, 1, sizeof start, file) == sizeof start && memcmp(start, magic, sizeof magic) == 0;
   fclose(file);
-  return elf && !strstr(path, ".so");
+  return program;
 }
 
 /* The programs under dir, depth folders deep, into list. */
