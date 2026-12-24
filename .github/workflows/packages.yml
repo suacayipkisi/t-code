@@ -10,8 +10,14 @@ permissions:
   contents: read
 
 jobs:
+  # Each package in a job of its own, all at once: the run takes as long as the slowest one.
   packages:
+    name: ${{ matrix.package }}
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [fedora, arch, aur, debian, void, void-musl, appimage, flatpak, snap]
     permissions:
       contents: read
     steps:
@@ -23,17 +29,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y podman flatpak flatpak-builder jq desktop-file-utils xvfb xauth dbus-x11 squashfs-tools
       - name: Install Snapcraft for core26
+        if: matrix.package == 'snap'
         run: sudo snap install snapcraft --classic --channel=9.x/stable
-      - name: Build every package and collect release artifacts
+      - name: Build the package
         env:
           SNAPCRAFT_BUILD_MODE: destructive
-        run: packaging/build.sh
-      - name: Package smoke tests
-        run: packaging/test.sh
+        run: packaging/build.sh ${{ matrix.package }}
+      - name: Package smoke test
+        run: packaging/test.sh ${{ matrix.package }}
       - uses: actions/upload-artifact@v4
+        if: matrix.package != 'aur' # built and tested only: a release carries the Arch package
         with:
-          name: packages
-          path: packaging/packages/release/
+          name: packages-${{ matrix.package }}
+          # its SHA256SUMS lists this package alone; the release job writes the one of all of them
+          path: |
+            packaging/packages/release/
+            !packaging/packages/release/SHA256SUMS
+          if-no-files-found: error
 
   windows:
     runs-on: windows-latest
@@ -65,10 +77,12 @@ jobs:
             mingw-w64-ucrt-x86_64-go
             mingw-w64-ucrt-x86_64-rust
       - name: Build Windows zip and installer
-        run: JOBS="$(nproc)" packaging/windows/build.sh
+        run: |
+          JOBS="$(nproc)" packaging/windows/build.sh
+          ls build/windows/t-code-*-windows-x86_64-setup.exe # build.sh goes on without Inno Setup
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-packages
+          name: packages-windows
           path: |
             build/windows/t-code-*-windows-x86_64.zip
             build/windows/t-code-*-windows-x86_64-setup.exe
@@ -83,16 +97,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: packages
+          pattern: packages-*
+          merge-multiple: true
           path: packaging/packages/release/
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-packages
-          path: packaging/packages/release/
-      - name: Update SHA256SUMS with Windows downloads
+      - name: Write SHA256SUMS of every package
         run: |
           cd packaging/packages/release
-          rm -f SHA256SUMS
           sha256sum * > SHA256SUMS
       - name: Release with the packages
         uses: softprops/action-gh-release@v2
