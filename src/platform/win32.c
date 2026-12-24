@@ -778,6 +778,7 @@ void win32_path_add_unix_tools(void)
   static const char *const git[] = { "C:/Program Files/Git/cmd/git.exe", "C:/msys64/ucrt64/bin/git.exe",
                                      "C:/msys64/mingw64/bin/git.exe", "C:/msys64/clang64/bin/git.exe", NULL };
   static const char *const sh[] = { "C:/msys64/usr/bin/sh.exe", "C:/Program Files/Git/usr/bin/sh.exe", NULL };
+  static const char *const gcc[] = { "C:/msys64/ucrt64/bin/gcc.exe", "C:/msys64/clang64/bin/clang.exe", NULL };
   char *found_git = g_find_program_in_path("git");
   char *found_sh = g_find_program_in_path("sh");
 
@@ -785,6 +786,11 @@ void win32_path_add_unix_tools(void)
     path_add_folder_of(git, FALSE);
   else if (is_msys(found_git)) /* MSYS2's usr/bin before Git for Windows' folder, which has git and little else */
     path_add_folder_of((const char *const[]){ git[0], NULL }, TRUE);
+  /* looked up now: git's folder may have brought it. Before usr/bin, whose gcc makes MSYS programs */
+  char *found_gcc = g_find_program_in_path("gcc");
+  if (!found_gcc)
+    path_add_folder_of(gcc, FALSE);
+  g_free(found_gcc);
   if (!found_sh)
     path_add_folder_of(sh, FALSE);
   g_free(found_git);
