@@ -62,7 +62,17 @@
     <div class="body">
     <aside id="install" class="install">
       <div class="panel-head">INSTALL</div>
-      <p class="hint">Linux, in one line (<a href="#windows">Windows is below</a>): finds your distribution and installs the right package (the AppImage, into your home folder, on others). Every command run as root is shown first.</p>
+      <h3 id="windows">Windows 10 and 11 <span>preview</span></h3>
+      <p class="hint">Download the installer and run it, or take the zip: its folder runs where it is put (x86_64).</p>
+      <ul class="downloads">
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64-setup.exe" download title="Installs t-code, for you alone or for everyone"><img src="img/icons/binary.svg" alt="" width="16" height="16"><span class="name">Download for Windows</span><span class="kind">setup.exe</span><span class="size">32 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64.zip" download title="Unpack it, then run bin\t-code.exe"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Windows, no install</span><span class="kind">.zip</span><span class="size">47 MB</span></a></li>
+      </ul>
+      <p class="hint">It is not code-signed, so Edge or SmartScreen may warn about it. It needs Git for Windows, and
+        MSYS2's compiler, clangd and gdb for C and C++; HTML previews are missing so far:
+        <a href="https://github.com/suacayipkisi/t-code#windows-preview">what to install, and the warnings</a>.</p>
+      <h3 id="linux">Linux</h3>
+      <p class="hint">One line: finds your distribution and installs the right package (the AppImage, into your home folder, on others). Every command run as root is shown first.</p>
       <div class="term">
         <div class="term-head">Any Linux distribution (x86_64)</div>
 <pre><span class="ps">$</span> curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh</pre>
@@ -103,15 +113,6 @@
           <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide_0.5.6_amd64.snap" download title="sudo snap install --dangerous ./t-code-ide_0.5.6_amd64.snap"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Snap</span><span class="kind">.snap</span><span class="size">316 MB</span></a></li>
         <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/SHA256SUMS" download><img src="img/icons/lock.svg" alt="" width="16" height="16"><span class="name">SHA256SUMS</span><span class="kind">checksums</span><span class="size">1 KB</span></a></li>
       </ul>
-      <p class="hint" id="windows">Windows 10 and 11 (x86_64), a first preview: the installer, or a zip whose folder runs
-        where it is put.</p>
-      <ul class="downloads">
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64-setup.exe" download title="Installs t-code, for you alone or for everyone"><img src="img/icons/binary.svg" alt="" width="16" height="16"><span class="name">Windows</span><span class="kind">setup.exe</span><span class="size">32 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64.zip" download title="Unpack it, then run bin\t-code.exe"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Windows, no install</span><span class="kind">.zip</span><span class="size">47 MB</span></a></li>
-      </ul>
-      <p class="hint">It is not code-signed, so Edge or SmartScreen may warn about it. It needs Git for Windows, and
-        MSYS2's compiler, clangd and gdb for C and C++; HTML previews are missing so far:
-        <a href="https://github.com/suacayipkisi/t-code#windows-preview">what to install, and the warnings</a>.</p>
       <p class="hint">The Linux packages are named <code>t-code-ide</code>; the command is <code>t-code</code>.
         From the source: <a href="https://github.com/suacayipkisi/t-code#from-the-source">README</a>.</p>
     </aside>
@@ -133,7 +134,8 @@
           also a way to see how deep I can go into how computers work.</p>
 
         <p class="links">
-          <a href="#install">Install</a> ·
+          <a href="#windows">Install on Windows</a> ·
+          <a href="#linux">Install on Linux</a> ·
           <a href="https://github.com/suacayipkisi/t-code/releases/latest">Latest release v0.5.6</a> ·
           <a href="https://github.com/suacayipkisi/t-code">Source code</a> ·
           <a href="https://github.com/suacayipkisi/t-code/blob/main/docs/features.md">All features</a>

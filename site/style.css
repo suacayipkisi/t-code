@@ -110,6 +110,8 @@ b { color: #e6e1cf; font-weight: 600; }
   padding: 0 12px 10px;
 }
 .install .panel-head { padding: 10px 2px 4px; }
+.install h3 { font: 600 15px var(--ui); margin: 14px 2px 4px; }
+.install h3 span { color: var(--dim); font-weight: 400; font-size: 12px; }
 .install .hint { font: 12.5px/1.5 var(--ui); color: var(--dim); margin: 8px 2px; }
 .install .term { margin: 6px 0; }
 .install .term-head { font-size: 11.5px; padding: 3px 10px; }
