@@ -36,6 +36,8 @@ typedef struct {
   gboolean stopped;   /* by Stop: its tests have no result */
   guint generation;   /* testing.generation when it was made */
   GSubprocess *proc;
+  int group;    /* its process group (0: it ended at once) */
+  guint kill;   /* Stop's second step: a timer */
   int port;     /* a JUnit test debugged: the port its JVM waits on for java-debug, else 0 */
   char *attach; /* ... that test's id, until the plugin was asked to attach */
   guint watch;  /* ... the timer looking for the port to listen */
@@ -572,6 +574,7 @@ static void job_free(Job *job)
     g_unlink(job->report);
   g_free(job->report);
   g_clear_object(&job->proc);
+  g_clear_handle_id(&job->kill, g_source_remove);
   g_free(job);
 }
 
@@ -864,20 +867,23 @@ static void start_next(void)
       continue;
     }
     testing.job = job;
+    const char *id = g_subprocess_get_identifier(job->proc); /* NULL once it has been reaped */
+    job->group = id ? atoi(id) : 0;
     if (job->port)
       job->watch = g_timeout_add(200, watch_port, job);
     g_subprocess_communicate_async(job->proc, NULL, NULL, on_job_done, job);
   }
 }
 
-/* Stop's second step: a run that is still going two seconds after SIGTERM (ignored or blocked by
- * what it started) is killed. The identifier is NULL once the process has been reaped. */
-static gboolean kill_if_running(gpointer data)
+/* Stop's second step: a run that is still going two seconds after SIGTERM is killed. The whole group, also
+ * when the command itself has ended: something it started may have missed or ignored SIGTERM, and the run
+ * goes on as long as that holds its output open. The job's end removes the timer. */
+static gboolean kill_group(gpointer data)
 {
-  const char *id = g_subprocess_get_identifier(G_SUBPROCESS(data));
+  Job *job = data;
 
-  if (id && atoi(id) > 1) /* never 0: that would be t-code's own process group */
-    kill(-(pid_t)atoi(id), SIGKILL);
+  job->kill = 0;
+  kill(-(pid_t)job->group, SIGKILL);
   return G_SOURCE_REMOVE;
 }
 
@@ -894,11 +900,10 @@ void testing_stop(void)
   }
   if (testing.job && testing.job->proc) {
     testing.job->stopped = TRUE;
-    const char *id = g_subprocess_get_identifier(testing.job->proc);
-    if (id && atoi(id) > 1) {
-      kill(-(pid_t)atoi(id), SIGTERM);
-      g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, 2, kill_if_running, g_object_ref(testing.job->proc),
-                                 g_object_unref);
+    if (testing.job->group > 1) { /* never 0: that would be t-code's own process group */
+      kill(-(pid_t)testing.job->group, SIGTERM);
+      if (!testing.job->kill)
+        testing.job->kill = g_timeout_add_seconds(2, kill_group, testing.job);
     }
   }
   if (testing.panel)

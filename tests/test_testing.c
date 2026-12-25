@@ -92,7 +92,7 @@ static char *real_cmake, *real_ctest; /* the fakes run these in a build folder h
 /* The fake go: "go test -list . ./..." lists TestOk and TestBad (and TestNew once the project has a
  * file "extra"); "go test -json [-run <regex> <package>]" passes TestOk, fails TestBad, each saying
  * its name, and sleeps first while the project has a file "slow" (ignoring SIGTERM while it also
- * has "stubborn"). Each call goes to the file "calls". */
+ * has "stubborn"; with "orphan", a program it started ignores SIGTERM, and says so in "ready"). Each call goes to the file "calls". */
 static const char fake_go[] =
     "#!/bin/sh\n"
     "echo \"$@\" >> calls\n"
@@ -101,6 +101,7 @@ static const char fake_go[] =
     "  printf 'ok  \\texample.com/m\\t0.01s\\n'; exit 0\n"
     "fi\n"
     "[ -f stubborn ] && trap '' TERM\n"
+    "[ -f orphan ] && { (trap '' TERM; : > ready; exec sleep 30) & }\n"
     "[ -f slow ] && sleep 30\n"
     "re=all; [ \"$3\" = -run ] && re=\"$4\"\n"
     "emit() { case \"$re\" in all|*\"$1\"*) printf '{\"Action\":\"output\",\"Package\":\"example.com/m\","
@@ -279,6 +280,37 @@ static void test_stop(void)
   touch("stubborn", FALSE);
   touch("slow", FALSE);
 }
+
+#ifndef G_OS_WIN32 /* there Stop ends the whole tree at once */
+static gboolean orphan_ready(gconstpointer data G_GNUC_UNUSED)
+{
+  char *path = g_build_filename(project, "ready", NULL);
+  gboolean ready = g_file_test(path, G_FILE_TEST_EXISTS);
+
+  g_free(path);
+  return ready;
+}
+
+/* The command ends at SIGTERM, but a program it started does not and holds the output open: that one is
+ * killed too, and the run ends. */
+static void test_stop_orphan(void)
+{
+  switch_to(project);
+  run_until(idle, NULL);
+  touch("slow", TRUE);
+  touch("orphan", TRUE);
+  g_assert_true(testing_run_one("example.com/m\tTestOk"));
+  run_until(orphan_ready, NULL);
+  g_assert_true(orphan_ready(NULL));
+  testing_stop();
+  run_until(idle, NULL);
+  g_assert_false(testing_busy());
+  assert_text("example.com/m\n  ○ TestOk\n  ○ TestBad\n");
+  touch("orphan", FALSE);
+  touch("ready", FALSE);
+  touch("slow", FALSE);
+}
+#endif
 
 /* Another project while a run goes on: the run stops, its answer is dropped; a CMake project not
  * built yet says so; a folder without tests has none. */
@@ -732,6 +764,9 @@ int main(int argc, char **argv)
   g_test_add_func("/testing/list-and-run", test_list_and_run);
   g_test_add_func("/testing/rows", test_rows);
   g_test_add_func("/testing/stop", test_stop);
+#ifndef G_OS_WIN32
+  g_test_add_func("/testing/stop-orphan", test_stop_orphan);
+#endif
   g_test_add_func("/testing/switch", test_switch);
   g_test_add_func("/testing/untrusted", test_untrusted);
   g_test_add_func("/testing/debug", test_debug);
