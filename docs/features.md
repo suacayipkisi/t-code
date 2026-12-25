@@ -654,7 +654,8 @@ same project. Settings → General → Install updates turns the button off (onl
   palette asks at any moment), installing updates (below).
 - **Editor:** minimap, sticky scroll, code coloring, indent guides, word wrap (off by default; with
   it off, long lines run off the screen and scroll sideways with the horizontal scrollbar or Shift +
-  wheel), inlay hints, breadcrumbs, line blame, a ruler (a vertical line after a chosen column,
+  wheel), wrap at ruler (off by default; word wrap then breaks lines at the ruler column, and an
+  editor narrower than that still wraps at its edge), inlay hints, breadcrumbs, line blame, a ruler (a vertical line after a chosen column,
   like 80 or 120; 80 by default, 0 turns it off).
 - **Indentation:** tab size (2 by default), spaces for Tab, detecting a file's own indentation.
 - **Appearance:** theme and look, corner radius, selection opacity, fonts, text size.

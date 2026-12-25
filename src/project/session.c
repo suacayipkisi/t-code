@@ -171,6 +171,8 @@ static const Setting settings[] = {
                " at its top"),
   BOOL_SETTING("indent-guides", guides, TRUE, " Lines at each indentation level; the block around the cursor in color"),
   BOOL_SETTING("word-wrap", word_wrap, FALSE, " Lines longer than the editor continue on the next row"),
+  BOOL_SETTING("wrap-at-ruler", wrap_at_ruler, FALSE,
+               " With word-wrap: lines wrap at the ruler's column, in a narrower editor at its edge"),
   BOOL_SETTING("inlay-hints", inlay_hints, TRUE,
                " Parameter names and deduced types shown inside the lines (from the language servers)"),
   BOOL_SETTING("breadcrumbs", breadcrumbs, TRUE, " The file's folders and the symbols around the cursor, over each editor"),

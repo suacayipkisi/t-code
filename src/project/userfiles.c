@@ -89,14 +89,15 @@ static void reload_settings(App *t)
          old.autosave == t->settings.autosave && old.tabs_to_spaces == t->settings.tabs_to_spaces &&
          old.tab_size == t->settings.tab_size && old.detect_indent == t->settings.detect_indent &&
          old.guides == t->settings.guides && old.word_wrap == t->settings.word_wrap &&
-         old.inlay_hints == t->settings.inlay_hints && old.breadcrumbs == t->settings.breadcrumbs &&
-         old.line_blame == t->settings.line_blame && old.ruler == t->settings.ruler &&
-         old.autosave_ms == t->settings.autosave_ms && old.clang_tidy == t->settings.clang_tidy &&
-         old.servers_off == t->settings.servers_off && old.format_on_save == t->settings.format_on_save &&
-         old.square == t->settings.square && old.corner_radius == t->settings.corner_radius &&
-         old.compact == t->settings.compact && old.divider == t->settings.divider &&
-         old.divider_size == t->settings.divider_size && old.panel_outline == t->settings.panel_outline &&
-         old.left_vertical == t->settings.left_vertical && old.vertical_bar_width == t->settings.vertical_bar_width &&
+         old.wrap_at_ruler == t->settings.wrap_at_ruler && old.inlay_hints == t->settings.inlay_hints &&
+         old.breadcrumbs == t->settings.breadcrumbs && old.line_blame == t->settings.line_blame &&
+         old.ruler == t->settings.ruler && old.autosave_ms == t->settings.autosave_ms &&
+         old.clang_tidy == t->settings.clang_tidy && old.servers_off == t->settings.servers_off &&
+         old.format_on_save == t->settings.format_on_save && old.square == t->settings.square &&
+         old.corner_radius == t->settings.corner_radius && old.compact == t->settings.compact &&
+         old.divider == t->settings.divider && old.divider_size == t->settings.divider_size &&
+         old.panel_outline == t->settings.panel_outline && old.left_vertical == t->settings.left_vertical &&
+         old.vertical_bar_width == t->settings.vertical_bar_width &&
          old.relative_numbers == t->settings.relative_numbers &&
          g_strv_equal(
              (const char *const *)(old.divider_colors ? old.divider_colors : (char *[]){ NULL }),

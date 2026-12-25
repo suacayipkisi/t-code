@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-20 17:13+0300\n"
+"POT-Creation-Date: 2026-12-25 03:56+0300\n"
 "PO-Revision-Date: 2026-12-12 00:00+0300\n"
 "Last-Translator: t-code\n"
 "Language-Team: Turkish\n"
@@ -27,7 +27,7 @@ msgstr ""
 "denetimi (Ayarlar'dan kapatılabilir) ve eklenti kayıt defteri (siz göz "
 "attığınızda) bağlanır; ikisi de sizinle ilgili hiçbir şey göndermez."
 
-#: src/dialogs/keybinds.c:92 src/dialogs/settings.c:913
+#: src/dialogs/keybinds.c:92 src/dialogs/settings.c:923
 #: src/window/commands.c:475 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr "Klavye Kısayolları"
@@ -132,91 +132,92 @@ msgstr ""
 msgid "Open"
 msgstr "Aç"
 
-#: src/dialogs/settings.c:217 src/dialogs/settings.c:294
+#: src/dialogs/settings.c:217 src/dialogs/settings.c:301
 msgid "Font"
 msgstr "Yazı Tipi"
 
-#: src/dialogs/settings.c:290
+#: src/dialogs/settings.c:297
 msgid "Default"
 msgstr "Varsayılan"
 
-#: src/dialogs/settings.c:291 src/dialogs/settings.c:328
+#: src/dialogs/settings.c:298 src/dialogs/settings.c:335
 msgid "System"
 msgstr "Sistem"
 
-#: src/dialogs/settings.c:297
+#: src/dialogs/settings.c:304
 msgid "t-code's interface font, Inter"
 msgstr "t-code'un arayüz yazı tipi, Inter"
 
-#: src/dialogs/settings.c:298
+#: src/dialogs/settings.c:305
 msgid "The desktop's interface font"
 msgstr "Masaüstünün arayüz yazı tipi"
 
-#: src/dialogs/settings.c:412 src/dialogs/settings.c:733
+#: src/dialogs/settings.c:419 src/dialogs/settings.c:743
 msgid "Theme"
 msgstr "Tema"
 
-#: src/dialogs/settings.c:420
+#: src/dialogs/settings.c:427
 msgid "The color theme's own divider color"
 msgstr "Renk temasının kendi ayırıcı rengi"
 
-#: src/dialogs/settings.c:595
+#: src/dialogs/settings.c:602
 msgid "Plain clangd"
 msgstr "Yalın clangd"
 
-#: src/dialogs/settings.c:595
+#: src/dialogs/settings.c:602
 msgid "t-code defaults"
 msgstr "t-code varsayılanları"
 
-#: src/dialogs/settings.c:642
+#: src/dialogs/settings.c:649
 msgid "Settings"
 msgstr "Ayarlar"
 
-#: src/dialogs/settings.c:652
+#: src/dialogs/settings.c:659
 msgid "General"
 msgstr "Genel"
 
-#: src/dialogs/settings.c:653
+#: src/dialogs/settings.c:660
 msgid "Takes effect at the next start"
 msgstr "Bir sonraki açılışta geçerli olur"
 
-#: src/dialogs/settings.c:659
+#: src/dialogs/settings.c:666
 msgid "Language"
 msgstr "Dil"
 
-#: src/dialogs/settings.c:659
+#: src/dialogs/settings.c:666
 msgid "The interface's language; System: the desktop's"
 msgstr "Arayüzün dili; Sistem: masaüstününki"
 
-#: src/dialogs/settings.c:660
+#: src/dialogs/settings.c:667
 msgid "Autosave"
 msgstr "Otomatik kaydet"
 
-#: src/dialogs/settings.c:660
+#: src/dialogs/settings.c:667
 msgid "Save a second after the last change"
 msgstr "Son değişiklikten bir saniye sonra kaydet"
 
-#: src/dialogs/settings.c:662
+#: src/dialogs/settings.c:669
 msgid "Reopen the last project"
 msgstr "Son projeyi yeniden aç"
 
-#: src/dialogs/settings.c:663
+#: src/dialogs/settings.c:670
 msgid "When started from the app menu (not from a folder in a terminal)"
 msgstr "Uygulama menüsünden başlatıldığında (terminalde bir klasörden değil)"
 
-#: src/dialogs/settings.c:665
+#: src/dialogs/settings.c:672
 msgid "Remember expanded folders"
 msgstr "Açık klasörleri hatırla"
 
-#: src/dialogs/settings.c:666
+#: src/dialogs/settings.c:673
 msgid "The Files panel keeps each project's open folders between runs"
-msgstr "Dosyalar paneli her projenin açık klasörlerini açılışlar arasında korur"
+msgstr ""
+"Dosyalar paneli her projenin açık klasörlerini açılışlar arasında korur"
 
-#: src/dialogs/settings.c:668
+#: src/dialogs/settings.c:675
 msgid "Terminal with files alone"
 msgstr "Yalnız dosyalarla terminal"
 
-#: src/dialogs/settings.c:669
+#: src/dialogs/settings.c:676
 msgid ""
 "Started with files and no folder (t-code main.c, a file manager's Open "
 "With): the terminal at the bottom shows too. The side panels stay hidden; t-"
@@ -226,11 +227,11 @@ msgstr ""
 "yöneticisinin Birlikte Aç'ı) alttaki terminal de görünür. Yan paneller gizli "
 "kalır; t-code main.c --project klasörü açar"
 
-#: src/dialogs/settings.c:672
+#: src/dialogs/settings.c:679
 msgid "Check for updates"
 msgstr "Güncellemeleri denetle"
 
-#: src/dialogs/settings.c:673
+#: src/dialogs/settings.c:680
 msgid ""
 "Once at start-up, the latest release on GitHub goes against t-code; a newer "
 "one asks (also \"Check for Updates Now\")"
@@ -238,11 +239,11 @@ msgstr ""
 "Açılışta bir kez GitHub'daki son sürüm t-code ile karşılaştırılır; daha "
 "yenisi varsa sorulur (ayrıca \"Güncellemeleri Şimdi Denetle\")"
 
-#: src/dialogs/settings.c:676
+#: src/dialogs/settings.c:683
 msgid "Install updates"
 msgstr "Güncellemeleri kur"
 
-#: src/dialogs/settings.c:677
+#: src/dialogs/settings.c:684
 msgid ""
 "The update window offers to download the new release, check its signature "
 "and install it (an AppImage, or a release package through pkexec); off: only "
@@ -252,11 +253,11 @@ msgstr ""
 "önerir (bir AppImage ya da pkexec ile bir sürüm paketi); kapalı: yalnızca "
 "sürüm sayfası"
 
-#: src/dialogs/settings.c:680
+#: src/dialogs/settings.c:687
 msgid "Trust all folders"
 msgstr "Tüm klasörlere güven"
 
-#: src/dialogs/settings.c:681
+#: src/dialogs/settings.c:688
 msgid ""
 "Run every project's own programs without asking: its venv's Python, its "
 "node_modules TypeScript, Rust build scripts, the test listing. Off: only in "
@@ -266,88 +267,100 @@ msgstr ""
 "node_modules'teki TypeScript, Rust build betikleri, test listesi. Kapalı: "
 "yalnızca güvendiğiniz klasörlerde"
 
-#: src/dialogs/settings.c:685
+#: src/dialogs/settings.c:692
 msgid "Editor"
 msgstr "Düzenleyici"
 
-#: src/dialogs/settings.c:686
+#: src/dialogs/settings.c:693
 msgid "A small picture of the file next to the scrollbar"
 msgstr "Kaydırma çubuğunun yanında dosyanın küçük bir resmi"
 
-#: src/dialogs/settings.c:686
+#: src/dialogs/settings.c:693
 msgid "Minimap"
 msgstr "Mini harita"
 
-#: src/dialogs/settings.c:688
+#: src/dialogs/settings.c:695
 msgid "Sticky scroll"
 msgstr "Yapışkan kaydırma"
 
-#: src/dialogs/settings.c:689
+#: src/dialogs/settings.c:696
 msgid ""
 "The first lines of the blocks around the top (namespace, function, loop) "
 "stay at the top"
 msgstr ""
 "Üstteki blokların (namespace, fonksiyon, döngü) ilk satırları en üstte kalır"
 
-#: src/dialogs/settings.c:691
+#: src/dialogs/settings.c:698
 msgid "Also F7"
 msgstr "Ayrıca F7"
 
-#: src/dialogs/settings.c:691
+#: src/dialogs/settings.c:698
 msgid "Code coloring"
 msgstr "Kod renklendirme"
 
-#: src/dialogs/settings.c:693
+#: src/dialogs/settings.c:700
 msgid "Indent guides"
 msgstr "Girinti kılavuzları"
 
-#: src/dialogs/settings.c:694
+#: src/dialogs/settings.c:701
 msgid "Lines at each indentation level; the block around the cursor in color"
 msgstr "Her girinti düzeyinde çizgiler; imlecin bulunduğu blok renkli"
 
-#: src/dialogs/settings.c:696
+#: src/dialogs/settings.c:703
 msgid "Lines longer than the editor continue on the next row"
 msgstr "Düzenleyiciden uzun satırlar bir alt sırada devam eder"
 
-#: src/dialogs/settings.c:696
+#: src/dialogs/settings.c:703
 msgid "Word wrap"
 msgstr "Satır kaydırma"
 
-#: src/dialogs/settings.c:698
+#: src/dialogs/settings.c:705
+msgid "Wrap at ruler"
+msgstr "Cetvelde kaydır"
+
+#: src/dialogs/settings.c:706
+msgid ""
+"With word wrap: at the ruler column; an editor narrower than that wraps at "
+"its edge"
+msgstr ""
+"Satır kaydırma açıkken: cetvel sütununda; ondan dar bir düzenleyici kendi "
+"kenarında kaydırır"
+
+#: src/dialogs/settings.c:708
 msgid "Inlay hints"
 msgstr "Satır içi ipuçları"
 
-#: src/dialogs/settings.c:699
+#: src/dialogs/settings.c:709
 msgid ""
 "Parameter names and deduced types inside the lines, from the language servers"
 msgstr ""
 "Dil sunucularından gelen parametre adları ve çıkarılan türler, satırların "
 "içinde"
 
-#: src/dialogs/settings.c:701
+#: src/dialogs/settings.c:711
 msgid "Breadcrumbs"
 msgstr "İçerik yolu"
 
-#: src/dialogs/settings.c:702
+#: src/dialogs/settings.c:712
 msgid "The file's folders and the symbols around the cursor, over each editor"
 msgstr ""
 "Her düzenleyicinin üstünde dosyanın klasörleri ve imlecin çevresindeki "
 "semboller"
 
-#: src/dialogs/settings.c:704
+#: src/dialogs/settings.c:714
 msgid "Line blame"
 msgstr "Satır blame"
 
-#: src/dialogs/settings.c:705
+#: src/dialogs/settings.c:715
 msgid "Who last changed the cursor's line, and in which commit, after its end"
 msgstr ""
 "İmlecin satırını en son kimin, hangi commit'te değiştirdiği, satırın sonunda"
 
-#: src/dialogs/settings.c:707
+#: src/dialogs/settings.c:717
 msgid "Relative line numbers"
 msgstr "Göreli satır numaraları"
 
-#: src/dialogs/settings.c:708
+#: src/dialogs/settings.c:718
 msgid ""
 "Numbers count up and down from the cursor's line, which shows its own (also "
 "Ctrl+Alt+L)"
@@ -355,34 +368,34 @@ msgstr ""
 "Numaralar imlecin satırından yukarı ve aşağı sayar, imlecin satırı kendi "
 "numarasını gösterir (ayrıca Ctrl+Alt+L)"
 
-#: src/dialogs/settings.c:710
+#: src/dialogs/settings.c:720
 msgid "Ruler column"
 msgstr "Cetvel sütunu"
 
-#: src/dialogs/settings.c:711
+#: src/dialogs/settings.c:721
 msgid ""
 "A vertical line after this column, to keep lines short. Type 0 to turn it off"
 msgstr ""
 "Satırları kısa tutmak için bu sütundan sonra dikey bir çizgi. Kapatmak için "
 "0 yazın"
 
-#: src/dialogs/settings.c:713
+#: src/dialogs/settings.c:723
 msgid "Editor Autosave (ms)"
 msgstr "Düzenleyici otomatik kaydetme (ms)"
 
-#: src/dialogs/settings.c:714
+#: src/dialogs/settings.c:724
 msgid "Set value of the autosave after editing (max 5 min (300'000 ms))"
 msgstr "Düzenlemeden sonra otomatik kaydetme süresi (en çok 5 dk (300.000 ms))"
 
-#: src/dialogs/settings.c:717
+#: src/dialogs/settings.c:727
 msgid "Indentation"
 msgstr "Girinti"
 
-#: src/dialogs/settings.c:718
+#: src/dialogs/settings.c:728
 msgid "Tab size"
 msgstr "Sekme genişliği"
 
-#: src/dialogs/settings.c:719
+#: src/dialogs/settings.c:729
 msgid ""
 "For projects without their own: the status bar's choice, .editorconfig "
 "or .clang-format come first"
@@ -390,15 +403,15 @@ msgstr ""
 "Kendi ayarı olmayan projeler için: durum çubuğundaki seçim, .editorconfig ya "
 "da .clang-format önce gelir"
 
-#: src/dialogs/settings.c:721
+#: src/dialogs/settings.c:731
 msgid "Insert spaces for Tab"
 msgstr "Tab için boşluk ekle"
 
-#: src/dialogs/settings.c:723
+#: src/dialogs/settings.c:733
 msgid "Detect indentation"
 msgstr "Girintiyi algıla"
 
-#: src/dialogs/settings.c:724
+#: src/dialogs/settings.c:734
 msgid ""
 "Files indented with tabs or another number of spaces keep it (applies to "
 "files opened from now on)"
@@ -406,56 +419,56 @@ msgstr ""
 "Sekmeyle ya da başka sayıda boşlukla girintilenmiş dosyalar bunu korur "
 "(bundan sonra açılan dosyalara uygulanır)"
 
-#: src/dialogs/settings.c:727
+#: src/dialogs/settings.c:737
 msgid "Appearance"
 msgstr "Görünüm"
 
-#: src/dialogs/settings.c:728
+#: src/dialogs/settings.c:738
 msgid "Rounded"
 msgstr "Yuvarlak"
 
-#: src/dialogs/settings.c:728
+#: src/dialogs/settings.c:738
 msgid "Square"
 msgstr "Köşeli"
 
-#: src/dialogs/settings.c:731
+#: src/dialogs/settings.c:741
 msgid "Also \"Preferences: Color Theme\" in the command palette"
 msgstr "Ayrıca komut paletinde \"Tercihler: Renk Teması\""
 
-#: src/dialogs/settings.c:731
+#: src/dialogs/settings.c:741
 msgid "Color theme"
 msgstr "Renk teması"
 
-#: src/dialogs/settings.c:733
+#: src/dialogs/settings.c:743
 msgid "Rounded panels on a darker frame, or flat ones with lines between"
 msgstr ""
 "Daha koyu bir çerçeve üstünde yuvarlak paneller ya da aralarında çizgi olan "
 "düz paneller"
 
-#: src/dialogs/settings.c:735
+#: src/dialogs/settings.c:745
 msgid "Corner radius"
 msgstr "Köşe yarıçapı"
 
-#: src/dialogs/settings.c:736
+#: src/dialogs/settings.c:746
 msgid ""
 "The rounded theme's panel corners in pixels; buttons, tabs and menus follow"
 msgstr ""
 "Yuvarlak temanın panel köşeleri, piksel olarak; düğmeler, sekmeler ve "
 "menüler buna uyar"
 
-#: src/dialogs/settings.c:738
+#: src/dialogs/settings.c:748
 msgid "Compact"
 msgstr "Sıkışık"
 
-#: src/dialogs/settings.c:738
+#: src/dialogs/settings.c:748
 msgid "Normal"
 msgstr "Normal"
 
-#: src/dialogs/settings.c:741
+#: src/dialogs/settings.c:751
 msgid "Density"
 msgstr "Yoğunluk"
 
-#: src/dialogs/settings.c:742
+#: src/dialogs/settings.c:752
 msgid ""
 "Compact: thinner tabs, panel headers, menus and line number column; Normal: "
 "roomier"
@@ -463,11 +476,11 @@ msgstr ""
 "Sıkışık: daha ince sekmeler, panel başlıkları, menüler ve satır numarası "
 "sütunu; Normal: daha ferah"
 
-#: src/dialogs/settings.c:743
+#: src/dialogs/settings.c:753
 msgid "Panel dividers"
 msgstr "Panel ayırıcıları"
 
-#: src/dialogs/settings.c:744
+#: src/dialogs/settings.c:754
 msgid ""
 "Between the panels: the theme's (rounded: a gap with dots, square: a line), "
 "a gap with dots, a gap or a line"
@@ -475,36 +488,36 @@ msgstr ""
 "Paneller arasında: temanınki (yuvarlak: noktalı boşluk, köşeli: çizgi), "
 "noktalı boşluk, boşluk ya da çizgi"
 
-#: src/dialogs/settings.c:747
+#: src/dialogs/settings.c:757
 msgid "Gap"
 msgstr "Boşluk"
 
-#: src/dialogs/settings.c:747
+#: src/dialogs/settings.c:757
 msgid "Gap with dots"
 msgstr "Noktalı boşluk"
 
-#: src/dialogs/settings.c:747
+#: src/dialogs/settings.c:757
 msgid "Line"
 msgstr "Çizgi"
 
-#: src/dialogs/settings.c:747
+#: src/dialogs/settings.c:757
 msgid "Theme's"
 msgstr "Temanınki"
 
-#: src/dialogs/settings.c:749
+#: src/dialogs/settings.c:759
 msgid "Divider size (px)"
 msgstr "Ayırıcı boyutu (px)"
 
-#: src/dialogs/settings.c:750
+#: src/dialogs/settings.c:760
 msgid "The gap's or the line's width; 0: the theme's (6 px gap, 1 px line)"
 msgstr ""
 "Boşluğun ya da çizginin genişliği; 0: temanınki (6 px boşluk, 1 px çizgi)"
 
-#: src/dialogs/settings.c:752
+#: src/dialogs/settings.c:762
 msgid "Panel outline"
 msgstr "Panel kenarlığı"
 
-#: src/dialogs/settings.c:753
+#: src/dialogs/settings.c:763
 msgid ""
 "The rounded theme's panels get a thin edge in the divider color, so they "
 "show also where a color theme's panels and frame are one color"
@@ -512,11 +525,11 @@ msgstr ""
 "Yuvarlak temanın panelleri ayırıcı renginde ince bir kenar alır; böylece "
 "renk temasının panelleri ve çerçevesi aynı renkte olduğunda da seçilirler"
 
-#: src/dialogs/settings.c:756
+#: src/dialogs/settings.c:766
 msgid "Vertical tab bar width (px)"
 msgstr "Dikey sekme çubuğu genişliği (px)"
 
-#: src/dialogs/settings.c:757
+#: src/dialogs/settings.c:767
 msgid ""
 "The left panels' icon column (Interface: Vertical left tab bar); its icons "
 "grow with it. 0: as wide as its icons"
@@ -524,11 +537,11 @@ msgstr ""
 "Sol panellerin simge sütunu (Arayüz: Dikey sol sekme çubuğu); simgeleri de "
 "onunla büyür. 0: simgeleri kadar geniş"
 
-#: src/dialogs/settings.c:761
+#: src/dialogs/settings.c:771
 msgid "Divider color"
 msgstr "Ayırıcı rengi"
 
-#: src/dialogs/settings.c:762
+#: src/dialogs/settings.c:772
 msgid ""
 "The line's or the dots' color for the current color theme (each theme keeps "
 "its own); Theme: the color theme's own"
@@ -536,11 +549,11 @@ msgstr ""
 "Geçerli renk teması için çizginin ya da noktaların rengi (her tema "
 "kendininkini saklar); Tema: renk temasının kendisininki"
 
-#: src/dialogs/settings.c:764
+#: src/dialogs/settings.c:774
 msgid "Selection opacity (%)"
 msgstr "Seçim opaklığı (%)"
 
-#: src/dialogs/settings.c:765
+#: src/dialogs/settings.c:775
 msgid ""
 "How strongly the editors' selection shows over the text, in the theme's "
 "accent color"
@@ -548,27 +561,27 @@ msgstr ""
 "Düzenleyicilerdeki seçimin, temanın vurgu renginde, metnin üstünde ne kadar "
 "belirgin göründüğü"
 
-#: src/dialogs/settings.c:767
+#: src/dialogs/settings.c:777
 msgid "Editor font"
 msgstr "Düzenleyici yazı tipi"
 
-#: src/dialogs/settings.c:767
+#: src/dialogs/settings.c:777
 msgid "Editors and the terminal"
 msgstr "Düzenleyiciler ve terminal"
 
-#: src/dialogs/settings.c:768
+#: src/dialogs/settings.c:778
 msgid "Files panel font"
 msgstr "Dosyalar paneli yazı tipi"
 
-#: src/dialogs/settings.c:768
+#: src/dialogs/settings.c:778
 msgid "The names in the Files panel and Open Tabs"
 msgstr "Dosyalar panelindeki ve Açık Sekmeler'deki adlar"
 
-#: src/dialogs/settings.c:770
+#: src/dialogs/settings.c:780
 msgid "Interface font"
 msgstr "Arayüz yazı tipi"
 
-#: src/dialogs/settings.c:771
+#: src/dialogs/settings.c:781
 msgid ""
 "Menus, panels, the status bar and dialogs; System: the desktop's interface "
 "font"
@@ -576,36 +589,36 @@ msgstr ""
 "Menüler, paneller, durum çubuğu ve iletişim pencereleri; Sistem: masaüstünün "
 "arayüz yazı tipi"
 
-#: src/dialogs/settings.c:772
+#: src/dialogs/settings.c:782
 msgid "Also Ctrl+= and Ctrl+-"
 msgstr "Ayrıca Ctrl+= ve Ctrl+-"
 
-#: src/dialogs/settings.c:772
+#: src/dialogs/settings.c:782
 msgid "Text size (%)"
 msgstr "Metin boyutu (%)"
 
-#: src/dialogs/settings.c:774
+#: src/dialogs/settings.c:784
 msgid "Markdown previews; also Ctrl+= and Ctrl+- in a preview tab"
 msgstr "Markdown önizlemeleri; bir önizleme sekmesinde ayrıca Ctrl+= ve Ctrl+-"
 
-#: src/dialogs/settings.c:774
+#: src/dialogs/settings.c:784
 msgid "Preview size (%)"
 msgstr "Önizleme boyutu (%)"
 
-#: src/dialogs/settings.c:777
+#: src/dialogs/settings.c:787
 msgid "HTML preview size (%)"
 msgstr "HTML önizleme boyutu (%)"
 
-#: src/dialogs/settings.c:778
+#: src/dialogs/settings.c:788
 msgid "HTML previews; also Ctrl+= and Ctrl+- in an HTML preview tab"
 msgstr ""
 "HTML önizlemeleri; bir HTML önizleme sekmesinde ayrıca Ctrl+= ve Ctrl+-"
 
-#: src/dialogs/settings.c:780
+#: src/dialogs/settings.c:790
 msgid "Web images in previews"
 msgstr "Önizlemelerde web resimleri"
 
-#: src/dialogs/settings.c:781
+#: src/dialogs/settings.c:791
 msgid ""
 "Markdown previews fetch the images their text links on the web (badges, "
 "screenshots); off: nothing is fetched, the image's text shows"
@@ -614,11 +627,11 @@ msgstr ""
 "ekran görüntüleri) indirir; kapalı: hiçbir şey indirilmez, resmin metni "
 "görünür"
 
-#: src/dialogs/settings.c:784
+#: src/dialogs/settings.c:794
 msgid "Markdown previews in one tab"
 msgstr "Markdown önizlemeleri tek sekmede"
 
-#: src/dialogs/settings.c:785
+#: src/dialogs/settings.c:795
 msgid ""
 "One tab shows the Markdown previews in turn and follows the Markdown file "
 "shown in an editor; off: each preview opens in a tab of its own"
@@ -627,11 +640,11 @@ msgstr ""
 "görünen Markdown dosyasını izler; kapalı: her önizleme kendi sekmesinde "
 "açılır"
 
-#: src/dialogs/settings.c:789
+#: src/dialogs/settings.c:799
 msgid "HTML previews in new tabs"
 msgstr "HTML önizlemeleri yeni sekmelerde"
 
-#: src/dialogs/settings.c:790
+#: src/dialogs/settings.c:800
 msgid ""
 "Each HTML preview opens in a tab of its own; off: one tab shows them in turn "
 "and follows the HTML file shown in an editor, as each costs memory (\"Open "
@@ -642,59 +655,59 @@ msgstr ""
 "HTML dosyasını izler (\"Önizlemeyi Yeni Sekmede Aç\" yine de bir tane daha "
 "açar)"
 
-#: src/dialogs/settings.c:794
+#: src/dialogs/settings.c:804
 msgid "Interface"
 msgstr "Arayüz"
 
-#: src/dialogs/settings.c:795
+#: src/dialogs/settings.c:805
 msgid "Menu bar"
 msgstr "Menü çubuğu"
 
-#: src/dialogs/settings.c:795
+#: src/dialogs/settings.c:805
 msgid "Off: the menus open from t-code's icon in the title bar"
 msgstr "Kapalı: menüler başlık çubuğundaki t-code simgesinden açılır"
 
-#: src/dialogs/settings.c:797
+#: src/dialogs/settings.c:807
 msgid "Menu titles"
 msgstr "Menü başlıkları"
 
-#: src/dialogs/settings.c:797
+#: src/dialogs/settings.c:807
 msgid "The menu bar's Files, T-Code, ...: names, icons or both"
 msgstr "Menü çubuğundaki Dosya, T-Code, ...: adlar, simgeler ya da ikisi"
 
-#: src/dialogs/settings.c:799
+#: src/dialogs/settings.c:809
 msgid "Icons"
 msgstr "Simgeler"
 
-#: src/dialogs/settings.c:799
+#: src/dialogs/settings.c:809
 msgid "Icons and names"
 msgstr "Simgeler ve adlar"
 
-#: src/dialogs/settings.c:799
+#: src/dialogs/settings.c:809
 msgid "Names"
 msgstr "Adlar"
 
-#: src/dialogs/settings.c:800
+#: src/dialogs/settings.c:810
 msgid "Status bar"
 msgstr "Durum çubuğu"
 
-#: src/dialogs/settings.c:800
+#: src/dialogs/settings.c:810
 msgid "The bar along the window's bottom"
 msgstr "Pencerenin altı boyunca uzanan çubuk"
 
-#: src/dialogs/settings.c:802
+#: src/dialogs/settings.c:812
 msgid "Build and Run buttons"
 msgstr "Build ve Çalıştır düğmeleri"
 
-#: src/dialogs/settings.c:803
+#: src/dialogs/settings.c:813
 msgid "In the status bar; Ctrl+Shift+B and Ctrl+F5 work without them"
 msgstr "Durum çubuğunda; Ctrl+Shift+B ve Ctrl+F5 onlar olmadan da çalışır"
 
-#: src/dialogs/settings.c:805
+#: src/dialogs/settings.c:815
 msgid "Vertical left tab bar"
 msgstr "Dikey sol sekme çubuğu"
 
-#: src/dialogs/settings.c:806
+#: src/dialogs/settings.c:816
 msgid ""
 "The left panels' icons in a column along the window's edge, not in a row "
 "over them (also their right-click menu)"
@@ -702,19 +715,19 @@ msgstr ""
 "Sol panellerin simgeleri, üstlerinde bir sıra yerine pencerenin kenarı "
 "boyunca bir sütunda (ayrıca sağ tık menüleri)"
 
-#: src/dialogs/settings.c:809
+#: src/dialogs/settings.c:819
 msgid "Sidebar buttons"
 msgstr "Kenar çubuğu düğmeleri"
 
-#: src/dialogs/settings.c:809
+#: src/dialogs/settings.c:819
 msgid "The title bar's buttons that show or hide the sides"
 msgstr "Başlık çubuğunda yanları gösteren ya da gizleyen düğmeler"
 
-#: src/dialogs/settings.c:811
+#: src/dialogs/settings.c:821
 msgid "Search bar"
 msgstr "Arama çubuğu"
 
-#: src/dialogs/settings.c:812
+#: src/dialogs/settings.c:822
 msgid ""
 "In the title bar: files by name, commands after '#'; Ctrl+P and Ctrl+Shift+P "
 "work without it"
@@ -722,15 +735,15 @@ msgstr ""
 "Başlık çubuğunda: ada göre dosyalar, '#' sonrası komutlar; Ctrl+P ve "
 "Ctrl+Shift+P onsuz da çalışır"
 
-#: src/dialogs/settings.c:814 src/window/titlebar.c:164
+#: src/dialogs/settings.c:824 src/window/titlebar.c:164
 msgid "Panels"
 msgstr "Paneller"
 
-#: src/dialogs/settings.c:817 src/window/titlebar.c:153
+#: src/dialogs/settings.c:827 src/window/titlebar.c:153
 msgid "Files"
 msgstr "Dosyalar"
 
-#: src/dialogs/settings.c:818
+#: src/dialogs/settings.c:828
 msgid ""
 "Off: no git in the background either (no branch, file colors, diff marks or "
 "line blame)"
@@ -738,64 +751,64 @@ msgstr ""
 "Kapalı: arka planda git de çalışmaz (dal, dosya renkleri, fark işaretleri ya "
 "da satır blame yok)"
 
-#: src/dialogs/settings.c:818 src/window/commands.c:456
+#: src/dialogs/settings.c:828 src/window/commands.c:456
 #: src/window/titlebar.c:153
 msgid "Source Control"
 msgstr "Kaynak Denetimi"
 
-#: src/dialogs/settings.c:819
+#: src/dialogs/settings.c:829
 msgid "Build and Run still type into it"
 msgstr "Build ve Çalıştır yine de buraya yazar"
 
-#: src/dialogs/settings.c:819 src/window/titlebar.c:154
+#: src/dialogs/settings.c:829 src/window/titlebar.c:154
 msgid "Debug"
 msgstr "Hata Ayıklama"
 
-#: src/dialogs/settings.c:819 src/window/titlebar.c:153
+#: src/dialogs/settings.c:829 src/window/titlebar.c:153
 msgid "Search"
 msgstr "Arama"
 
-#: src/dialogs/settings.c:819 src/window/titlebar.c:153
+#: src/dialogs/settings.c:829 src/window/titlebar.c:153
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/dialogs/settings.c:820 src/window/titlebar.c:155
+#: src/dialogs/settings.c:830 src/window/titlebar.c:155
 msgid "Hierarchy"
 msgstr "Hiyerarşi"
 
-#: src/dialogs/settings.c:820 src/window/titlebar.c:154
+#: src/dialogs/settings.c:830 src/window/titlebar.c:154
 msgid "Outline"
 msgstr "Ana Hat"
 
-#: src/dialogs/settings.c:820 src/window/titlebar.c:154
+#: src/dialogs/settings.c:830 src/window/titlebar.c:154
 msgid "Problems"
 msgstr "Sorunlar"
 
-#: src/dialogs/settings.c:820 src/window/titlebar.c:154
+#: src/dialogs/settings.c:830 src/window/titlebar.c:154
 msgid "Run and Debug"
 msgstr "Çalıştır ve Hata Ayıkla"
 
-#: src/dialogs/settings.c:821 src/window/titlebar.c:155
+#: src/dialogs/settings.c:831 src/window/titlebar.c:155
 msgid "Plugins"
 msgstr "Eklentiler"
 
-#: src/dialogs/settings.c:821 src/window/titlebar.c:155
+#: src/dialogs/settings.c:831 src/window/titlebar.c:155
 msgid "Testing"
 msgstr "Test"
 
-#: src/dialogs/settings.c:829
+#: src/dialogs/settings.c:839
 msgid "Off: it opens nowhere, its shortcut does nothing"
 msgstr "Kapalı: hiçbir yerde açılmaz, kısayolu bir şey yapmaz"
 
-#: src/dialogs/settings.c:832
+#: src/dialogs/settings.c:842
 msgid "C / C++"
 msgstr "C / C++"
 
-#: src/dialogs/settings.c:833
+#: src/dialogs/settings.c:843
 msgid "Format on save"
 msgstr "Kaydederken biçimlendir"
 
-#: src/dialogs/settings.c:834
+#: src/dialogs/settings.c:844
 msgid ""
 "Ctrl+S formats C and C++ files with clangd first (the project's .clang-"
 "format); autosave does not"
@@ -803,11 +816,11 @@ msgstr ""
 "Ctrl+S, C ve C++ dosyalarını önce clangd ile biçimlendirir (projenin .clang-"
 "format'ı); otomatik kaydetme biçimlendirmez"
 
-#: src/dialogs/settings.c:836
+#: src/dialogs/settings.c:846
 msgid "clang-tidy checks"
 msgstr "clang-tidy denetimleri"
 
-#: src/dialogs/settings.c:837
+#: src/dialogs/settings.c:847
 msgid ""
 "clangd also reports what the project's .clang-tidy asks for (more CPU while "
 "typing)"
@@ -815,11 +828,11 @@ msgstr ""
 "clangd projenin .clang-tidy dosyasının istediklerini de bildirir (yazarken "
 "daha çok CPU)"
 
-#: src/dialogs/settings.c:839
+#: src/dialogs/settings.c:849
 msgid "Debug with lldb-dap"
 msgstr "lldb-dap ile hata ayıkla"
 
-#: src/dialogs/settings.c:840
+#: src/dialogs/settings.c:850
 msgid ""
 "F5 debugs C, C++ and Rust with lldb-dap instead of gdb (gdb when lldb-dap is "
 "not installed)"
@@ -827,15 +840,15 @@ msgstr ""
 "F5, C, C++ ve Rust'ta gdb yerine lldb-dap ile hata ayıklar (lldb-dap kurulu "
 "değilse gdb)"
 
-#: src/dialogs/settings.c:842
+#: src/dialogs/settings.c:852
 msgid "clangd: memory and speed"
 msgstr "clangd: bellek ve hız"
 
-#: src/dialogs/settings.c:843
+#: src/dialogs/settings.c:853
 msgid "Presets"
 msgstr "Hazır ayarlar"
 
-#: src/dialogs/settings.c:844
+#: src/dialogs/settings.c:854
 msgid ""
 "t-code's defaults are the smallest measured without losing speed: on a C++ "
 "project with Eigen, 25 files took clangd from 1000-1190 MB to 550 MB, its "
@@ -847,11 +860,11 @@ msgstr ""
 "MB'a indirdi, indeksi aynı kaldı. Yalın clangd: clangd ve glibc geldiği "
 "gibi. Her değişiklik clangd'yi yeniden başlatır"
 
-#: src/dialogs/settings.c:848
+#: src/dialogs/settings.c:858
 msgid "Background index"
 msgstr "Arka plan indeksi"
 
-#: src/dialogs/settings.c:849
+#: src/dialogs/settings.c:859
 msgid ""
 "The whole project indexed: references, symbols and call hierarchy across "
 "files not opened. Off: about 40 % less memory, those see open files only. t-"
@@ -861,11 +874,11 @@ msgstr ""
 "ve çağrı hiyerarşisi. Kapalı: yaklaşık %40 daha az bellek, bunlar yalnızca "
 "açık dosyaları görür. t-code: açık · clangd: açık"
 
-#: src/dialogs/settings.c:852
+#: src/dialogs/settings.c:862
 msgid "Worker threads"
 msgstr "Worker thread'ler"
 
-#: src/dialogs/settings.c:853
+#: src/dialogs/settings.c:863
 msgid ""
 "-j: each thread grows memory of its own; 1 takes about 10 % less and opens "
 "files twice as slowly. 0: every core. t-code: 2 · clangd: every core"
@@ -874,11 +887,11 @@ msgstr ""
 "dosyaları iki kat yavaş açar. 0: her çekirdek. t-code: 2 · clangd: her "
 "çekirdek"
 
-#: src/dialogs/settings.c:856
+#: src/dialogs/settings.c:866
 msgid "Compiled headers on disk"
 msgstr "Derlenmiş header'lar diskte"
 
-#: src/dialogs/settings.c:857
+#: src/dialogs/settings.c:867
 msgid ""
 "--pch-storage=disk: each open file's headers, compiled (10-40 MB in C++), in "
 "a file instead of clangd's memory. t-code: on · clangd: off"
@@ -886,11 +899,11 @@ msgstr ""
 "--pch-storage=disk: her açık dosyanın derlenmiş header'ları (C++'ta 10-40 "
 "MB) clangd'nin belleği yerine bir dosyada. t-code: açık · clangd: kapalı"
 
-#: src/dialogs/settings.c:860
+#: src/dialogs/settings.c:870
 msgid "Those files in t-code's cache"
 msgstr "Bu dosyalar t-code'un önbelleğinde"
 
-#: src/dialogs/settings.c:861
+#: src/dialogs/settings.c:871
 msgid ""
 "~/.cache/t-code/preambles, not /tmp, which is RAM on many systems (tmpfs); "
 "what a stopped clangd left is deleted. t-code: on · clangd: /tmp"
@@ -898,11 +911,11 @@ msgstr ""
 "/tmp yerine ~/.cache/t-code/preambles (/tmp çoğu sistemde RAM'dir, tmpfs); "
 "duran bir clangd'nin bıraktıkları silinir. t-code: açık · clangd: /tmp"
 
-#: src/dialogs/settings.c:864
+#: src/dialogs/settings.c:874
 msgid "Result limit"
 msgstr "Sonuç sınırı"
 
-#: src/dialogs/settings.c:865
+#: src/dialogs/settings.c:875
 msgid ""
 "At most this many completions and references. 0: clangd's own. t-code: 50 · "
 "clangd: 100"
@@ -910,19 +923,19 @@ msgstr ""
 "En çok bu kadar tamamlama ve referans. 0: clangd'ninki. t-code: 50 · clangd: "
 "100"
 
-#: src/dialogs/settings.c:867
+#: src/dialogs/settings.c:877
 msgid "--malloc-trim, now and then. t-code: on · clangd: on"
 msgstr "--malloc-trim, ara sıra. t-code: açık · clangd: açık"
 
-#: src/dialogs/settings.c:867
+#: src/dialogs/settings.c:877
 msgid "Give back freed memory"
 msgstr "Boşalan belleği geri ver"
 
-#: src/dialogs/settings.c:869
+#: src/dialogs/settings.c:879
 msgid "Malloc arenas"
 msgstr "Malloc arenaları"
 
-#: src/dialogs/settings.c:870
+#: src/dialogs/settings.c:880
 msgid ""
 "glibc's: each holds the memory freed in it, so more of them keep more. 0: "
 "glibc's own. t-code: 1 · glibc: 8 per core"
@@ -930,11 +943,11 @@ msgstr ""
 "glibc'ninkiler: her biri içinde boşalan belleği tutar, sayıları arttıkça "
 "daha çok tutarlar. 0: glibc'ninki. t-code: 1 · glibc: çekirdek başına 8"
 
-#: src/dialogs/settings.c:873
+#: src/dialogs/settings.c:883
 msgid "mmap threshold (KB)"
 msgstr "mmap eşiği (KB)"
 
-#: src/dialogs/settings.c:874
+#: src/dialogs/settings.c:884
 msgid ""
 "Blocks from this size get memory of their own, given back when freed. 0: "
 "glibc's own, which moves up to 32 MB and leaves clangd about twice the size. "
@@ -944,25 +957,25 @@ msgstr ""
 "0: glibc'ninki; 32 MB'a kadar kayar ve clangd'yi yaklaşık iki kat büyük "
 "bırakır. t-code: 64 · glibc: 128, kayan"
 
-#: src/dialogs/settings.c:882
+#: src/dialogs/settings.c:892
 msgid "Extra flags"
 msgstr "Ek flag'ler"
 
-#: src/dialogs/settings.c:882
+#: src/dialogs/settings.c:892
 msgid "More clangd flags, as in a shell; after t-code's, so they win"
 msgstr ""
 "Kabukta yazıldığı gibi ek clangd flag'leri; t-code'unkilerden sonra gelir, "
 "yani onlar geçerli olur"
 
-#: src/dialogs/settings.c:885
+#: src/dialogs/settings.c:895
 msgid "Language Servers"
 msgstr "Dil Sunucuları"
 
-#: src/dialogs/settings.c:887
+#: src/dialogs/settings.c:897
 msgid "Stop when hidden (s)"
 msgstr "Gizlenince durdur (sn)"
 
-#: src/dialogs/settings.c:888
+#: src/dialogs/settings.c:898
 msgid ""
 "Seconds a server keeps running while no tab of its files is shown; it starts "
 "again when one is shown (its memory goes back meanwhile). A plugin's server "
@@ -973,11 +986,11 @@ msgstr ""
 "eklentinin sunucusu kendininkini seçebilir. t-code: 120 · -1: çalışmaya "
 "devam etsin"
 
-#: src/dialogs/settings.c:891
+#: src/dialogs/settings.c:901
 msgid "Stop when unused (s)"
 msgstr "Kullanılmayınca durdur (sn)"
 
-#: src/dialogs/settings.c:892
+#: src/dialogs/settings.c:902
 msgid ""
 "Seconds a server keeps running after the last tab of its files closes (an "
 "open tab keeps it running); 30 by default. Type -1 to keep it running"
@@ -986,11 +999,11 @@ msgstr ""
 "saniye (açık bir sekme onu çalışır tutar); varsayılan 30. Çalışmaya devam "
 "etsin diye -1 yazın"
 
-#: src/dialogs/settings.c:895
+#: src/dialogs/settings.c:905
 msgid "Files open on a server"
 msgstr "Sunucuda açık dosyalar"
 
-#: src/dialogs/settings.c:896
+#: src/dialogs/settings.c:906
 msgid ""
 "The other tabs are closed on their server until shown: each open file costs "
 "memory (a C++ file's headers 10-40 MB in clangd). t-code: 5"
@@ -998,11 +1011,11 @@ msgstr ""
 "Diğer sekmeler görünene kadar sunucularında kapalı tutulur: her açık dosya "
 "bellek harcar (clangd'de bir C++ dosyasının header'ları 10-40 MB). t-code: 5"
 
-#: src/dialogs/settings.c:899
+#: src/dialogs/settings.c:909
 msgid "Restart when grown by (MB)"
 msgstr "Şu kadar büyüyünce yeniden başlat (MB)"
 
-#: src/dialogs/settings.c:900
+#: src/dialogs/settings.c:910
 msgid ""
 "A quiet server this far above where it settled (or a quarter, if more) "
 "starts again once files were closed: memory it freed stays taken until it "
@@ -1013,41 +1026,41 @@ msgstr ""
 "sunucu çıkana kadar dolu kalır. gopls ve rust-analyzer hariç. 0: asla. t-"
 "code: 150"
 
-#: src/dialogs/settings.c:916
+#: src/dialogs/settings.c:926
 msgid "Edit by Hand"
 msgstr "Elle Düzenle"
 
-#: src/dialogs/settings.c:917
+#: src/dialogs/settings.c:927
 msgid "Settings file"
 msgstr "Ayar dosyası"
 
-#: src/dialogs/settings.c:917
+#: src/dialogs/settings.c:927
 msgid "settings.ini: these settings, each with a note"
 msgstr "settings.ini: bu ayarlar, her biri bir notla"
 
-#: src/dialogs/settings.c:919
+#: src/dialogs/settings.c:929
 msgid "Theme CSS"
 msgstr "Tema CSS"
 
-#: src/dialogs/settings.c:920
+#: src/dialogs/settings.c:930
 msgid "theme.css: your own CSS over t-code's look (colors, corners, sizes)"
 msgstr ""
 "theme.css: t-code'un görünümünün üstüne kendi CSS'iniz (renkler, köşeler, "
 "boyutlar)"
 
-#: src/dialogs/settings.c:921
+#: src/dialogs/settings.c:931
 msgid "Editor colors"
 msgstr "Düzenleyici renkleri"
 
-#: src/dialogs/settings.c:921
+#: src/dialogs/settings.c:931
 msgid "Your copy of the editor's color scheme (dark-classic.xml)"
 msgstr "Düzenleyicinin renk şemasının sizin kopyanız (dark-classic.xml)"
 
-#: src/dialogs/settings.c:923
+#: src/dialogs/settings.c:933
 msgid "Installed plugins (~/.config/t-code/plugins)"
 msgstr "Kurulu eklentiler (~/.config/t-code/plugins)"
 
-#: src/dialogs/settings.c:923
+#: src/dialogs/settings.c:933
 msgid "Plugins folder"
 msgstr "Eklentiler klasörü"
 
@@ -1760,29 +1773,30 @@ msgstr "Eklentiler: Eklentiler Klasörünü Aç"
 msgid "No matching commands"
 msgstr "Eşleşen komut yok"
 
-#: src/window/statusbar.c:574 src/window/titlebar.c:49
+#: src/window/statusbar.c:576 src/window/titlebar.c:49
 msgid "Status Bar"
 msgstr "Durum Çubuğu"
 
-#: src/window/statusbar.c:612
+#: src/window/statusbar.c:618
 msgid "Switch to another branch, or create one"
 msgstr "Başka bir dala geç ya da yeni dal oluştur"
 
-#: src/window/statusbar.c:624
+#: src/window/statusbar.c:630
 msgid "Errors and warnings in the open files (click to show Problems)"
-msgstr "Açık dosyalardaki hatalar ve uyarılar (Sorunlar'ı göstermek için tıklayın)"
+msgstr ""
+"Açık dosyalardaki hatalar ve uyarılar (Sorunlar'ı göstermek için tıklayın)"
 
-#: src/window/statusbar.c:654
+#: src/window/statusbar.c:660
 msgid "Large File"
 msgstr "Büyük Dosya"
 
-#: src/window/statusbar.c:656
+#: src/window/statusbar.c:662
 msgid ""
 "Over 50 000 lines or 2 MB: the minimap, the block around the cursor and line "
 "blame are off, so scrolling and typing stay fast"
 msgstr ""
-"50 000 satırın ya da 2 MB'ın üstü: küçük harita, imlecin çevresindeki blok ve "
-"satır blame kapalı, böylece kaydırma ve yazma hızlı kalır"
+"50 000 satırın ya da 2 MB'ın üstü: küçük harita, imlecin çevresindeki blok "
+"ve satır blame kapalı, böylece kaydırma ve yazma hızlı kalır"
 
 #: src/window/titlebar.c:48
 msgid "Menu Bar"

@@ -702,6 +702,9 @@ void show_settings(App *t)
           setting_switch(&t->settings.guides, each_editor));
   add_row(GTK_GRID(grid), &row, _("Word wrap"), _("Lines longer than the editor continue on the next row"),
           setting_switch(&t->settings.word_wrap, each_editor));
+  add_row(GTK_GRID(grid), &row, _("Wrap at ruler"),
+          _("With word wrap: at the ruler column; an editor narrower than that wraps at its edge"),
+          setting_switch(&t->settings.wrap_at_ruler, each_editor));
   add_row(GTK_GRID(grid), &row, _("Inlay hints"),
           _("Parameter names and deduced types inside the lines, from the language servers"),
           setting_switch(&t->settings.inlay_hints, each_editor));

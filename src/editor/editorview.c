@@ -226,6 +226,7 @@ void editor_view_apply_settings(Tab *tab)
   gtk_source_view_set_indent_width(view, -1); /* the tab width */
   gtk_source_view_set_insert_spaces_instead_of_tabs(view, !v->tabs);
   gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(view), t->settings.word_wrap ? GTK_WRAP_WORD_CHAR : GTK_WRAP_NONE);
+  guides_apply_settings(tab);
   gtk_source_buffer_set_highlight_syntax(tab->buffer, !t->settings.plain);
   gtk_source_buffer_set_style_scheme(tab->buffer, editor_style_scheme(t)); /* a new one after a rescan */
   occurrences_recolor(tab);

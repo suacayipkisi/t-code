@@ -38,6 +38,7 @@ struct _TcodeView {
   } pair;            /* the last pair worked out */
   double char_width; /* of the font in font (0: not measured yet) */
   PangoFontDescription *font;
+  gboolean ruler_margin; /* the right margin is ours: the text wraps at the ruler */
 };
 
 #define TCODE_TYPE_VIEW (tcode_view_get_type())
@@ -321,17 +322,21 @@ static void draw_diff_gaps(TcodeView *self, GtkSnapshot *snapshot)
 }
 
 /* A character's width in the view's font, measured again only when the font changed (Settings,
- * zoom). */
+ * zoom). Of many characters, in Pango's units: an advance may be a fraction of a pixel, and the ruler
+ * is up to 300 of them away. */
 static double char_width(TcodeView *self)
 {
   const PangoFontDescription *font = pango_context_get_font_description(gtk_widget_get_pango_context(GTK_WIDGET(self)));
 
   if (self->char_width <= 0 || !self->font || !pango_font_description_equal(font, self->font)) {
-    PangoLayout *layout = gtk_widget_create_pango_layout(GTK_WIDGET(self), "0000000000");
+    char zeros[101];
+    memset(zeros, '0', 100);
+    zeros[100] = 0;
+    PangoLayout *layout = gtk_widget_create_pango_layout(GTK_WIDGET(self), zeros);
     int width = 0;
-    pango_layout_get_pixel_size(layout, &width, NULL);
+    pango_layout_get_size(layout, &width, NULL);
     g_object_unref(layout);
-    self->char_width = width / 10.0;
+    self->char_width = width / 100.0 / PANGO_SCALE;
     if (self->font)
       pango_font_description_free(self->font);
     self->font = pango_font_description_copy(font);
@@ -408,6 +413,48 @@ static void draw_ruler(TcodeView *self, GtkSnapshot *snapshot)
   draw_guide(snapshot, palette_rgba(PAL_GUIDE), x, visible.y, visible.height);
 }
 
+/* Not through gtk_source_view_get_gutter(): it makes a gutter that is not there, and a child added in the
+ * middle of an allocation kept the view from being resized again. */
+static int gutter_width(GtkTextView *view, GtkTextWindowType side)
+{
+  GtkWidget *gutter = gtk_text_view_get_gutter(view, side);
+  int width = 0;
+
+  if (!gutter)
+    return 0;
+  gtk_widget_measure(gutter, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &width, NULL, NULL);
+  return width;
+}
+
+/* Wrap at ruler: GtkTextView wraps at its width without the margins, so the right margin takes what is
+ * past the ruler (and past the pixel GtkTextView keeps for the cursor). In a view narrower than the
+ * ruler it is 0: the text wraps at the edge. */
+static void apply_ruler_margin(TcodeView *self, int width)
+{
+  GtkTextView *view = GTK_TEXT_VIEW(self);
+  App *t = self->tab ? self->tab->app : NULL;
+  gboolean on = t && t->settings.word_wrap && t->settings.wrap_at_ruler && t->settings.ruler > 0;
+  int margin = 0;
+
+  if (!on && !self->ruler_margin)
+    return;
+  if (on) {
+    int text = PANGO_PIXELS_CEIL((int)(t->settings.ruler * char_width(self) * PANGO_SCALE)) + 1;
+    margin = width - gutter_width(view, GTK_TEXT_WINDOW_LEFT) - gutter_width(view, GTK_TEXT_WINDOW_RIGHT) -
+             gtk_text_view_get_left_margin(view) - text;
+  }
+  self->ruler_margin = on;
+  gtk_text_view_set_right_margin(view, MAX(margin, 0));
+}
+
+/* Before the view lays its text out at the new width, so that it does it once. A new font or a wider
+ * gutter (more digits) comes here too: both resize the view. */
+static void tcode_view_size_allocate(GtkWidget *widget, int width, int height, int baseline)
+{
+  apply_ruler_margin(TCODE_VIEW(widget), width);
+  GTK_WIDGET_CLASS(tcode_view_parent_class)->size_allocate(widget, width, height, baseline);
+}
+
 static void snapshot_layer(GtkTextView *view, GtkTextViewLayer layer, GtkSnapshot *snapshot)
 {
   TcodeView *self = TCODE_VIEW(view);
@@ -446,6 +493,7 @@ static void tcode_view_finalize(GObject *object)
 static void tcode_view_class_init(TcodeViewClass *klass)
 {
   G_OBJECT_CLASS(klass)->finalize = tcode_view_finalize;
+  GTK_WIDGET_CLASS(klass)->size_allocate = tcode_view_size_allocate;
   GTK_TEXT_VIEW_CLASS(klass)->snapshot_layer = snapshot_layer;
 }
 
@@ -466,6 +514,14 @@ static void on_mark_set(GtkTextBuffer *buffer, const GtkTextIter *where G_GNUC_U
   cursor_pair(self, &now_open, &now_close);
   if (now_open != open || now_close != close)
     gtk_widget_queue_draw(GTK_WIDGET(self));
+}
+
+void guides_apply_settings(Tab *tab)
+{
+  int width = gtk_widget_get_width(GTK_WIDGET(tab->source));
+
+  if (width > 0) /* else its first allocation does it */
+    apply_ruler_margin(TCODE_VIEW(tab->source), width);
 }
 
 GtkSourceView *guides_view_new(Tab *tab, GtkSourceBuffer *buffer)

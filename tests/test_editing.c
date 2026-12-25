@@ -1397,6 +1397,100 @@ static void test_wrapped_heights(void)
   g_string_free(text, TRUE);
 }
 
+static int line_height(Tab *tab, int line)
+{
+  GtkTextIter iter;
+  int y, height;
+
+  gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &iter, line);
+  gtk_text_view_get_line_yrange(GTK_TEXT_VIEW(tab->source), &iter, &y, &height);
+  return height;
+}
+
+/* Wrap at ruler: a line as long as the ruler's column is one row, one character more is two; with
+ * another ruler, font size or width too. A view narrower than the ruler wraps at its edge, and turned
+ * off everything is as before. */
+static void test_wrap_at_ruler(void)
+{
+  GString *text = g_string_new(NULL);
+  GtkWidget *window = gtk_window_new();
+  int ruler = app.settings.ruler;
+  double scale = app.settings.font_scale;
+  Tab *tab;
+
+  for (int length = 1; length <= 60; length++) {
+    for (int i = 0; i < length; i++)
+      g_string_append_c(text, 'x');
+    g_string_append_c(text, '\n');
+  }
+  app.settings.word_wrap = app.settings.wrap_at_ruler = TRUE;
+  app.settings.ruler = 20;
+  tab = new_tab(text->str);
+  GtkTextView *view = GTK_TEXT_VIEW(tab->source);
+  editor_view_apply_settings(tab);
+  gtk_window_set_default_size(GTK_WINDOW(window), 900, 1600);
+  gtk_window_set_child(GTK_WINDOW(window), tab->page);
+  gtk_window_present(GTK_WINDOW(window));
+  for (gint64 until = g_get_monotonic_time() + 3 * G_USEC_PER_SEC;
+       !gtk_widget_get_mapped(GTK_WIDGET(view)) && g_get_monotonic_time() < until;)
+    g_main_context_iteration(NULL, TRUE);
+  run_for(300);
+  if (!gtk_widget_get_mapped(GTK_WIDGET(view))) {
+    g_test_skip("the window was not shown");
+  } else {
+    int one = line_height(tab, 0), margin = gtk_text_view_get_right_margin(view);
+    g_assert_cmpint(line_height(tab, 19), ==, one);
+    g_assert_cmpint(line_height(tab, 20), >, one);
+
+    app.settings.ruler = 33;
+    editor_view_apply_settings(tab);
+    run_for(300);
+    g_assert_cmpint(gtk_text_view_get_right_margin(view), <, margin);
+    g_assert_cmpint(line_height(tab, 32), ==, one);
+    g_assert_cmpint(line_height(tab, 33), >, one);
+
+    app.settings.font_scale = scale * 1.3; /* zoomed: still the same column */
+    editor_view_set_font(&app);
+    run_for(300);
+    one = line_height(tab, 0);
+    g_assert_cmpint(line_height(tab, 32), ==, one);
+    g_assert_cmpint(line_height(tab, 33), >, one);
+    app.settings.font_scale = scale;
+    editor_view_set_font(&app);
+    run_for(300);
+    one = line_height(tab, 0);
+
+    margin = gtk_text_view_get_right_margin(view); /* a narrower view: the margin gives way, not the column */
+    gtk_widget_set_margin_end(tab->page, 100);
+    run_for(300);
+    g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, margin - 100);
+    g_assert_cmpint(line_height(tab, 32), ==, one);
+    g_assert_cmpint(line_height(tab, 33), >, one);
+    gtk_widget_set_margin_end(tab->page, 0);
+
+    app.settings.ruler = 300; /* past the edge */
+    editor_view_apply_settings(tab);
+    run_for(300);
+    g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, 0);
+
+    app.settings.ruler = 20;
+    editor_view_apply_settings(tab);
+    run_for(300);
+    g_assert_cmpint(line_height(tab, 20), >, one);
+    app.settings.wrap_at_ruler = FALSE;
+    editor_view_apply_settings(tab);
+    run_for(300);
+    g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, 0);
+    g_assert_cmpint(line_height(tab, 20), ==, one);
+  }
+  gtk_window_set_child(GTK_WINDOW(window), NULL); /* the tab keeps the page */
+  gtk_window_destroy(GTK_WINDOW(window));
+  free_tab(tab);
+  app.settings.word_wrap = app.settings.wrap_at_ruler = FALSE;
+  app.settings.ruler = ruler;
+  g_string_free(text, TRUE);
+}
+
 static void line_yrange(Tab *tab, int line, int *y, int *height)
 {
   GtkTextIter iter;
@@ -2104,6 +2198,7 @@ int main(int argc, char **argv)
   g_test_add_func("/diff-gutter/comparison-folds", test_comparison_folds);
   g_test_add_func("/diff-gutter/comparison-resize", test_comparison_resize);
   g_test_add_func("/diff-gutter/wrapped-heights", test_wrapped_heights);
+  g_test_add_func("/view/wrap-at-ruler", test_wrap_at_ruler);
   g_test_add_func("/folding/fold-unfold", test_folding);
   g_test_add_func("/folding/line-number-follows-cursor", test_line_number_follows_cursor);
   g_test_add_func("/sticky/heads", test_sticky);
