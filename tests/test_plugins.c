@@ -347,15 +347,11 @@ static void test_run_command(void)
 
   plugin_run_command(&app, "runner", "go");
 
-  /* Spin the main context until the script has written its last line (it writes them one by one:
-   * the file is there before it is whole). */
+  /* The script writes its lines one by one: the file is whole once it has ended and its output was read. */
   char *contents = NULL;
-  for (int iters = 0; iters < 100 && !(contents && strstr(contents, "ROOT=")); iters++) {
-    g_main_context_iteration(NULL, FALSE);
-    g_usleep(20000); /* 20ms */
-    g_clear_pointer(&contents, g_free);
-    g_file_get_contents(out_path, &contents, NULL, NULL);
-  }
+  g_assert_true(spin_until(runs_empty, NULL, 5000));
+  g_assert_true(printed(plugin_find(&app, "runner"), "printed"));
+  g_file_get_contents(out_path, &contents, NULL, NULL);
   g_assert_nonnull(contents);
   g_assert_nonnull(strstr(contents, "SOCKET=/tmp/test-tcode.sock"));
   g_assert_nonnull(strstr(contents, "PLUGIN=runner"));
@@ -366,8 +362,6 @@ static void test_run_command(void)
   g_assert_nonnull(strstr(contents, token));
   g_free(token);
   g_assert_nonnull(strstr(contents, "ROOT=/home/user/project"));
-  g_assert_true(spin_until(has_printed, &(Printed){ plugin_find(&app, "runner"), "printed" }, 3000));
-  g_assert_true(spin_until(runs_empty, NULL, 3000)); /* it ended and its output was read to the end */
 
   g_free(contents);
   g_free(out_path);
