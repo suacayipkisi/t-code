@@ -769,15 +769,40 @@ static gboolean no_project(const char *dir)
 #endif
 }
 
+/* kf's recent folders, each once and without the folders that are no project (g_strfreev; NULL: none
+ * kept). On Windows an older t-code kept "C:\\dir" beside "C:/dir". */
+static char **read_recent(GKeyFile *kf)
+{
+  char **recent = g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL);
+  int kept = 0;
+
+  for (int i = 0; recent && recent[i]; i++) {
+    char *dir = recent[i];
+    gboolean drop = no_project(dir);
+#ifdef G_OS_WIN32
+    win32_slashes(dir);
+#endif
+    for (int j = 0; j < kept && !drop; j++)
+      drop = strcmp(recent[j], dir) == 0;
+    if (drop)
+      g_free(dir);
+    else
+      recent[kept++] = dir;
+  }
+  if (recent)
+    recent[kept] = NULL;
+  return recent;
+}
+
 /* root at the top of kf's recent folders. */
 static void put_recent(GKeyFile *kf, const char *root)
 {
-  char **old = g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL);
+  char **old = read_recent(kf);
   GPtrArray *list = g_ptr_array_new();
 
   g_ptr_array_add(list, (char *)root);
   for (int i = 0; old && old[i] && list->len < MAX_RECENT; i++)
-    if (strcmp(old[i], root) != 0 && !no_project(old[i]))
+    if (strcmp(old[i], root) != 0)
       g_ptr_array_add(list, old[i]);
   g_key_file_set_string_list(kf, "recent", "folders", (const char *const *)list->pdata, list->len);
   g_ptr_array_free(list, TRUE);
@@ -934,18 +959,9 @@ void session_save(App *t)
 char **session_recent(void)
 {
   GKeyFile *kf = load();
-  char **recent = g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL);
+  char **recent = read_recent(kf);
 
   g_key_file_free(kf);
-  if (recent) { /* without the folders that are no project */
-    int kept = 0;
-    for (int i = 0; recent[i]; i++)
-      if (no_project(recent[i]))
-        g_free(recent[i]);
-      else
-        recent[kept++] = recent[i];
-    recent[kept] = NULL;
-  }
   return recent;
 }
 

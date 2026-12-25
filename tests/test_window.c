@@ -3955,6 +3955,33 @@ static void test_recent_last_closed(void)
   g_assert_null(recent[2]);
   g_strfreev(recent);
 
+#ifdef G_OS_WIN32
+  /* the same folders with '\\', as an older t-code kept them: each is listed once */
+  char *root_back = g_strdelimit(g_strdup(app.project.root), "/", '\\');
+  char *other_back = g_strdelimit(g_strdup(other), "/", '\\');
+  const char *twice[] = { other_back, root_back, other, app.project.root };
+  g_key_file_set_string_list(kf, "recent", "folders", twice, 4);
+  g_assert_true(g_key_file_save_to_file(kf, session, NULL));
+  recent = session_recent();
+  g_assert_cmpstr(recent[0], ==, other);
+  g_assert_cmpstr(recent[1], ==, app.project.root);
+  g_assert_null(recent[2]);
+  g_strfreev(recent);
+  session_save(&app); /* and is kept once */
+  recent = g_key_file_load_from_file(kf, session, G_KEY_FILE_NONE, NULL)
+               ? g_key_file_get_string_list(kf, "recent", "folders", NULL, NULL)
+               : NULL;
+  g_assert_nonnull(recent);
+  g_assert_cmpstr(recent[0], ==, app.project.root);
+  g_assert_cmpstr(recent[1], ==, other);
+  g_assert_null(recent[2]);
+  g_strfreev(recent);
+  open_project(&app, root_back); /* the open project: no switch to its other spelling */
+  g_assert_null(strchr(app.project.root, '\\'));
+  g_free(root_back);
+  g_free(other_back);
+#endif
+
   g_key_file_free(kf);
   g_free(session);
   g_free(other);

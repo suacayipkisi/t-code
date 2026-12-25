@@ -181,7 +181,14 @@ static void switch_project(App *t, const char *root)
 
 void open_project(App *t, const char *root)
 {
+#ifdef G_OS_WIN32
+  /* "C:\\dir" (a plugin's, --send's) and an 8.3 name are the project "C:/dir", as in build_window */
+  char *own = win32_long_path(root);
+  unless_unsaved(t, "Open another folder?", "Open", switch_project, own);
+  g_free(own);
+#else
   unless_unsaved(t, "Open another folder?", "Open", switch_project, root);
+#endif
 }
 
 /* Choosing a folder -------------------------------------------------------------------------- */
