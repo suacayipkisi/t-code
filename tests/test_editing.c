@@ -1407,6 +1407,35 @@ static int line_height(Tab *tab, int line)
   return height;
 }
 
+/* What test_wrap_at_ruler waits for: a frame may take a second to come on Broadway. */
+typedef struct {
+  Tab *tab;
+  int column; /* the last one that fits in a row (0: every line does) */
+  int height; /* a row's (0: any) */
+  int margin; /* the right margin (-1: any) */
+} Wrapped;
+
+static gboolean wrapped(gconstpointer data)
+{
+  const Wrapped *w = data;
+  int one = line_height(w->tab, 0);
+
+  if ((w->height && one != w->height) ||
+      (w->margin >= 0 && gtk_text_view_get_right_margin(GTK_TEXT_VIEW(w->tab->source)) != w->margin))
+    return FALSE;
+  for (int line = 0; line < 60; line++) /* each: GTK lays them out a part at a time */
+    if ((line_height(w->tab, line) > one) != (w->column && line >= w->column))
+      return FALSE;
+  return TRUE;
+}
+
+static gboolean taller(gconstpointer data)
+{
+  const Wrapped *w = data;
+
+  return line_height(w->tab, 0) > w->height && wrapped(&(Wrapped){ w->tab, w->column, 0, w->margin });
+}
+
 /* Wrap at ruler: a line as long as the ruler's column is one row, one character more is two; with
  * another ruler, font size or width too. A view narrower than the ruler wraps at its edge, and turned
  * off everything is as before. */
@@ -1434,52 +1463,54 @@ static void test_wrap_at_ruler(void)
   for (gint64 until = g_get_monotonic_time() + 3 * G_USEC_PER_SEC;
        !gtk_widget_get_mapped(GTK_WIDGET(view)) && g_get_monotonic_time() < until;)
     g_main_context_iteration(NULL, TRUE);
-  run_for(300);
   if (!gtk_widget_get_mapped(GTK_WIDGET(view))) {
     g_test_skip("the window was not shown");
   } else {
+    run_until(wrapped, &(Wrapped){ tab, 20, 0, -1 });
     int one = line_height(tab, 0), margin = gtk_text_view_get_right_margin(view);
     g_assert_cmpint(line_height(tab, 19), ==, one);
     g_assert_cmpint(line_height(tab, 20), >, one);
 
     app.settings.ruler = 33;
     editor_view_apply_settings(tab);
-    run_for(300);
+    run_until(wrapped, &(Wrapped){ tab, 33, one, -1 });
     g_assert_cmpint(gtk_text_view_get_right_margin(view), <, margin);
     g_assert_cmpint(line_height(tab, 32), ==, one);
     g_assert_cmpint(line_height(tab, 33), >, one);
+    margin = gtk_text_view_get_right_margin(view);
 
     app.settings.font_scale = scale * 1.3; /* zoomed: still the same column */
     editor_view_set_font(&app);
-    run_for(300);
-    one = line_height(tab, 0);
-    g_assert_cmpint(line_height(tab, 32), ==, one);
-    g_assert_cmpint(line_height(tab, 33), >, one);
+    run_until(taller, &(Wrapped){ tab, 33, one, -1 });
+    int zoomed = line_height(tab, 0);
+    g_assert_cmpint(zoomed, >, one);
+    g_assert_cmpint(line_height(tab, 32), ==, zoomed);
+    g_assert_cmpint(line_height(tab, 33), >, zoomed);
     app.settings.font_scale = scale;
     editor_view_set_font(&app);
-    run_for(300);
-    one = line_height(tab, 0);
+    run_until(wrapped, &(Wrapped){ tab, 33, one, margin });
+    g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, margin);
 
-    margin = gtk_text_view_get_right_margin(view); /* a narrower view: the margin gives way, not the column */
-    gtk_widget_set_margin_end(tab->page, 100);
-    run_for(300);
+    gtk_widget_set_margin_end(tab->page, 100); /* a narrower view: the margin gives way, not the column */
+    run_until(wrapped, &(Wrapped){ tab, 33, one, margin - 100 });
     g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, margin - 100);
     g_assert_cmpint(line_height(tab, 32), ==, one);
     g_assert_cmpint(line_height(tab, 33), >, one);
     gtk_widget_set_margin_end(tab->page, 0);
+    run_until(wrapped, &(Wrapped){ tab, 33, one, margin });
 
     app.settings.ruler = 300; /* past the edge */
     editor_view_apply_settings(tab);
-    run_for(300);
+    run_until(wrapped, &(Wrapped){ tab, 0, one, 0 });
     g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, 0);
 
     app.settings.ruler = 20;
     editor_view_apply_settings(tab);
-    run_for(300);
+    run_until(wrapped, &(Wrapped){ tab, 20, one, -1 });
     g_assert_cmpint(line_height(tab, 20), >, one);
     app.settings.wrap_at_ruler = FALSE;
     editor_view_apply_settings(tab);
-    run_for(300);
+    run_until(wrapped, &(Wrapped){ tab, 0, one, 0 });
     g_assert_cmpint(gtk_text_view_get_right_margin(view), ==, 0);
     g_assert_cmpint(line_height(tab, 20), ==, one);
   }
