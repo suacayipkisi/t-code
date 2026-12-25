@@ -86,6 +86,98 @@ static void test_children_none(void)
   g_spawn_close_pid(gone);
   children_free(NULL);
 }
+
+/* A ping that never runs (suspended), as a child of parent (NULL: this program). */
+static HANDLE sleeper(HANDLE parent)
+{
+  STARTUPINFOEXW si = { .StartupInfo.cb = sizeof si };
+  PROCESS_INFORMATION pi;
+  wchar_t line[] = L"ping -n 300 127.0.0.1";
+  SIZE_T size = 0;
+
+  InitializeProcThreadAttributeList(NULL, 1, 0, &size);
+  si.lpAttributeList = g_malloc(size);
+  g_assert_true(InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size));
+  if (parent)
+    g_assert_true(UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_PARENT_PROCESS, &parent,
+                                            sizeof parent, NULL, NULL));
+  g_assert_true(CreateProcessW(NULL, line, NULL, NULL, FALSE,
+                               CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, NULL, NULL,
+                               &si.StartupInfo, &pi));
+  DeleteProcThreadAttributeList(si.lpAttributeList);
+  g_free(si.lpAttributeList);
+  CloseHandle(pi.hThread);
+  return pi.hProcess;
+}
+
+static void end_sleeper(HANDLE process)
+{
+  TerminateProcess(process, 1);
+  WaitForSingleObject(process, 10000);
+  CloseHandle(process);
+}
+
+static DWORD WINAPI no_work(void *data G_GNUC_UNUSED)
+{
+  return 0;
+}
+
+enum { PARENTS = 32 };
+
+static int index_of(const DWORD *pids, DWORD pid)
+{
+  for (int i = 0; i < PARENTS; i++)
+    if (pids[i] == pid)
+      return i;
+  return -1;
+}
+
+/* An ended program's pid goes to a new process: what the ended one had started is not the new one's child,
+ * and lives on when that one is ended. Threads take their ids from where processes take their pids, the
+ * longest free first: short threads bring the ended programs' turn soon. */
+static void test_children_reused_pid(void)
+{
+  HANDLE parents[PARENTS], orphans[PARENTS], new = NULL;
+  DWORD pids[PARENTS];
+  int hit = -1;
+
+  for (int i = 0; i < PARENTS; i++) {
+    parents[i] = sleeper(NULL);
+    pids[i] = GetProcessId(parents[i]);
+    orphans[i] = sleeper(parents[i]);
+  }
+  g_assert_cmpint(win32_first_child((int)pids[0]), ==, (int)GetProcessId(orphans[0]));
+  for (int i = 0; i < PARENTS; i++)
+    end_sleeper(parents[i]);
+
+  gint64 end = g_get_monotonic_time() + 10 * G_USEC_PER_SEC;
+  while (hit < 0 && g_get_monotonic_time() < end) {
+    DWORD id = 0;
+    HANDLE thread = CreateThread(NULL, 0, no_work, NULL, 0, &id);
+    g_assert_nonnull(thread);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    if (index_of(pids, id) < 0)
+      continue;
+    new = sleeper(NULL);
+    hit = index_of(pids, GetProcessId(new));
+    if (hit < 0)
+      end_sleeper(new);
+  }
+  int child = hit < 0 ? 0 : win32_first_child((int)pids[hit]);
+  if (hit >= 0 && child == 0) { /* else not ended: another program's processes would go too */
+    win32_kill_tree((int)pids[hit]);
+    g_assert_cmpint(WaitForSingleObject(new, 10000), ==, WAIT_OBJECT_0);
+    g_assert_cmpint(WaitForSingleObject(orphans[hit], 200), ==, WAIT_TIMEOUT);
+  }
+  if (new && hit >= 0)
+    end_sleeper(new);
+  for (int i = 0; i < PARENTS; i++)
+    end_sleeper(orphans[i]);
+  g_assert_cmpint(child, ==, 0);
+  if (hit < 0)
+    g_test_skip("Windows did not give a pid out again");
+}
 #else
 #include <sys/wait.h>
 
@@ -211,5 +303,8 @@ int main(int argc, char **argv)
 #endif
   g_test_add_func("/children/end", test_children_end);
   g_test_add_func("/children/none", test_children_none);
+#ifdef G_OS_WIN32
+  g_test_add_func("/children/reused-pid", test_children_reused_pid);
+#endif
   return g_test_run();
 }

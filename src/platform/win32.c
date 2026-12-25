@@ -10,48 +10,83 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
-/* pid's descendants, children before their own children, in out (pids). */
-static void add_descendants(HANDLE snap, DWORD pid, GArray *out, int depth)
+/* When the process started; 0 when it cannot be read. */
+static ULONGLONG start_time(HANDLE process)
+{
+  FILETIME created, exited, kernel, user;
+
+  if (!process || !GetProcessTimes(process, &created, &exited, &kernel, &user))
+    return 0;
+  return ((ULONGLONG)created.dwHighDateTime << 32) | created.dwLowDateTime;
+}
+
+/* e's process, opened, when it is a child of pid, which started at since; else NULL. Windows gives an ended
+ * process's pid to a new one, but its children keep naming it as their parent: those started before the new
+ * one and are any program at all. A console host is left out: it ends with its console process, and the
+ * shell keeps its own. */
+static HANDLE open_child(const PROCESSENTRY32W *e, DWORD pid, ULONGLONG since, DWORD access)
+{
+  if (since == 0 || e->th32ParentProcessID != pid || e->th32ProcessID == pid ||
+      _wcsicmp(e->szExeFile, L"conhost.exe") == 0)
+    return NULL;
+  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | access, FALSE, e->th32ProcessID);
+  if (h && start_time(h) < since) {
+    CloseHandle(h);
+    h = NULL;
+  }
+  return h;
+}
+
+/* The descendants of pid, which started at since, children before their own children, in out: open handles,
+ * so that no pid of theirs goes to another process meanwhile. */
+static void add_descendants(HANDLE snap, DWORD pid, ULONGLONG since, GArray *out, int depth)
 {
   PROCESSENTRY32W e = { .dwSize = sizeof e };
 
   if (depth > 64 || !Process32FirstW(snap, &e))
     return;
-  GArray *children = g_array_new(FALSE, FALSE, sizeof(DWORD));
+  GArray *children = g_array_new(FALSE, FALSE, sizeof(HANDLE));
   do {
-    /* a console host ends with its console process: the shell keeps its own */
-    if (e.th32ParentProcessID == pid && e.th32ProcessID != pid && _wcsicmp(e.szExeFile, L"conhost.exe") != 0)
-      g_array_append_val(children, e.th32ProcessID);
+    HANDLE h = open_child(&e, pid, since, PROCESS_TERMINATE);
+    if (h)
+      g_array_append_val(children, h);
   } while (Process32NextW(snap, &e));
   for (guint i = 0; i < children->len; i++) {
-    DWORD child = g_array_index(children, DWORD, i);
+    HANDLE child = g_array_index(children, HANDLE, i);
     g_array_append_val(out, child);
-    add_descendants(snap, child, out, depth + 1);
+    add_descendants(snap, GetProcessId(child), start_time(child), out, depth + 1);
   }
   g_array_unref(children);
 }
 
-static gboolean end_process(DWORD pid)
-{
-  HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
-  if (!h)
-    return FALSE;
-  BOOL ok = TerminateProcess(h, 1);
-  CloseHandle(h);
-  return ok;
-}
-
 static void kill_descendants(DWORD pid)
 {
-  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  if (snap == INVALID_HANDLE_VALUE)
-    return;
-  GArray *all = g_array_new(FALSE, FALSE, sizeof(DWORD));
-  add_descendants(snap, pid, all, 0);
-  CloseHandle(snap);
-  for (guint i = all->len; i-- > 0;) /* the deepest first, so none starts a new one meanwhile */
-    end_process(g_array_index(all, DWORD, i));
-  g_array_unref(all);
+  HANDLE parent = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  HANDLE snap = parent ? CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) : INVALID_HANDLE_VALUE;
+
+  if (snap != INVALID_HANDLE_VALUE) {
+    GArray *all = g_array_new(FALSE, FALSE, sizeof(HANDLE));
+    add_descendants(snap, pid, start_time(parent), all, 0);
+    CloseHandle(snap);
+    for (guint i = all->len; i-- > 0;) { /* the deepest first, so none starts a new one meanwhile */
+      HANDLE h = g_array_index(all, HANDLE, i);
+      TerminateProcess(h, 1);
+      CloseHandle(h);
+    }
+    g_array_unref(all);
+  }
+  if (parent)
+    CloseHandle(parent);
+}
+
+static void end_process(DWORD pid)
+{
+  HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+
+  if (h) {
+    TerminateProcess(h, 1);
+    CloseHandle(h);
+  }
 }
 
 /* Reading processes ------------------------------------------------------------------------------ */
@@ -316,16 +351,24 @@ char *win32_proc_exe(int pid)
 
 int win32_first_child(int pid)
 {
-  HANDLE snap = pid > 0 ? CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) : INVALID_HANDLE_VALUE;
+  HANDLE parent = pid > 0 ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : NULL;
+  HANDLE snap = parent ? CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) : INVALID_HANDLE_VALUE;
   PROCESSENTRY32W e = { .dwSize = sizeof e };
   int found = 0;
 
-  if (snap == INVALID_HANDLE_VALUE)
-    return 0;
-  for (BOOL more = Process32FirstW(snap, &e); more && !found; more = Process32NextW(snap, &e))
-    if (e.th32ParentProcessID == (DWORD)pid && _wcsicmp(e.szExeFile, L"conhost.exe") != 0)
-      found = (int)e.th32ProcessID;
-  CloseHandle(snap);
+  if (snap != INVALID_HANDLE_VALUE) {
+    ULONGLONG since = start_time(parent);
+    for (BOOL more = Process32FirstW(snap, &e); more && !found; more = Process32NextW(snap, &e)) {
+      HANDLE h = open_child(&e, (DWORD)pid, since, 0);
+      if (h) {
+        found = (int)e.th32ProcessID;
+        CloseHandle(h);
+      }
+    }
+    CloseHandle(snap);
+  }
+  if (parent)
+    CloseHandle(parent);
   return found;
 }
 
