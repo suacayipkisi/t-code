@@ -992,8 +992,9 @@ static void test_enabled(void)
     g_assert_nonnull(p);
     g_assert_false(p->enabled);
   }
-  g_assert_true(plugin_uninstall(&app, p, &error));
-  g_assert_no_error(error);
+  gboolean uninstalled = plugin_uninstall(&app, p, &error);
+  g_assert_no_error(error); /* first: it says why */
+  g_assert_true(uninstalled);
   g_assert_false(g_file_test(dir, G_FILE_TEST_EXISTS));
   g_assert_null(plugin_find(&app, "switchy"));
   g_free(dir);

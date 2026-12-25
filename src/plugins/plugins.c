@@ -736,6 +736,8 @@ void plugin_set_enabled(App *t, Plugin *p, gboolean enabled)
     apply_styles(t, FALSE);
 }
 
+static gboolean delete_folder(const char *dir, const char *id, GError **error);
+
 gboolean plugin_uninstall(App *t, Plugin *p, GError **error)
 {
   char *dir, *id;
@@ -750,7 +752,7 @@ gboolean plugin_uninstall(App *t, Plugin *p, GError **error)
   dir = g_strdup(p->dir);
   id = g_strdup(p->id);
   plugin_stop(p);
-  done = files_delete(dir, error);
+  done = delete_folder(dir, id, error);
   if (done) { /* only once it is gone: a plugin left behind stays off and keeps its review state */
     plugins_choose_disabled(id, FALSE); /* not left in "disabled" */
     registry_set_record(id, NULL);
@@ -973,6 +975,24 @@ struct PluginRun {
 };
 
 static GList *runs; /* PluginRun *: every program started and not ended */
+
+/* Deletes the folder of the plugin called id. Windows deletes no folder that a program runs in, and a
+ * stopped one takes a moment to go: tried again for up to QUIT_MS when the plugin had one. */
+static gboolean delete_folder(const char *dir, const char *id G_GNUC_UNUSED, GError **error)
+{
+#ifdef G_OS_WIN32
+  gboolean ran = FALSE;
+
+  for (GList *l = runs; l; l = l->next)
+    ran |= strcmp(((PluginRun *)l->data)->plugin_id, id) == 0;
+  for (gint64 until = g_get_monotonic_time() + QUIT_MS * 1000; ran && g_get_monotonic_time() < until;) {
+    if (files_delete(dir, NULL))
+      return TRUE;
+    g_usleep(20000);
+  }
+#endif
+  return files_delete(dir, error);
+}
 
 /* A program's stderr with its stdout: GLib merges them on Unix only, so on Windows it has a pipe of its
  * own, read as stdout is. */
