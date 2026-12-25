@@ -4,7 +4,7 @@
 # pomodoro.c (its checksum is in the program's name), then the program runs.
 set -eu
 
-exe= libs=
+exe='' libs=''
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) exe=.exe libs=-lws2_32 ;; # Windows: its sockets are Winsock's
 esac

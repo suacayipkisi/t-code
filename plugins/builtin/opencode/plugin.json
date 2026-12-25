@@ -22,7 +22,7 @@
       "program": "opencode",
       "for": "the chat: OpenCode's command line, installed by you",
       "install": {
-        "any": "curl -fsSL https://opencode.ai/install | bash"
+        "any": "npm install -g opencode-ai"
       }
     }
   ],
