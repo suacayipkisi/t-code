@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>T-Code: a light C/C++ IDE for Linux</title>
-  <meta name="description" content="T-Code is a light C/C++ IDE for Linux in one GTK4 window: language servers, a debugger, git, search, terminals and plugins, in about 385 MB with clangd.">
-  <meta property="og:title" content="T-Code: a light C/C++ IDE for Linux">
+  <title>T-Code: a light C/C++ IDE for Linux and Windows</title>
+  <meta name="description" content="T-Code is a light C/C++ IDE for Linux and Windows (preview) in one GTK4 window: language servers, a debugger, git, search, terminals and plugins, in about 385 MB with clangd (measured on Fedora).">
+  <meta property="og:title" content="T-Code: a light C/C++ IDE for Linux and Windows">
   <meta property="og:description" content="Language servers, a debugger, git, search, terminals and plugins in one GTK4 window.">
   <meta property="og:image" content="https://suacayipkisi.github.io/t-code/img/hero.webp">
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
@@ -62,9 +62,9 @@
     <div class="body">
     <aside id="install" class="install">
       <div class="panel-head">INSTALL</div>
-      <p class="hint">One line: finds your distribution and installs the right package (the AppImage, into your home folder, on others). Every command run as root is shown first.</p>
+      <p class="hint">Linux, in one line (<a href="#windows">Windows is below</a>): finds your distribution and installs the right package (the AppImage, into your home folder, on others). Every command run as root is shown first.</p>
       <div class="term">
-        <div class="term-head">Any distribution (x86_64)</div>
+        <div class="term-head">Any Linux distribution (x86_64)</div>
 <pre><span class="ps">$</span> curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh</pre>
       </div>
       <p class="hint">Or download it, <a href="install.sh">read it</a>, then run it (<code>--dry-run</code> only shows what it would do):</p>
@@ -89,21 +89,30 @@
         <div class="term-head">Snap Store</div>
 <pre><span class="ps">$</span> sudo snap install t-code-ide</pre>
       </div>
-      <p class="hint">Or download v0.5.6 (x86_64), then install the file with your package manager
+      <p class="hint">Or download v0.5.6 for Linux (x86_64), then install the file with your package manager
         (hover a row for its command):</p>
       <ul class="downloads">
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6-1.fc44.x86_64.rpm" download title="sudo dnf install ./t-code-ide-0.5.6-1.fc44.x86_64.rpm"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Fedora 44</span><span class="kind">.rpm</span><span class="size">0.7 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6-1.fc45.x86_64.rpm" download title="sudo dnf install ./t-code-ide-0.5.6-1.fc45.x86_64.rpm"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Fedora 45</span><span class="kind">.rpm</span><span class="size">0.7 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide_0.5.6-1_amd64.deb" download title="sudo apt install ./t-code-ide_0.5.6-1_amd64.deb"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Debian 13</span><span class="kind">.deb</span><span class="size">0.6 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6-1-x86_64.pkg.tar.zst" download title="sudo pacman -U t-code-ide-0.5.6-1-x86_64.pkg.tar.zst"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Arch Linux</span><span class="kind">.pkg.tar.zst</span><span class="size">0.7 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6_1.x86_64.xbps" download title="xbps-rindex -a t-code-ide-0.5.6_1.x86_64.xbps &amp;&amp; sudo xbps-install --repository=&quot;$PWD&quot; t-code-ide"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Void</span><span class="kind">.xbps</span><span class="size">0.7 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6_1.x86_64-musl.xbps" download title="xbps-rindex -a t-code-ide-0.5.6_1.x86_64-musl.xbps &amp;&amp; sudo xbps-install --repository=&quot;$PWD&quot; t-code-ide"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Void musl</span><span class="kind">.xbps</span><span class="size">0.7 MB</span></a></li>
-          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-x86_64.AppImage" download title="install -Dm755 t-code-0.5.6-x86_64.AppImage ~/.local/bin/t-code"><img src="img/icons/binary.svg" alt="" width="16" height="16"><span class="name">AppImage</span><span class="kind">glibc 2.39+</span><span class="size">41 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6-1.fc44.x86_64.rpm" download title="sudo dnf install ./t-code-ide-0.5.6-1.fc44.x86_64.rpm"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Fedora 44</span><span class="kind">.rpm</span><span class="size">1.1 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6-1.fc45.x86_64.rpm" download title="sudo dnf install ./t-code-ide-0.5.6-1.fc45.x86_64.rpm"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Fedora 45</span><span class="kind">.rpm</span><span class="size">1.1 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide_0.5.6-1_amd64.deb" download title="sudo apt install ./t-code-ide_0.5.6-1_amd64.deb"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Debian 13</span><span class="kind">.deb</span><span class="size">1.0 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6-1-x86_64.pkg.tar.zst" download title="sudo pacman -U t-code-ide-0.5.6-1-x86_64.pkg.tar.zst"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Arch Linux</span><span class="kind">.pkg.tar.zst</span><span class="size">1.2 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6_1.x86_64.xbps" download title="xbps-rindex -a t-code-ide-0.5.6_1.x86_64.xbps &amp;&amp; sudo xbps-install --repository=&quot;$PWD&quot; t-code-ide"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Void</span><span class="kind">.xbps</span><span class="size">1.2 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide-0.5.6_1.x86_64-musl.xbps" download title="xbps-rindex -a t-code-ide-0.5.6_1.x86_64-musl.xbps &amp;&amp; sudo xbps-install --repository=&quot;$PWD&quot; t-code-ide"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Void musl</span><span class="kind">.xbps</span><span class="size">1.2 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-x86_64.AppImage" download title="install -Dm755 t-code-0.5.6-x86_64.AppImage ~/.local/bin/t-code"><img src="img/icons/binary.svg" alt="" width="16" height="16"><span class="name">AppImage</span><span class="kind">glibc 2.39+</span><span class="size">42 MB</span></a></li>
           <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-x86_64.flatpak" download title="flatpak install --user ./t-code-0.5.6-x86_64.flatpak"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Flatpak</span><span class="kind">.flatpak</span><span class="size">42 MB</span></a></li>
           <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-ide_0.5.6_amd64.snap" download title="sudo snap install --dangerous ./t-code-ide_0.5.6_amd64.snap"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Snap</span><span class="kind">.snap</span><span class="size">316 MB</span></a></li>
         <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/SHA256SUMS" download><img src="img/icons/lock.svg" alt="" width="16" height="16"><span class="name">SHA256SUMS</span><span class="kind">checksums</span><span class="size">1 KB</span></a></li>
       </ul>
-      <p class="hint">The packages are named <code>t-code-ide</code>; the command is <code>t-code</code>.
+      <p class="hint" id="windows">Windows 10 and 11 (x86_64), a first preview: the installer, or a zip whose folder runs
+        where it is put.</p>
+      <ul class="downloads">
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64-setup.exe" download title="Installs t-code, for you alone or for everyone"><img src="img/icons/binary.svg" alt="" width="16" height="16"><span class="name">Windows</span><span class="kind">setup.exe</span><span class="size">32 MB</span></a></li>
+          <li><a href="https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64.zip" download title="Unpack it, then run bin\t-code.exe"><img src="img/icons/archive.svg" alt="" width="16" height="16"><span class="name">Windows, no install</span><span class="kind">.zip</span><span class="size">47 MB</span></a></li>
+      </ul>
+      <p class="hint">It is not code-signed, so Edge or SmartScreen may warn about it. It needs Git for Windows, and
+        MSYS2's compiler, clangd and gdb for C and C++; HTML previews are missing so far:
+        <a href="https://github.com/suacayipkisi/t-code#windows-preview">what to install, and the warnings</a>.</p>
+      <p class="hint">The Linux packages are named <code>t-code-ide</code>; the command is <code>t-code</code>.
         From the source: <a href="https://github.com/suacayipkisi/t-code#from-the-source">README</a>.</p>
     </aside>
 
@@ -111,7 +120,7 @@
 
       <section id="readme">
         <h1><span class="mk">#</span> T-Code</h1>
-        <p class="sub">A light C/C++ IDE for Linux, in one GTK4 window.</p>
+        <p class="sub">A light C/C++ IDE for Linux and Windows (preview), in one GTK4 window.</p>
 
         <p>I wanted an IDE that doesn't eat my RAM. The editor I was using kept taking more of it,
           I got angry, and... tada. Since then one rule decides every feature: use as little memory
@@ -199,7 +208,7 @@
       <section id="previews">
         <h3><span class="mk">###</span> Markdown and HTML previews</h3>
         <p>A native Markdown preview (tables, TeX math, GitHub alerts, emoji, footnotes, mermaid) and
-          HTML files in WebKitGTK, next to the editor.</p>
+          HTML files in WebKitGTK (Linux only so far), next to the editor.</p>
         <a class="shot" href="img/preview.webp"><img src="img/preview.webp" width="1325" height="420" loading="lazy"
           alt="A README file next to its Markdown preview with a code block, a table and a tip"></a>
       </section>

@@ -1,14 +1,18 @@
 # <img src="desktop/io.github.suacayipkisi.tcode.svg" alt="" width="48" align="top"> T-Code
 
-A light C/C++ IDE for Linux in one GTK4 window, with a dark look (Dark Classic) and other color themes.
+A light C/C++ IDE for Linux and Windows (preview) in one GTK4 window, with a dark look (Dark Classic) and other color themes.
 
 [T-Code Website](https://suacayipkisi.github.io/t-code/) [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fsuacayipkisi.github.io%2Ft-code%2Fdownloads.json "GitHub releases, the PPA and Copr, counted each day; the Snap Store publishes no download numbers")](tools/downloads.py)
 
-Install on any distribution (x86_64), the right way for it ([what it does](#one-line-any-distribution-x86_64)):
+Install on any Linux distribution (x86_64), the right way for it ([what it does](#one-line-any-linux-distribution-x86_64)):
 
 ```sh
 curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
+
+On Windows 10 and 11, download and run
+[t-code-0.5.6-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64-setup.exe)
+([what it needs and what is missing](#windows-preview)).
 
 ### Jump => [Latest Release v0.5.6](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
@@ -114,7 +118,7 @@ files. More in [docs/features.md](docs/features.md#the-editor).
 
 The packages are named `t-code-ide`; the command stays `t-code` (in the Snap it is `t-code-ide`).
 
-### One line (any distribution, x86_64)
+### One line (any Linux distribution, x86_64)
 
 ```sh
 curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
