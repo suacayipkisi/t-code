@@ -1420,12 +1420,14 @@ static gboolean wrapped(gconstpointer data)
   const Wrapped *w = data;
   int one = line_height(w->tab, 0);
 
-  if ((w->height && one != w->height) ||
+  if (one <= 0 || (w->height && one != w->height) || /* 0: not laid out yet */
       (w->margin >= 0 && gtk_text_view_get_right_margin(GTK_TEXT_VIEW(w->tab->source)) != w->margin))
     return FALSE;
-  for (int line = 0; line < 60; line++) /* each: GTK lays them out a part at a time */
-    if ((line_height(w->tab, line) > one) != (w->column && line >= w->column))
+  for (int line = 0; line < 60; line++) { /* each: GTK lays them out a part at a time, the rest keep their old height */
+    int height = line_height(w->tab, line);
+    if (w->column && line >= w->column ? height < 2 * one : height != one)
       return FALSE;
+  }
   return TRUE;
 }
 
