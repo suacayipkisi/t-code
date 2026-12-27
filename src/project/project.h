@@ -12,6 +12,10 @@ typedef void (*ConfirmedFunc)(App *t, const char *arg);
  * after asking (Save, Don't Save, Cancel). */
 void unless_unsaved(App *t, const char *question, ConfirmedFunc then, const char *arg);
 
+/* The same for closing the window or leaving the project, which ends the shells: asks first (button goes on)
+ * when programs run in them. */
+void before_leaving(App *t, const char *question, const char *button, ConfirmedFunc then, const char *arg);
+
 /* Switches to another project folder (after asking about unsaved changes). */
 void open_project(App *t, const char *root);
 

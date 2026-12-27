@@ -37,7 +37,10 @@ VteTerminal *shell_at(App *t, int i);
 /* Closes a terminal tab (not the first one): what runs in it gets SIGHUP. */
 void close_shell_tab(App *t, VteTerminal *term);
 
-/* Closes the terminal tab showing now (not the first one). */
+/* The programs running in the shells now ("make, vim"; g_free), or NULL when all wait at their prompt. */
+char *shells_running(App *t);
+
+/* Closes the terminal tab showing now (not the first one), asking first when a program runs in it. */
 void close_current_shell(App *t);
 
 /* Asks for a new name for the terminal tab showing now. */

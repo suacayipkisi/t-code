@@ -1176,6 +1176,50 @@ static void test_close_saves(void)
   g_free(path);
 }
 
+static gboolean shell_ready(gconstpointer data G_GNUC_UNUSED)
+{
+  char *text = vte_terminal_get_text_format(app.shell.term, VTE_FORMAT_TEXT);
+  gboolean ready = text && *g_strstrip(text);
+
+  g_free(text);
+  return ready;
+}
+
+static gboolean shell_runs(gconstpointer name)
+{
+  char *running = shells_running(&app);
+  gboolean same = g_strcmp0(running, name) == 0;
+
+  g_free(running);
+  return same;
+}
+
+/* A program running in a terminal: leaving asks first; Cancel leaves it running, the button goes on. */
+static void test_running_asks(void)
+{
+  run_until(shell_ready, NULL);
+  run_until(shell_runs, NULL);
+  runs = 0;
+  before_leaving(&app, "Close?", "Close", went_on, "arg"); /* at the prompt: no question */
+  g_assert_cmpint(runs, ==, 1);
+
+  run_in_shell(&app, "sleep 300");
+  run_until(shell_runs, "sleep");
+  runs = 0;
+  before_leaving(&app, "Close?", "Close", went_on, "arg");
+  run_until(asks, NULL);
+  g_signal_emit_by_name(alert(), "response", 0);
+  run_for(50);
+  g_assert_cmpint(runs, ==, 0);
+  g_assert_true(shell_runs("sleep"));
+  before_leaving(&app, "Close?", "Close", went_on, "arg");
+  run_until(asks, NULL);
+  g_signal_emit_by_name(alert(), "response", 1);
+  run_until(has_run, NULL);
+  shell_type(app.shell.term, "\x03", 1);
+  run_until(shell_runs, NULL);
+}
+
 /* While the bar offers the last session's journal, new edits do not write over it: Restore still
  * brings back what was there before the crash. */
 static void test_recovery_bar_keeps_journal(void)
@@ -9526,6 +9570,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/recovery-journal", test_recovery_journal);
   g_test_add_func("/window/file-moved", test_file_moved);
   g_test_add_func("/window/close-saves", test_close_saves);
+  g_test_add_func("/window/running-asks", test_running_asks);
   g_test_add_func("/window/file-deleted", test_file_deleted);
 #ifdef G_OS_UNIX
   g_test_add_func("/window/file-symlink", test_file_symlink);

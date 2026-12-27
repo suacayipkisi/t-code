@@ -62,6 +62,9 @@ void procs_sampler_free(ProcSampler *s);
  * with the array, which must go before owners does. */
 GPtrArray *procs_sample(ProcSampler *s, int root, GHashTable *owners);
 
+/* Whether pid runs and was started at least that long ago. */
+gboolean procs_older_than(int pid, double seconds);
+
 /* Sends sig to pid while it is still the process started at start (through a pidfd: no reuse race);
  * FALSE when it is gone or the signal could not be sent. */
 gboolean procs_signal(int pid, guint64 start, int sig);

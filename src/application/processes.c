@@ -317,6 +317,23 @@ GPtrArray *procs_sample(ProcSampler *s, int root, GHashTable *owners)
   return w.out;
 }
 
+gboolean procs_older_than(int pid, double seconds)
+{
+  Stat st;
+
+  if (!read_stat(pid, &st))
+    return FALSE;
+#ifdef G_OS_WIN32
+  (void)seconds; /* start is no time since boot there: every program counts */
+  return TRUE;
+#else
+  char *text = NULL;
+  double up = g_file_get_contents("/proc/uptime", &text, NULL, NULL) ? g_ascii_strtod(text, NULL) : 0;
+  g_free(text);
+  return up - (double)st.start / (double)sysconf(_SC_CLK_TCK) >= seconds;
+#endif
+}
+
 gboolean procs_signal(int pid, guint64 start, int sig)
 {
   Stat st = { 0 };

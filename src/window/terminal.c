@@ -37,6 +37,7 @@ static void set_terminal_font(App *t, VteTerminal *term, const char *font)
 }
 
 static VteTerminal *nth_shell(App *t, int i);
+static void ask_close_shell(App *t, VteTerminal *term);
 
 /* Gives the terminals, the editors and the Files panel the fonts the settings choose for them. */
 void apply_fonts(App *t)
@@ -293,7 +294,7 @@ void close_shell_tab(App *t, VteTerminal *term)
 
 void close_current_shell(App *t)
 {
-  close_shell(t, current_shell(t));
+  ask_close_shell(t, current_shell(t));
 }
 
 static gboolean close_later(gpointer term)
@@ -380,7 +381,7 @@ static void on_tab_pressed(GtkGestureClick *gesture, int n_press, double x G_GNU
 
 static void on_close_clicked(GtkButton *button G_GNUC_UNUSED, VteTerminal *term)
 {
-  close_shell(shell_of(term)->app, term);
+  ask_close_shell(shell_of(term)->app, term);
 }
 
 static void add_location_links(App *t, VteTerminal *term);
@@ -561,6 +562,16 @@ static int shell_foreground(VteTerminal *term)
   return group > 0 ? group : 0;
 }
 
+/* The process pid's name (g_free). */
+static char *program_name(int pid)
+{
+  char *path = g_strdup_printf("/proc/%d/comm", pid), *name = NULL;
+
+  g_file_get_contents(path, &name, NULL, NULL);
+  g_free(path);
+  return name && *g_strstrip(name) ? name : (g_free(name), g_strdup("A program"));
+}
+
 struct ShellRun {
   VteTerminal *term; /* a reference */
   char *command;
@@ -575,23 +586,82 @@ static void type_in_shell(VteTerminal *term, const char *command)
   g_free(line);
 }
 
+/* The program term's shell runs now (g_free), or NULL at its prompt. A plugin's program is its own (it is told
+ * to end). What a shell runs by itself as it starts or shows its prompt is over in a moment: not counted. */
+#define BRIEF_SECONDS 1
+
+static char *running_in(VteTerminal *term)
+{
+  Shell *shell = shell_of(term);
+  int group = shell && shell->pid > 0 && !shell->program ? shell_foreground(term) : 0;
+
+  return group && group != shell->pid && procs_older_than(group, BRIEF_SECONDS) ? program_name(group) : NULL;
+}
+
+char *shells_running(App *t)
+{
+  GString *names = g_string_new(NULL);
+  int n = t->shell.tabs ? shell_count(t) : 0;
+
+  for (int i = 0; i < n; i++) {
+    char *name = running_in(nth_shell(t, i));
+    if (name)
+      g_string_append_printf(names, "%s%s", names->len ? ", " : "", name);
+    g_free(name);
+  }
+  return g_string_free(names, names->len == 0);
+}
+
+/* The tab whose closing was asked about, for as long as it is there. */
+static void on_close_answer(GObject *dialog, GAsyncResult *result, gpointer data)
+{
+  GWeakRef *asked = data;
+  VteTerminal *term = g_weak_ref_get(asked);
+
+  if (gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(dialog), result, NULL) == 1 && term && shell_of(term))
+    close_shell(shell_of(term)->app, term);
+  g_clear_object(&term);
+  g_weak_ref_clear(asked);
+  g_free(asked);
+}
+
+/* The user closes a terminal tab: asks first when a program runs in it. */
+static void ask_close_shell(App *t, VteTerminal *term)
+{
+  char *name = shell_of(term) && !shell_of(term)->first ? running_in(term) : NULL;
+
+  if (!name) {
+    close_shell(t, term);
+    return;
+  }
+  GtkAlertDialog *dialog = gtk_alert_dialog_new("Close the terminal?");
+  const char *buttons[] = { "Cancel", "Close", NULL };
+  char *detail = g_strdup_printf("%s is still running in it and will be ended.", name);
+  GWeakRef *asked = g_new0(GWeakRef, 1);
+  g_weak_ref_init(asked, term);
+  gtk_alert_dialog_set_detail(dialog, detail);
+  gtk_alert_dialog_set_buttons(dialog, buttons);
+  gtk_alert_dialog_set_cancel_button(dialog, 0);
+  gtk_alert_dialog_set_default_button(dialog, 0);
+  gtk_alert_dialog_choose(dialog, t->window, NULL, on_close_answer, asked);
+  g_object_unref(dialog);
+  g_free(detail);
+  g_free(name);
+}
+
 /* A program in the shell did not stop on Ctrl+C: says which, instead of typing into it. */
 static void show_shell_busy(App *t, int group)
 {
-  char *path = g_strdup_printf("/proc/%d/comm", group), *name = NULL;
+  char *name = program_name(group);
   GtkAlertDialog *dialog = gtk_alert_dialog_new("The terminal is busy");
-  char *detail;
-
-  g_file_get_contents(path, &name, NULL, NULL);
-  detail = g_strdup_printf("%s is still running in the terminal and did not stop on Ctrl+C. "
-                           "Close it, then try again.",
-                           name ? g_strstrip(name) : "A program");
+  char *detail = g_strdup_printf("%s is still running in the terminal and did not stop on Ctrl+C. "
+                                 "Close it, then try again.",
+                                 name);
   gtk_alert_dialog_set_detail(dialog, detail);
   gtk_alert_dialog_show(dialog, t->window);
   g_object_unref(dialog);
   g_free(detail);
   g_free(name);
-  g_free(path);
 }
 
 /* Waits for an interrupted program to give the prompt back (2 seconds at most), then types the

@@ -136,6 +136,42 @@ void unless_unsaved(App *t, const char *question, ConfirmedFunc then, const char
   }
 }
 
+/* The answer about the running programs: 1 ends them. */
+static void on_running_answer(GObject *dialog, GAsyncResult *result, gpointer data)
+{
+  Confirm *c = data;
+
+  if (gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(dialog), result, NULL) == 1 && !c->app->closing)
+    unless_unsaved(c->app, c->question, c->then, c->arg);
+  confirm_free(c);
+}
+
+void before_leaving(App *t, const char *question, const char *button, ConfirmedFunc then, const char *arg)
+{
+  char *running = shells_running(t);
+
+  if (!running) {
+    unless_unsaved(t, question, then, arg);
+    return;
+  }
+  GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", question);
+  const char *buttons[] = { "Cancel", button, NULL };
+  char *detail = g_strdup_printf("Still running in the terminal, and will be ended: %s", running);
+  Confirm *c = g_new0(Confirm, 1);
+  c->app = t;
+  c->question = g_strdup(question);
+  c->then = then;
+  c->arg = g_strdup(arg);
+  gtk_alert_dialog_set_detail(dialog, detail);
+  gtk_alert_dialog_set_buttons(dialog, buttons);
+  gtk_alert_dialog_set_cancel_button(dialog, 0);
+  gtk_alert_dialog_set_default_button(dialog, 0); /* Enter by habit ends nothing */
+  gtk_alert_dialog_choose(dialog, t->window, NULL, on_running_answer, c);
+  g_object_unref(dialog);
+  g_free(detail);
+  g_free(running);
+}
+
 /* Switching ---------------------------------------------------------------------------------- */
 
 /* The folder's name. */
@@ -240,10 +276,10 @@ void open_project(App *t, const char *root)
 #ifdef G_OS_WIN32
   /* "C:\\dir" (a plugin's, --send's) and an 8.3 name are the project "C:/dir", as in build_window */
   char *own = win32_long_path(root);
-  unless_unsaved(t, "Open another folder?", switch_project, own);
+  before_leaving(t, "Open another folder?", "Open", switch_project, own);
   g_free(own);
 #else
-  unless_unsaved(t, "Open another folder?", switch_project, root);
+  before_leaving(t, "Open another folder?", "Open", switch_project, root);
 #endif
 }
 
