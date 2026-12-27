@@ -41,6 +41,8 @@ void open_preview(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); open
 void open_preview_in_new_tab(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("preview-tab ", path, NULL); }
 void open_in_browser(App *t G_GNUC_UNUSED, const char *path) { g_free(opened); opened = g_strconcat("browser ", path, NULL); }
 gboolean is_html(const char *path) { return g_str_has_suffix(path, ".html"); }
+static char *moved; /* what editors_moved was told: "<from> <to>" */
+void editors_moved(App *t G_GNUC_UNUSED, const char *from, const char *to) { g_free(moved); moved = g_strconcat(from, " ", to, NULL); }
 void open_in_new_window(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 GtkWidget *open_tabs_new(App *t G_GNUC_UNUSED) { return gtk_box_new(GTK_ORIENTATION_VERTICAL, 0); }
 void open_tabs_changed(App *t G_GNUC_UNUSED) {}
@@ -380,6 +382,9 @@ static void test_cut_paste(void)
 
   files_clip(main_c, TRUE);
   files_paste(src);
+  g_assert_nonnull(moved); /* its open tab goes along */
+  g_assert_true(g_str_has_prefix(moved, main_c));
+  g_clear_pointer(&moved, g_free);
   g_assert_null(files.clip); /* a cut file is pasted once */
   wanted_selection = "main.c";
   g_assert_true(wait_for(selection_is));

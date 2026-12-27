@@ -163,7 +163,8 @@ gboolean files_delete(const char *path, GError **error)
   return g_unlink(path) == 0 || fail(error, "delete", path);
 }
 
-static gboolean copy_file(const char *src, const char *dst, mode_t mode, GError **error)
+/* keep: with src's time of change (a move: an editor knows its file by it). */
+static gboolean copy_file(const char *src, const char *dst, const struct stat *st, gboolean keep, GError **error)
 {
   char buf[65536];
   int in = open(src, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK), out; /* it may have changed since lstat */
@@ -171,7 +172,7 @@ static gboolean copy_file(const char *src, const char *dst, mode_t mode, GError 
 
   if (in < 0)
     return fail(error, "copy", src);
-  out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
+  out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, st->st_mode & 07777);
   if (out < 0) {
     close(in);
     return fail(error, "copy", src);
@@ -189,6 +190,12 @@ static gboolean copy_file(const char *src, const char *dst, mode_t mode, GError 
       done += w;
     }
   }
+#ifndef G_OS_WIN32 /* no futimens */
+  if (keep)
+    futimens(out, (const struct timespec[]){ st->st_atim, st->st_mtim });
+#else
+  (void)keep;
+#endif
   close(in);
   if (close(out) < 0 || n < 0) {
     fail(error, "copy", src);
@@ -199,7 +206,7 @@ static gboolean copy_file(const char *src, const char *dst, mode_t mode, GError 
 }
 
 /* Copies a file, a symlink, or a folder with everything in it. */
-static gboolean copy_tree(const char *src, const char *dst, GError **error)
+static gboolean copy_tree(const char *src, const char *dst, gboolean keep, GError **error)
 {
   struct stat st;
 
@@ -214,7 +221,7 @@ static gboolean copy_tree(const char *src, const char *dst, GError **error)
   if (S_ISFIFO(st.st_mode)) /* opening it would wait for a writer */
     return mkfifo(dst, st.st_mode & 07777) == 0 || fail(error, "copy", src);
   if (S_ISREG(st.st_mode))
-    return copy_file(src, dst, st.st_mode & 07777, error);
+    return copy_file(src, dst, &st, keep, error);
   if (!S_ISDIR(st.st_mode)) { /* a socket or a device: reading one never ends or means nothing */
     g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "cannot copy %s: not a file or a folder", src);
     return FALSE;
@@ -227,7 +234,7 @@ static gboolean copy_tree(const char *src, const char *dst, GError **error)
     return fail(error, "copy", src);
   while (ok && (name = g_dir_read_name(dir))) {
     char *from = g_build_filename(src, name, NULL), *to = g_build_filename(dst, name, NULL);
-    ok = copy_tree(from, to, error);
+    ok = copy_tree(from, to, keep, error);
     g_free(from);
     g_free(to);
   }
@@ -265,7 +272,7 @@ gboolean files_put(const char *src, const char *dir, gboolean cut, char **dest, 
       ok = TRUE;
     } else if (cut && errno != EXDEV) {
       fail(error, "move", src);
-    } else if (copy_tree(src, *dest, error)) { /* a copy, or a move to another file system */
+    } else if (copy_tree(src, *dest, cut, error)) { /* a copy, or a move to another file system */
       ok = TRUE;
       if (cut && !files_delete(src, NULL))
         g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_FAILED, "copied, but cannot remove %s", name);

@@ -37,6 +37,9 @@ gboolean preview_shares_tab(App *t, const char *path);
  * file, the preview tab those share shows that file, so it need not be opened again for each. */
 void preview_follow_editor(App *t, Tab *tab);
 
+/* tab's file is at path now: the preview follows it there. */
+void preview_moved(Tab *tab, const char *path);
+
 /* The preview's zoom for the window's text size. */
 void preview_set_zoom(Tab *tab, double scale);
 /* Whether tab is an HTML preview (WebKit), not a Markdown one. */

@@ -32,6 +32,10 @@ void editor_goto(Tab *tab, int line, int column);
 /* Loads the file again from disk (git restored it), dropping what is not saved. */
 void editor_reload(Tab *tab);
 
+/* The file or folder from was moved or renamed to to: the tabs showing it, or a file in it, go along. Their
+ * text, undo history and unsaved changes stay, and saving writes the new file; breakpoints move too. */
+void editors_moved(App *t, const char *from, const char *to);
+
 /* Closes an editor; with unsaved changes it asks first (Save, Don't Save, Cancel). */
 void quit_editor(Tab *tab);
 

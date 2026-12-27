@@ -14,6 +14,7 @@
 #include <string.h>
 
 #define RECOVERY_DEBOUNCE_MS 1500
+#define JOURNAL_MARK "TCODE_RECOVERY_V1 "
 
 static char *recovery_dir(void)
 {
@@ -69,7 +70,7 @@ void recovery_save_snapshot(Tab *tab)
   /* Header: TCODE_RECOVERY_V1 <timestamp> <path>\n */
   gint64 now = g_get_real_time() / G_USEC_PER_SEC;
   char *shown = g_strescape(tab->path, NULL); /* one line, whatever the name holds */
-  char *content = g_strdup_printf("TCODE_RECOVERY_V1 %" G_GINT64_FORMAT " %s\n%s", now, shown, text);
+  char *content = g_strdup_printf(JOURNAL_MARK "%" G_GINT64_FORMAT " %s\n%s", now, shown, text);
   g_free(shown);
 
   /* Replaced in one step (never half written), without waiting for the disk (fsync): this runs on the
@@ -118,6 +119,26 @@ void recovery_forget(Tab *tab)
   }
 }
 
+void recovery_moved(Tab *tab, const char *old)
+{
+  char *from = journal_path_for(old), *to = journal_path_for(tab->path), *raw = NULL;
+
+  /* The header names the file: it is written again, with the same time and text. */
+  char *body = from && g_file_get_contents(from, &raw, NULL, NULL) ? strchr(raw, '\n') : NULL;
+  if (body && g_str_has_prefix(raw, JOURNAL_MARK)) {
+    char *shown = g_strescape(tab->path, NULL);
+    char *content = g_strdup_printf(JOURNAL_MARK "%" G_GINT64_FORMAT " %s%s",
+                                    g_ascii_strtoll(raw + strlen(JOURNAL_MARK), NULL, 10), shown, body);
+    if (g_file_set_contents_full(to, content, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL))
+      g_unlink(from);
+    g_free(content);
+    g_free(shown);
+  }
+  g_free(raw);
+  g_free(from);
+  g_free(to);
+}
+
 void recovery_forget_unsaved(App *t)
 {
   int n = tab_count(t);
@@ -135,7 +156,7 @@ static char *read_journal_content(const char *journal, gint64 *out_time)
   if (!g_file_get_contents(journal, &raw, NULL, NULL) || !raw)
     return NULL;
 
-  if (!g_str_has_prefix(raw, "TCODE_RECOVERY_V1 ")) {
+  if (!g_str_has_prefix(raw, JOURNAL_MARK)) {
     g_free(raw);
     return NULL;
   }
@@ -147,7 +168,7 @@ static char *read_journal_content(const char *journal, gint64 *out_time)
   }
 
   if (out_time) {
-    char *p = raw + strlen("TCODE_RECOVERY_V1 ");
+    char *p = raw + strlen(JOURNAL_MARK);
     *out_time = g_ascii_strtoll(p, NULL, 10);
   }
 
@@ -251,7 +272,7 @@ void recovery_check_and_prompt(Tab *tab)
   /* Build recovery banner over editor if not already built */
   if (!tab->view->recovery_bar) {
     char *name = g_path_get_basename(tab->path);
-    char *msg = g_strdup_printf("Unsaved changes for %s recovered from previous session.", name);
+    char *msg = g_strdup_printf(RECOVERY_TEXT, name);
     GtkWidget *label = gtk_label_new(msg);
     GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_add_css_class(bar, "tcode-conflict");

@@ -207,6 +207,7 @@ static void on_rename(App *t G_GNUC_UNUSED, const char *path, const char *name)
   }
   if (g_hash_table_remove(files.expanded, path))
     g_hash_table_add(files.expanded, g_strdup(dest));
+  editors_moved(files.app, path, dest);
   files_show_path(dest);
   files_schedule_git();
   g_free(dest);
@@ -268,6 +269,8 @@ void files_move_or_copy(const char *src, const char *dir, gboolean cut)
   char *dest;
 
   if (files_put(src, dir, cut, &dest, &error)) {
+    if (cut)
+      editors_moved(files.app, src, dest);
     files_show_path(dest);
     files_schedule_git();
     g_free(dest);

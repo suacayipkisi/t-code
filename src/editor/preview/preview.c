@@ -555,6 +555,17 @@ static void show_markdown(Preview *p, const char *path)
   reload(p);
 }
 
+void preview_moved(Tab *tab, const char *path)
+{
+  Preview *p = tab->preview;
+
+  g_set_str(&p->path, path);
+  g_free(p->dir);
+  p->dir = g_path_get_dirname(path);
+  g_set_str(&tab->path, path);
+  preview_watch(p);
+}
+
 gboolean preview_shares_tab(App *t, const char *path)
 {
   return (is_html(path) && preview_web_available()) || (is_markdown(path) && t->settings.markdown_single);

@@ -473,6 +473,8 @@ repository of its own on this computer (made in `~/.local/share/t-code/svn/<fold
 - A folder is read when you open it and shows new, removed and renamed files by itself; the git
   colors follow commits and saves, and an open file with errors or warnings (and the folders
   holding it) is named in red or yellow.
+- A file renamed or moved in the panel (or in a folder that is) stays open: its tab takes the new name and
+  keeps the text not saved yet, the undo history and the breakpoints.
 - Files and folders can be cut, copied and pasted (a name that is taken gets " copy"), dragged onto
   a folder (from another file manager they are copied), or dragged onto the editors to open them.
 - A new file opens in the editor.

@@ -16,6 +16,7 @@
 #include "editor/preview/preview.h"
 #include "editor/tabs.h"
 #include "editor/recovery.h"
+#include "files/fileops.h"
 #include "git/compare.h"
 #include "git/gitstatus.h"
 #include "lsp/client/client.h"
@@ -27,10 +28,12 @@
 #include "window/statusbar.h"
 #include "ipc/socket.h"
 
+#include <glib/gstdio.h>
 #include <stdio.h>
 #include <string.h>
 
-#define RELOAD_MS 200     /* a burst of changes on disk is looked at once */
+#define RELOAD_MS 200 /* a burst of changes on disk is looked at once */
+#define CONFLICT_TEXT "%s changed on disk. Your changes are not saved."
 #define SNIFF_BYTES 65536 /* the start of a file, enough to tell its language and indentation */
 
 /* A message box over the tab's window ("Could not save main.c"). */
@@ -99,7 +102,7 @@ static void show_conflict(Tab *tab)
 
   if (!v->conflict) {
     char *name = g_path_get_basename(tab->path);
-    char *text = g_strdup_printf("%s changed on disk. Your changes are not saved.", name);
+    char *text = g_strdup_printf(CONFLICT_TEXT, name);
     GtkWidget *label = gtk_label_new(text);
     v->conflict = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_add_css_class(v->conflict, "tcode-conflict");
@@ -224,6 +227,7 @@ static void on_view_mapped(GtkWidget *view G_GNUC_UNUSED, Tab *tab)
 typedef struct {
   Tab *tab; /* gone when cancel is cancelled */
   GCancellable *cancel;
+  char *path;      /* where it is written: the tab's file may be moved meanwhile */
   GArray *waiters; /* SaveWaiter */
   guint changes;   /* the buffer's change count when its text was taken */
   char *text;      /* the file's bytes: in its own encoding */
@@ -242,6 +246,25 @@ static void call_waiters(GArray *waiters, gboolean ok)
   g_array_free(waiters, TRUE);
 }
 
+/* The file was moved while it was being saved: the write either went along with it, or made a file under the
+ * old name again, which goes. The text is saved once more, under the new name. */
+static void save_moved(SaveJob *job, gboolean ok, const char *etag)
+{
+  EditorView *v = job->tab->view;
+  char *old = ok ? disk_etag(job->path) : NULL, *now = disk_etag(job->tab->path);
+
+  if (old && g_strcmp0(old, etag) == 0)
+    g_unlink(job->path);
+  if (ok && g_strcmp0(now, etag) == 0)
+    g_set_str(&v->etag, etag);
+  v->save_again = FALSE;
+  g_array_append_vals(job->waiters, v->next_waiters->data, v->next_waiters->len);
+  g_array_set_size(v->next_waiters, 0);
+  start_save(job->tab, g_steal_pointer(&job->waiters));
+  g_free(old);
+  g_free(now);
+}
+
 /* The file was written (or not). Changes typed meanwhile keep the tab unsaved, for the next save. */
 static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
 {
@@ -254,7 +277,9 @@ static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
     Tab *tab = job->tab;
     EditorView *v = tab->view;
     v->saving = FALSE;
-    if (ok) {
+    if (strcmp(job->path, tab->path) != 0) {
+      save_moved(job, ok, etag);
+    } else if (ok) {
       hide_conflict(tab);
       g_free(v->etag);
       v->etag = g_steal_pointer(&etag);
@@ -273,16 +298,18 @@ static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
       g_free(message);
       g_free(name);
     }
-    if (v->save_again) {
+    if (job->waiters && v->save_again) {
       GArray *next = v->next_waiters;
       v->save_again = FALSE;
       v->next_waiters = g_array_new(FALSE, FALSE, sizeof(SaveWaiter));
       start_save(tab, next);
     }
   }
-  call_waiters(job->waiters, ok);
+  if (job->waiters) /* else they wait for the save under the new name */
+    call_waiters(job->waiters, ok);
   g_clear_error(&error);
   g_free(etag);
+  g_free(job->path);
   g_free(job->text);
   g_object_unref(job->cancel);
   g_free(job);
@@ -407,6 +434,7 @@ static void start_save(Tab *tab, GArray *waiters)
   job = g_new0(SaveJob, 1);
   job->tab = tab;
   job->cancel = g_object_ref(v->cancel);
+  job->path = g_strdup(tab->path);
   job->waiters = waiters;
   job->changes = v->changes;
   job->text = bytes;
@@ -488,6 +516,7 @@ static void watch_file(Tab *tab);
 typedef struct {
   Tab *tab; /* gone when cancel is cancelled */
   GCancellable *cancel;
+  char *path;      /* what is read: the tab's file may be moved meanwhile */
   gboolean legacy; /* the second try, without UTF-8 */
 } LoadJob;
 
@@ -515,6 +544,19 @@ static char *buffer_start(GtkTextBuffer *buffer, int max)
   return gtk_text_buffer_get_slice(buffer, &start, &end, TRUE);
 }
 
+/* The loaded text goes to its language server, or its own words complete it. */
+static void start_completion(Tab *tab)
+{
+  if (!lsp_wants(tab) || is_markdown(tab->path)) /* prose: its words, beside the server's links */
+    completion_use_words(tab);
+  if (lsp_wants(tab)) {
+    if (gtk_widget_get_mapped(GTK_WIDGET(tab->source)) || lsp_has(tab)) /* loaded again */
+      lsp_open(tab);
+    else
+      tab->view->lsp_pending = TRUE; /* a hidden tab: once it is shown */
+  }
+}
+
 /* The file is in the buffer: its language and indentation, the cursor where it was asked for. */
 static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
 {
@@ -524,7 +566,9 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
   gboolean fallback =
       g_error_matches(error, GTK_SOURCE_FILE_LOADER_ERROR, GTK_SOURCE_FILE_LOADER_ERROR_CONVERSION_FALLBACK);
 
-  if (!g_cancellable_is_cancelled(job->cancel) && fallback && !job->legacy) {
+  if (!g_cancellable_is_cancelled(job->cancel) && strcmp(job->path, job->tab->path) != 0) {
+    load_as(job->tab, job->tab->view->goto_line, job->tab->view->goto_column, FALSE); /* from where it is now */
+  } else if (!g_cancellable_is_cancelled(job->cancel) && fallback && !job->legacy) {
     /* Not UTF-8: while UTF-8 is a candidate, GtkSourceView keeps it with the bad bytes as "\E9" text,
      * which a save would write. Again with the 8-bit encodings only. */
     load_as(job->tab, job->tab->view->goto_line, job->tab->view->goto_column, TRUE);
@@ -576,14 +620,7 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
     diff_gutter_loaded(tab);
     breakpoints_loaded(tab);
     breadcrumbs_update(tab);
-    if (!lsp_wants(tab) || is_markdown(tab->path)) /* prose: its words, beside the server's links */
-      completion_use_words(tab);
-    if (lsp_wants(tab)) {
-      if (gtk_widget_get_mapped(GTK_WIDGET(tab->source)) || lsp_has(tab)) /* loaded again */
-        lsp_open(tab);
-      else
-        v->lsp_pending = TRUE; /* a hidden tab: once it is shown */
-    }
+    start_completion(tab);
     if (v->save_again) { /* asked for while it loaded: the buffer is what the file holds now */
       GArray *waiting = v->next_waiters;
       v->save_again = FALSE;
@@ -598,6 +635,7 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
   }
   g_clear_error(&error);
   g_object_unref(job->cancel);
+  g_free(job->path);
   g_free(job);
   g_object_unref(source);
 }
@@ -635,6 +673,7 @@ static void load_as(Tab *tab, int line, int column, gboolean legacy)
     g_slist_free(encodings);
   }
   job->tab = tab;
+  job->path = g_strdup(tab->path);
   job->legacy = legacy;
   job->cancel = g_object_ref(v->cancel);
   v->goto_line = line;
@@ -698,6 +737,91 @@ static void watch_file(Tab *tab)
   if (v->monitor)
     g_signal_connect(v->monitor, "changed", G_CALLBACK(on_file_changed), tab);
   g_object_unref(file);
+}
+
+/* Moving ------------------------------------------------------------------------------------- */
+
+/* The name in a bar over the editor. */
+static void set_bar_text(GtkWidget *bar, const char *format, const char *path)
+{
+  if (!bar)
+    return;
+  char *name = g_path_get_basename(path), **parts = g_strsplit(format, "%s", 2);
+  char *text = g_strconcat(parts[0], name, parts[1], NULL);
+  gtk_label_set_text(GTK_LABEL(gtk_widget_get_first_child(bar)), text);
+  g_free(text);
+  g_strfreev(parts);
+  g_free(name);
+}
+
+/* An editor's file is at path now: the text, its undo history and what is not saved stay; everything known by
+ * the file's name (the language server's document, the watch, the recovery journal, colors) starts over. */
+static void editor_moved(Tab *tab, const char *path)
+{
+  EditorView *v = tab->view;
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  char *old = g_strdup(tab->path);
+
+  gtk_source_completion_hide(gtk_source_view_get_completion(tab->source)); /* the old name's suggestions */
+  lsp_close(tab);                                                          /* under its old name */
+  diagnostics_clear(tab);
+  tab->problems.errors = tab->problems.warnings = 0;
+  editor_view_show_problems(tab);
+  g_set_str(&tab->path, path);
+  recovery_moved(tab, old);
+  set_bar_text(v->conflict, CONFLICT_TEXT, path);
+  set_bar_text(v->recovery_bar, RECOVERY_TEXT, path);
+  if (v->monitor) {
+    g_file_monitor_cancel(v->monitor);
+    g_clear_object(&v->monitor);
+    watch_file(tab);
+  }
+  socket_did_close(tab->app, old);
+  g_free(old);
+  if (v->loading) /* on_loaded reads it again from its new place */
+    return;
+  GFile *file = g_file_new_for_path(path);
+  gtk_source_file_set_location(v->file, file);
+  g_object_unref(file);
+  char *text = buffer_start(buffer, SNIFF_BYTES);
+  gtk_source_buffer_set_language(tab->buffer, editor_language(path, text));
+  g_free(text);
+  v->config = (IndentStyle){ -1, 0 };
+  v->config_from = v->readonly ? NULL : indent_from_config(path, &v->config);
+  editor_view_apply_settings(tab);
+  diff_gutter_loaded(tab);
+  breadcrumbs_update(tab);
+  start_completion(tab);
+  diagnostics_restore(tab);
+  socket_did_open(tab->app, path);
+}
+
+void editors_moved(App *t, const char *from, const char *to)
+{
+  int n = tab_count(t);
+
+  breakpoints_moved(t, from, to);
+  for (int i = 0; i < n; i++) {
+    Tab *tab = tab_nth(t, i), *old_side = tab->compare.old_side;
+    char **with = old_side && old_side->compare.with ? &old_side->compare.with : &tab->compare.with;
+    if (*with && files_inside(*with, from)) {
+      char *path = g_strconcat(to, *with + strlen(from), NULL);
+      g_free(*with);
+      *with = path;
+    }
+    if ((tab->kind != TAB_EDITOR && tab->kind != TAB_PREVIEW) || !tab->path || !files_inside(tab->path, from))
+      continue;
+    char *path = g_strconcat(to, tab->path + strlen(from), NULL);
+    if (tab->kind == TAB_PREVIEW)
+      preview_moved(tab, path);
+    else
+      editor_moved(tab, path);
+    update_tab_label(tab);
+    g_free(path);
+  }
+  update_title(t);
+  update_status(t);
+  outline_show_tab(t);
 }
 
 /* Opening and closing ------------------------------------------------------------------------ */

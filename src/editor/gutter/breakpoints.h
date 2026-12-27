@@ -58,6 +58,9 @@ void breakpoint_remove(App *t, const char *path, int line);
  * moves there. */
 void breakpoint_move(App *t, const char *path, int from, int to);
 
+/* The file or folder from is to now: its breakpoints go along. */
+void breakpoints_moved(App *t, const char *from, const char *to);
+
 /* path's breakpoints (Breakpoint, ascending lines), or NULL when it has none. Owned by t. */
 GArray *breakpoints_in(App *t, const char *path);
 

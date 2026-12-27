@@ -82,6 +82,7 @@ static void G_GNUC_UNUSED picker_test_clear_results(void)
 }
 
 /* clang-format off */
+gboolean files_inside(const char *path, const char *folder) { size_t n = strlen(folder); return strncmp(path, folder, n) == 0 && (path[n] == '\0' || path[n] == '/'); }
 void update_status(App *t G_GNUC_UNUSED) {}
 void debug_breakpoints_changed(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 void debug_hover_attach(Tab *tab G_GNUC_UNUSED) {}

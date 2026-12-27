@@ -878,6 +878,87 @@ static void test_recovery_journal(void)
   g_free(path);
 }
 
+static gboolean shows_changed(gconstpointer data)
+{
+  const Tab *tab = data;
+  GtkTextIter start, end;
+
+  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(tab->buffer), &start, &end);
+  char *text = gtk_text_buffer_get_text(GTK_TEXT_BUFFER(tab->buffer), &start, &end, TRUE);
+  gboolean same = strcmp(text, "changed\n") == 0;
+  g_free(text);
+  return same;
+}
+
+/* A file renamed or moved in the Files panel: its open tab goes along, with its unsaved text, undo history,
+ * breakpoint and recovery journal, and saving writes the new file only. */
+static void test_file_moved(void)
+{
+  char *dir = g_build_filename(app.project.root, "moving", NULL),
+       *dir2 = g_build_filename(app.project.root, "moved", NULL);
+  char *path = g_build_filename(dir, "old.c", NULL), *next = g_build_filename(dir, "new.py", NULL);
+  char *last = g_build_filename(dir2, "new.py", NULL), *text = NULL, *dest = NULL;
+
+  g_mkdir_with_parents(dir, 0755);
+  g_assert_true(g_file_set_contents(path, "int a;\nint b;\n", -1, NULL));
+  open_file(&app, path);
+  Tab *tab = find_tab(&app, TAB_EDITOR, path);
+  run_until(loaded, tab);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  editor_goto(tab, 2, 1);
+  breakpoint_toggle(tab, 2);
+  g_assert_nonnull(breakpoints_in(&app, path));
+  gtk_text_buffer_insert_at_cursor(buffer, "x", -1);
+  recovery_save_snapshot(tab);
+
+  g_assert_true(files_rename(path, "new.py", &dest, NULL));
+  editors_moved(&app, path, dest);
+  g_assert_cmpstr(tab->path, ==, next);
+  g_assert_cmpstr(gtk_label_get_text(tab->label), ==, "● new.py");
+  g_assert_cmpstr(gtk_source_language_get_id(gtk_source_buffer_get_language(tab->buffer)), ==, "python3");
+  g_assert_null(breakpoints_in(&app, path));
+  g_assert_cmpuint(breakpoints_in(&app, next)->len, ==, 1);
+  g_assert_true(tab->modified);
+  g_assert_true(gtk_text_buffer_get_can_undo(buffer));
+  g_free(dest);
+
+  /* the folder around it, while a save of the file is on its way */
+  save_editor(tab);
+  g_assert_true(tab->view->saving);
+  g_assert_cmpint(g_rename(dir, dir2), ==, 0);
+  editors_moved(&app, dir, dir2);
+  g_assert_cmpstr(tab->path, ==, last);
+  run_until(saved, tab);
+  g_assert_false(editor_in_conflict(tab));
+  g_assert_true(g_file_get_contents(last, &text, NULL, NULL));
+  g_assert_cmpstr(text, ==, "int a;\nxint b;\n");
+  g_assert_false(g_file_test(path, G_FILE_TEST_EXISTS));
+  g_assert_false(g_file_test(next, G_FILE_TEST_EXISTS));
+  g_free(text);
+
+  /* the watch followed: a change on disk is loaded */
+  g_usleep(20000);
+  g_assert_true(g_file_set_contents(last, "changed\n", -1, NULL));
+  run_until(shows_changed, tab);
+
+  /* moved while it is still being read */
+  close_everything();
+  open_file(&app, last);
+  tab = find_tab(&app, TAB_EDITOR, last);
+  g_assert_true(tab->view->loading);
+  g_assert_cmpint(g_rename(dir2, dir), ==, 0);
+  editors_moved(&app, dir2, dir);
+  run_until(loaded, tab);
+  g_assert_true(shows_changed(tab));
+  breakpoint_remove(&app, next, 2);
+  close_everything();
+  g_free(last);
+  g_free(next);
+  g_free(path);
+  g_free(dir2);
+  g_free(dir);
+}
+
 /* While the bar offers the last session's journal, new edits do not write over it: Restore still
  * brings back what was there before the crash. */
 static void test_recovery_bar_keeps_journal(void)
@@ -9226,6 +9307,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/save-conflict", test_save_conflict);
   g_test_add_func("/window/large-file", test_large_file);
   g_test_add_func("/window/recovery-journal", test_recovery_journal);
+  g_test_add_func("/window/file-moved", test_file_moved);
   g_test_add_func("/window/socket-requests", test_socket_requests);
   g_test_add_func("/window/socket-while-closing", test_socket_while_closing);
   g_test_add_func("/window/socket-tapi", test_socket_tapi);

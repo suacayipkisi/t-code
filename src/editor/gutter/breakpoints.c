@@ -11,6 +11,7 @@
 #include "debug/disassembly.h"
 #include "editor/editorview.h"
 #include "editor/tabs.h"
+#include "files/fileops.h"
 #include "window/palette.h"
 
 #include <stdlib.h>
@@ -447,6 +448,22 @@ static void place_everywhere(App *t)
     if (tab->kind == TAB_EDITOR && tab->view && tab->view->breakpoints && !tab->view->loading && can_break(tab))
       place_marks(tab);
   }
+}
+
+void breakpoints_moved(App *t, const char *from, const char *to)
+{
+  GList *paths = t->debug.breakpoints ? g_hash_table_get_keys(t->debug.breakpoints) : NULL;
+
+  for (GList *l = paths; l; l = l->next) {
+    if (!files_inside(l->data, from))
+      continue;
+    char *old = g_strdup(l->data), *path = g_strconcat(to, old + strlen(from), NULL);
+    set_list(t, path, g_array_ref(breakpoints_in(t, old)));
+    set_list(t, old, NULL);
+    g_free(path);
+    g_free(old);
+  }
+  g_list_free(paths);
 }
 
 void breakpoints_remove_all(App *t)
