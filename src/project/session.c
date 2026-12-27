@@ -870,6 +870,9 @@ void session_load_project(App *t)
   char **terminals = g_key_file_get_string_list(kf, group, "terminals", NULL, NULL);
   char **names = g_key_file_get_string_list(kf, group, "terminal-names", NULL, NULL);
   shell_restore(t, terminals, names);
+  char *panes = g_key_file_get_string(kf, group, "terminal-panes", NULL);
+  shell_restore_panes(t, panes);
+  g_free(panes);
   g_strfreev(names);
   g_strfreev(terminals);
   char **expanded = g_key_file_get_string_list(kf, group, "expanded-folders", NULL, NULL);
@@ -1164,6 +1167,12 @@ static void save_project(App *t, GKeyFile *kf)
   }
   g_strfreev(names);
   g_strfreev(terminals);
+  char *panes = shell_panes(t);
+  if (panes)
+    g_key_file_set_string(kf, group, "terminal-panes", panes);
+  else
+    g_key_file_remove_key(kf, group, "terminal-panes", NULL);
+  g_free(panes);
   char **expanded = files_expanded_folders();
   if (t->settings.remember_expanded && expanded && *expanded)
     g_key_file_set_string_list(kf, group, "expanded-folders", (const char *const *)expanded, g_strv_length(expanded));

@@ -41,9 +41,11 @@ void drop_markers_place(DropMarkers *markers, const graphene_rect_t *group, cons
 
   *markers = (DropMarkers){ 0 };
   square(markers, DROP_CENTER, cx, cy);
-  if (sides && group->size.width >= room && group->size.height >= room) {
+  if (sides && group->size.width >= room && group->size.height >= SQUARE) { /* also in a low Terminal panel */
     square(markers, DROP_LEFT, cx - step, cy);
     square(markers, DROP_RIGHT, cx + step, cy);
+  }
+  if (sides && group->size.width >= SQUARE && group->size.height >= room) {
     square(markers, DROP_TOP, cx, cy - step);
     square(markers, DROP_BOTTOM, cx, cy + step);
   }
@@ -239,7 +241,7 @@ void drop_view_leave(GtkWidget *view)
   gtk_widget_set_visible(d->hint, FALSE);
 }
 
-static SplitSide side_of(DropZone zone)
+SplitSide drop_zone_side(DropZone zone)
 {
   switch (zone) {
     case DROP_LEFT:
@@ -278,8 +280,8 @@ gboolean drop_view_drop(GtkWidget *view, Tab *tab, double x, double y)
     case DROP_LEFT:
     case DROP_RIGHT:
     case DROP_TOP:
-    case DROP_BOTTOM: to = split_group(d->group, side_of(zone)); break;
-    default: to = split_window(t, d->window, side_of(zone));
+    case DROP_BOTTOM: to = split_group(d->group, drop_zone_side(zone)); break;
+    default: to = split_window(t, d->window, drop_zone_side(zone));
   }
   move_tab(tab, to);
   select_tab(tab);

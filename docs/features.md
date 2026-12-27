@@ -628,10 +628,13 @@ The Terminal panel holds the shells as tabs.
 
 - `+` (or `Ctrl+Shift+T`, ``Ctrl+Shift+` ``) opens another one, its `×` or `exit` closes it, a
   double click on a tab renames it ("Terminal: Rename Terminal…" too).
+- Terminals show side by side or one over another: drag a tab onto the squares that appear over the terminals,
+  as with editor tabs, or run "Terminal: Split Terminal" for a new one beside the current. A tab dragged along
+  the row of tabs changes its place; a line there separates the terminals of two sides.
 - Closing a tab, the window or the project while a program runs in a terminal asks first and names it.
 - The first tab is always there and Build, Run and Test type into it; "Open in Terminal" and the
   `terminal` socket command go to the tab showing.
-- Each project keeps its other tabs, with their folders and names, for the next time.
+- Each project keeps its other tabs, with their folders, names and places, for the next time.
 
 ### Color themes
 

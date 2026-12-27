@@ -121,12 +121,14 @@ struct App {
 
   /* shell */
   struct {
-    GtkWidget *panel;   /* the Terminal panel: the terminals as tabs */
-    GtkNotebook *tabs;  /* one page per terminal, the first one always there; its own tabs hidden */
-    GtkWidget *strip;   /* the terminals' tabs and "+": in the header of the dock showing the panel */
-    GtkBox *strip_tabs; /* the tabs alone, in the notebook's order */
-    VteTerminal *term;  /* the first terminal: Build and Run type into it */
-  } shell;              /* the shell pane (window/terminal.c) */
+    GtkWidget *panel;    /* the Terminal panel: the terminals as tabs */
+    GPtrArray *terms;    /* every terminal as opened, the first one always there; NULL once the panel went */
+    GtkWidget *root;     /* the tree of panes showing them (window/termpanes.c) */
+    GtkNotebook *active; /* the pane used last: new terminals go there */
+    GtkWidget *strip;    /* the terminals' tabs and "+": in the header of the dock showing the panel */
+    GtkBox *strip_tabs;  /* the tabs alone, pane after pane */
+    VteTerminal *term;   /* the first terminal: Build and Run type into it */
+  } shell;               /* the shell pane (window/terminal.c) */
 
   GtkWidget *scm;
   GtkWidget *files; /* the Files panel (files/files.c) */

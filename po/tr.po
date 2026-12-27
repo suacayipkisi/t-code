@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-27 04:44+0300\n"
+"POT-Creation-Date: 2026-12-27 06:23+0300\n"
 "PO-Revision-Date: 2026-12-12 00:00+0300\n"
 "Last-Translator: t-code\n"
 "Language-Team: Turkish\n"
@@ -28,7 +28,7 @@ msgstr ""
 "attığınızda) bağlanır; ikisi de sizinle ilgili hiçbir şey göndermez."
 
 #: src/dialogs/keybinds.c:92 src/dialogs/settings.c:962
-#: src/window/commands.c:513 src/window/titlebar.c:253
+#: src/window/commands.c:514 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr "Klavye Kısayolları"
 
@@ -314,7 +314,9 @@ msgstr "Girinti noktaları"
 msgid ""
 "A dot for each space before a line's text, one of each indentation level "
 "stronger"
-msgstr "Satırın metninden önceki her boşluk için bir nokta; her girinti düzeyinde biri belirgin"
+msgstr ""
+"Satırın metninden önceki her boşluk için bir nokta; her girinti düzeyinde "
+"biri belirgin"
 
 #: src/dialogs/settings.c:734
 msgid "Stronger dot first"
@@ -322,7 +324,8 @@ msgstr "Belirgin nokta başta"
 
 #: src/dialogs/settings.c:735
 msgid "With indent dots: on each level's first space; off: on its last"
-msgstr "Girinti noktalarıyla: her düzeyin ilk boşluğunda; kapalıyken sonuncusunda"
+msgstr ""
+"Girinti noktalarıyla: her düzeyin ilk boşluğunda; kapalıyken sonuncusunda"
 
 #: src/dialogs/settings.c:737
 msgid "Lines longer than the editor continue on the next row"
@@ -784,7 +787,7 @@ msgstr ""
 "Kapalı: arka planda git de çalışmaz (dal, dosya renkleri, fark işaretleri ya "
 "da satır blame yok)"
 
-#: src/dialogs/settings.c:867 src/window/commands.c:493
+#: src/dialogs/settings.c:867 src/window/commands.c:494
 #: src/window/titlebar.c:153
 msgid "Source Control"
 msgstr "Kaynak Denetimi"
@@ -1225,12 +1228,12 @@ msgstr "Dosyalarda Göster"
 msgid "Save as Template…"
 msgstr "Şablon Olarak Kaydet…"
 
-#: src/files/actions.c:240
+#: src/files/actions.c:241
 #, c-format
 msgid "Delete %s and everything in it?"
 msgstr "%s ve içindeki her şey silinsin mi?"
 
-#: src/files/actions.c:240
+#: src/files/actions.c:241
 #, c-format
 msgid "Delete %s?"
 msgstr "%s silinsin mi?"
@@ -1708,130 +1711,134 @@ msgid "Terminal: New Terminal"
 msgstr "Terminal: Yeni Terminal"
 
 #: src/window/commands.c:491
+msgid "Terminal: Split Terminal"
+msgstr "Terminal: Terminali Böl"
+
+#: src/window/commands.c:492
 msgid "Terminal: Close Terminal"
 msgstr "Terminal: Terminali Kapat"
 
-#: src/window/commands.c:492
+#: src/window/commands.c:493
 msgid "Terminal: Rename Terminal…"
 msgstr "Terminal: Terminali Yeniden Adlandır…"
 
-#: src/window/commands.c:494
+#: src/window/commands.c:495
 msgid "Toggle Code Coloring"
 msgstr "Kod Renklendirmeyi Aç/Kapat"
 
-#: src/window/commands.c:495
+#: src/window/commands.c:496
 msgid "Toggle Relative Line Numbers"
 msgstr "Göreli Satır Numaralarını Aç/Kapat"
 
-#: src/window/commands.c:496
+#: src/window/commands.c:497
 msgid "Restart Language Servers"
 msgstr "Dil Sunucularını Yeniden Başlat"
 
-#: src/window/commands.c:497
+#: src/window/commands.c:498
 msgid "Change Indentation for This Project…"
 msgstr "Bu Projenin Girintisini Değiştir…"
 
-#: src/window/commands.c:498
+#: src/window/commands.c:499
 msgid "Zoom In"
 msgstr "Yakınlaştır"
 
-#: src/window/commands.c:499
+#: src/window/commands.c:500
 msgid "Zoom Out"
 msgstr "Uzaklaştır"
 
-#: src/window/commands.c:500
+#: src/window/commands.c:501
 msgid "Reset Zoom"
 msgstr "Yakınlaştırmayı Sıfırla"
 
-#: src/window/commands.c:501
+#: src/window/commands.c:502
 msgid "Template: Save File as Template…"
 msgstr "Şablon: Dosyayı Şablon Olarak Kaydet…"
 
-#: src/window/commands.c:502
+#: src/window/commands.c:503
 msgid "Template: New File from Template…"
 msgstr "Şablon: Şablondan Yeni Dosya…"
 
-#: src/window/commands.c:503
+#: src/window/commands.c:504
 msgid "Template: Delete Template…"
 msgstr "Şablon: Şablonu Sil…"
 
-#: src/window/commands.c:504 src/window/titlebar.c:199
+#: src/window/commands.c:505 src/window/titlebar.c:199
 msgid "Open Folder…"
 msgstr "Klasör Aç…"
 
-#: src/window/commands.c:505 src/window/titlebar.c:201
+#: src/window/commands.c:506 src/window/titlebar.c:201
 msgid "Close Project"
 msgstr "Projeyi Kapat"
 
-#: src/window/commands.c:506 src/window/titlebar.c:224
+#: src/window/commands.c:507 src/window/titlebar.c:224
 msgid "Settings…"
 msgstr "Ayarlar…"
 
-#: src/window/commands.c:507
+#: src/window/commands.c:508
 msgid "Change to Insane Minimal Mode"
 msgstr "Insane Minimal Moduna Geç"
 
-#: src/window/commands.c:508
+#: src/window/commands.c:509
 msgid "Preferences: Color Theme…"
 msgstr "Tercihler: Renk Teması…"
 
-#: src/window/commands.c:509
+#: src/window/commands.c:510
 msgid "Preferences: Open Settings File"
 msgstr "Tercihler: Ayar Dosyasını Aç"
 
-#: src/window/commands.c:510
+#: src/window/commands.c:511
 msgid "Preferences: Open Theme CSS"
 msgstr "Tercihler: Tema CSS'ini Aç"
 
-#: src/window/commands.c:511
+#: src/window/commands.c:512
 msgid "Preferences: Open Editor Colors"
 msgstr "Tercihler: Düzenleyici Renklerini Aç"
 
-#: src/window/commands.c:512
+#: src/window/commands.c:513
 msgid "Preferences: Open User Snippets"
 msgstr "Tercihler: Kullanıcı Snippet'lerini Aç"
 
-#: src/window/commands.c:514
+#: src/window/commands.c:515
 msgid "Help: Open Log File"
 msgstr "Yardım: Günlük Dosyasını Aç"
 
-#: src/window/commands.c:515
+#: src/window/commands.c:516
 msgid "Help: Process Monitor"
 msgstr "Yardım: Süreç İzleyici"
 
-#: src/window/commands.c:516
+#: src/window/commands.c:517
 msgid "Help: Having a Problem?"
 msgstr "Yardım: Bir Sorun mu Var?"
 
-#: src/window/commands.c:517 src/window/titlebar.c:248
+#: src/window/commands.c:518 src/window/titlebar.c:248
 msgid "About t-code"
 msgstr "t-code Hakkında"
 
-#: src/window/commands.c:518 src/window/titlebar.c:212
+#: src/window/commands.c:519 src/window/titlebar.c:212
 msgid "Check for Updates Now"
 msgstr "Güncellemeleri Şimdi Denetle"
 
-#: src/window/commands.c:519
+#: src/window/commands.c:520
 msgid "Plugins: Manage Plugins"
 msgstr "Eklentiler: Eklentileri Yönet"
 
-#: src/window/commands.c:520
+#: src/window/commands.c:521
 msgid "Plugins: Browse the Registry"
 msgstr "Eklentiler: Kayıt Defterine Göz At"
 
-#: src/window/commands.c:521
+#: src/window/commands.c:522
 msgid "Plugins: Reload Installed Plugins"
 msgstr "Eklentiler: Kurulu Eklentileri Yeniden Yükle"
 
-#: src/window/commands.c:522
+#: src/window/commands.c:523
 msgid "Plugins: Open Plugins Folder"
 msgstr "Eklentiler: Eklentiler Klasörünü Aç"
 
-#: src/window/commands.c:876
+#: src/window/commands.c:877
 msgid "Leave Insane Minimal Mode"
 msgstr "Insane Minimal Modundan Çık"
 
-#: src/window/commands.c:903
+#: src/window/commands.c:904
 msgid "No matching commands"
 msgstr "Eşleşen komut yok"
 

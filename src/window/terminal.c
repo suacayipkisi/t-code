@@ -12,6 +12,7 @@
 #include "editor/editorview.h"
 #include "files/files.h"
 #include "ipc/socket.h"
+#include "window/termpanes.h"
 #include "window/window.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
@@ -42,7 +43,7 @@ static void ask_close_shell(App *t, VteTerminal *term);
 /* Gives the terminals, the editors and the Files panel the fonts the settings choose for them. */
 void apply_fonts(App *t)
 {
-  for (int i = 0; t->shell.tabs && i < shell_count(t); i++)
+  for (int i = 0; i < shell_count(t); i++)
     set_terminal_font(t, nth_shell(t, i), t->settings.font);
   if (t->debug.term)
     set_terminal_font(t, t->debug.term, t->settings.font);
@@ -58,7 +59,7 @@ static void color_terminal(VteTerminal *term)
 
 void terminal_apply_colors(App *t)
 {
-  for (int i = 0; t->shell.tabs && i < shell_count(t); i++)
+  for (int i = 0; i < shell_count(t); i++)
     color_terminal(nth_shell(t, i));
   if (t->debug.term)
     color_terminal(t->debug.term);
@@ -164,19 +165,23 @@ static void shell_free(gpointer data)
 
 static VteTerminal *nth_shell(App *t, int i)
 {
-  return VTE_TERMINAL(gtk_notebook_get_nth_page(t->shell.tabs, i));
+  return t->shell.terms->pdata[i];
 }
 
 VteTerminal *current_shell(App *t)
 {
-  int i = t->shell.tabs ? gtk_notebook_get_current_page(t->shell.tabs) : -1;
-
-  return i >= 0 ? nth_shell(t, i) : t->shell.term;
+  return panes_current(t);
 }
 
 int shell_count(App *t)
 {
-  return gtk_notebook_get_n_pages(t->shell.tabs);
+  return t->shell.terms ? (int)t->shell.terms->len : 0;
+}
+
+/* Whether a terminal's tab is still there. */
+static gboolean is_open(App *t, VteTerminal *term)
+{
+  return t->shell.terms && g_ptr_array_find(t->shell.terms, term, NULL);
 }
 
 const char *shell_name(VteTerminal *term)
@@ -271,10 +276,9 @@ static char *shell_directory(App *t, VteTerminal *term)
 static void close_shell(App *t, VteTerminal *term)
 {
   Shell *shell = shell_of(term);
-  int page = gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(term));
   gboolean focused;
 
-  if (!shell || shell->first || page < 0)
+  if (!shell || shell->first || !is_open(t, term))
     return;
   if (ui.renaming == term)
     gtk_popover_popdown(ui.rename);
@@ -282,7 +286,8 @@ static void close_shell(App *t, VteTerminal *term)
   if (shell->pid > 0)
     kill(shell->pid, SIGHUP);
   shell->pid = 0;
-  gtk_notebook_remove_page(t->shell.tabs, page);
+  g_ptr_array_remove(t->shell.terms, term);
+  panes_remove(t, term);
   if (focused)
     gtk_widget_grab_focus(GTK_WIDGET(current_shell(t)));
 }
@@ -326,7 +331,7 @@ static void on_shell_exited(VteTerminal *term, int status G_GNUC_UNUSED, App *t)
 /* The rename entry: Enter names the tab. */
 static void on_rename_activate(GtkEntry *entry, App *t)
 {
-  if (ui.renaming && gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(ui.renaming)) >= 0)
+  if (ui.renaming && is_open(t, ui.renaming))
     shell_rename(ui.renaming, gtk_editable_get_text(GTK_EDITABLE(entry)));
   gtk_popover_popdown(ui.rename);
 }
@@ -336,14 +341,14 @@ static void on_rename_closed(GtkPopover *popover G_GNUC_UNUSED, App *t)
   VteTerminal *term = ui.renaming;
 
   ui.renaming = NULL;
-  if (term && gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(term)) >= 0)
+  if (term && is_open(t, term))
     gtk_widget_grab_focus(GTK_WIDGET(term));
 }
 
 /* Asks for a terminal's new name in a small entry under its tab. */
 static void ask_rename(App *t, VteTerminal *term)
 {
-  GtkWidget *tab = g_object_get_data(G_OBJECT(term), "t-code-tab");
+  GtkWidget *tab = panes_tab(term);
   graphene_rect_t bounds;
   GdkRectangle rect = { 0, 0, 1, 1 };
 
@@ -370,9 +375,10 @@ static void on_tab_pressed(GtkGestureClick *gesture, int n_press, double x G_GNU
 {
   Shell *shell = shell_of(term);
 
-  if (n_press == 1)
-    gtk_notebook_set_current_page(shell->app->shell.tabs,
-                                  gtk_notebook_page_num(shell->app->shell.tabs, GTK_WIDGET(term)));
+  if (n_press == 1) {
+    panes_show(shell->app, term);
+    panes_focus_later(shell->app); /* also when it shows already, beside the one with the keys */
+  }
   if (n_press == 2) {
     gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     ask_rename(shell->app, term);
@@ -401,15 +407,27 @@ static char *next_name(App *t)
   }
 }
 
-/* A terminal tab named name (NULL: the next "Terminal N") at the end; its shell (or program) starts
+/* A tab is dragged (termpanes.c takes the drop); a small picture of it goes along. */
+static GdkContentProvider *on_tab_drag(GtkDragSource *source, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED,
+                                       VteTerminal *term)
+{
+  GdkPaintable *icon = gtk_widget_paintable_new(panes_tab(term));
+
+  gtk_drag_source_set_icon(source, icon, 0, 0);
+  g_object_unref(icon);
+  return gdk_content_provider_new_typed(VTE_TYPE_TERMINAL, term);
+}
+
+/* A terminal tab named name (NULL: the next "Terminal N") at the end, or in a pane of its own (apart); its shell (or program) starts
  * in dir (NULL: the project root) unless it is the first, which starts with the window. */
-static VteTerminal *add_tab(App *t, const char *name, const char *dir, gboolean first, char **program)
+static VteTerminal *add_tab(App *t, const char *name, const char *dir, gboolean first, gboolean apart, char **program)
 {
   VteTerminal *term = new_terminal(t);
   Shell *shell = g_new0(Shell, 1);
   GtkWidget *tab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
   GtkWidget *icon = gtk_image_new_from_icon_name("tcode-terminal-symbolic");
   GtkGesture *click = gtk_gesture_click_new();
+  GtkDragSource *drag = gtk_drag_source_new();
   char *fallback = name ? NULL : next_name(t);
 
   shell->app = t;
@@ -438,9 +456,12 @@ static VteTerminal *add_tab(App *t, const char *name, const char *dir, gboolean 
   }
   g_signal_connect(click, "pressed", G_CALLBACK(on_tab_pressed), term);
   gtk_widget_add_controller(tab, GTK_EVENT_CONTROLLER(click));
-  g_object_set_data(G_OBJECT(term), "t-code-tab", tab); /* the strip holds it: page-removed takes it away */
-  gtk_box_append(t->shell.strip_tabs, tab);
-  gtk_notebook_append_page(t->shell.tabs, GTK_WIDGET(term), NULL);
+  gtk_drag_source_set_actions(drag, GDK_ACTION_MOVE);
+  g_signal_connect(drag, "prepare", G_CALLBACK(on_tab_drag), term);
+  gtk_widget_add_controller(tab, GTK_EVENT_CONTROLLER(drag));
+  g_object_set_data(G_OBJECT(tab), "t-code-terminal", term);
+  g_ptr_array_add(t->shell.terms, term);
+  panes_add(t, term, tab, apart);
   if (!first)
     spawn_program(t, term, dir, program);
   g_free(fallback);
@@ -449,25 +470,38 @@ static VteTerminal *add_tab(App *t, const char *name, const char *dir, gboolean 
 
 static VteTerminal *add_shell(App *t, const char *name, const char *dir, gboolean first)
 {
-  return add_tab(t, name, dir, first, NULL);
+  return add_tab(t, name, dir, first, FALSE, NULL);
 }
 
-VteTerminal *open_shell(App *t, const char *dir)
+static VteTerminal *open_shell_in(App *t, const char *dir, gboolean apart)
 {
-  VteTerminal *term = add_shell(t, NULL, dir, FALSE);
+  VteTerminal *term = add_tab(t, NULL, dir, FALSE, apart, NULL);
 
-  gtk_notebook_set_current_page(t->shell.tabs, gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(term)));
+  panes_show(t, term);
   set_pane_visible(t, t->shell.panel, TRUE);
   gtk_widget_grab_focus(GTK_WIDGET(term));
   return term;
 }
 
+VteTerminal *open_shell(App *t, const char *dir)
+{
+  return open_shell_in(t, dir, FALSE);
+}
+
+void split_current_shell(App *t)
+{
+  char *dir = shell_directory(t, current_shell(t));
+
+  open_shell_in(t, dir, TRUE);
+  g_free(dir);
+}
+
 VteTerminal *open_program(App *t, const char *name, char **argv)
 {
-  VteTerminal *term = add_tab(t, name, NULL, FALSE, argv);
+  VteTerminal *term = add_tab(t, name, NULL, FALSE, FALSE, argv);
 
   shell_of(term)->program = TRUE; /* also without argv: the plugin's shell */
-  gtk_notebook_set_current_page(t->shell.tabs, gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(term)));
+  panes_show(t, term);
   set_pane_visible(t, t->shell.panel, TRUE);
   return term;
 }
@@ -482,30 +516,6 @@ static void on_add_clicked(App *t)
   open_shell(t, NULL);
 }
 
-/* Another tab came up: its terminal takes the keys when the panel shows. */
-static gboolean focus_current(gpointer data)
-{
-  App *t = data;
-
-  if (!t->closing && gtk_widget_get_mapped(t->shell.panel))
-    gtk_widget_grab_focus(GTK_WIDGET(current_shell(t)));
-  return G_SOURCE_REMOVE;
-}
-
-static void on_switch_page(GtkNotebook *tabs G_GNUC_UNUSED, GtkWidget *page, guint n G_GNUC_UNUSED, App *t)
-{
-  GtkWidget *current = g_object_get_data(G_OBJECT(page), "t-code-tab");
-
-  for (GtkWidget *tab = gtk_widget_get_first_child(GTK_WIDGET(t->shell.strip_tabs)); tab;
-       tab = gtk_widget_get_next_sibling(tab))
-    if (tab == current)
-      gtk_widget_set_state_flags(tab, GTK_STATE_FLAG_CHECKED, FALSE);
-    else
-      gtk_widget_unset_state_flags(tab, GTK_STATE_FLAG_CHECKED);
-  if (gtk_widget_get_mapped(t->shell.panel))
-    g_idle_add(focus_current, t);
-}
-
 void start_shell_pane(App *t)
 {
   spawn_shell(t, t->shell.term, NULL);
@@ -517,6 +527,34 @@ void restart_shell_pane(App *t)
     close_shell(t, nth_shell(t, i));
   if (shell_of(t->shell.term)->pid > 0)
     kill(shell_of(t->shell.term)->pid, SIGHUP); /* it comes back in the current project: on_shell_exited */
+}
+
+/* The terminals session.ini keeps, the first one first (a plugin opens its own again if it wants). */
+static GPtrArray *kept_shells(App *t)
+{
+  GPtrArray *kept = g_ptr_array_new();
+
+  for (int i = 0; i < shell_count(t); i++)
+    if (!shell_of(nth_shell(t, i))->program)
+      g_ptr_array_add(kept, nth_shell(t, i));
+  return kept;
+}
+
+char *shell_panes(App *t)
+{
+  GPtrArray *kept = kept_shells(t);
+  char *text = panes_write(t, kept);
+
+  g_ptr_array_unref(kept);
+  return text;
+}
+
+void shell_restore_panes(App *t, const char *text)
+{
+  GPtrArray *kept = kept_shells(t);
+
+  panes_read(t, kept, text);
+  g_ptr_array_unref(kept);
 }
 
 char **shell_folders(App *t, char ***names)
@@ -601,7 +639,7 @@ static char *running_in(VteTerminal *term)
 char *shells_running(App *t)
 {
   GString *names = g_string_new(NULL);
-  int n = t->shell.tabs ? shell_count(t) : 0;
+  int n = shell_count(t);
 
   for (int i = 0; i < n; i++) {
     char *name = running_in(nth_shell(t, i));
@@ -671,7 +709,7 @@ static gboolean run_when_idle(gpointer data)
   ShellRun *run = data;
   Shell *shell = shell_of(run->term);
   App *t = shell->app;
-  gboolean open = !t->closing && gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(run->term)) >= 0;
+  gboolean open = !t->closing && is_open(t, run->term);
   int group = shell_foreground(run->term);
   gboolean busy = group && group != shell->pid;
 
@@ -709,7 +747,7 @@ static void run_in(App *t, VteTerminal *term, const char *command)
   group = shell_foreground(term);
   busy = group && group != shell->pid;
 
-  gtk_notebook_set_current_page(t->shell.tabs, gtk_notebook_page_num(t->shell.tabs, GTK_WIDGET(term)));
+  panes_show(t, term);
   set_pane_visible(t, t->shell.panel, TRUE);
   gtk_widget_grab_focus(GTK_WIDGET(term));
   if (shell->waiting) {
@@ -836,14 +874,13 @@ static void add_location_links(App *t, VteTerminal *term)
   gtk_widget_add_controller(GTK_WIDGET(term), GTK_EVENT_CONTROLLER(click));
 }
 
-/* A terminal's page went (closed, a project switch): its tab leaves the strip. */
-static void on_page_removed(GtkNotebook *tabs G_GNUC_UNUSED, GtkWidget *page, guint n G_GNUC_UNUSED, App *t)
+/* The panel goes with the window. */
+static void on_panel_destroy(GtkWidget *panel G_GNUC_UNUSED, App *t)
 {
-  GtkWidget *tab = g_object_get_data(G_OBJECT(page), "t-code-tab");
-
-  if (tab && gtk_widget_get_parent(tab) == GTK_WIDGET(t->shell.strip_tabs))
-    gtk_box_remove(t->shell.strip_tabs, tab);
-  g_object_set_data(G_OBJECT(page), "t-code-tab", NULL);
+  g_clear_pointer(&t->shell.terms, g_ptr_array_unref);
+  t->shell.root = NULL;
+  t->shell.active = NULL;
+  g_object_unref(t->shell.strip);
 }
 
 void create_shell_pane(App *t)
@@ -858,6 +895,11 @@ void create_shell_pane(App *t)
       ".tcode-terminals-strip .tcode-terminal-tab:hover { background: var(--tc-raised); color: var(--tc-fg); }"
       ".tcode-terminals-strip .tcode-terminal-tab:checked { color: var(--tc-fg-strong);"
       "  background: color-mix(in srgb, var(--tc-fg) 10%, transparent); }"
+      ".tcode-terminals-strip .tcode-terminal-tab.shown { color: var(--tc-fg);" /* beside the one with the keys */
+      "  background: color-mix(in srgb, var(--tc-fg) 5%, transparent); }"
+      ".tcode-terminals-strip .tcode-terminal-tab.drop-before { box-shadow: -2px 0 var(--tc-accent); }"
+      ".tcode-terminals-strip .tcode-terminal-tab.drop-after { box-shadow: 2px 0 var(--tc-accent); }"
+      ".tcode-terminals-strip separator { margin: 5px 4px; }"
       ".tcode-terminal-tab button, .tcode-terminals-strip > button { min-width: 20px; min-height: 20px; padding: 0;"
       "  margin: 0; border-radius: 6px; background: none; box-shadow: none; }"
       ".tcode-terminal-tab button:hover, .tcode-terminals-strip > button:hover {"
@@ -868,11 +910,7 @@ void create_shell_pane(App *t)
 
   palette_add_css(css);
   t->shell.panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  t->shell.tabs = GTK_NOTEBOOK(gtk_notebook_new());
-  gtk_notebook_set_show_tabs(t->shell.tabs, FALSE);
-  gtk_notebook_set_show_border(t->shell.tabs, FALSE);
-  gtk_widget_add_css_class(GTK_WIDGET(t->shell.tabs), "tcode-terminals");
-  gtk_widget_set_vexpand(GTK_WIDGET(t->shell.tabs), TRUE);
+  t->shell.terms = g_ptr_array_new();
 
   t->shell.strip = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_add_css_class(t->shell.strip, "tcode-terminals-strip");
@@ -890,13 +928,11 @@ void create_shell_pane(App *t)
   gtk_box_append(GTK_BOX(t->shell.strip), add);
   /* Ours until the panel goes: a dock's header holds it only while it shows the panel. */
   g_object_ref_sink(t->shell.strip);
-  g_signal_connect_swapped(t->shell.panel, "destroy", G_CALLBACK(g_object_unref), t->shell.strip);
+  g_signal_connect(t->shell.panel, "destroy", G_CALLBACK(on_panel_destroy), t);
   /* the docks show it over the panel (window/docks/widgets.c) */
   g_object_set_data(G_OBJECT(t->shell.panel), "t-code-dock-extra", t->shell.strip);
 
-  g_signal_connect(t->shell.tabs, "switch-page", G_CALLBACK(on_switch_page), t);
-  g_signal_connect(t->shell.tabs, "page-removed", G_CALLBACK(on_page_removed), t);
-  gtk_box_append(GTK_BOX(t->shell.panel), GTK_WIDGET(t->shell.tabs));
+  gtk_box_append(GTK_BOX(t->shell.panel), panes_new(t));
   t->shell.term = add_shell(t, "Terminal", NULL, TRUE);
 
   ui.rename = GTK_POPOVER(gtk_popover_new());
@@ -981,7 +1017,7 @@ static gboolean end_tick(gpointer data)
 void end_programs(App *t, void (*done)(App *t))
 {
   Ending *e = g_new0(Ending, 1);
-  int n = t->shell.tabs ? shell_count(t) : 0;
+  int n = shell_count(t);
 
   e->app = t;
   e->done = done;

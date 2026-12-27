@@ -354,6 +354,29 @@ sleep 0.5
 mv "$end_project/c.txt" "$end_project/sub/moved.txt"
 check "a file moved with mv keeps its tab" eventually current_is "$end_project/sub/moved.txt"
 
+# A terminal split off beside the first is there again the next time.
+window=$(xdotool search --onlyvisible --pid "$tcode" | tail -1)
+xdotool windowfocus --sync "$window"
+keys ctrl+shift+p
+type_text "Split Terminal"
+keys Return
+split_kept() { grep -q '^terminal-panes=h(' "$session"; }
+sleep 1
+kill -TERM "$tcode"
+eventually gone
+check "the session keeps terminals side by side" split_kept
+start_another "$end_project"
+tcode=$started
+eventually socket_there
+sleep 1
+kill -TERM "$tcode"
+eventually gone
+check "  ... also after they were opened again" split_kept
+start_another "$end_project"
+tcode=$started
+first=$started
+eventually socket_there
+
 # Two windows closing at the same moment (a logout) keep both projects' tabs.
 start_another "$project"
 tcode=$started

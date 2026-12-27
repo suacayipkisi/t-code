@@ -488,6 +488,7 @@ static const Command commands[] = {
   { N_("Toggle Shell"), "<Control>j", "Ctrl+J", toggle_shell, FALSE, FALSE, FALSE },
   { N_("Terminal: New Terminal"), "<Control><Shift>grave|<Control><Shift>asciitilde|<Control><Shift>t",
     "Ctrl+Shift+`, Ctrl+Shift+T", new_terminal_cmd, FALSE, FALSE, FALSE },
+  { N_("Terminal: Split Terminal"), NULL, NULL, split_current_shell, FALSE, FALSE, FALSE },
   { N_("Terminal: Close Terminal"), NULL, NULL, close_current_shell, FALSE, FALSE, FALSE },
   { N_("Terminal: Rename Terminal…"), NULL, NULL, rename_current_shell, FALSE, FALSE, FALSE },
   { N_("Source Control"), "<Control><Shift>g", "Ctrl+Shift+G", show_scm, FALSE, FALSE, FALSE },

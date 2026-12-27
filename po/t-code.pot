@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-27 04:44+0300\n"
+"POT-Creation-Date: 2026-12-27 06:23+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,7 +26,7 @@ msgid ""
 msgstr ""
 
 #: src/dialogs/keybinds.c:92 src/dialogs/settings.c:962
-#: src/window/commands.c:513 src/window/titlebar.c:253
+#: src/window/commands.c:514 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -705,7 +705,7 @@ msgid ""
 "line blame)"
 msgstr ""
 
-#: src/dialogs/settings.c:867 src/window/commands.c:493
+#: src/dialogs/settings.c:867 src/window/commands.c:494
 #: src/window/titlebar.c:153
 msgid "Source Control"
 msgstr ""
@@ -1099,12 +1099,12 @@ msgstr ""
 msgid "Save as Template…"
 msgstr ""
 
-#: src/files/actions.c:240
+#: src/files/actions.c:241
 #, c-format
 msgid "Delete %s and everything in it?"
 msgstr ""
 
-#: src/files/actions.c:240
+#: src/files/actions.c:241
 #, c-format
 msgid "Delete %s?"
 msgstr ""
@@ -1582,130 +1582,134 @@ msgid "Terminal: New Terminal"
 msgstr ""
 
 #: src/window/commands.c:491
-msgid "Terminal: Close Terminal"
+msgid "Terminal: Split Terminal"
 msgstr ""
 
 #: src/window/commands.c:492
+msgid "Terminal: Close Terminal"
+msgstr ""
+
+#: src/window/commands.c:493
 msgid "Terminal: Rename Terminal…"
 msgstr ""
 
-#: src/window/commands.c:494
+#: src/window/commands.c:495
 msgid "Toggle Code Coloring"
 msgstr ""
 
-#: src/window/commands.c:495
+#: src/window/commands.c:496
 msgid "Toggle Relative Line Numbers"
 msgstr ""
 
-#: src/window/commands.c:496
+#: src/window/commands.c:497
 msgid "Restart Language Servers"
 msgstr ""
 
-#: src/window/commands.c:497
+#: src/window/commands.c:498
 msgid "Change Indentation for This Project…"
 msgstr ""
 
-#: src/window/commands.c:498
+#: src/window/commands.c:499
 msgid "Zoom In"
 msgstr ""
 
-#: src/window/commands.c:499
+#: src/window/commands.c:500
 msgid "Zoom Out"
 msgstr ""
 
-#: src/window/commands.c:500
+#: src/window/commands.c:501
 msgid "Reset Zoom"
 msgstr ""
 
-#: src/window/commands.c:501
+#: src/window/commands.c:502
 msgid "Template: Save File as Template…"
 msgstr ""
 
-#: src/window/commands.c:502
+#: src/window/commands.c:503
 msgid "Template: New File from Template…"
 msgstr ""
 
-#: src/window/commands.c:503
+#: src/window/commands.c:504
 msgid "Template: Delete Template…"
 msgstr ""
 
-#: src/window/commands.c:504 src/window/titlebar.c:199
+#: src/window/commands.c:505 src/window/titlebar.c:199
 msgid "Open Folder…"
 msgstr ""
 
-#: src/window/commands.c:505 src/window/titlebar.c:201
+#: src/window/commands.c:506 src/window/titlebar.c:201
 msgid "Close Project"
 msgstr ""
 
-#: src/window/commands.c:506 src/window/titlebar.c:224
+#: src/window/commands.c:507 src/window/titlebar.c:224
 msgid "Settings…"
 msgstr ""
 
-#: src/window/commands.c:507
+#: src/window/commands.c:508
 msgid "Change to Insane Minimal Mode"
 msgstr ""
 
-#: src/window/commands.c:508
+#: src/window/commands.c:509
 msgid "Preferences: Color Theme…"
 msgstr ""
 
-#: src/window/commands.c:509
+#: src/window/commands.c:510
 msgid "Preferences: Open Settings File"
 msgstr ""
 
-#: src/window/commands.c:510
+#: src/window/commands.c:511
 msgid "Preferences: Open Theme CSS"
 msgstr ""
 
-#: src/window/commands.c:511
+#: src/window/commands.c:512
 msgid "Preferences: Open Editor Colors"
 msgstr ""
 
-#: src/window/commands.c:512
+#: src/window/commands.c:513
 msgid "Preferences: Open User Snippets"
 msgstr ""
 
-#: src/window/commands.c:514
+#: src/window/commands.c:515
 msgid "Help: Open Log File"
 msgstr ""
 
-#: src/window/commands.c:515
+#: src/window/commands.c:516
 msgid "Help: Process Monitor"
 msgstr ""
 
-#: src/window/commands.c:516
+#: src/window/commands.c:517
 msgid "Help: Having a Problem?"
 msgstr ""
 
-#: src/window/commands.c:517 src/window/titlebar.c:248
+#: src/window/commands.c:518 src/window/titlebar.c:248
 msgid "About t-code"
 msgstr ""
 
-#: src/window/commands.c:518 src/window/titlebar.c:212
+#: src/window/commands.c:519 src/window/titlebar.c:212
 msgid "Check for Updates Now"
 msgstr ""
 
-#: src/window/commands.c:519
+#: src/window/commands.c:520
 msgid "Plugins: Manage Plugins"
 msgstr ""
 
-#: src/window/commands.c:520
+#: src/window/commands.c:521
 msgid "Plugins: Browse the Registry"
 msgstr ""
 
-#: src/window/commands.c:521
+#: src/window/commands.c:522
 msgid "Plugins: Reload Installed Plugins"
 msgstr ""
 
-#: src/window/commands.c:522
+#: src/window/commands.c:523
 msgid "Plugins: Open Plugins Folder"
 msgstr ""
 
-#: src/window/commands.c:876
+#: src/window/commands.c:877
 msgid "Leave Insane Minimal Mode"
 msgstr ""
 
-#: src/window/commands.c:903
+#: src/window/commands.c:904
 msgid "No matching commands"
 msgstr ""
 

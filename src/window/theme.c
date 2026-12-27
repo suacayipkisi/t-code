@@ -394,6 +394,9 @@ static char *layout_css(App *t)
                          ".tcode-card paned > separator { min-width: 1px; min-height: 1px; background: %s;"
                          "  background-image: none; background-clip: content-box; }",
                          own ? own : "var(--tc-border)");
+  if (!own) /* between two terminals: that line would be too faint on their background */
+    g_string_append(out, ".tcode-card .tcode-terminal-panes paned > separator {"
+                         "  background-color: color-mix(in srgb, var(--tc-fg) 25%, transparent); }");
   return g_string_free(out, FALSE);
 }
 

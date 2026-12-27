@@ -8,6 +8,7 @@
 #pragma once
 
 #include "app.h"
+#include "window/splits.h"
 
 typedef enum {
   DROP_NONE,
@@ -41,6 +42,9 @@ DropZone drop_marker_at(const DropMarkers *markers, double x, double y);
 
 /* The space a tab dropped on zone's square would take. */
 void drop_zone_preview(DropZone zone, const graphene_rect_t *group, const graphene_rect_t *area, graphene_rect_t *out);
+
+/* The side a zone other than DROP_CENTER and DROP_STRIP splits off. */
+SplitSide drop_zone_side(DropZone zone);
 
 /* Draws the shown squares in widget's color (the accent: the tcode-drop-hint class), hot's shaded, and
  * the space preview it would give (a line for DROP_STRIP). The window's docks use them too. */

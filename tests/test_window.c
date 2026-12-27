@@ -60,6 +60,7 @@
 #include "window/commands.h"
 #include "window/secondwindow.h"
 #include "window/statusbar.h"
+#include "window/termpanes.h"
 #include "window/terminal.h"
 #include "window/palette.h"
 #include "popups/picker.h"
@@ -6861,7 +6862,7 @@ static void test_terminal_tabs(void)
   shell_restore(&app, folders, names);
   g_assert_cmpint(shell_count(&app), ==, 2);
   g_assert_true(current_shell(&app) == app.shell.term);
-  g_assert_cmpstr(shell_name(VTE_TERMINAL(gtk_notebook_get_nth_page(app.shell.tabs, 1))), ==, "Server");
+  g_assert_cmpstr(shell_name(shell_at(&app, 1)), ==, "Server");
   run_until(second_shell_in, dir);
   restart_shell_pane(&app);
   g_assert_cmpint(shell_count(&app), ==, 1);
@@ -6871,6 +6872,139 @@ static void test_terminal_tabs(void)
   g_rmdir(made);
   free(dir);
   g_free(made);
+}
+
+/* The names on the strip in order, "|" between two panes, "*" before the one with the keys. */
+static char *terminals_text(void)
+{
+  GString *text = g_string_new(NULL);
+
+  for (GtkWidget *w = gtk_widget_get_first_child(GTK_WIDGET(app.shell.strip_tabs)); w;
+       w = gtk_widget_get_next_sibling(w)) {
+    if (GTK_IS_SEPARATOR(w)) {
+      g_string_append(text, " |");
+      continue;
+    }
+    gboolean checked = gtk_widget_get_state_flags(w) & GTK_STATE_FLAG_CHECKED;
+    g_string_append_printf(text, "%s%s%s", text->len ? " " : "", checked ? "*" : "",
+                           shell_name(g_object_get_data(G_OBJECT(w), "t-code-terminal")));
+  }
+  return g_string_free(text, FALSE);
+}
+
+static void assert_terminals(const char *expected)
+{
+  char *text = terminals_text();
+
+  g_assert_cmpstr(text, ==, expected);
+  g_free(text);
+}
+
+static gboolean wide_enough(gconstpointer term)
+{
+  return gtk_widget_get_mapped(GTK_WIDGET(term)) && gtk_widget_get_width(GTK_WIDGET(term)) > 200;
+}
+
+static gboolean shows_kept_text(gconstpointer term)
+{
+  char *text = vte_terminal_get_text_format(VTE_TERMINAL((gpointer)term), VTE_FORMAT_TEXT);
+  gboolean kept = text && strstr(text, "kept text");
+
+  g_free(text);
+  return kept;
+}
+
+/* Drops term on zone's marker over the terminal at. */
+static gboolean drop_term(VteTerminal *term, VteTerminal *at, DropZone zone)
+{
+  GtkWidget *view = gtk_widget_get_parent(app.shell.root);
+  graphene_rect_t r;
+  double x, y;
+
+  g_assert_true(gtk_widget_compute_bounds(GTK_WIDGET(at), view, &r));
+  panes_hover(&app, term, r.origin.x + 20, r.origin.y + 20);
+  return panes_marker(&app, zone, &x, &y) && panes_drop(&app, term, x, y);
+}
+
+/* Terminals side by side: dragged onto the markers and along the strip, split off by command, their text kept;
+ * a pane goes with its last terminal; the session keeps them. */
+static void test_terminal_panes(void)
+{
+  VteTerminal *first = app.shell.term, *two, *three;
+  char *text, **names = NULL, **folders;
+  graphene_rect_t r;
+
+  set_pane_visible(&app, app.shell.panel, TRUE);
+  g_assert_null(shell_panes(&app));
+  two = open_shell(&app, NULL);
+  shell_rename(two, "b");
+  three = open_shell(&app, NULL);
+  shell_rename(three, "c");
+  shell_rename(first, "a");
+  assert_terminals("a b *c");
+  run_until(wide_enough, three);
+  shell_type(three, " printf 'kept %s\\n' text\r", -1);
+  run_until(shows_kept_text, three);
+  g_assert_true(shows_kept_text(three));
+
+  g_assert_true(drop_term(three, three, DROP_RIGHT));
+  assert_terminals("a b | *c");
+  g_assert_cmpint(panes_count(&app), ==, 2);
+  run_until(wide_enough, three);
+  g_assert_true(gtk_widget_get_mapped(GTK_WIDGET(two))); /* both show */
+  g_assert_true(shows_kept_text(three));
+  g_assert_false(drop_term(three, three, DROP_LEFT)); /* alone in its pane: nothing to split off */
+
+  /* the first one moves as well, and Build still finds it */
+  run_until(wide_enough, two);
+  g_assert_true(drop_term(first, three, DROP_CENTER));
+  assert_terminals("b | c *a");
+  panes_show(&app, two);
+  assert_terminals("*b | c a");
+  run_in_shell(&app, " true");
+  assert_terminals("b | c *a");
+
+  /* along the strip: before "b" */
+  g_assert_true(gtk_widget_compute_bounds(panes_tab(two), GTK_WIDGET(app.shell.strip_tabs), &r));
+  g_assert_true(panes_drop_on_strip(&app, first, r.origin.x + 2));
+  assert_terminals("*a b | c");
+  run_for(50);
+  g_assert_true(gtk_widget_compute_bounds(panes_tab(two), GTK_WIDGET(app.shell.strip_tabs), &r));
+  g_assert_true(panes_drop_on_strip(&app, first, r.origin.x + r.size.width - 2));
+  assert_terminals("b *a | c");
+
+  /* kept for the next time */
+  text = shell_panes(&app);
+  g_assert_nonnull(text);
+  g_assert_true(g_str_has_suffix(text, " 1,0 2"));
+  folders = shell_folders(&app, &names);
+  restart_shell_pane(&app);
+  assert_terminals("*a");
+  g_assert_cmpint(panes_count(&app), ==, 1);
+  shell_restore(&app, folders, names);
+  assert_terminals("*a b c");
+  shell_restore_panes(&app, "h(500,x,x) 1,0 7"); /* not these terminals */
+  shell_restore_panes(&app, "h(500,x,x) 1,0 1");
+  shell_restore_panes(&app, "h(500,x) 1,0 2");
+  shell_restore_panes(&app, "");
+  assert_terminals("*a b c");
+  shell_restore_panes(&app, text);
+  g_assert_cmpint(panes_count(&app), ==, 2);
+  assert_terminals("*b a | c");
+  g_free(text);
+
+  /* a pane goes with its last terminal; the split one opens beside */
+  close_shell_tab(&app, shell_at(&app, 2));
+  assert_terminals("*b a");
+  close_shell_tab(&app, shell_at(&app, 1));
+  run_command(&app, "Terminal: Split Terminal");
+  assert_terminals("a | *Terminal 2");
+  close_current_shell(&app);
+  assert_terminals("*a");
+  g_assert_cmpint(panes_count(&app), ==, 1);
+  shell_rename(first, "Terminal");
+  g_strfreev(names);
+  g_strfreev(folders);
 }
 
 static int count_of(GtkWidget *widget, GType type);
@@ -9621,6 +9755,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/dock-tree", test_dock_tree);
   g_test_add_func("/window/panel-drop", test_panel_drop);
   g_test_add_func("/window/terminal-tabs", test_terminal_tabs);
+  g_test_add_func("/window/terminal-panes", test_terminal_panes);
   g_test_add_func("/window/thin-layout", test_thin_layout);
   g_test_add_func("/window/temporary-tabs", test_temporary);
   g_test_add_func("/window/temporary-per-group", test_temporary_per_group);

@@ -14,7 +14,7 @@ VteTerminal *new_terminal(App *t);
 /* Gives the terminals, the editors and the Files panel the fonts the settings choose for them. */
 void apply_fonts(App *t);
 
-/* Creates the Terminal panel (t->shell.panel): its tabs (t->shell.tabs) with the first terminal,
+/* Creates the Terminal panel (t->shell.panel): its panes (termpanes.h) with the first terminal,
  * t->shell.term, which is never closed and starts again when its shell exits ... */
 void create_shell_pane(App *t);
 /* ... starts the user's shell in it ... */
@@ -25,6 +25,9 @@ void restart_shell_pane(App *t);
 /* A new terminal tab, its shell started in dir (NULL: the project root), shown and focused. Its
  * tab closes with its × or when its shell exits. */
 VteTerminal *open_shell(App *t, const char *dir);
+
+/* The same in a pane of its own, right of the terminal showing now and in its folder. */
+void split_current_shell(App *t);
 
 /* A new terminal tab named name running argv (NULL: the user's shell) in the project root, shown but
  * not focused (a plugin's: socket "terminal-open"). It closes when its program exits and is not kept
@@ -62,6 +65,11 @@ void shell_rename(VteTerminal *term, const char *name);
 char **shell_folders(App *t, char ***names);
 /* ... and opening them again behind the current one (a folder gone: the project root). */
 void shell_restore(App *t, char **folders, char **names);
+
+/* Which of the kept terminals are side by side, for session.ini (g_free; NULL: all in one place), and putting
+ * them so again after shell_restore(). */
+char *shell_panes(App *t);
+void shell_restore_panes(App *t, const char *text);
 
 /* Types command into the first terminal and runs it (Build, Run). A program that runs in the shell
  * gets Ctrl+C first; when it does not give the prompt back within 2 seconds, a "terminal is busy"
