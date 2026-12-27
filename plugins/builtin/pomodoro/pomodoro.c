@@ -256,7 +256,11 @@ static int ticker_alive(long pid)
   char name[MAX_PATH];
   DWORD size = sizeof name, code = 0;
   int ours = process && GetExitCodeProcess(process, &code) && code == STILL_ACTIVE &&
-             QueryFullProcessImageNameA(process, 0, name, &size) && strstr(name, "pomodoro") != NULL;
+             QueryFullProcessImageNameA(process, 0, name, &size);
+  if (ours) { /* the program's own name (run.sh): its folder can have the word for any program in it */
+    const char *file = strrchr(name, '\\');
+    ours = strncmp(file ? file + 1 : name, "pomodoro", strlen("pomodoro")) == 0;
+  }
   if (process)
     CloseHandle(process);
   return ours;
