@@ -63,6 +63,9 @@ gboolean session_restore_tabs(App *t);
 /* Saves the window and the current project's tabs. */
 void session_save(App *t);
 
+/* The project's part of it (tabs, breakpoints, ...), a moment from now: its tabs changed. */
+void session_save_later(App *t);
+
 /* Puts the current project at the top of the recent folders. */
 void session_add_recent(App *t);
 

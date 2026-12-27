@@ -10,6 +10,9 @@
  * and the settings in ~/.config/t-code/settings.ini ([settings], with a comment over each one, for
  * editing by hand; what Insane Minimal mode has its own values for: [insane-minimal]). Before 0.3 the settings were in session.ini's [settings].
  */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE /* flock, O_CLOEXEC */
+#endif
 #include "project/session.h"
 
 #include "application/identity.h"
@@ -29,8 +32,11 @@
 #include "window/terminal.h"
 #include "window/window.h"
 
+#include <fcntl.h>
 #include <stddef.h>
 #include <string.h>
+#include <sys/file.h>
+#include <unistd.h>
 
 #define PREVIEW_PREFIX "preview:"
 #define MAX_RECENT 10
@@ -68,14 +74,116 @@ static GKeyFile *load_from(const char *path)
   return load_checked(path, NULL);
 }
 
-/* The session file as it is now (empty when there is none yet). */
+/* path does not parse and is written again: what it holds goes aside (path.bad), not away. */
+static void keep_bad(const char *path, const char *why)
+{
+  char *bad = g_strconcat(path, ".bad", NULL), *text = NULL;
+  gsize length = 0;
+
+  if (g_file_get_contents(path, &text, &length, NULL)) {
+    GError *error = NULL;
+    if (!g_file_set_contents(bad, text, (gssize)length, &error)) {
+      g_warning("cannot save %s: %s", bad, error->message);
+      g_clear_error(&error);
+    }
+  }
+  g_warning("%s does not parse (%s): kept as %s", path, why, bad);
+  g_free(text);
+  g_free(bad);
+}
+
+/* What still reads in a damaged key file: its groups and "key=value" lines, without the lines between. */
+static GKeyFile *salvage(const char *path)
+{
+  GKeyFile *kf = g_key_file_new();
+  GString *kept = g_string_new(NULL);
+  char *text = NULL;
+
+  if (g_file_get_contents(path, &text, NULL, NULL)) {
+    char **lines = g_strsplit(text, "\n", -1);
+    for (int i = 0; lines[i]; i++) {
+      const char *line = lines[i], *equals = strchr(line, '=');
+      gboolean group = line[0] == '[' && g_str_has_suffix(line, "]");
+      if (g_utf8_validate(line, -1, NULL) && (group || (kept->len && equals && equals > line && line[0] != '[')))
+        g_string_append_printf(kept, "%s\n", line);
+    }
+    g_strfreev(lines);
+    if (!g_key_file_load_from_data(kf, kept->str, kept->len, G_KEY_FILE_KEEP_COMMENTS, NULL)) {
+      g_key_file_free(kf);
+      kf = g_key_file_new();
+    }
+  }
+  g_free(text);
+  g_string_free(kept, TRUE);
+  return kf;
+}
+
+/* The session file as it is now (empty when there is none yet); of a damaged one, what still reads. */
 static GKeyFile *load(void)
 {
   char *path = session_file();
-  GKeyFile *kf = load_from(path);
+  GError *problem = NULL;
+  GKeyFile *kf = load_checked(path, &problem);
 
+  if (problem) {
+    g_key_file_free(kf);
+    kf = salvage(path);
+    g_clear_error(&problem);
+  }
   g_free(path);
   return kf;
+}
+
+/* Every window is a process of its own and changes these files by reading and writing them whole: one at a
+ * time, or two that close together lose each other's tabs. The files are replaced when written, so the lock
+ * is a file beside them. A t-code that hangs with it is waited for a second. */
+#define LOCK_TRIES 100
+#define LOCK_WAIT_US 10000
+
+static int lock_fd = -1, lock_depth;
+
+static void lock_files(void)
+{
+  if (lock_depth++ > 0)
+    return;
+  char *dir = g_build_filename(g_get_user_config_dir(), TCODE_NAME, NULL);
+  char *path = g_build_filename(dir, "session.lock", NULL);
+  g_mkdir_with_parents(dir, 0700);
+  lock_fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+  for (int i = 0; lock_fd >= 0 && i < LOCK_TRIES && flock(lock_fd, LOCK_EX | LOCK_NB) != 0; i++)
+    g_usleep(LOCK_WAIT_US);
+  g_free(path);
+  g_free(dir);
+}
+
+static void unlock_files(void)
+{
+  if (--lock_depth > 0 || lock_fd < 0)
+    return;
+  flock(lock_fd, LOCK_UN);
+  close(lock_fd);
+  lock_fd = -1;
+}
+
+/* The session file to change: no other window writes it until finish_change(). */
+static GKeyFile *load_to_change(void)
+{
+  char *path = session_file();
+  GError *problem = NULL;
+
+  lock_files();
+  g_key_file_free(load_checked(path, &problem));
+  if (problem)
+    keep_bad(path, problem->message);
+  g_clear_error(&problem);
+  g_free(path);
+  return load();
+}
+
+static void finish_change(GKeyFile *kf)
+{
+  g_key_file_free(kf);
+  unlock_files();
 }
 
 /* Writes a key file, making its folder first. */
@@ -419,12 +527,11 @@ void session_load_settings(App *t)
   g_free(theme);
   g_key_file_free(kf);
   if (moved) {
-    GKeyFile *session = load();
-    gboolean had = g_key_file_remove_group(session, "settings", NULL);
     session_save_settings(t); /* settings.ini, with its comments */
-    if (had)
+    GKeyFile *session = load_to_change();
+    if (g_key_file_remove_group(session, "settings", NULL))
       store(session);
-    g_key_file_free(session);
+    finish_change(session);
   }
   g_free(path);
 }
@@ -452,22 +559,11 @@ void session_save_settings(App *t)
 {
   char *path = settings_file();
   GError *problem = NULL;
+  GKeyFile *session = load_to_change();
   GKeyFile *kf = load_checked(path, &problem); /* keeps what was added by hand */
-  GKeyFile *session = load();
 
   if (problem) { /* written over with t-code's settings only: what was typed by hand goes aside, not away */
-    char *bad = g_strconcat(path, ".bad", NULL), *text = NULL;
-    gsize length = 0;
-    if (g_file_get_contents(path, &text, &length, NULL)) {
-      GError *save_error = NULL;
-      if (!g_file_set_contents(bad, text, (gssize)length, &save_error)) {
-        g_warning("cannot save %s: %s", bad, save_error->message);
-        g_clear_error(&save_error);
-      }
-    }
-    g_warning("%s does not parse (%s): kept as %s", path, problem->message, bad);
-    g_free(text);
-    g_free(bad);
+    keep_bad(path, problem->message);
     g_error_free(problem);
   }
 
@@ -558,7 +654,7 @@ void session_save_settings(App *t)
   g_key_file_set_double(session, "window", "preview-scale", t->settings.preview_scale);
   g_key_file_set_double(session, "window", "html-preview-scale", t->settings.html_preview_scale);
   store(session);
-  g_key_file_free(session);
+  finish_change(session);
   g_key_file_free(kf);
   g_free(path);
 }
@@ -668,14 +764,14 @@ void session_follow_minimal(App *t)
 {
   if (!t->layout.left || t->layout.minimal == t->settings.minimal)
     return;
-  GKeyFile *session = load();
+  GKeyFile *session = load_to_change();
   if (!t->project.files_only) { /* with files alone the panels' layout is not kept */
     save_layout(t, session);
     store(session);
   }
   t->layout.minimal = t->settings.minimal;
   apply_layout(t, session);
-  g_key_file_free(session);
+  finish_change(session);
   GtkWidget *focus = gtk_root_get_focus(GTK_ROOT(t->window));
   if (!focus || !gtk_widget_get_mapped(focus)) /* it was in a panel that hid */
     focus_current_tab(t);
@@ -785,7 +881,7 @@ void session_load_project(App *t)
 
 void session_save_project_indent(App *t)
 {
-  GKeyFile *kf = load();
+  GKeyFile *kf = load_to_change();
   char *group = project_group(t);
 
   g_key_file_set_string(kf, group, "root", t->project.root);
@@ -798,7 +894,7 @@ void session_save_project_indent(App *t)
   }
   store(kf);
   g_free(group);
-  g_key_file_free(kf);
+  finish_change(kf);
 }
 
 char *session_project_value(App *t, const char *key)
@@ -814,7 +910,7 @@ char *session_project_value(App *t, const char *key)
 
 void session_set_project_value(App *t, const char *key, const char *value)
 {
-  GKeyFile *kf = load();
+  GKeyFile *kf = load_to_change();
   char *group = project_group(t);
 
   g_key_file_set_string(kf, group, "root", t->project.root);
@@ -824,7 +920,7 @@ void session_set_project_value(App *t, const char *key, const char *value)
     g_key_file_remove_key(kf, group, key, NULL);
   store(kf);
   g_free(group);
-  g_key_file_free(kf);
+  finish_change(kf);
 }
 
 /* A group's keys: window 0's first group "tabs" / "active", its next ones "tabs-1" / "active-1", ...; the
@@ -977,49 +1073,14 @@ static void put_recent(GKeyFile *kf, const char *root)
   g_strfreev(old);
 }
 
-void session_save(App *t)
-{
-  GKeyFile *kf = load();
-  char *group;
-  gboolean maximized = gtk_window_is_maximized(t->window);
+static guint save_id; /* session_save_later()'s */
 
-  if (t->project.files_only) { /* no project: only the window's own size, the panels' layout stays */
-    int width = gtk_widget_get_width(GTK_WIDGET(t->window)), height = gtk_widget_get_height(GTK_WIDGET(t->window));
-    int fit_width, fit_height;
-    files_only_size(t, t->settings.font_scale, &fit_width, &fit_height);
-    gboolean normal = !maximized && !gtk_window_is_fullscreen(t->window) && width > 0;
-    if (normal && (ABS(width - fit_width) > 8 || ABS(height - fit_height) > 8)) { /* resized: kept */
-      g_key_file_set_integer(kf, "window", "files-only-width", width);
-      g_key_file_set_integer(kf, "window", "files-only-height", height);
-      store(kf);
-    } else if (normal && g_key_file_has_key(kf, "window", "files-only-width", NULL)) { /* the font's size again */
-      g_key_file_remove_key(kf, "window", "files-only-width", NULL);
-      g_key_file_remove_key(kf, "window", "files-only-height", NULL);
-      store(kf);
-    }
-    g_key_file_free(kf);
-    return;
-  }
-  group = project_group(t);
-  if (!maximized) {
-    g_key_file_set_integer(kf, "window", "width", gtk_widget_get_width(GTK_WIDGET(t->window)));
-    g_key_file_set_integer(kf, "window", "height", gtk_widget_get_height(GTK_WIDGET(t->window)));
-  }
-  g_key_file_set_boolean(kf, "window", "maximized", maximized);
-  save_layout(t, kf);
-  g_key_file_set_double(kf, "window", "font-scale", t->settings.font_scale);
-  g_key_file_set_double(kf, "window", "preview-scale", t->settings.preview_scale);
-  g_key_file_set_double(kf, "window", "html-preview-scale", t->settings.html_preview_scale);
-  g_key_file_set_boolean(kf, "window", "scm-commits", scm_commits_shown());
-  if (scm_commits_height() > 0)
-    g_key_file_set_integer(kf, "window", "scm-commits-height", scm_commits_height());
-  g_key_file_set_boolean(kf, "window", "open-tabs", open_tabs_shown());
+/* The project's own part: its tabs, breakpoints, watches, terminals, open folders. */
+static void save_project(App *t, GKeyFile *kf)
+{
+  char *group = project_group(t);
 
   g_key_file_set_string(kf, group, "root", t->project.root);
-  /* Saved on its way out (closed, switched away from): with several windows open, the one closed last
-   * is the one the app menu opens next, not the one opened last. Home means no folder. */
-  if (strcmp(t->project.root, g_get_home_dir()) != 0)
-    put_recent(kf, t->project.root);
   if (git_chosen_kind() != VCS_NONE)
     g_key_file_set_string(kf, group, "vcs", vcs_program(git_chosen_kind()));
   else
@@ -1109,10 +1170,88 @@ void session_save(App *t)
   else
     g_key_file_remove_key(kf, group, "expanded-folders", NULL);
   g_strfreev(expanded);
-
-  store(kf);
   g_free(group);
-  g_key_file_free(kf);
+}
+
+void session_save(App *t)
+{
+  g_clear_handle_id(&save_id, g_source_remove); /* this is it */
+  GKeyFile *kf = load_to_change();
+  gboolean maximized = gtk_window_is_maximized(t->window);
+
+  if (t->project.files_only) { /* no project: only the window's own size, the panels' layout stays */
+    int width = gtk_widget_get_width(GTK_WIDGET(t->window)), height = gtk_widget_get_height(GTK_WIDGET(t->window));
+    int fit_width, fit_height;
+    files_only_size(t, t->settings.font_scale, &fit_width, &fit_height);
+    gboolean normal = !maximized && !gtk_window_is_fullscreen(t->window) && width > 0;
+    if (normal && (ABS(width - fit_width) > 8 || ABS(height - fit_height) > 8)) { /* resized: kept */
+      g_key_file_set_integer(kf, "window", "files-only-width", width);
+      g_key_file_set_integer(kf, "window", "files-only-height", height);
+      store(kf);
+    } else if (normal && g_key_file_has_key(kf, "window", "files-only-width", NULL)) { /* the font's size again */
+      g_key_file_remove_key(kf, "window", "files-only-width", NULL);
+      g_key_file_remove_key(kf, "window", "files-only-height", NULL);
+      store(kf);
+    }
+    finish_change(kf);
+    return;
+  }
+  if (!maximized) {
+    g_key_file_set_integer(kf, "window", "width", gtk_widget_get_width(GTK_WIDGET(t->window)));
+    g_key_file_set_integer(kf, "window", "height", gtk_widget_get_height(GTK_WIDGET(t->window)));
+  }
+  g_key_file_set_boolean(kf, "window", "maximized", maximized);
+  save_layout(t, kf);
+  g_key_file_set_double(kf, "window", "font-scale", t->settings.font_scale);
+  g_key_file_set_double(kf, "window", "preview-scale", t->settings.preview_scale);
+  g_key_file_set_double(kf, "window", "html-preview-scale", t->settings.html_preview_scale);
+  g_key_file_set_boolean(kf, "window", "scm-commits", scm_commits_shown());
+  if (scm_commits_height() > 0)
+    g_key_file_set_integer(kf, "window", "scm-commits-height", scm_commits_height());
+  g_key_file_set_boolean(kf, "window", "open-tabs", open_tabs_shown());
+
+  /* Saved on its way out (closed, switched away from): with several windows open, the one closed last
+   * is the one the app menu opens next, not the one opened last. Home means no folder. */
+  if (strcmp(t->project.root, g_get_home_dir()) != 0)
+    put_recent(kf, t->project.root);
+  save_project(t, kf);
+  store(kf);
+  finish_change(kf);
+}
+
+/* Tabs open, close and move all the time: they are written a moment after, so that a crash (or a lost
+ * display) does not take them along. */
+#define SAVE_LATER_MS 2000
+
+static gboolean save_tabs(gpointer data)
+{
+  App *t = data;
+
+  save_id = 0;
+  if (t->closing || !t->window || t->project.files_only)
+    return G_SOURCE_REMOVE;
+  GKeyFile *kf = load_to_change();
+  char *before = g_key_file_to_data(kf, NULL, NULL);
+  save_project(t, kf);
+  char *after = g_key_file_to_data(kf, NULL, NULL), *path = session_file();
+  GError *error = NULL;
+  /* replaced in one step, but without waiting for the disk: this runs while the user works */
+  if (strcmp(before, after) != 0 &&
+      !g_file_set_contents_full(path, after, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, &error)) {
+    g_warning("cannot save %s: %s", path, error->message);
+    g_clear_error(&error);
+  }
+  finish_change(kf);
+  g_free(path);
+  g_free(after);
+  g_free(before);
+  return G_SOURCE_REMOVE;
+}
+
+void session_save_later(App *t)
+{
+  if (!save_id && !t->closing)
+    save_id = g_timeout_add(SAVE_LATER_MS, save_tabs, t);
 }
 
 char **session_recent(void)
@@ -1127,9 +1266,9 @@ char **session_recent(void)
 /* Puts the current project at the top of the recent folders. */
 void session_add_recent(App *t)
 {
-  GKeyFile *kf = load();
+  GKeyFile *kf = load_to_change();
 
   put_recent(kf, t->project.root);
   store(kf);
-  g_key_file_free(kf);
+  finish_change(kf);
 }

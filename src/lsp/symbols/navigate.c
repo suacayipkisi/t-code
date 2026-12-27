@@ -98,7 +98,7 @@ static int column_in(const char *text, gint64 character, gboolean utf16)
  * file's line. */
 static void open_at(App *t, const char *path, JsonNode *position, gboolean utf16)
 {
-  Tab *tab = find_tab(t, TAB_EDITOR, path);
+  Tab *tab = editor_of_file(t, path);
   int line = (int)json_int_at(position, "line", 0) + 1;
   gint64 character = json_int_at(position, "character", 0);
 

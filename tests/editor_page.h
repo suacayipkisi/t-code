@@ -170,6 +170,7 @@ Tab *find_tab(App *t G_GNUC_UNUSED, TabKind kind, const char *path)
              : NULL;
 }
 void select_tab(Tab *tab G_GNUC_UNUSED) {}
+Tab *editor_of_file(App *t, const char *path) { return find_tab(t, TAB_EDITOR, path); }
 void open_file_at(App *t G_GNUC_UNUSED, const char *path, int line, int column)
 {
   g_free(opened_path);

@@ -17,6 +17,7 @@
 #include "ipc/socket.h"
 #include "popups/contextmenu.h"
 #include "project/project.h"
+#include "project/session.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
 #include "lsp/problems.h"
@@ -306,7 +307,8 @@ void update_tab_label(Tab *tab)
   char *text = tab->kind == TAB_VIEW                              ? g_strdup(name)
                : tab->kind == TAB_PREVIEW && !is_image(tab->path) ? g_strdup_printf("Preview %s", name)
                : tab->kind == TAB_PREVIEW ? g_strdup(name)
-                                          : g_strdup_printf("%s%s", tab->modified ? "● " : "", name);
+                                          : g_strdup_printf("%s%s%s", tab->modified ? "● " : "", name,
+                                                            tab->view && tab->view->deleted ? " (deleted)" : "");
 
   gtk_label_set_text(tab->label, text);
   if (tab->icon) { /* the file's, in the color theme's light or dark set; none for a plugin's view */
@@ -582,6 +584,7 @@ static void on_tabs_changed(GtkNotebook *group, GtkWidget *child G_GNUC_UNUSED, 
 {
   if (t->closing)
     return;
+  session_save_later(t);
   update_editor_area(t);
   update_status(t);
   outline_show_tab(t);
@@ -624,6 +627,7 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
   Tab *tab = tab_of(page);
   t->editors.active = group;
   mark_used(tab);
+  session_save_later(t);
   if (tab && tab->kind == TAB_EDITOR && !tab->view)
     return; /* open_editor is still building it (add_tab shows it first): it tells them once done */
   update_status(t);

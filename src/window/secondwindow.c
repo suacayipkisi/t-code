@@ -59,7 +59,7 @@ void show_second_window(App *t)
 
 void open_in_new_window(App *t, const char *path)
 {
-  Tab *existing = find_tab(t, TAB_EDITOR, path);
+  Tab *existing = editor_of_file(t, path);
 
   show_second_window(t);
   if (existing) {

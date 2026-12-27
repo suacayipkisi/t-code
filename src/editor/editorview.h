@@ -64,6 +64,7 @@ struct EditorView {
   guint changes;  /* counts changes, to know whether a save wrote the latest text */
   char *etag;     /* the file on disk as last loaded or saved: other changes reload it */
   gboolean saving, save_again; /* a save is in flight; another one is due after it */
+  gboolean deleted;            /* the file is gone from the disk: only Ctrl+S makes it again */
   gboolean save_failed;        /* told the user once; quiet until a save works again */
   GtkWidget *conflict;         /* the bar shown when the file changed on disk under unsaved changes */
   GtkWidget *recovery_bar;     /* the bar offering to restore unsaved changes after a crash */

@@ -3,6 +3,9 @@
  * saving (Ctrl+S, autosave, before Build and Commit), loading it again when it changes on disk, and
  * closing, which asks about unsaved changes. The page itself is built in editorview.c.
  */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE /* realpath */
+#endif
 #include "editor/editor.h"
 
 #include "app.h"
@@ -30,6 +33,7 @@
 
 #include <glib/gstdio.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define MAX_RECOVERED 10 /* tabs opened for unsaved changes found at start */
@@ -58,6 +62,25 @@ static char *disk_etag(const char *path)
   g_clear_object(&info);
   g_object_unref(file);
   return etag;
+}
+
+/* The file went away from (or came back to) the disk: the tab says so. */
+static void set_deleted(Tab *tab, gboolean deleted)
+{
+  if (tab->view->deleted == deleted)
+    return;
+  tab->view->deleted = deleted;
+  update_tab_label(tab);
+}
+
+/* Whether the file that was there when it was loaded or saved is gone. Nothing by itself makes it again. */
+static gboolean is_deleted(Tab *tab)
+{
+  char *now = tab->view->etag ? disk_etag(tab->path) : NULL;
+
+  set_deleted(tab, tab->view->etag && !now);
+  g_free(now);
+  return tab->view->deleted;
 }
 
 /* The save conflict ---------------------------------------------------------------------------- */
@@ -163,7 +186,7 @@ static gboolean autosave_now(gpointer data)
   Tab *tab = data;
 
   tab->view->autosave_id = 0;
-  if (tab->modified)
+  if (tab->modified && !is_deleted(tab))
     save_editor(tab);
   return G_SOURCE_REMOVE;
 }
@@ -285,6 +308,7 @@ static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
       g_free(v->etag);
       v->etag = g_steal_pointer(&etag);
       v->save_failed = FALSE;
+      set_deleted(tab, FALSE);
       if (v->changes == job->changes)
         gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(tab->buffer), FALSE);
       refresh_branch(tab->app); /* the work tree changed */
@@ -467,6 +491,17 @@ static void save_then(Tab *tab, EditorSavedFunc func, gpointer data)
   start_save(tab, waiters);
 }
 
+void editors_keep_deleted(App *t)
+{
+  int n = tab_count(t);
+
+  for (int i = 0; i < n; i++) {
+    Tab *tab = tab_nth(t, i);
+    if (tab->kind == TAB_EDITOR && tab->modified && is_deleted(tab))
+      g_clear_pointer(&tab->view->etag, g_free); /* a new file, as it were */
+  }
+}
+
 void save_editor(Tab *tab)
 {
   if (tab->kind == TAB_EDITOR && !tab->view->readonly)
@@ -502,7 +537,7 @@ void save_all(App *t, SavedFunc then, gpointer data)
   pending->left = 1;
   for (int i = 0; i < n; i++) {
     Tab *tab = tab_nth(t, i);
-    if (tab->kind == TAB_EDITOR && tab->modified && !tab->view->readonly) {
+    if (tab->kind == TAB_EDITOR && tab->modified && !tab->view->readonly && !is_deleted(tab)) {
       pending->left++;
       save_then(tab, one_saved, pending);
     }
@@ -616,6 +651,7 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
     gtk_text_buffer_set_modified(buffer, FALSE);
     g_free(v->etag);
     v->etag = disk_etag(tab->path);
+    set_deleted(tab, FALSE);
     editor_goto(tab, MAX(v->goto_line, 1), MAX(v->goto_column, 1));
     watch_file(tab);
     diff_gutter_loaded(tab);
@@ -708,6 +744,8 @@ static gboolean check_disk(gpointer data)
   char *etag = disk_etag(tab->path);
 
   v->reload_id = 0;
+  if (!v->loading && !v->saving)
+    is_deleted(tab);
   if (etag && g_strcmp0(etag, v->etag) != 0 && !v->saving && !v->loading) {
     if (!tab->modified)
       load(tab, tab->cursor.line, tab->cursor.column);
@@ -733,7 +771,10 @@ static void watch_file(Tab *tab)
 
   if (v->monitor)
     return;
-  file = g_file_new_for_path(tab->path);
+  /* the file a symlink leads to: that is what changes */
+  char *real = realpath(tab->path, NULL);
+  file = g_file_new_for_path(real ? real : tab->path);
+  free(real);
   v->monitor = g_file_monitor_file(file, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL);
   if (v->monitor)
     g_signal_connect(v->monitor, "changed", G_CALLBACK(on_file_changed), tab);
@@ -905,10 +946,29 @@ static gboolean open_other(App *t, const char *path)
   return FALSE;
 }
 
+Tab *editor_of_file(App *t, const char *path)
+{
+  Tab *found = find_tab(t, TAB_EDITOR, path);
+  char *real = found ? NULL : realpath(path, NULL);
+  int n = tab_count(t);
+
+  for (int i = 0; real && !found && i < n; i++) {
+    Tab *tab = tab_nth(t, i);
+    if (tab->kind != TAB_EDITOR || !tab->path || tab->compare.with || (tab->view && tab->view->readonly))
+      continue;
+    char *other = realpath(tab->path, NULL);
+    if (other && strcmp(other, real) == 0)
+      found = tab;
+    free(other);
+  }
+  free(real);
+  return found;
+}
+
 /* An open file is not opened twice: its tab is shown and its cursor moved. */
 void open_file_at(App *t, const char *path, int line, int column)
 {
-  Tab *existing = find_tab(t, TAB_EDITOR, path);
+  Tab *existing = editor_of_file(t, path);
 
   if (open_other(t, path))
     return;
@@ -936,7 +996,8 @@ void open_file_temporary(App *t, const char *path)
 {
   GtkNotebook *group = t->editors.active;
   gboolean image = is_image(path); /* shown in a preview tab, temporary as well */
-  Tab *existing = find_tab(t, image ? TAB_PREVIEW : TAB_EDITOR, path), *old = temporary_tab(t, group), *tab;
+  Tab *existing = image ? find_tab(t, TAB_PREVIEW, path) : editor_of_file(t, path), *old = temporary_tab(t, group),
+      *tab;
   int position = -1;
 
   if (existing) {
@@ -964,7 +1025,7 @@ void open_file_temporary(App *t, const char *path)
 
 void open_to_side(App *t, const char *path)
 {
-  Tab *existing = find_tab(t, TAB_EDITOR, path);
+  Tab *existing = editor_of_file(t, path);
   GtkNotebook *side = side_group(t);
 
   if (open_other(t, path))

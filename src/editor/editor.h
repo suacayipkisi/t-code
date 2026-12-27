@@ -12,6 +12,9 @@
 /* Opens path in a new tab of the active group. line > 0 puts the cursor there (column 1-based). */
 Tab *open_editor(App *t, const char *path, int line, int column, gboolean readonly);
 
+/* The editor that has path open, also under another name (a symlink), or NULL. */
+Tab *editor_of_file(App *t, const char *path);
+
 /* Opens path in an editor, or switches to the tab that has it already (and keeps it, if temporary). */
 void open_file(App *t, const char *path);
 
@@ -47,11 +50,14 @@ void quit_editor(Tab *tab);
 
 typedef void (*SavedFunc)(App *t, gpointer data);
 
-/* Saves every changed editor, then calls then(t, data) (also when a save fails, and while the app
+/* Saves every changed editor whose file was not deleted meanwhile, then calls then(t, data) (also when a save fails, and while the app
  * closes: then checks t->closing itself). */
 void save_all(App *t, SavedFunc then, gpointer data);
 
-/* Saves one editor (Ctrl+S). A file changed on disk since it was loaded or saved is not written
+/* The user wants the deleted files with changes back too: the next save_all() saves them. */
+void editors_keep_deleted(App *t);
+
+/* Saves one editor (Ctrl+S; makes a deleted file again). A file changed on disk since it was loaded or saved is not written
  * over: a bar over the editor offers Compare, Reload and Overwrite. */
 void save_editor(Tab *tab);
 

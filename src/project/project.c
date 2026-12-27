@@ -76,6 +76,7 @@ static void on_confirm_answer(GObject *dialog, GAsyncResult *result, gpointer da
 
   if (answer == 2 && !saving) {
     saving = TRUE;
+    editors_keep_deleted(c->app);
     save_all(c->app, on_saved_all, c);
     return;
   }

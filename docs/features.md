@@ -115,6 +115,7 @@ the mouse. On top of that:
   the changes (or discards the copy).
 - A file changed on disk (a `git checkout`, another program) is loaded again when the editor has
   nothing unsaved.
+- A file deleted on disk stays in its tab, marked "(deleted)": autosave does not bring it back, `Ctrl+S` does.
 
 ### Indentation
 

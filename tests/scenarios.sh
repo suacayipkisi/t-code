@@ -335,11 +335,30 @@ type_into b.txt "never saved"
 sleep 2
 kill -KILL "$tcode"
 eventually gone
+session="$XDG_CONFIG_HOME/t-code/session.ini"
+check "a crash leaves the open tabs in the session" file_has "$session" "$end_project/b.txt;"
+sed -i "s#$end_project/b.txt;##" "$session"
 start_another "$end_project"
 tcode=$started
 has_b() { grep -q '1 more file with unsaved changes' "$log"; }
 check "after a crash the file with unsaved changes opens again" eventually has_b
-kill -TERM "$tcode"
+first=$tcode
+eventually socket_there
+
+# Two windows closing at the same moment (a logout) keep both projects' tabs.
+start_another "$project"
+tcode=$started
+eventually socket_there
+send "open $project/notes.md" > /dev/null
+tcode=$first
+send "open $end_project/a.txt" > /dev/null
+sleep 0.5
+rm -f "$session"
+kill -TERM "$first" "$started"
 eventually gone
+tcode=$started
+eventually gone
+check "two windows closing together keep both projects' tabs" \
+  test "$(grep -cE '^tabs=.*(notes.md|a.txt);' "$session")" -eq 2
 echo "1..$n"
 ((failed == 0))

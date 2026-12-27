@@ -959,6 +959,128 @@ static void test_file_moved(void)
   g_free(dir);
 }
 
+static gboolean says_deleted(gconstpointer data)
+{
+  return strstr(gtk_label_get_text(((const Tab *)data)->label), "(deleted)") != NULL;
+}
+
+static gboolean says_nothing(gconstpointer data)
+{
+  return !says_deleted(data);
+}
+
+/* A file deleted under its open tab: the tab says so, autosave does not make it again, Ctrl+S does; one that
+ * comes back (git checkout) is loaded. */
+static void test_file_deleted(void)
+{
+  char *path = g_build_filename(app.project.root, "gone.txt", NULL), *text = NULL;
+  gboolean autosave = app.settings.autosave;
+  int autosave_ms = app.settings.autosave_ms;
+
+  app.settings.autosave = TRUE;
+  app.settings.autosave_ms = 50;
+  g_assert_true(g_file_set_contents(path, "here\n", -1, NULL));
+  open_file(&app, path);
+  Tab *tab = find_tab(&app, TAB_EDITOR, path);
+  run_until(loaded, tab);
+  g_unlink(path);
+  run_until(says_deleted, tab);
+  g_assert_true(g_file_set_contents(path, "changed\n", -1, NULL));
+  run_until(shows_changed, tab);
+  run_until(loaded, tab);
+  run_until(says_nothing, tab);
+
+  g_unlink(path);
+  gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(tab->buffer), "x", -1);
+  run_for(400); /* autosave's time, before or after the watch told */
+  g_assert_false(g_file_test(path, G_FILE_TEST_EXISTS));
+  g_assert_true(tab->modified);
+  g_assert_true(says_deleted(tab));
+  save_editor(tab);
+  run_until(saved, tab);
+  g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+  g_assert_nonnull(strchr(text, 'x'));
+  g_assert_true(says_nothing(tab));
+  g_free(text);
+  app.settings.autosave = autosave;
+  app.settings.autosave_ms = autosave_ms;
+  close_everything();
+  g_free(path);
+}
+
+#ifdef G_OS_UNIX
+/* A file opened through a symlink: a change of the file it leads to is loaded, and its own name finds the
+ * same tab. */
+static void test_file_symlink(void)
+{
+  char *path = g_build_filename(app.project.root, "target.txt", NULL);
+  char *dir = g_build_filename(app.project.root, "links", NULL), *link = g_build_filename(dir, "link.txt", NULL);
+
+  g_mkdir_with_parents(dir, 0755);
+  g_assert_true(g_file_set_contents(path, "first\n", -1, NULL));
+  g_assert_cmpint(symlink(path, link), ==, 0);
+  open_file(&app, link);
+  Tab *tab = find_tab(&app, TAB_EDITOR, link);
+  run_until(loaded, tab);
+  int n = tab_count(&app);
+  open_file(&app, path);
+  g_assert_cmpint(tab_count(&app), ==, n);
+  g_assert_true(editor_of_file(&app, path) == tab);
+  g_usleep(20000);
+  g_assert_true(g_file_set_contents(path, "changed\n", -1, NULL));
+  run_until(shows_changed, tab);
+  close_everything();
+  g_unlink(link);
+  g_free(link);
+  g_free(dir);
+  g_free(path);
+}
+#endif
+
+static gboolean session_has(gconstpointer text)
+{
+  char *path = g_build_filename(g_get_user_config_dir(), "t-code", "session.ini", NULL), *now = NULL;
+  gboolean has = g_file_get_contents(path, &now, NULL, NULL) && strstr(now, text);
+
+  g_free(now);
+  g_free(path);
+  return has;
+}
+
+/* A tab is in session.ini soon after it opens, without t-code quitting. A line that does not parse costs that
+ * line only, and the damaged file is kept. */
+static void test_session_survives(void)
+{
+  char *path = g_build_filename(app.project.root, "kept-tab.txt", NULL);
+  char *session = g_build_filename(g_get_user_config_dir(), "t-code", "session.ini", NULL), *text = NULL;
+  char *bad = g_strconcat(session, ".bad", NULL);
+
+  g_assert_true(g_file_set_contents(path, "a\n", -1, NULL));
+  open_file(&app, path);
+  run_until(loaded, find_tab(&app, TAB_EDITOR, path));
+  run_until(session_has, "kept-tab.txt");
+  close_everything();
+
+  session_save(&app);
+  g_assert_true(g_file_get_contents(session, &text, NULL, NULL));
+  char *damaged = g_strconcat("[project other]\ntabs=/elsewhere.c;\nhalf a li\n\n", text, NULL);
+  g_assert_true(g_file_set_contents(session, damaged, -1, NULL));
+  g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*session.ini does not parse*");
+  session_save(&app);
+  g_test_assert_expected_messages();
+  g_assert_true(session_has("tabs=/elsewhere.c;"));
+  g_assert_true(session_has(app.project.root));
+  g_assert_false(session_has("half a li"));
+  g_assert_true(g_file_test(bad, G_FILE_TEST_EXISTS));
+  g_unlink(bad);
+  g_assert_true(g_file_set_contents(session, text, -1, NULL));
+  g_free(damaged);
+  g_free(text);
+  g_free(bad);
+  g_free(session);
+  g_free(path);
+}
+
 static int runs; /* how often unless_unsaved() went on */
 
 static void went_on(App *t G_GNUC_UNUSED, const char *arg)
@@ -9404,6 +9526,11 @@ int main(int argc, char **argv)
   g_test_add_func("/window/recovery-journal", test_recovery_journal);
   g_test_add_func("/window/file-moved", test_file_moved);
   g_test_add_func("/window/close-saves", test_close_saves);
+  g_test_add_func("/window/file-deleted", test_file_deleted);
+#ifdef G_OS_UNIX
+  g_test_add_func("/window/file-symlink", test_file_symlink);
+#endif
+  g_test_add_func("/window/session-survives", test_session_survives);
   g_test_add_func("/window/socket-requests", test_socket_requests);
   g_test_add_func("/window/socket-while-closing", test_socket_while_closing);
   g_test_add_func("/window/socket-tapi", test_socket_tapi);
