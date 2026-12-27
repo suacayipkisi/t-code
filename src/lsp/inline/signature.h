@@ -15,5 +15,8 @@ void signature_attach(Tab *tab);
 /* Asks for the hint at the cursor now (a function was completed; Ctrl+Shift+Space). */
 void signature_show(Tab *tab);
 
+/* Insane Minimal mode: the hint's place in the view's coordinates (corner.h); FALSE when it is hidden. */
+gboolean signature_place(Tab *tab, GdkRectangle *place);
+
 /* Frees an editor's hint. NULL is fine. */
 void signature_free(SignatureHelp *help);

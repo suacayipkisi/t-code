@@ -88,6 +88,7 @@ struct App {
     gboolean pressed;     /* a mouse button is down in the window (a paned may be being dragged) */
     guint snapped;        /* a bit per side dragged below its smallest size: it hides on release */
     int sizes[3];         /* each side's last size that was big enough, given back when it shows again */
+    gboolean minimal;     /* the panels stand as in Insane Minimal mode (session_follow_minimal) */
     guint placed;         /* a bit per side (bottom, right) given its size at its paned's first allocation */
     GtkWidget *edges[3];  /* thin strips on the left, bottom and right edges: dragging one shows that hidden side */
     GtkWidget *menu_bar;  /* the title bar's menus (window/titlebar.c) */
@@ -197,6 +198,7 @@ struct App {
 
   /* settings */
   struct {
+    gboolean minimal; /* Insane Minimal mode: the look settings below are the mode's own (project/session.c) */
     gboolean minimap;
     gboolean sticky_scroll;     /* the heads of the blocks around the editor's top stay at its top */
     gboolean reopen_last;       /* started from the app menu: open the last project */

@@ -1,6 +1,7 @@
 /*
  * What t-code remembers between runs, in ~/.config/t-code/session.ini:
  *   [window]            size, pane sizes, which panes are shown, text size
+ *   [window-minimal]    the panels in Insane Minimal mode
  *   [recent]            the last opened project folders
  *   [project <sha1>]    per project folder: the open tabs of both groups and the active ones, the
  *                       indentation chosen for it in the status bar, its breakpoints, the
@@ -28,6 +29,15 @@ void session_save_settings(App *t);
 /* The plain settings whose settings.ini key starts with prefix ("clangd-") go back to their defaults
  * (not saved). */
 void session_reset_settings(App *t, const char *prefix);
+
+/* Turns Insane Minimal mode on or off in settings.ini and reads the settings again: the mode has its own
+ * values for what it hides (menu bar, minimap, breadcrumbs, code coloring, ...), so what is changed in it
+ * stays in it. settings_set_minimal() (dialogs/settings.h) also applies them. */
+void session_set_minimal(App *t, gboolean on);
+
+/* The panels as they were last in the mode t->settings.minimal says (the first time in Insane Minimal
+ * mode: all hidden); how they stand now is saved for the other one. Nothing when they already are. */
+void session_follow_minimal(App *t);
 
 /* Gives the window its saved size, pane sizes, visible panes and text size. */
 void session_apply_window(App *t);

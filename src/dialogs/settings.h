@@ -14,6 +14,10 @@ void show_settings(App *t);
  * controls show the old values. */
 void settings_changed(App *t, gboolean restart_lsp);
 
+/* Insane Minimal mode on or off, saved and applied: only the code, the tabs and a short status bar show
+ * (project/session.h: session_set_minimal). An open Settings window closes. */
+void settings_set_minimal(App *t, gboolean on);
+
 /* clangd's presets, saved and clangd started again (the window closes): "t-code defaults" (plain FALSE),
  * the measured ones in settings.ini's table (project/session.c), or "Plain clangd", clangd and glibc as
  * they come: faster on many cores, more memory and CPU. */

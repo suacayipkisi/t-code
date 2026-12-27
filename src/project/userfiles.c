@@ -84,7 +84,7 @@ static void reload_settings(App *t)
   session_load_settings(t);
   clangd_same = memcmp(&old.clangd, &t->settings.clangd, offsetof(typeof(old.clangd), extra)) == 0 &&
                 g_strcmp0(old.clangd.extra, t->settings.clangd.extra) == 0;
-  same = old.plain == t->settings.plain && old.minimap == t->settings.minimap &&
+  same = old.minimal == t->settings.minimal && old.plain == t->settings.plain && old.minimap == t->settings.minimap &&
          old.sticky_scroll == t->settings.sticky_scroll && old.reopen_last == t->settings.reopen_last &&
          old.autosave == t->settings.autosave && old.tabs_to_spaces == t->settings.tabs_to_spaces &&
          old.tab_size == t->settings.tab_size && old.detect_indent == t->settings.detect_indent &&

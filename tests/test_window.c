@@ -5353,6 +5353,63 @@ static void test_settings_typo(void)
   g_free(path);
 }
 
+/* Insane Minimal mode hides the panels and parts of the window with values of its own: what is changed in it
+ * stays in it, and turning it off gives the usual ones back. */
+static void test_minimal_mode(void)
+{
+  gboolean minimap = app.settings.minimap, menu_bar = app.settings.menu_bar, plain = app.settings.plain;
+  gboolean square = app.settings.square, search_bar = app.settings.search_bar;
+  char *path = settings_file(), *text = NULL;
+
+  gtk_widget_set_visible(app.layout.left, TRUE);
+  gtk_widget_set_visible(app.layout.bottom, TRUE);
+  settings_set_minimal(&app, TRUE);
+  g_assert_true(app.settings.minimal && app.settings.plain && app.settings.square);
+  g_assert_false(app.settings.minimap || app.settings.menu_bar || app.settings.search_bar);
+  g_assert_true(app.settings.status_bar);
+  g_assert_true(status_item_off(&app, "branch"));
+  g_assert_false(gtk_widget_get_visible(app.layout.menu_bar));
+  g_assert_false(gtk_widget_get_visible(app.layout.left));
+  g_assert_false(gtk_widget_get_visible(app.layout.bottom));
+
+  app.settings.minimap = TRUE; /* turned on again in the mode, and a panel shown */
+  session_save_settings(&app);
+  gtk_widget_set_visible(app.layout.left, TRUE);
+  session_save(&app);
+  session_apply_window(&app); /* as after a restart */
+  g_assert_true(gtk_widget_get_visible(app.layout.left));
+  g_assert_false(gtk_widget_get_visible(app.layout.bottom));
+
+  settings_set_minimal(&app, FALSE);
+  g_assert_cmpint(app.settings.minimap, ==, minimap);
+  g_assert_cmpint(app.settings.menu_bar, ==, menu_bar);
+  g_assert_cmpint(app.settings.search_bar, ==, search_bar);
+  g_assert_cmpint(app.settings.plain, ==, plain);
+  g_assert_cmpint(app.settings.square, ==, square);
+  g_assert_false(status_item_off(&app, "branch"));
+  g_assert_true(gtk_widget_get_visible(app.layout.left));
+  g_assert_true(gtk_widget_get_visible(app.layout.bottom));
+
+  /* another t-code turned it on: settings.ini changed */
+  g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+  char **parts = g_strsplit(text, "insane-minimal=false", -1);
+  char *on = g_strjoinv("insane-minimal=true", parts);
+  g_assert_true(g_file_set_contents(path, on, -1, NULL));
+  for (int i = 0; i < 100 && !app.settings.minimal; i++)
+    run_for(20);
+  g_assert_true(app.settings.minimal && app.settings.minimap);
+  g_assert_true(gtk_widget_get_visible(app.layout.left));
+  g_assert_false(gtk_widget_get_visible(app.layout.bottom));
+  settings_set_minimal(&app, FALSE);
+  g_assert_true(gtk_widget_get_visible(app.layout.bottom));
+  run_for(400); /* the file's own change is read */
+  g_assert_false(app.settings.minimal);
+  g_free(on);
+  g_strfreev(parts);
+  g_free(text);
+  g_free(path);
+}
+
 /* The files to edit by hand open in tabs: theme.css made with its examples, a copy of the colors. */
 static void test_open_user_files(void)
 {
@@ -7341,7 +7398,7 @@ static void test_settings_pages(void)
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
-  g_assert_cmpint(switches, ==, 29 + SERVER_NONE + has_preview("index.html"));
+  g_assert_cmpint(switches, ==, 30 + SERVER_NONE + has_preview("index.html"));
   /* the editor's font: fixed width ones only; the Files panel's and the interface's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);
@@ -9042,6 +9099,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/commit-message-kept", test_commit_message_kept);
   g_test_add_func("/window/settings-edited", test_settings_edited);
   g_test_add_func("/window/settings-typo", test_settings_typo);
+  g_test_add_func("/window/minimal-mode", test_minimal_mode);
   g_test_add_func("/window/open-user-files", test_open_user_files);
   g_test_add_func("/window/settings-pages", test_settings_pages);
   g_test_add_func("/window/settings-clangd-presets", test_settings_clangd_presets);

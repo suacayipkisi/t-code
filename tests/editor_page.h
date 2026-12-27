@@ -34,6 +34,7 @@
 #include "lsp/client/positions.c"
 #include "lsp/client/server.c"
 #include "lsp/compiledb.c"
+#include "lsp/inline/corner.c"
 #include "lsp/inline/completion.c"
 #include "lsp/inline/diagnostics.c"
 #include "lsp/problems.c"

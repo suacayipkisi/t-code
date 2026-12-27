@@ -595,6 +595,15 @@ use.
   line blame).
 - Under **Window** the same menu hides the menu bar (t-code's icon then opens the menus), the
   status bar, its Build and Run buttons, the title bar's sidebar buttons and its search bar.
+- **Insane Minimal mode** ("Change to Insane Minimal Mode" in the command palette, or Settings →
+  Appearance) leaves the code, the tabs, the line numbers and a short status bar:
+  - panels, menu bar, search bar, minimap, breadcrumbs, sticky scroll, guides, inlay hints, line
+    blame and code coloring are off; every shortcut works as before;
+  - anything can be turned on again in the mode (its key, the Panels menu under t-code's icon, or
+    Settings). The mode keeps its own values and panel layout (`[insane-minimal]` in settings.ini),
+    and leaving it brings the usual ones back;
+  - typing opens no completion list: `Ctrl+Space` does, at the editor's bottom right (top right
+    while the cursor is down there). Parameter hints and hovers show there too.
 - Right-click the title bar's empty part for the same choices (instead of the window manager's
   menu), or a dock's tab bar beside its icons for them plus collapsing or hiding that dock.
 - Right-click the status bar to choose each of its items: the branch, errors and warnings, Build

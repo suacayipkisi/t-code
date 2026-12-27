@@ -502,7 +502,16 @@ void settings_changed(App *t, gboolean restart_lsp)
     lsp_restart_clangd(t);
   lsp_reattach(t); /* a built-in server turned on or off */
   lsp_idle_changed(t);
+  session_follow_minimal(t);
   apply_interface(t);
+}
+
+void settings_set_minimal(App *t, gboolean on)
+{
+  if (t->settings.minimal == on)
+    return;
+  session_set_minimal(t, on);
+  settings_changed(t, FALSE);
 }
 
 /* A panel's switch on the Interface page. */
@@ -577,6 +586,25 @@ void settings_clangd_preset(App *t, gboolean plain)
   g_clear_handle_id(&clangd_restart_id, g_source_remove);
   session_save_settings(t);
   settings_changed(t, TRUE); /* closes the window */
+}
+
+/* The window opens again on the same page, with the mode's values. In an idle: the switch is still
+ * telling of its change, and applying it closes the window. */
+static gboolean change_minimal(gpointer data)
+{
+  App *t = data;
+
+  g_set_str(&page_again, last_page);
+  settings_set_minimal(t, !t->settings.minimal);
+  return show_again(t);
+}
+
+static void on_minimal(GtkSwitch *toggle, GParamSpec *spec G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  App *t = app_of(GTK_WIDGET(toggle));
+
+  gtk_widget_set_sensitive(GTK_WIDGET(toggle), FALSE); /* once: this window goes */
+  g_idle_add(change_minimal, t);
 }
 
 gboolean settings_clangd_plain(App *t)
@@ -735,6 +763,11 @@ void show_settings(App *t)
           setting_switch(&t->settings.detect_indent, NULL));
 
   grid = add_page(GTK_STACK(stack), "appearance", _("Appearance"), &row);
+  add_row(GTK_GRID(grid), &row, _("Insane Minimal mode"),
+          _("Only the code, the tabs and a short status bar; completion, parameter hints and hovers show at the"
+            " bottom right, completion only on Ctrl+Space. What you turn on again in these settings while in the"
+            " mode stays in the mode"),
+          switch_for(t->settings.minimal, G_CALLBACK(on_minimal)));
   GtkWidget *theme = gtk_drop_down_new_from_strings((const char *const[]){ _("Rounded"), _("Square"), NULL });
   gtk_drop_down_set_selected(GTK_DROP_DOWN(theme), t->settings.square ? 1 : 0);
   g_signal_connect(theme, "notify::selected", G_CALLBACK(on_theme), NULL);

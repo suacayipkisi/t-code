@@ -1,13 +1,14 @@
 /*
  * Remembers the window between runs, in ~/.config/t-code/session.ini:
  *   [window]            size, pane sizes, which panes are shown, text size
+ *   [window-minimal]    the panels in Insane Minimal mode ([window] keeps the usual ones)
  *   [recent]            the last opened project folders
  *   [project <sha1>]    per project folder: the open tabs of both groups and the active ones, the
  *                       indentation chosen for it in the status bar, its breakpoints (and their
  *                       conditions), the debugger's watch expressions and the program it debugs
  *                       (a Makefile's)
  * and the settings in ~/.config/t-code/settings.ini ([settings], with a comment over each one, for
- * editing by hand). Before 0.3 the settings were in session.ini's [settings].
+ * editing by hand; what Insane Minimal mode has its own values for: [insane-minimal]). Before 0.3 the settings were in session.ini's [settings].
  */
 #include "project/session.h"
 
@@ -165,6 +166,9 @@ typedef struct {
 
 /* clang-format off */
 static const Setting settings[] = {
+  BOOL_SETTING("insane-minimal", minimal, FALSE,
+               " Insane Minimal mode: only the code, the tabs and a short status bar (also in the command palette)."
+               " Its own\n values for what it hides are in [insane-minimal]; the ones here come back when it is off"),
   BOOL_SETTING("minimap", minimap, TRUE, " A small picture of the file next to the scrollbar"),
   BOOL_SETTING("sticky-scroll", sticky_scroll, TRUE,
                " The first lines of the blocks around the editor's top (namespace, function, loop) stay\n"
@@ -291,6 +295,39 @@ static const Setting settings[] = {
 };
 /* clang-format on */
 
+/* Insane Minimal mode: the settings it has values of its own for, and their first ones. "theme",
+ * "code-coloring" and "status-items-off" are too. */
+#define MINIMAL "insane-minimal"
+
+static const struct {
+  const char *key;
+  gboolean fallback;
+} minimal_settings[] = {
+  { "minimap", FALSE },     { "sticky-scroll", FALSE }, { "indent-guides", FALSE },   { "inlay-hints", FALSE },
+  { "breadcrumbs", FALSE }, { "line-blame", FALSE },    { "compact", TRUE },          { "menu-bar", FALSE },
+  { "status-bar", TRUE },   { "build-buttons", FALSE }, { "sidebar-buttons", FALSE }, { "search-bar", FALSE },
+};
+
+static const char *const minimal_status_off[] = { "branch", "indent", "keybinds", NULL };
+
+/* The group of settings.ini a setting is in now, and its default there. */
+static const char *setting_group(App *t, const Setting *setting, int *fallback)
+{
+  *fallback = setting->fallback;
+  for (size_t i = 0; t->settings.minimal && i < G_N_ELEMENTS(minimal_settings); i++)
+    if (strcmp(minimal_settings[i].key, setting->key) == 0) {
+      *fallback = minimal_settings[i].fallback;
+      return MINIMAL;
+    }
+  return "settings";
+}
+
+/* The group of theme, code-coloring and status-items-off. */
+static const char *look_group(App *t)
+{
+  return t->settings.minimal ? MINIMAL : "settings";
+}
+
 static int *setting_field(App *t, const Setting *setting)
 {
   return (int *)((char *)t + setting->field);
@@ -308,15 +345,20 @@ void session_load_settings(App *t)
   char *path = settings_file();
   gboolean moved = !g_file_test(path, G_FILE_TEST_EXISTS);
   GKeyFile *kf = moved ? load() : load_from(path); /* none yet: the ones session.ini kept before 0.3 */
-  char *theme = g_key_file_get_string(kf, "settings", "theme", NULL);
+
+  t->settings.minimal = get_bool(kf, "settings", MINIMAL, FALSE); /* first: it says where the others are */
+  const char *look = look_group(t);
+  char *theme = g_key_file_get_string(kf, look, "theme", NULL);
 
   for (size_t i = 0; i < G_N_ELEMENTS(settings); i++) {
     const Setting *setting = &settings[i];
-    *setting_field(t, setting) =
-        setting->number ? CLAMP(get_int(kf, "settings", setting->key, setting->fallback), setting->low, setting->high)
-                        : get_bool(kf, "settings", setting->key, setting->fallback);
+    int fallback;
+    const char *group = setting_group(t, setting, &fallback);
+    *setting_field(t, setting) = setting->number
+                                     ? CLAMP(get_int(kf, group, setting->key, fallback), setting->low, setting->high)
+                                     : get_bool(kf, group, setting->key, fallback);
   }
-  t->settings.square = g_strcmp0(theme ? g_strstrip(theme) : NULL, "square") == 0;
+  t->settings.square = theme ? strcmp(g_strstrip(theme), "square") == 0 : t->settings.minimal;
   g_free(t->settings.color_theme);
   t->settings.color_theme = g_key_file_get_string(kf, "settings", "color-theme", NULL);
   if (!t->settings.color_theme || !*g_strstrip(t->settings.color_theme))
@@ -327,7 +369,7 @@ void session_load_settings(App *t)
   t->settings.divider_colors = g_key_file_get_string_list(kf, "settings", "divider-colors", NULL, NULL);
   for (int i = 0; t->settings.divider_colors && t->settings.divider_colors[i]; i++)
     g_strstrip(t->settings.divider_colors[i]);
-  t->settings.plain = !get_bool(kf, "settings", "code-coloring", TRUE);
+  t->settings.plain = !get_bool(kf, look, "code-coloring", !t->settings.minimal);
   char **off = g_key_file_get_string_list(kf, "settings", "language-servers-off", NULL, NULL);
   t->settings.servers_off = 0;
   for (int i = 0; off && off[i]; i++) {
@@ -337,7 +379,9 @@ void session_load_settings(App *t)
   }
   g_strfreev(off);
   g_strfreev(t->settings.status_off);
-  t->settings.status_off = g_key_file_get_string_list(kf, "settings", "status-items-off", NULL, NULL);
+  t->settings.status_off = g_key_file_get_string_list(kf, look, "status-items-off", NULL, NULL);
+  if (!t->settings.status_off && t->settings.minimal)
+    t->settings.status_off = g_strdupv((char **)minimal_status_off);
   for (int i = 0; t->settings.status_off && t->settings.status_off[i]; i++)
     g_strstrip(t->settings.status_off[i]);
   off = g_key_file_get_string_list(kf, "settings", "panels-off", NULL, NULL);
@@ -427,8 +471,10 @@ void session_save_settings(App *t)
                          " once.\n The look: theme.css next to this file (\"Preferences: Open Theme CSS\"), the"
                          " editor's colors:\n styles/dark-classic.xml (\"Preferences: Open Editor Colors\").",
                          NULL);
-  g_key_file_set_string(kf, "settings", "theme", t->settings.square ? "square" : "rounded");
-  explain(kf, "theme", " rounded: the panels as rounded cards on a darker frame; square: flat, lines between them");
+  const char *look = look_group(t);
+  g_key_file_set_string(kf, look, "theme", t->settings.square ? "square" : "rounded");
+  if (g_key_file_has_key(kf, "settings", "theme", NULL)) /* not when Insane Minimal mode was all there ever was */
+    explain(kf, "theme", " rounded: the panels as rounded cards on a darker frame; square: flat, lines between them");
   g_key_file_set_string(kf, "settings", "color-theme",
                         t->settings.color_theme ? t->settings.color_theme : DEFAULT_COLOR_THEME);
   explain(kf, "color-theme",
@@ -441,15 +487,19 @@ void session_save_settings(App *t)
   explain(kf, "divider-colors",
           " The dividers' color between the panels for each color theme, as theme=CSS color"
           " (dark-classic=#3c3c3c;nord=red;);\n a theme not listed: its own divider color");
-  g_key_file_set_boolean(kf, "settings", "code-coloring", !t->settings.plain);
-  explain(kf, "code-coloring", " Syntax colors in the editors (also F7)");
+  g_key_file_set_boolean(kf, look, "code-coloring", !t->settings.plain);
+  if (g_key_file_has_key(kf, "settings", "code-coloring", NULL))
+    explain(kf, "code-coloring", " Syntax colors in the editors (also F7)");
   for (size_t i = 0; i < G_N_ELEMENTS(settings); i++) {
     const Setting *setting = &settings[i];
+    int fallback;
+    const char *group = setting_group(t, setting, &fallback);
     if (setting->number)
-      g_key_file_set_integer(kf, "settings", setting->key, *setting_field(t, setting));
+      g_key_file_set_integer(kf, group, setting->key, *setting_field(t, setting));
     else
-      g_key_file_set_boolean(kf, "settings", setting->key, *setting_field(t, setting));
-    explain(kf, setting->key, setting->comment);
+      g_key_file_set_boolean(kf, group, setting->key, *setting_field(t, setting));
+    if (g_key_file_has_key(kf, "settings", setting->key, NULL))
+      explain(kf, setting->key, setting->comment);
   }
   GPtrArray *off = g_ptr_array_new();
   for (int kind = 0; kind < SERVER_NONE; kind++)
@@ -468,12 +518,13 @@ void session_save_settings(App *t)
   g_key_file_set_string_list(kf, "settings", "panels-off", (const char *const *)off->pdata, off->len);
   g_ptr_array_free(off, TRUE);
   g_key_file_set_string_list(
-      kf, "settings", "status-items-off",
+      kf, look, "status-items-off",
       (const char *const *)(t->settings.status_off ? t->settings.status_off : (char *[]){ NULL }),
       t->settings.status_off ? g_strv_length(t->settings.status_off) : 0);
-  explain(kf, "status-items-off",
-          " Status bar items turned off (right-click the status bar): branch;problems;flags;build-status;progress;\n"
-          " no-lsp;font-scale;indent;position;keybinds, and a plugin's item as plugin:<its key>");
+  if (g_key_file_has_key(kf, "settings", "status-items-off", NULL))
+    explain(kf, "status-items-off",
+            " Status bar items turned off (right-click the status bar): branch;problems;flags;build-status;progress;\n"
+            " no-lsp;font-scale;indent;position;keybinds, and a plugin's item as plugin:<its key>");
   explain(kf, "panels-off",
           " Panels turned off, by name: files;scm;search;shell;debug;run;problems;outline;hierarchy;testing;plugins.\n"
           " They open nowhere (scm: no git in the background either); the Panels menu turns them on again");
@@ -492,6 +543,11 @@ void session_save_settings(App *t)
   explain(kf, "clangd-extra-flags",
           " More clangd flags, as in a shell (--header-insertion=never --log=verbose ...), after t-code's: they"
           " win");
+  if (t->settings.minimal)
+    g_key_file_set_comment(kf, MINIMAL, NULL,
+                           " Insane Minimal mode's own values for these settings, used while insane-minimal = true;"
+                           " what each one does:\n the same key in [settings]",
+                           NULL);
   store_to(kf, path);
   g_key_file_set_double(session, "window", "font-scale", t->settings.font_scale);
   g_key_file_set_double(session, "window", "preview-scale", t->settings.preview_scale);
@@ -500,6 +556,124 @@ void session_save_settings(App *t)
   g_key_file_free(session);
   g_key_file_free(kf);
   g_free(path);
+}
+
+void session_set_minimal(App *t, gboolean on)
+{
+  session_save_settings(t); /* the ones of now, where they belong */
+  char *path = settings_file();
+  GKeyFile *kf = load_from(path);
+
+  g_key_file_set_boolean(kf, "settings", MINIMAL, on);
+  store_to(kf, path);
+  g_key_file_free(kf);
+  g_free(path);
+  session_load_settings(t);
+}
+
+/* The panels' layout ------------------------------------------------------------------------- */
+
+#define MINIMAL_WINDOW "window-minimal"
+
+/* Whether a key of [window] is about the panels' places and sizes. */
+static gboolean is_layout_key(const char *key)
+{
+  static const char *const names[] = { "panel-order",   "files-width",   "right-size",    "bottom-size",
+                                       "files-visible", "right-visible", "shell-visible", NULL };
+
+  return g_str_has_prefix(key, "dock") || g_strv_contains(names, key);
+}
+
+/* Copies the panels' layout from one key file's group to another's, instead of the one there. */
+static void copy_layout(GKeyFile *from, const char *from_group, GKeyFile *to, const char *to_group)
+{
+  char **old = g_key_file_get_keys(to, to_group, NULL, NULL),
+       **keys = g_key_file_get_keys(from, from_group, NULL, NULL);
+
+  for (int i = 0; old && old[i]; i++)
+    if (is_layout_key(old[i]))
+      g_key_file_remove_key(to, to_group, old[i], NULL);
+  for (int i = 0; keys && keys[i]; i++) {
+    char *value = is_layout_key(keys[i]) ? g_key_file_get_value(from, from_group, keys[i], NULL) : NULL;
+    if (value)
+      g_key_file_set_value(to, to_group, keys[i], value);
+    g_free(value);
+  }
+  g_strfreev(old);
+  g_strfreev(keys);
+}
+
+/* The panels' layout for the mode they stand in (t->layout.minimal), as a key file's [window]: what the
+ * docks read and write. Insane Minimal mode starts from the usual places with every side hidden. */
+static GKeyFile *layout_file(App *t, GKeyFile *session)
+{
+  GKeyFile *kf = g_key_file_new();
+  gboolean own = t->layout.minimal && g_key_file_has_group(session, MINIMAL_WINDOW);
+
+  copy_layout(session, own ? MINIMAL_WINDOW : "window", kf, "window");
+  if (t->layout.minimal && !own) {
+    g_key_file_set_boolean(kf, "window", "files-visible", FALSE);
+    g_key_file_set_boolean(kf, "window", "right-visible", FALSE);
+    g_key_file_set_boolean(kf, "window", "shell-visible", FALSE);
+  }
+  return kf;
+}
+
+static void apply_layout(App *t, GKeyFile *session)
+{
+  GKeyFile *kf = layout_file(t, session);
+
+  docks_restore(t, kf);
+  gtk_paned_set_position(t->layout.hpaned, MAX(get_int(kf, "window", "files-width", 280), 80));
+  t->layout.sizes[1] = CLAMP(get_int(kf, "window", "bottom-size", 240), 100, 1200); /* given at the first size */
+  t->layout.sizes[2] = CLAMP(get_int(kf, "window", "right-size", 280), 170, 1600);
+  if (gtk_widget_get_visible(t->layout.left))
+    gtk_widget_set_visible(t->layout.left, get_bool(kf, "window", "files-visible", TRUE));
+  if (gtk_widget_get_visible(t->layout.right))
+    gtk_widget_set_visible(t->layout.right, get_bool(kf, "window", "right-visible", TRUE));
+  if (gtk_widget_get_visible(t->layout.bottom))
+    gtk_widget_set_visible(t->layout.bottom, get_bool(kf, "window", "shell-visible", TRUE));
+  if (t->project.files_only) { /* only the editors, like a terminal editor; the terminal if asked for */
+    gtk_widget_set_visible(t->layout.left, FALSE);
+    gtk_widget_set_visible(t->layout.right, FALSE);
+    gtk_widget_set_visible(t->layout.bottom, t->settings.files_terminal && !t->layout.minimal);
+  }
+  g_key_file_free(kf);
+}
+
+static void save_layout(App *t, GKeyFile *session)
+{
+  GKeyFile *kf = layout_file(t, session);
+
+  docks_save(t, kf);
+  if (gtk_widget_get_visible(t->layout.left) && gtk_paned_get_position(t->layout.hpaned) >= 48)
+    g_key_file_set_integer(kf, "window", "files-width", gtk_paned_get_position(t->layout.hpaned));
+  if (gtk_widget_get_visible(t->layout.right) && gtk_widget_get_width(t->layout.right) >= 170)
+    g_key_file_set_integer(kf, "window", "right-size", gtk_widget_get_width(t->layout.right));
+  if (gtk_widget_get_visible(t->layout.bottom) && gtk_widget_get_height(t->layout.bottom) >= 100)
+    g_key_file_set_integer(kf, "window", "bottom-size", gtk_widget_get_height(t->layout.bottom));
+  g_key_file_set_boolean(kf, "window", "files-visible", gtk_widget_get_visible(t->layout.left));
+  g_key_file_set_boolean(kf, "window", "right-visible", gtk_widget_get_visible(t->layout.right));
+  g_key_file_set_boolean(kf, "window", "shell-visible", gtk_widget_get_visible(t->layout.bottom));
+  copy_layout(kf, "window", session, t->layout.minimal ? MINIMAL_WINDOW : "window");
+  g_key_file_free(kf);
+}
+
+void session_follow_minimal(App *t)
+{
+  if (!t->layout.left || t->layout.minimal == t->settings.minimal)
+    return;
+  GKeyFile *session = load();
+  if (!t->project.files_only) { /* with files alone the panels' layout is not kept */
+    save_layout(t, session);
+    store(session);
+  }
+  t->layout.minimal = t->settings.minimal;
+  apply_layout(t, session);
+  g_key_file_free(session);
+  GtkWidget *focus = gtk_root_get_focus(GTK_ROOT(t->window));
+  if (!focus || !gtk_widget_get_mapped(focus)) /* it was in a panel that hid */
+    focus_current_tab(t);
 }
 
 /* Started with files only: a window FILES_ONLY_ROWS lines of the editor's font tall and a fifth
@@ -550,21 +724,8 @@ void session_apply_window(App *t)
   open_tabs_show(get_bool(kf, "window", "open-tabs", TRUE));
   if (!t->project.files_only && get_bool(kf, "window", "maximized", FALSE))
     gtk_window_maximize(t->window);
-  docks_restore(t, kf);
-  gtk_paned_set_position(t->layout.hpaned, MAX(get_int(kf, "window", "files-width", 280), 80));
-  t->layout.sizes[1] = CLAMP(get_int(kf, "window", "bottom-size", 240), 100, 1200); /* given at the first size */
-  t->layout.sizes[2] = CLAMP(get_int(kf, "window", "right-size", 280), 170, 1600);
-  if (gtk_widget_get_visible(t->layout.left))
-    gtk_widget_set_visible(t->layout.left, get_bool(kf, "window", "files-visible", TRUE));
-  if (gtk_widget_get_visible(t->layout.right))
-    gtk_widget_set_visible(t->layout.right, get_bool(kf, "window", "right-visible", TRUE));
-  if (gtk_widget_get_visible(t->layout.bottom))
-    gtk_widget_set_visible(t->layout.bottom, get_bool(kf, "window", "shell-visible", TRUE));
-  if (t->project.files_only) { /* only the editors, like a terminal editor; the terminal if asked for */
-    gtk_widget_set_visible(t->layout.left, FALSE);
-    gtk_widget_set_visible(t->layout.right, FALSE);
-    gtk_widget_set_visible(t->layout.bottom, t->settings.files_terminal);
-  }
+  t->layout.minimal = t->settings.minimal;
+  apply_layout(t, kf);
   char *page = g_key_file_get_string(kf, "window", "sidebar-page", NULL);
   if (!page || !*page)
     g_set_str(&page, "files"); /* the first run: the panels were moved in, the last one shows */
@@ -840,16 +1001,7 @@ void session_save(App *t)
     g_key_file_set_integer(kf, "window", "height", gtk_widget_get_height(GTK_WIDGET(t->window)));
   }
   g_key_file_set_boolean(kf, "window", "maximized", maximized);
-  docks_save(t, kf);
-  if (gtk_widget_get_visible(t->layout.left) && gtk_paned_get_position(t->layout.hpaned) >= 48)
-    g_key_file_set_integer(kf, "window", "files-width", gtk_paned_get_position(t->layout.hpaned));
-  if (gtk_widget_get_visible(t->layout.right) && gtk_widget_get_width(t->layout.right) >= 170)
-    g_key_file_set_integer(kf, "window", "right-size", gtk_widget_get_width(t->layout.right));
-  if (gtk_widget_get_visible(t->layout.bottom) && gtk_widget_get_height(t->layout.bottom) >= 100)
-    g_key_file_set_integer(kf, "window", "bottom-size", gtk_widget_get_height(t->layout.bottom));
-  g_key_file_set_boolean(kf, "window", "files-visible", gtk_widget_get_visible(t->layout.left));
-  g_key_file_set_boolean(kf, "window", "right-visible", gtk_widget_get_visible(t->layout.right));
-  g_key_file_set_boolean(kf, "window", "shell-visible", gtk_widget_get_visible(t->layout.bottom));
+  save_layout(t, kf);
   g_key_file_set_double(kf, "window", "font-scale", t->settings.font_scale);
   g_key_file_set_double(kf, "window", "preview-scale", t->settings.preview_scale);
   g_key_file_set_double(kf, "window", "html-preview-scale", t->settings.html_preview_scale);

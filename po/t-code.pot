@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-25 03:56+0300\n"
+"POT-Creation-Date: 2026-12-26 01:49+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,8 +25,8 @@ msgid ""
 "contact GitHub, and they send nothing about you."
 msgstr ""
 
-#: src/dialogs/keybinds.c:92 src/dialogs/settings.c:923
-#: src/window/commands.c:475 src/window/titlebar.c:253
+#: src/dialogs/keybinds.c:92 src/dialogs/settings.c:956
+#: src/window/commands.c:492 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -141,7 +141,7 @@ msgstr ""
 msgid "The desktop's interface font"
 msgstr ""
 
-#: src/dialogs/settings.c:419 src/dialogs/settings.c:743
+#: src/dialogs/settings.c:419 src/dialogs/settings.c:776
 msgid "Theme"
 msgstr ""
 
@@ -149,625 +149,636 @@ msgstr ""
 msgid "The color theme's own divider color"
 msgstr ""
 
-#: src/dialogs/settings.c:602
+#: src/dialogs/settings.c:630
 msgid "Plain clangd"
 msgstr ""
 
-#: src/dialogs/settings.c:602
+#: src/dialogs/settings.c:630
 msgid "t-code defaults"
 msgstr ""
 
-#: src/dialogs/settings.c:649
+#: src/dialogs/settings.c:677
 msgid "Settings"
 msgstr ""
 
-#: src/dialogs/settings.c:659
+#: src/dialogs/settings.c:687
 msgid "General"
 msgstr ""
 
-#: src/dialogs/settings.c:660
+#: src/dialogs/settings.c:688
 msgid "Takes effect at the next start"
 msgstr ""
 
-#: src/dialogs/settings.c:666
+#: src/dialogs/settings.c:694
 msgid "Language"
 msgstr ""
 
-#: src/dialogs/settings.c:666
+#: src/dialogs/settings.c:694
 msgid "The interface's language; System: the desktop's"
 msgstr ""
 
-#: src/dialogs/settings.c:667
+#: src/dialogs/settings.c:695
 msgid "Autosave"
 msgstr ""
 
-#: src/dialogs/settings.c:667
+#: src/dialogs/settings.c:695
 msgid "Save a second after the last change"
 msgstr ""
 
-#: src/dialogs/settings.c:669
+#: src/dialogs/settings.c:697
 msgid "Reopen the last project"
 msgstr ""
 
-#: src/dialogs/settings.c:670
+#: src/dialogs/settings.c:698
 msgid "When started from the app menu (not from a folder in a terminal)"
 msgstr ""
 
-#: src/dialogs/settings.c:672
+#: src/dialogs/settings.c:700
 msgid "Remember expanded folders"
 msgstr ""
 
-#: src/dialogs/settings.c:673
+#: src/dialogs/settings.c:701
 msgid "The Files panel keeps each project's open folders between runs"
 msgstr ""
 
-#: src/dialogs/settings.c:675
+#: src/dialogs/settings.c:703
 msgid "Terminal with files alone"
 msgstr ""
 
-#: src/dialogs/settings.c:676
+#: src/dialogs/settings.c:704
 msgid ""
 "Started with files and no folder (t-code main.c, a file manager's Open "
 "With): the terminal at the bottom shows too. The side panels stay hidden; t-"
 "code main.c --project opens the folder"
 msgstr ""
 
-#: src/dialogs/settings.c:679
+#: src/dialogs/settings.c:707
 msgid "Check for updates"
 msgstr ""
 
-#: src/dialogs/settings.c:680
+#: src/dialogs/settings.c:708
 msgid ""
 "Once at start-up, the latest release on GitHub goes against t-code; a newer "
 "one asks (also \"Check for Updates Now\")"
 msgstr ""
 
-#: src/dialogs/settings.c:683
+#: src/dialogs/settings.c:711
 msgid "Install updates"
 msgstr ""
 
-#: src/dialogs/settings.c:684
+#: src/dialogs/settings.c:712
 msgid ""
 "The update window offers to download the new release, check its signature "
 "and install it (an AppImage, or a release package through pkexec); off: only "
 "the release page"
 msgstr ""
 
-#: src/dialogs/settings.c:687
+#: src/dialogs/settings.c:715
 msgid "Trust all folders"
 msgstr ""
 
-#: src/dialogs/settings.c:688
+#: src/dialogs/settings.c:716
 msgid ""
 "Run every project's own programs without asking: its venv's Python, its "
 "node_modules TypeScript, Rust build scripts, the test listing. Off: only in "
 "folders you trusted"
 msgstr ""
 
-#: src/dialogs/settings.c:692
+#: src/dialogs/settings.c:720
 msgid "Editor"
 msgstr ""
 
-#: src/dialogs/settings.c:693
+#: src/dialogs/settings.c:721
 msgid "A small picture of the file next to the scrollbar"
 msgstr ""
 
-#: src/dialogs/settings.c:693
+#: src/dialogs/settings.c:721
 msgid "Minimap"
 msgstr ""
 
-#: src/dialogs/settings.c:695
+#: src/dialogs/settings.c:723
 msgid "Sticky scroll"
 msgstr ""
 
-#: src/dialogs/settings.c:696
+#: src/dialogs/settings.c:724
 msgid ""
 "The first lines of the blocks around the top (namespace, function, loop) "
 "stay at the top"
 msgstr ""
 
-#: src/dialogs/settings.c:698
+#: src/dialogs/settings.c:726
 msgid "Also F7"
 msgstr ""
 
-#: src/dialogs/settings.c:698
+#: src/dialogs/settings.c:726
 msgid "Code coloring"
 msgstr ""
 
-#: src/dialogs/settings.c:700
+#: src/dialogs/settings.c:728
 msgid "Indent guides"
 msgstr ""
 
-#: src/dialogs/settings.c:701
+#: src/dialogs/settings.c:729
 msgid "Lines at each indentation level; the block around the cursor in color"
 msgstr ""
 
-#: src/dialogs/settings.c:703
+#: src/dialogs/settings.c:731
 msgid "Lines longer than the editor continue on the next row"
 msgstr ""
 
-#: src/dialogs/settings.c:703
+#: src/dialogs/settings.c:731
 msgid "Word wrap"
 msgstr ""
 
-#: src/dialogs/settings.c:705
+#: src/dialogs/settings.c:733
 msgid "Wrap at ruler"
 msgstr ""
 
-#: src/dialogs/settings.c:706
+#: src/dialogs/settings.c:734
 msgid ""
 "With word wrap: at the ruler column; an editor narrower than that wraps at "
 "its edge"
 msgstr ""
 
-#: src/dialogs/settings.c:708
+#: src/dialogs/settings.c:736
 msgid "Inlay hints"
 msgstr ""
 
-#: src/dialogs/settings.c:709
+#: src/dialogs/settings.c:737
 msgid ""
 "Parameter names and deduced types inside the lines, from the language servers"
 msgstr ""
 
-#: src/dialogs/settings.c:711
+#: src/dialogs/settings.c:739
 msgid "Breadcrumbs"
 msgstr ""
 
-#: src/dialogs/settings.c:712
+#: src/dialogs/settings.c:740
 msgid "The file's folders and the symbols around the cursor, over each editor"
 msgstr ""
 
-#: src/dialogs/settings.c:714
+#: src/dialogs/settings.c:742
 msgid "Line blame"
 msgstr ""
 
-#: src/dialogs/settings.c:715
+#: src/dialogs/settings.c:743
 msgid "Who last changed the cursor's line, and in which commit, after its end"
 msgstr ""
 
-#: src/dialogs/settings.c:717
+#: src/dialogs/settings.c:745
 msgid "Relative line numbers"
 msgstr ""
 
-#: src/dialogs/settings.c:718
+#: src/dialogs/settings.c:746
 msgid ""
 "Numbers count up and down from the cursor's line, which shows its own (also "
 "Ctrl+Alt+L)"
 msgstr ""
 
-#: src/dialogs/settings.c:720
+#: src/dialogs/settings.c:748
 msgid "Ruler column"
 msgstr ""
 
-#: src/dialogs/settings.c:721
+#: src/dialogs/settings.c:749
 msgid ""
 "A vertical line after this column, to keep lines short. Type 0 to turn it off"
 msgstr ""
 
-#: src/dialogs/settings.c:723
+#: src/dialogs/settings.c:751
 msgid "Editor Autosave (ms)"
 msgstr ""
 
-#: src/dialogs/settings.c:724
+#: src/dialogs/settings.c:752
 msgid "Set value of the autosave after editing (max 5 min (300'000 ms))"
 msgstr ""
 
-#: src/dialogs/settings.c:727
+#: src/dialogs/settings.c:755
 msgid "Indentation"
 msgstr ""
 
-#: src/dialogs/settings.c:728
+#: src/dialogs/settings.c:756
 msgid "Tab size"
 msgstr ""
 
-#: src/dialogs/settings.c:729
+#: src/dialogs/settings.c:757
 msgid ""
 "For projects without their own: the status bar's choice, .editorconfig "
 "or .clang-format come first"
 msgstr ""
 
-#: src/dialogs/settings.c:731
+#: src/dialogs/settings.c:759
 msgid "Insert spaces for Tab"
 msgstr ""
 
-#: src/dialogs/settings.c:733
+#: src/dialogs/settings.c:761
 msgid "Detect indentation"
 msgstr ""
 
-#: src/dialogs/settings.c:734
+#: src/dialogs/settings.c:762
 msgid ""
 "Files indented with tabs or another number of spaces keep it (applies to "
 "files opened from now on)"
 msgstr ""
 
-#: src/dialogs/settings.c:737
+#: src/dialogs/settings.c:765
 msgid "Appearance"
 msgstr ""
 
-#: src/dialogs/settings.c:738
+#: src/dialogs/settings.c:766
+msgid "Insane Minimal mode"
+msgstr ""
+
+#: src/dialogs/settings.c:767
+msgid ""
+"Only the code, the tabs and a short status bar; completion, parameter hints "
+"and hovers show at the bottom right, completion only on Ctrl+Space. What you "
+"turn on again in these settings while in the mode stays in the mode"
+msgstr ""
+
+#: src/dialogs/settings.c:771
 msgid "Rounded"
 msgstr ""
 
-#: src/dialogs/settings.c:738
+#: src/dialogs/settings.c:771
 msgid "Square"
 msgstr ""
 
-#: src/dialogs/settings.c:741
+#: src/dialogs/settings.c:774
 msgid "Also \"Preferences: Color Theme\" in the command palette"
 msgstr ""
 
-#: src/dialogs/settings.c:741
+#: src/dialogs/settings.c:774
 msgid "Color theme"
 msgstr ""
 
-#: src/dialogs/settings.c:743
+#: src/dialogs/settings.c:776
 msgid "Rounded panels on a darker frame, or flat ones with lines between"
 msgstr ""
 
-#: src/dialogs/settings.c:745
+#: src/dialogs/settings.c:778
 msgid "Corner radius"
 msgstr ""
 
-#: src/dialogs/settings.c:746
+#: src/dialogs/settings.c:779
 msgid ""
 "The rounded theme's panel corners in pixels; buttons, tabs and menus follow"
 msgstr ""
 
-#: src/dialogs/settings.c:748
+#: src/dialogs/settings.c:781
 msgid "Compact"
 msgstr ""
 
-#: src/dialogs/settings.c:748
+#: src/dialogs/settings.c:781
 msgid "Normal"
 msgstr ""
 
-#: src/dialogs/settings.c:751
+#: src/dialogs/settings.c:784
 msgid "Density"
 msgstr ""
 
-#: src/dialogs/settings.c:752
+#: src/dialogs/settings.c:785
 msgid ""
 "Compact: thinner tabs, panel headers, menus and line number column; Normal: "
 "roomier"
 msgstr ""
 
-#: src/dialogs/settings.c:753
+#: src/dialogs/settings.c:786
 msgid "Panel dividers"
 msgstr ""
 
-#: src/dialogs/settings.c:754
+#: src/dialogs/settings.c:787
 msgid ""
 "Between the panels: the theme's (rounded: a gap with dots, square: a line), "
 "a gap with dots, a gap or a line"
 msgstr ""
 
-#: src/dialogs/settings.c:757
+#: src/dialogs/settings.c:790
 msgid "Gap"
 msgstr ""
 
-#: src/dialogs/settings.c:757
+#: src/dialogs/settings.c:790
 msgid "Gap with dots"
 msgstr ""
 
-#: src/dialogs/settings.c:757
+#: src/dialogs/settings.c:790
 msgid "Line"
 msgstr ""
 
-#: src/dialogs/settings.c:757
+#: src/dialogs/settings.c:790
 msgid "Theme's"
 msgstr ""
 
-#: src/dialogs/settings.c:759
+#: src/dialogs/settings.c:792
 msgid "Divider size (px)"
 msgstr ""
 
-#: src/dialogs/settings.c:760
+#: src/dialogs/settings.c:793
 msgid "The gap's or the line's width; 0: the theme's (6 px gap, 1 px line)"
 msgstr ""
 
-#: src/dialogs/settings.c:762
+#: src/dialogs/settings.c:795
 msgid "Panel outline"
 msgstr ""
 
-#: src/dialogs/settings.c:763
+#: src/dialogs/settings.c:796
 msgid ""
 "The rounded theme's panels get a thin edge in the divider color, so they "
 "show also where a color theme's panels and frame are one color"
 msgstr ""
 
-#: src/dialogs/settings.c:766
+#: src/dialogs/settings.c:799
 msgid "Vertical tab bar width (px)"
 msgstr ""
 
-#: src/dialogs/settings.c:767
+#: src/dialogs/settings.c:800
 msgid ""
 "The left panels' icon column (Interface: Vertical left tab bar); its icons "
 "grow with it. 0: as wide as its icons"
 msgstr ""
 
-#: src/dialogs/settings.c:771
+#: src/dialogs/settings.c:804
 msgid "Divider color"
 msgstr ""
 
-#: src/dialogs/settings.c:772
+#: src/dialogs/settings.c:805
 msgid ""
 "The line's or the dots' color for the current color theme (each theme keeps "
 "its own); Theme: the color theme's own"
 msgstr ""
 
-#: src/dialogs/settings.c:774
+#: src/dialogs/settings.c:807
 msgid "Selection opacity (%)"
 msgstr ""
 
-#: src/dialogs/settings.c:775
+#: src/dialogs/settings.c:808
 msgid ""
 "How strongly the editors' selection shows over the text, in the theme's "
 "accent color"
 msgstr ""
 
-#: src/dialogs/settings.c:777
+#: src/dialogs/settings.c:810
 msgid "Editor font"
 msgstr ""
 
-#: src/dialogs/settings.c:777
+#: src/dialogs/settings.c:810
 msgid "Editors and the terminal"
 msgstr ""
 
-#: src/dialogs/settings.c:778
+#: src/dialogs/settings.c:811
 msgid "Files panel font"
 msgstr ""
 
-#: src/dialogs/settings.c:778
+#: src/dialogs/settings.c:811
 msgid "The names in the Files panel and Open Tabs"
 msgstr ""
 
-#: src/dialogs/settings.c:780
+#: src/dialogs/settings.c:813
 msgid "Interface font"
 msgstr ""
 
-#: src/dialogs/settings.c:781
+#: src/dialogs/settings.c:814
 msgid ""
 "Menus, panels, the status bar and dialogs; System: the desktop's interface "
 "font"
 msgstr ""
 
-#: src/dialogs/settings.c:782
+#: src/dialogs/settings.c:815
 msgid "Also Ctrl+= and Ctrl+-"
 msgstr ""
 
-#: src/dialogs/settings.c:782
+#: src/dialogs/settings.c:815
 msgid "Text size (%)"
 msgstr ""
 
-#: src/dialogs/settings.c:784
+#: src/dialogs/settings.c:817
 msgid "Markdown previews; also Ctrl+= and Ctrl+- in a preview tab"
 msgstr ""
 
-#: src/dialogs/settings.c:784
+#: src/dialogs/settings.c:817
 msgid "Preview size (%)"
 msgstr ""
 
-#: src/dialogs/settings.c:787
+#: src/dialogs/settings.c:820
 msgid "HTML preview size (%)"
 msgstr ""
 
-#: src/dialogs/settings.c:788
+#: src/dialogs/settings.c:821
 msgid "HTML previews; also Ctrl+= and Ctrl+- in an HTML preview tab"
 msgstr ""
 
-#: src/dialogs/settings.c:790
+#: src/dialogs/settings.c:823
 msgid "Web images in previews"
 msgstr ""
 
-#: src/dialogs/settings.c:791
+#: src/dialogs/settings.c:824
 msgid ""
 "Markdown previews fetch the images their text links on the web (badges, "
 "screenshots); off: nothing is fetched, the image's text shows"
 msgstr ""
 
-#: src/dialogs/settings.c:794
+#: src/dialogs/settings.c:827
 msgid "Markdown previews in one tab"
 msgstr ""
 
-#: src/dialogs/settings.c:795
+#: src/dialogs/settings.c:828
 msgid ""
 "One tab shows the Markdown previews in turn and follows the Markdown file "
 "shown in an editor; off: each preview opens in a tab of its own"
 msgstr ""
 
-#: src/dialogs/settings.c:799
+#: src/dialogs/settings.c:832
 msgid "HTML previews in new tabs"
 msgstr ""
 
-#: src/dialogs/settings.c:800
+#: src/dialogs/settings.c:833
 msgid ""
 "Each HTML preview opens in a tab of its own; off: one tab shows them in turn "
 "and follows the HTML file shown in an editor, as each costs memory (\"Open "
 "Preview in New Tab\" opens another one anyway)"
 msgstr ""
 
-#: src/dialogs/settings.c:804
+#: src/dialogs/settings.c:837
 msgid "Interface"
 msgstr ""
 
-#: src/dialogs/settings.c:805
+#: src/dialogs/settings.c:838
 msgid "Menu bar"
 msgstr ""
 
-#: src/dialogs/settings.c:805
+#: src/dialogs/settings.c:838
 msgid "Off: the menus open from t-code's icon in the title bar"
 msgstr ""
 
-#: src/dialogs/settings.c:807
+#: src/dialogs/settings.c:840
 msgid "Menu titles"
 msgstr ""
 
-#: src/dialogs/settings.c:807
+#: src/dialogs/settings.c:840
 msgid "The menu bar's Files, T-Code, ...: names, icons or both"
 msgstr ""
 
-#: src/dialogs/settings.c:809
+#: src/dialogs/settings.c:842
 msgid "Icons"
 msgstr ""
 
-#: src/dialogs/settings.c:809
+#: src/dialogs/settings.c:842
 msgid "Icons and names"
 msgstr ""
 
-#: src/dialogs/settings.c:809
+#: src/dialogs/settings.c:842
 msgid "Names"
 msgstr ""
 
-#: src/dialogs/settings.c:810
+#: src/dialogs/settings.c:843
 msgid "Status bar"
 msgstr ""
 
-#: src/dialogs/settings.c:810
+#: src/dialogs/settings.c:843
 msgid "The bar along the window's bottom"
 msgstr ""
 
-#: src/dialogs/settings.c:812
+#: src/dialogs/settings.c:845
 msgid "Build and Run buttons"
 msgstr ""
 
-#: src/dialogs/settings.c:813
+#: src/dialogs/settings.c:846
 msgid "In the status bar; Ctrl+Shift+B and Ctrl+F5 work without them"
 msgstr ""
 
-#: src/dialogs/settings.c:815
+#: src/dialogs/settings.c:848
 msgid "Vertical left tab bar"
 msgstr ""
 
-#: src/dialogs/settings.c:816
+#: src/dialogs/settings.c:849
 msgid ""
 "The left panels' icons in a column along the window's edge, not in a row "
 "over them (also their right-click menu)"
 msgstr ""
 
-#: src/dialogs/settings.c:819
+#: src/dialogs/settings.c:852
 msgid "Sidebar buttons"
 msgstr ""
 
-#: src/dialogs/settings.c:819
+#: src/dialogs/settings.c:852
 msgid "The title bar's buttons that show or hide the sides"
 msgstr ""
 
-#: src/dialogs/settings.c:821
+#: src/dialogs/settings.c:854
 msgid "Search bar"
 msgstr ""
 
-#: src/dialogs/settings.c:822
+#: src/dialogs/settings.c:855
 msgid ""
 "In the title bar: files by name, commands after '#'; Ctrl+P and Ctrl+Shift+P "
 "work without it"
 msgstr ""
 
-#: src/dialogs/settings.c:824 src/window/titlebar.c:164
+#: src/dialogs/settings.c:857 src/window/titlebar.c:164
 msgid "Panels"
 msgstr ""
 
-#: src/dialogs/settings.c:827 src/window/titlebar.c:153
+#: src/dialogs/settings.c:860 src/window/titlebar.c:153
 msgid "Files"
 msgstr ""
 
-#: src/dialogs/settings.c:828
+#: src/dialogs/settings.c:861
 msgid ""
 "Off: no git in the background either (no branch, file colors, diff marks or "
 "line blame)"
 msgstr ""
 
-#: src/dialogs/settings.c:828 src/window/commands.c:456
+#: src/dialogs/settings.c:861 src/window/commands.c:472
 #: src/window/titlebar.c:153
 msgid "Source Control"
 msgstr ""
 
-#: src/dialogs/settings.c:829
+#: src/dialogs/settings.c:862
 msgid "Build and Run still type into it"
 msgstr ""
 
-#: src/dialogs/settings.c:829 src/window/titlebar.c:154
+#: src/dialogs/settings.c:862 src/window/titlebar.c:154
 msgid "Debug"
 msgstr ""
 
-#: src/dialogs/settings.c:829 src/window/titlebar.c:153
+#: src/dialogs/settings.c:862 src/window/titlebar.c:153
 msgid "Search"
 msgstr ""
 
-#: src/dialogs/settings.c:829 src/window/titlebar.c:153
+#: src/dialogs/settings.c:862 src/window/titlebar.c:153
 msgid "Terminal"
 msgstr ""
 
-#: src/dialogs/settings.c:830 src/window/titlebar.c:155
+#: src/dialogs/settings.c:863 src/window/titlebar.c:155
 msgid "Hierarchy"
 msgstr ""
 
-#: src/dialogs/settings.c:830 src/window/titlebar.c:154
+#: src/dialogs/settings.c:863 src/window/titlebar.c:154
 msgid "Outline"
 msgstr ""
 
-#: src/dialogs/settings.c:830 src/window/titlebar.c:154
+#: src/dialogs/settings.c:863 src/window/titlebar.c:154
 msgid "Problems"
 msgstr ""
 
-#: src/dialogs/settings.c:830 src/window/titlebar.c:154
+#: src/dialogs/settings.c:863 src/window/titlebar.c:154
 msgid "Run and Debug"
 msgstr ""
 
-#: src/dialogs/settings.c:831 src/window/titlebar.c:155
+#: src/dialogs/settings.c:864 src/window/titlebar.c:155
 msgid "Plugins"
 msgstr ""
 
-#: src/dialogs/settings.c:831 src/window/titlebar.c:155
+#: src/dialogs/settings.c:864 src/window/titlebar.c:155
 msgid "Testing"
 msgstr ""
 
-#: src/dialogs/settings.c:839
+#: src/dialogs/settings.c:872
 msgid "Off: it opens nowhere, its shortcut does nothing"
 msgstr ""
 
-#: src/dialogs/settings.c:842
+#: src/dialogs/settings.c:875
 msgid "C / C++"
 msgstr ""
 
-#: src/dialogs/settings.c:843
+#: src/dialogs/settings.c:876
 msgid "Format on save"
 msgstr ""
 
-#: src/dialogs/settings.c:844
+#: src/dialogs/settings.c:877
 msgid ""
 "Ctrl+S formats C and C++ files with clangd first (the project's .clang-"
 "format); autosave does not"
 msgstr ""
 
-#: src/dialogs/settings.c:846
+#: src/dialogs/settings.c:879
 msgid "clang-tidy checks"
 msgstr ""
 
-#: src/dialogs/settings.c:847
+#: src/dialogs/settings.c:880
 msgid ""
 "clangd also reports what the project's .clang-tidy asks for (more CPU while "
 "typing)"
 msgstr ""
 
-#: src/dialogs/settings.c:849
+#: src/dialogs/settings.c:882
 msgid "Debug with lldb-dap"
 msgstr ""
 
-#: src/dialogs/settings.c:850
+#: src/dialogs/settings.c:883
 msgid ""
 "F5 debugs C, C++ and Rust with lldb-dap instead of gdb (gdb when lldb-dap is "
 "not installed)"
 msgstr ""
 
-#: src/dialogs/settings.c:852
+#: src/dialogs/settings.c:885
 msgid "clangd: memory and speed"
 msgstr ""
 
-#: src/dialogs/settings.c:853
+#: src/dialogs/settings.c:886
 msgid "Presets"
 msgstr ""
 
-#: src/dialogs/settings.c:854
+#: src/dialogs/settings.c:887
 msgid ""
 "t-code's defaults are the smallest measured without losing speed: on a C++ "
 "project with Eigen, 25 files took clangd from 1000-1190 MB to 550 MB, its "
@@ -775,173 +786,173 @@ msgid ""
 "starts clangd again"
 msgstr ""
 
-#: src/dialogs/settings.c:858
+#: src/dialogs/settings.c:891
 msgid "Background index"
 msgstr ""
 
-#: src/dialogs/settings.c:859
+#: src/dialogs/settings.c:892
 msgid ""
 "The whole project indexed: references, symbols and call hierarchy across "
 "files not opened. Off: about 40 % less memory, those see open files only. t-"
 "code: on · clangd: on"
 msgstr ""
 
-#: src/dialogs/settings.c:862
+#: src/dialogs/settings.c:895
 msgid "Worker threads"
 msgstr ""
 
-#: src/dialogs/settings.c:863
+#: src/dialogs/settings.c:896
 msgid ""
 "-j: each thread grows memory of its own; 1 takes about 10 % less and opens "
 "files twice as slowly. 0: every core. t-code: 2 · clangd: every core"
 msgstr ""
 
-#: src/dialogs/settings.c:866
+#: src/dialogs/settings.c:899
 msgid "Compiled headers on disk"
 msgstr ""
 
-#: src/dialogs/settings.c:867
+#: src/dialogs/settings.c:900
 msgid ""
 "--pch-storage=disk: each open file's headers, compiled (10-40 MB in C++), in "
 "a file instead of clangd's memory. t-code: on · clangd: off"
 msgstr ""
 
-#: src/dialogs/settings.c:870
+#: src/dialogs/settings.c:903
 msgid "Those files in t-code's cache"
 msgstr ""
 
-#: src/dialogs/settings.c:871
+#: src/dialogs/settings.c:904
 msgid ""
 "~/.cache/t-code/preambles, not /tmp, which is RAM on many systems (tmpfs); "
 "what a stopped clangd left is deleted. t-code: on · clangd: /tmp"
 msgstr ""
 
-#: src/dialogs/settings.c:874
+#: src/dialogs/settings.c:907
 msgid "Result limit"
 msgstr ""
 
-#: src/dialogs/settings.c:875
+#: src/dialogs/settings.c:908
 msgid ""
 "At most this many completions and references. 0: clangd's own. t-code: 50 · "
 "clangd: 100"
 msgstr ""
 
-#: src/dialogs/settings.c:877
+#: src/dialogs/settings.c:910
 msgid "--malloc-trim, now and then. t-code: on · clangd: on"
 msgstr ""
 
-#: src/dialogs/settings.c:877
+#: src/dialogs/settings.c:910
 msgid "Give back freed memory"
 msgstr ""
 
-#: src/dialogs/settings.c:879
+#: src/dialogs/settings.c:912
 msgid "Malloc arenas"
 msgstr ""
 
-#: src/dialogs/settings.c:880
+#: src/dialogs/settings.c:913
 msgid ""
 "glibc's: each holds the memory freed in it, so more of them keep more. 0: "
 "glibc's own. t-code: 1 · glibc: 8 per core"
 msgstr ""
 
-#: src/dialogs/settings.c:883
+#: src/dialogs/settings.c:916
 msgid "mmap threshold (KB)"
 msgstr ""
 
-#: src/dialogs/settings.c:884
+#: src/dialogs/settings.c:917
 msgid ""
 "Blocks from this size get memory of their own, given back when freed. 0: "
 "glibc's own, which moves up to 32 MB and leaves clangd about twice the size. "
 "t-code: 64 · glibc: 128, moving"
 msgstr ""
 
-#: src/dialogs/settings.c:892
+#: src/dialogs/settings.c:925
 msgid "Extra flags"
 msgstr ""
 
-#: src/dialogs/settings.c:892
+#: src/dialogs/settings.c:925
 msgid "More clangd flags, as in a shell; after t-code's, so they win"
 msgstr ""
 
-#: src/dialogs/settings.c:895
+#: src/dialogs/settings.c:928
 msgid "Language Servers"
 msgstr ""
 
-#: src/dialogs/settings.c:897
+#: src/dialogs/settings.c:930
 msgid "Stop when hidden (s)"
 msgstr ""
 
-#: src/dialogs/settings.c:898
+#: src/dialogs/settings.c:931
 msgid ""
 "Seconds a server keeps running while no tab of its files is shown; it starts "
 "again when one is shown (its memory goes back meanwhile). A plugin's server "
 "may choose its own. t-code: 120 · -1: keep it running"
 msgstr ""
 
-#: src/dialogs/settings.c:901
+#: src/dialogs/settings.c:934
 msgid "Stop when unused (s)"
 msgstr ""
 
-#: src/dialogs/settings.c:902
+#: src/dialogs/settings.c:935
 msgid ""
 "Seconds a server keeps running after the last tab of its files closes (an "
 "open tab keeps it running); 30 by default. Type -1 to keep it running"
 msgstr ""
 
-#: src/dialogs/settings.c:905
+#: src/dialogs/settings.c:938
 msgid "Files open on a server"
 msgstr ""
 
-#: src/dialogs/settings.c:906
+#: src/dialogs/settings.c:939
 msgid ""
 "The other tabs are closed on their server until shown: each open file costs "
 "memory (a C++ file's headers 10-40 MB in clangd). t-code: 5"
 msgstr ""
 
-#: src/dialogs/settings.c:909
+#: src/dialogs/settings.c:942
 msgid "Restart when grown by (MB)"
 msgstr ""
 
-#: src/dialogs/settings.c:910
+#: src/dialogs/settings.c:943
 msgid ""
 "A quiet server this far above where it settled (or a quarter, if more) "
 "starts again once files were closed: memory it freed stays taken until it "
 "exits. Not gopls or rust-analyzer. 0: never. t-code: 150"
 msgstr ""
 
-#: src/dialogs/settings.c:926
+#: src/dialogs/settings.c:959
 msgid "Edit by Hand"
 msgstr ""
 
-#: src/dialogs/settings.c:927
+#: src/dialogs/settings.c:960
 msgid "Settings file"
 msgstr ""
 
-#: src/dialogs/settings.c:927
+#: src/dialogs/settings.c:960
 msgid "settings.ini: these settings, each with a note"
 msgstr ""
 
-#: src/dialogs/settings.c:929
+#: src/dialogs/settings.c:962
 msgid "Theme CSS"
 msgstr ""
 
-#: src/dialogs/settings.c:930
+#: src/dialogs/settings.c:963
 msgid "theme.css: your own CSS over t-code's look (colors, corners, sizes)"
 msgstr ""
 
-#: src/dialogs/settings.c:931
+#: src/dialogs/settings.c:964
 msgid "Editor colors"
 msgstr ""
 
-#: src/dialogs/settings.c:931
+#: src/dialogs/settings.c:964
 msgid "Your copy of the editor's color scheme (dark-classic.xml)"
 msgstr ""
 
-#: src/dialogs/settings.c:933
+#: src/dialogs/settings.c:966
 msgid "Installed plugins (~/.config/t-code/plugins)"
 msgstr ""
 
-#: src/dialogs/settings.c:933
+#: src/dialogs/settings.c:966
 msgid "Plugins folder"
 msgstr ""
 
@@ -1095,559 +1106,567 @@ msgstr ""
 msgid "Go to file by name (# for commands)"
 msgstr ""
 
-#: src/window/commands.c:340
+#: src/window/commands.c:356
 msgid "Save"
 msgstr ""
 
-#: src/window/commands.c:341
+#: src/window/commands.c:357
 msgid "Close Tab"
 msgstr ""
 
-#: src/window/commands.c:342
+#: src/window/commands.c:358
 msgid "Close Tab or Quit"
 msgstr ""
 
-#: src/window/commands.c:343
+#: src/window/commands.c:359
 msgid "Go to File…"
 msgstr ""
 
-#: src/window/commands.c:344
+#: src/window/commands.c:360
 msgid "Search in Files"
 msgstr ""
 
-#: src/window/commands.c:345 src/window/titlebar.c:210
+#: src/window/commands.c:361 src/window/titlebar.c:210
 msgid "Command Palette…"
 msgstr ""
 
-#: src/window/commands.c:346
+#: src/window/commands.c:362
 msgid "Go to Line…"
 msgstr ""
 
-#: src/window/commands.c:347
+#: src/window/commands.c:363
 msgid "Find"
 msgstr ""
 
-#: src/window/commands.c:348
+#: src/window/commands.c:364
 msgid "Replace"
 msgstr ""
 
-#: src/window/commands.c:349
+#: src/window/commands.c:365
 msgid "Find Next"
 msgstr ""
 
-#: src/window/commands.c:350
+#: src/window/commands.c:366
 msgid "Find Previous"
 msgstr ""
 
-#: src/window/commands.c:351
+#: src/window/commands.c:367
 msgid "Toggle Line Comment"
 msgstr ""
 
-#: src/window/commands.c:352
+#: src/window/commands.c:368
 msgid "Toggle Block Comment"
 msgstr ""
 
-#: src/window/commands.c:353
+#: src/window/commands.c:369
 msgid "Block Comment Lines"
 msgstr ""
 
-#: src/window/commands.c:354
+#: src/window/commands.c:370
 msgid "Duplicate Line"
 msgstr ""
 
-#: src/window/commands.c:355
+#: src/window/commands.c:371
 msgid "Add Selection to Next Find Match"
 msgstr ""
 
-#: src/window/commands.c:356
+#: src/window/commands.c:372
 msgid "Select All Occurrences"
 msgstr ""
 
-#: src/window/commands.c:357
+#: src/window/commands.c:373
 msgid "Add Cursor Above"
 msgstr ""
 
-#: src/window/commands.c:358
+#: src/window/commands.c:374
 msgid "Add Cursor Below"
 msgstr ""
 
-#: src/window/commands.c:359
+#: src/window/commands.c:375
 msgid "Move Line Up"
 msgstr ""
 
-#: src/window/commands.c:360
+#: src/window/commands.c:376
 msgid "Move Line Down"
 msgstr ""
 
-#: src/window/commands.c:361
+#: src/window/commands.c:377
 msgid "Fold"
 msgstr ""
 
-#: src/window/commands.c:362
+#: src/window/commands.c:378
 msgid "Unfold"
 msgstr ""
 
-#: src/window/commands.c:364
+#: src/window/commands.c:380
 msgid "Fold All"
 msgstr ""
 
-#: src/window/commands.c:365
+#: src/window/commands.c:381
 msgid "Unfold All"
 msgstr ""
 
-#: src/window/commands.c:366
+#: src/window/commands.c:382
 msgid "Delete Line"
 msgstr ""
 
-#: src/window/commands.c:367
+#: src/window/commands.c:383
 msgid "Redo"
 msgstr ""
 
-#: src/window/commands.c:368
+#: src/window/commands.c:384
 msgid "Go to Definition"
 msgstr ""
 
-#: src/window/commands.c:369
+#: src/window/commands.c:385
 msgid "Go Back"
 msgstr ""
 
-#: src/window/commands.c:370
+#: src/window/commands.c:386
 msgid "Find All References"
 msgstr ""
 
-#: src/window/commands.c:371
+#: src/window/commands.c:387
 msgid "Show Call Hierarchy"
 msgstr ""
 
-#: src/window/commands.c:372
+#: src/window/commands.c:388
 msgid "Show Type Hierarchy"
 msgstr ""
 
-#: src/window/commands.c:373
+#: src/window/commands.c:389
 msgid "Quick Fix…"
 msgstr ""
 
-#: src/window/commands.c:374
+#: src/window/commands.c:390
 msgid "Go to Symbol in File…"
 msgstr ""
 
-#: src/window/commands.c:376
+#: src/window/commands.c:392
 msgid "Go to Symbol in Workspace…"
 msgstr ""
 
-#: src/window/commands.c:377
+#: src/window/commands.c:393
 msgid "Switch Source / Header"
 msgstr ""
 
-#: src/window/commands.c:378
+#: src/window/commands.c:394
 msgid "Rename Symbol"
 msgstr ""
 
-#: src/window/commands.c:379
+#: src/window/commands.c:395
 msgid "Format Document"
 msgstr ""
 
-#: src/window/commands.c:380
+#: src/window/commands.c:396
 msgid "Trigger Suggest"
 msgstr ""
 
-#: src/window/commands.c:381
+#: src/window/commands.c:397
 msgid "Trigger Parameter Hints"
 msgstr ""
 
-#: src/window/commands.c:382
+#: src/window/commands.c:398
 msgid "Build"
 msgstr ""
 
-#: src/window/commands.c:383
+#: src/window/commands.c:399
 msgid "Test"
 msgstr ""
 
-#: src/window/commands.c:384
+#: src/window/commands.c:400
 msgid "Test: Run All Tests"
 msgstr ""
 
-#: src/window/commands.c:385
+#: src/window/commands.c:401
 msgid "Test: Run Failed Tests"
 msgstr ""
 
-#: src/window/commands.c:386
+#: src/window/commands.c:402
 msgid "Test: Refresh Tests"
 msgstr ""
 
-#: src/window/commands.c:387
+#: src/window/commands.c:403
 msgid "Test: Stop"
 msgstr ""
 
-#: src/window/commands.c:388
+#: src/window/commands.c:404
 msgid "Python: Select Interpreter…"
 msgstr ""
 
-#: src/window/commands.c:389
+#: src/window/commands.c:405
 msgid "Rust: Select Features…"
 msgstr ""
 
-#: src/window/commands.c:390
+#: src/window/commands.c:406
 msgid "Rust: Select Target…"
 msgstr ""
 
-#: src/window/commands.c:391
+#: src/window/commands.c:407
 msgid "Run Without Debugging"
 msgstr ""
 
-#: src/window/commands.c:392
+#: src/window/commands.c:408
 msgid "Debug: Start Debugging / Continue"
 msgstr ""
 
-#: src/window/commands.c:393
+#: src/window/commands.c:409
 msgid "Debug: Toggle Breakpoint"
 msgstr ""
 
-#: src/window/commands.c:394
+#: src/window/commands.c:410
 msgid "Debug: Step Over"
 msgstr ""
 
-#: src/window/commands.c:395
+#: src/window/commands.c:411
 msgid "Debug: Step Into"
 msgstr ""
 
-#: src/window/commands.c:396
+#: src/window/commands.c:412
 msgid "Debug: Step Out"
 msgstr ""
 
-#: src/window/commands.c:397
+#: src/window/commands.c:413
 msgid "Debug: Pause"
 msgstr ""
 
-#: src/window/commands.c:398
+#: src/window/commands.c:414
 msgid "Debug: Stop"
 msgstr ""
 
-#: src/window/commands.c:399
+#: src/window/commands.c:415
 msgid "Debug: Restart"
 msgstr ""
 
-#: src/window/commands.c:400
+#: src/window/commands.c:416
 msgid "View: Run and Debug"
 msgstr ""
 
-#: src/window/commands.c:401
+#: src/window/commands.c:417
 msgid "View: Toggle Problems"
 msgstr ""
 
-#: src/window/commands.c:402
+#: src/window/commands.c:418
 msgid "View: Toggle Outline"
 msgstr ""
 
-#: src/window/commands.c:403
+#: src/window/commands.c:419
 msgid "View: Toggle Hierarchy"
 msgstr ""
 
-#: src/window/commands.c:404
+#: src/window/commands.c:420
 msgid "View: Toggle Testing"
 msgstr ""
 
-#: src/window/commands.c:405
+#: src/window/commands.c:421
 msgid "View: Toggle Plugins"
 msgstr ""
 
-#: src/window/commands.c:406
+#: src/window/commands.c:422
 msgid "Debug: Add to Watch"
 msgstr ""
 
-#: src/window/commands.c:407
+#: src/window/commands.c:423
 msgid "Debug: Open Disassembly View"
 msgstr ""
 
-#: src/window/commands.c:408
+#: src/window/commands.c:424
 msgid "Debug: Open Memory View…"
 msgstr ""
 
-#: src/window/commands.c:409
+#: src/window/commands.c:425
 msgid "Debug: Attach to Process…"
 msgstr ""
 
-#: src/window/commands.c:411
+#: src/window/commands.c:427
 msgid "Debug: Open Core Dump…"
 msgstr ""
 
-#: src/window/commands.c:413
+#: src/window/commands.c:429
 msgid "Debug: Remove All Breakpoints"
 msgstr ""
 
-#: src/window/commands.c:414
+#: src/window/commands.c:430
 msgid "Debug: Select Program to Debug…"
 msgstr ""
 
-#: src/window/commands.c:415
+#: src/window/commands.c:431
 msgid "Git: Checkout to…"
 msgstr ""
 
-#: src/window/commands.c:416
+#: src/window/commands.c:432
 msgid "Git: Create Branch…"
 msgstr ""
 
-#: src/window/commands.c:417
+#: src/window/commands.c:433
 msgid "Git: Pull"
 msgstr ""
 
-#: src/window/commands.c:418
+#: src/window/commands.c:434
 msgid "Git: Push"
 msgstr ""
 
-#: src/window/commands.c:419
+#: src/window/commands.c:435
 msgid "Git: Fetch"
 msgstr ""
 
-#: src/window/commands.c:420
+#: src/window/commands.c:436
 msgid "Git: Stash…"
 msgstr ""
 
-#: src/window/commands.c:421
+#: src/window/commands.c:437
 msgid "Git: Pop Stash…"
 msgstr ""
 
-#: src/window/commands.c:422
+#: src/window/commands.c:438
 msgid "Git: Apply Stash…"
 msgstr ""
 
-#: src/window/commands.c:423
+#: src/window/commands.c:439
 msgid "Git: Drop Stash…"
 msgstr ""
 
-#: src/window/commands.c:424
+#: src/window/commands.c:440
 msgid "Subversion: Changelists…"
 msgstr ""
 
-#: src/window/commands.c:425
+#: src/window/commands.c:441
 msgid "Git: Compare with HEAD"
 msgstr ""
 
-#: src/window/commands.c:426
+#: src/window/commands.c:442
 msgid "Git: File History…"
 msgstr ""
 
-#: src/window/commands.c:427
+#: src/window/commands.c:443
 msgid "Git: Stop Comparing"
 msgstr ""
 
-#: src/window/commands.c:428
+#: src/window/commands.c:444
 msgid "Git: Show / Hide Unchanged Lines"
 msgstr ""
 
-#: src/window/commands.c:429
+#: src/window/commands.c:445
 msgid "Markdown Preview"
 msgstr ""
 
-#: src/window/commands.c:430
+#: src/window/commands.c:446
 msgid "Split Editor"
 msgstr ""
 
-#: src/window/commands.c:431
+#: src/window/commands.c:447
 msgid "View: Move Editor into New Window"
 msgstr ""
 
-#: src/window/commands.c:432
+#: src/window/commands.c:448
 msgid "View: Reset Panel Layout"
 msgstr ""
 
-#: src/window/commands.c:433
+#: src/window/commands.c:449
 msgid "Split Editor Down"
 msgstr ""
 
-#: src/window/commands.c:434
+#: src/window/commands.c:450
 msgid "Close Editor Group"
 msgstr ""
 
-#: src/window/commands.c:435
+#: src/window/commands.c:451
 msgid "Join All Editor Groups"
 msgstr ""
 
-#: src/window/commands.c:436
+#: src/window/commands.c:452
 msgid "Focus Editor Group 1"
 msgstr ""
 
-#: src/window/commands.c:437
+#: src/window/commands.c:453
 msgid "Focus Editor Group 2"
 msgstr ""
 
-#: src/window/commands.c:438
+#: src/window/commands.c:454
 msgid "Focus Editor Group 3"
 msgstr ""
 
-#: src/window/commands.c:439
+#: src/window/commands.c:455
 msgid "Focus Editor Group 4"
 msgstr ""
 
-#: src/window/commands.c:440
+#: src/window/commands.c:456
 msgid "Focus Editor Group 5"
 msgstr ""
 
-#: src/window/commands.c:441
+#: src/window/commands.c:457
 msgid "Focus Editor Group 6"
 msgstr ""
 
-#: src/window/commands.c:442
+#: src/window/commands.c:458
 msgid "Focus Editor Group 7"
 msgstr ""
 
-#: src/window/commands.c:443
+#: src/window/commands.c:459
 msgid "Focus Editor Group 8"
 msgstr ""
 
-#: src/window/commands.c:444
+#: src/window/commands.c:460
 msgid "Focus Editor Group 9"
 msgstr ""
 
-#: src/window/commands.c:445
+#: src/window/commands.c:461
 msgid "Next Tab"
 msgstr ""
 
-#: src/window/commands.c:446
+#: src/window/commands.c:462
 msgid "Previous Tab"
 msgstr ""
 
-#: src/window/commands.c:447
+#: src/window/commands.c:463
 msgid "Focus File Manager"
 msgstr ""
 
-#: src/window/commands.c:448
+#: src/window/commands.c:464
 msgid "Focus Editor"
 msgstr ""
 
-#: src/window/commands.c:449
+#: src/window/commands.c:465
 msgid "Focus Shell"
 msgstr ""
 
-#: src/window/commands.c:450
+#: src/window/commands.c:466
 msgid "Toggle Sidebar"
 msgstr ""
 
-#: src/window/commands.c:451
+#: src/window/commands.c:467
 msgid "Toggle Shell"
 msgstr ""
 
-#: src/window/commands.c:452
+#: src/window/commands.c:468
 msgid "Terminal: New Terminal"
 msgstr ""
 
-#: src/window/commands.c:454
+#: src/window/commands.c:470
 msgid "Terminal: Close Terminal"
 msgstr ""
 
-#: src/window/commands.c:455
+#: src/window/commands.c:471
 msgid "Terminal: Rename Terminal…"
 msgstr ""
 
-#: src/window/commands.c:457
+#: src/window/commands.c:473
 msgid "Toggle Code Coloring"
 msgstr ""
 
-#: src/window/commands.c:458
+#: src/window/commands.c:474
 msgid "Toggle Relative Line Numbers"
 msgstr ""
 
-#: src/window/commands.c:459
+#: src/window/commands.c:475
 msgid "Restart Language Servers"
 msgstr ""
 
-#: src/window/commands.c:460
+#: src/window/commands.c:476
 msgid "Change Indentation for This Project…"
 msgstr ""
 
-#: src/window/commands.c:461
+#: src/window/commands.c:477
 msgid "Zoom In"
 msgstr ""
 
-#: src/window/commands.c:462
+#: src/window/commands.c:478
 msgid "Zoom Out"
 msgstr ""
 
-#: src/window/commands.c:463
+#: src/window/commands.c:479
 msgid "Reset Zoom"
 msgstr ""
 
-#: src/window/commands.c:464
+#: src/window/commands.c:480
 msgid "Template: Save File as Template…"
 msgstr ""
 
-#: src/window/commands.c:465
+#: src/window/commands.c:481
 msgid "Template: New File from Template…"
 msgstr ""
 
-#: src/window/commands.c:466
+#: src/window/commands.c:482
 msgid "Template: Delete Template…"
 msgstr ""
 
-#: src/window/commands.c:467 src/window/titlebar.c:199
+#: src/window/commands.c:483 src/window/titlebar.c:199
 msgid "Open Folder…"
 msgstr ""
 
-#: src/window/commands.c:468 src/window/titlebar.c:201
+#: src/window/commands.c:484 src/window/titlebar.c:201
 msgid "Close Project"
 msgstr ""
 
-#: src/window/commands.c:469 src/window/titlebar.c:224
+#: src/window/commands.c:485 src/window/titlebar.c:224
 msgid "Settings…"
 msgstr ""
 
-#: src/window/commands.c:470
+#: src/window/commands.c:486
+msgid "Change to Insane Minimal Mode"
+msgstr ""
+
+#: src/window/commands.c:487
 msgid "Preferences: Color Theme…"
 msgstr ""
 
-#: src/window/commands.c:471
+#: src/window/commands.c:488
 msgid "Preferences: Open Settings File"
 msgstr ""
 
-#: src/window/commands.c:472
+#: src/window/commands.c:489
 msgid "Preferences: Open Theme CSS"
 msgstr ""
 
-#: src/window/commands.c:473
+#: src/window/commands.c:490
 msgid "Preferences: Open Editor Colors"
 msgstr ""
 
-#: src/window/commands.c:474
+#: src/window/commands.c:491
 msgid "Preferences: Open User Snippets"
 msgstr ""
 
-#: src/window/commands.c:476
+#: src/window/commands.c:493
 msgid "Help: Open Log File"
 msgstr ""
 
-#: src/window/commands.c:477
+#: src/window/commands.c:494
 msgid "Help: Process Monitor"
 msgstr ""
 
-#: src/window/commands.c:478
+#: src/window/commands.c:495
 msgid "Help: Having a Problem?"
 msgstr ""
 
-#: src/window/commands.c:479 src/window/titlebar.c:248
+#: src/window/commands.c:496 src/window/titlebar.c:248
 msgid "About t-code"
 msgstr ""
 
-#: src/window/commands.c:480 src/window/titlebar.c:212
+#: src/window/commands.c:497 src/window/titlebar.c:212
 msgid "Check for Updates Now"
 msgstr ""
 
-#: src/window/commands.c:481
+#: src/window/commands.c:498
 msgid "Plugins: Manage Plugins"
 msgstr ""
 
-#: src/window/commands.c:482
+#: src/window/commands.c:499
 msgid "Plugins: Browse the Registry"
 msgstr ""
 
-#: src/window/commands.c:483
+#: src/window/commands.c:500
 msgid "Plugins: Reload Installed Plugins"
 msgstr ""
 
-#: src/window/commands.c:484
+#: src/window/commands.c:501
 msgid "Plugins: Open Plugins Folder"
 msgstr ""
 
-#: src/window/commands.c:857
+#: src/window/commands.c:855
+msgid "Leave Insane Minimal Mode"
+msgstr ""
+
+#: src/window/commands.c:882
 msgid "No matching commands"
 msgstr ""
 

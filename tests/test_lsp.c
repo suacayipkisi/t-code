@@ -2151,6 +2151,56 @@ static void test_completion_tab(void)
   g_object_unref(provider);
 }
 
+/* Insane Minimal mode: typing opens no list, Ctrl+Space lets it open until the word ends; the corner is the
+ * bottom right, and the top right while the cursor is there. */
+static void test_completion_minimal(void)
+{
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/minimal.c", "x\n");
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GObject *completion = G_OBJECT(gtk_source_view_get_completion(tab->source));
+  GtkWidget *window = gtk_window_new();
+  GdkRectangle place;
+  GtkTextIter at;
+
+  g_assert_null(g_object_get_data(completion, "t-code-blocked"));
+  app.settings.minimal = TRUE;
+  editor_view_apply_settings(tab);
+  editor_view_apply_settings(tab); /* applied again: blocked once */
+  g_assert_nonnull(g_object_get_data(completion, "t-code-blocked"));
+  completion_show(tab);
+  g_assert_null(g_object_get_data(completion, "t-code-blocked"));
+  gtk_text_buffer_insert_at_cursor(buffer, "y", -1); /* the word goes on */
+  g_assert_null(g_object_get_data(completion, "t-code-blocked"));
+  gtk_text_buffer_insert_at_cursor(buffer, ".", -1);
+  g_assert_nonnull(g_object_get_data(completion, "t-code-blocked"));
+  completion_show(tab);
+  gtk_text_buffer_get_start_iter(buffer, &at); /* the cursor went elsewhere */
+  gtk_text_buffer_place_cursor(buffer, &at);
+  g_assert_nonnull(g_object_get_data(completion, "t-code-blocked"));
+
+  gtk_window_set_default_size(GTK_WINDOW(window), 800, 600);
+  gtk_window_set_child(GTK_WINDOW(window), tab->page);
+  gtk_window_present(GTK_WINDOW(window));
+  gint64 deadline = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+  while (gtk_widget_get_height(GTK_WIDGET(tab->source)) < 300 && g_get_monotonic_time() < deadline)
+    g_main_context_iteration(NULL, FALSE);
+  int width = gtk_widget_get_width(GTK_WIDGET(tab->source)), height = gtk_widget_get_height(GTK_WIDGET(tab->source));
+  g_assert_cmpint(height, >=, 300);
+  corner_place(tab, 200, 100, &place);
+  g_assert_cmpint(place.x + place.width, ==, width - MARGIN_X);
+  g_assert_cmpint(place.y + place.height, ==, height - MARGIN_Y);
+  corner_place(tab, width, height, &place); /* as big as the view: over the cursor either way */
+  g_assert_cmpint(place.x, ==, 0);
+  g_assert_cmpint(place.y, ==, MARGIN_Y);
+
+  app.settings.minimal = FALSE;
+  editor_view_apply_settings(tab);
+  g_assert_null(g_object_get_data(completion, "t-code-blocked"));
+  gtk_window_set_child(GTK_WINDOW(window), NULL);
+  gtk_window_destroy(GTK_WINDOW(window));
+  free_tab(tab);
+}
+
 /* Long signatures and types are cut, by characters, so the list stays narrow. */
 static void test_completion_shorten(void)
 {
@@ -3123,6 +3173,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/completion-arrow", test_completion_arrow);
   g_test_add_func("/lsp/completion-shorten", test_completion_shorten);
   g_test_add_func("/lsp/completion-tab", test_completion_tab);
+  g_test_add_func("/lsp/completion-minimal", test_completion_minimal);
   g_test_add_func("/lsp/signature-markup", test_signature_markup);
   g_test_add_func("/lsp/edits", test_edits);
   g_test_add_func("/lsp/edits-encodings", test_edits_encodings);

@@ -231,6 +231,7 @@ void editor_view_apply_settings(Tab *tab)
   gtk_source_buffer_set_style_scheme(tab->buffer, editor_style_scheme(t)); /* a new one after a rescan */
   occurrences_recolor(tab);
   inlay_apply_setting(tab);
+  completion_apply_setting(tab);
   blame_apply_setting(tab);
   breadcrumbs_update(tab);
   folding_apply_settings(tab);

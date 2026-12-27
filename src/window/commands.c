@@ -156,6 +156,22 @@ static void focus_shell(App *t)
   gtk_widget_grab_focus(GTK_WIDGET(current_shell(t)));
 }
 
+static gboolean change_minimal(gpointer data)
+{
+  App *t = data;
+
+  if (!t->closing)
+    settings_set_minimal(t, !t->settings.minimal);
+  return G_SOURCE_REMOVE;
+}
+
+/* Insane Minimal mode on or off (dialogs/settings.h). In an idle: the palette it was picked in closes
+ * first, its search bar comes or goes with the mode. */
+static void toggle_minimal(App *t)
+{
+  g_idle_add(change_minimal, t);
+}
+
 /* Ctrl+\: a new group right of the active one; pressed in an empty group (just split off), it closes
  * that group again. */
 static void toggle_split(App *t)
@@ -467,6 +483,7 @@ static const Command commands[] = {
   { N_("Open Folder…"), "<Control><Shift>o", "Ctrl+Shift+O", choose_folder, FALSE, FALSE, FALSE },
   { N_("Close Project"), NULL, NULL, close_project, FALSE, FALSE, FALSE },
   { N_("Settings…"), "<Control>comma", "Ctrl+,", show_settings, FALSE, FALSE, FALSE },
+  { N_("Change to Insane Minimal Mode"), NULL, NULL, toggle_minimal, FALSE, FALSE, FALSE },
   { N_("Preferences: Color Theme…"), NULL, NULL, color_theme_pick, FALSE, FALSE, FALSE },
   { N_("Preferences: Open Settings File"), NULL, NULL, open_settings_file, FALSE, FALSE, FALSE },
   { N_("Preferences: Open Theme CSS"), NULL, NULL, open_user_theme, FALSE, FALSE, FALSE },
@@ -831,6 +848,14 @@ static int by_score(gconstpointer a, gconstpointer b)
   return x->score != y->score ? y->score - x->score : x->index - y->index;
 }
 
+/* A command as the palette shows it: the one turning Insane Minimal mode on says when it turns it off. */
+static const char *palette_name(App *t, const Command *command)
+{
+  if (command->run == toggle_minimal && t->settings.minimal)
+    return _("Leave Insane Minimal Mode");
+  return _(command->name);
+}
+
 /* The table order when nothing is typed, otherwise the best match first; then the plugins' commands. */
 void command_palette_query(App *t, const char *text, guint generation)
 {
@@ -839,7 +864,7 @@ void command_palette_query(App *t, const char *text, guint generation)
 
   for (size_t i = 0; i < G_N_ELEMENTS(commands); i++) {
     /* the shown (translated) name or the English one, whichever matches better */
-    int shown = *text ? fuzzy_score(text, _(commands[i].name)) : 0;
+    int shown = *text ? fuzzy_score(text, palette_name(t, &commands[i])) : 0;
     int english = *text ? fuzzy_score(text, commands[i].name) : 0;
     int score = MAX(shown, english);
     if (score >= 0)
@@ -849,7 +874,7 @@ void command_palette_query(App *t, const char *text, guint generation)
   for (int i = 0; i < n; i++) {
     const Command *c = &commands[matches[i].index];
     char *index = g_strdup_printf("%d", matches[i].index);
-    picker_add(t, generation, _(c->name), command_shortcut(matches[i].index), index);
+    picker_add(t, generation, palette_name(t, c), command_shortcut(matches[i].index), index);
     g_free(index);
   }
   int plugin_matches = plugins_palette_query(t, text, generation);

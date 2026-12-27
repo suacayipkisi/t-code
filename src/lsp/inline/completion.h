@@ -15,5 +15,8 @@ void completion_attach(Tab *tab);
  * are offered instead. Once the file is loaded. */
 void completion_use_words(Tab *tab);
 
-/* Opens the list at the cursor (Ctrl+Space). */
+/* t->settings.minimal turned on or off: in Insane Minimal mode typing opens no list. */
+void completion_apply_setting(Tab *tab);
+
+/* Opens the list at the cursor (Ctrl+Space); in Insane Minimal mode in the corner (corner.h). */
 void completion_show(Tab *tab);

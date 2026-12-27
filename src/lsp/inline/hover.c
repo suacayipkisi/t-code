@@ -7,6 +7,7 @@
 
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
+#include "lsp/inline/corner.h"
 #include "lsp/inline/diagnostics.h"
 #include "lsp/symbols/navigate.h"
 #include "window/palette.h"
@@ -188,6 +189,10 @@ static void fill(GTask *task)
   if (text)
     gtk_box_append(GTK_BOX(box), hover_label(text, FALSE, "symbol"));
   gtk_source_hover_display_append(job->display, box);
+  Tab *tab = find_tab(job->app, TAB_EDITOR, job->path);
+  GtkWidget *popover = gtk_widget_get_ancestor(box, GTK_TYPE_POPOVER);
+  if (tab && popover && gtk_widget_get_parent(popover) == GTK_WIDGET(tab->source))
+    corner_keep(tab, popover);
   g_task_return_boolean(task, TRUE);
 }
 

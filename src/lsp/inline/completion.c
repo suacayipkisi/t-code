@@ -8,6 +8,7 @@
 
 #include "lsp/client/client.h"
 #include "lsp/symbols/edits.h"
+#include "lsp/inline/corner.h"
 #include "lsp/inline/signature.h"
 
 #include <string.h>
@@ -576,6 +577,78 @@ static void on_list_hidden(GtkSourceCompletion *completion)
   g_object_set_data(G_OBJECT(completion), "t-code-shown", NULL);
 }
 
+/* Insane Minimal mode: the list opens only when asked. The completion is blocked but from Ctrl+Space
+ * until the list closes or the word ends. "t-code-blocked" is set while it is. */
+static void block_list(Tab *tab, gboolean block)
+{
+  GtkSourceCompletion *completion = gtk_source_view_get_completion(tab->source);
+
+  if (block == (g_object_get_data(G_OBJECT(completion), "t-code-blocked") != NULL))
+    return;
+  g_object_set_data(G_OBJECT(completion), "t-code-blocked", GINT_TO_POINTER(block));
+  if (block)
+    gtk_source_completion_block_interactive(completion); /* closes the list too */
+  else
+    gtk_source_completion_unblock_interactive(completion);
+}
+
+/* The list's popover on the view; NULL before it is built. */
+static GtkWidget *list_popover(Tab *tab)
+{
+  GtkWidget *rows = list_box(GTK_WIDGET(tab->source));
+
+  return rows ? gtk_widget_get_ancestor(rows, GTK_TYPE_POPOVER) : NULL;
+}
+
+static gboolean list_open(Tab *tab)
+{
+  GtkWidget *popover = list_popover(tab);
+
+  return popover && gtk_widget_get_visible(popover);
+}
+
+/* Before the text goes in (and GtkSourceView looks at it): only a word's next letter keeps an asked
+ * list; anything else ends it. */
+static void on_typed(GtkTextBuffer *buffer G_GNUC_UNUSED, const GtkTextIter *where G_GNUC_UNUSED, const char *text,
+                     int len, Tab *tab)
+{
+  gunichar c = len > 0 ? g_utf8_get_char_validated(text, len) : 0;
+  gboolean letter = c != (gunichar)-1 && c != (gunichar)-2 && (c == '_' || g_unichar_isalnum(c)) &&
+                    g_utf8_next_char(text) == text + len;
+
+  if (tab->app->settings.minimal && !letter)
+    block_list(tab, TRUE);
+}
+
+/* The cursor went elsewhere (typing does not tell so) with no list open. */
+static void on_moved(GtkTextBuffer *buffer, const GtkTextIter *where G_GNUC_UNUSED, GtkTextMark *mark, Tab *tab)
+{
+  if (tab->app->settings.minimal && mark == gtk_text_buffer_get_insert(buffer) && !list_open(tab))
+    block_list(tab, TRUE);
+}
+
+static gboolean block_closed(gpointer data)
+{
+  Tab *tab = g_object_get_data(data, "t-code-tab");
+
+  if (!gtk_widget_get_root(data)) /* the editor closed meanwhile: its Tab may be gone */
+    return G_SOURCE_REMOVE;
+  if (tab->app->settings.minimal && !list_open(tab))
+    block_list(tab, TRUE);
+  return G_SOURCE_REMOVE;
+}
+
+/* The list closed (Escape, a pick, the word deleted): in an idle, GtkSourceView is still closing it. */
+static void on_list_closed(GtkWidget *popover G_GNUC_UNUSED, GtkSourceView *view)
+{
+  g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, block_closed, g_object_ref(view), g_object_unref);
+}
+
+void completion_apply_setting(Tab *tab)
+{
+  block_list(tab, tab->app->settings.minimal);
+}
+
 void completion_attach(Tab *tab)
 {
   TcodeCompletion *provider = g_object_new(TCODE_TYPE_COMPLETION, NULL);
@@ -588,6 +661,9 @@ void completion_attach(Tab *tab)
                TRUE, NULL);
   gtk_source_completion_add_provider(completion, GTK_SOURCE_COMPLETION_PROVIDER(provider));
   g_object_unref(provider); /* the completion holds it */
+  g_object_set_data(G_OBJECT(tab->source), "t-code-tab", tab);
+  g_signal_connect(tab->buffer, "insert-text", G_CALLBACK(on_typed), tab);
+  g_signal_connect(tab->buffer, "mark-set", G_CALLBACK(on_moved), tab);
 }
 
 void completion_use_words(Tab *tab)
@@ -605,5 +681,21 @@ void completion_use_words(Tab *tab)
 
 void completion_show(Tab *tab)
 {
-  gtk_source_completion_show(gtk_source_view_get_completion(tab->source));
+  GtkSourceCompletion *completion = gtk_source_view_get_completion(tab->source);
+  GtkWidget *popover;
+
+  if (!tab->app->settings.minimal) {
+    gtk_source_completion_show(completion);
+    return;
+  }
+  if (list_open(tab))
+    return;
+  block_list(tab, FALSE);
+  gtk_source_completion_show(completion); /* builds the list; it shows once there is something in it */
+  popover = list_popover(tab);
+  if (popover && !g_object_get_data(G_OBJECT(popover), "t-code-closed")) {
+    g_object_set_data(G_OBJECT(popover), "t-code-closed", GINT_TO_POINTER(TRUE));
+    g_signal_connect(popover, "unmap", G_CALLBACK(on_list_closed), tab->source);
+  }
+  corner_keep(tab, popover);
 }

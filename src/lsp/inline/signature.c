@@ -7,6 +7,7 @@
 
 #include "editor/editorview.h"
 #include "lsp/client/client.h"
+#include "lsp/inline/corner.h"
 #include "window/palette.h"
 
 #include <string.h>
@@ -43,8 +44,12 @@ static const char *const signature_css =
 
 static void hide_hint(SignatureHelp *h)
 {
+  gboolean shown = gtk_widget_get_visible(h->box);
+
   gtk_widget_set_visible(h->box, FALSE);
   h->retrigger = FALSE;
+  if (shown)
+    corner_changed(h->tab);
 }
 
 /* The hint's text ---------------------------------------------------------------------------- */
@@ -150,7 +155,21 @@ static char *hint_markup(JsonNode *result)
 
 /* Placing it --------------------------------------------------------------------------------- */
 
-/* The overlay places the hint: just above the cursor, or below it at the top of the view; never
+gboolean signature_place(Tab *tab, GdkRectangle *place)
+{
+  SignatureHelp *h = tab->view ? tab->view->signature : NULL;
+  int width, height;
+
+  if (!h || !gtk_widget_get_visible(h->box))
+    return FALSE;
+  gtk_widget_measure(h->box, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &width, NULL, NULL);
+  width = MIN(width, MAX(gtk_widget_get_width(GTK_WIDGET(tab->source)) - 8, 1));
+  gtk_widget_measure(h->box, GTK_ORIENTATION_VERTICAL, width, NULL, &height, NULL, NULL);
+  corner_place(tab, width, height, place);
+  return TRUE;
+}
+
+/* The overlay places the hint (Insane Minimal mode: in the corner): just above the cursor, or below it at the top of the view; never
  * past the right edge. */
 static gboolean on_place(GtkOverlay *overlay, GtkWidget *child, GdkRectangle *place, SignatureHelp *h)
 {
@@ -163,6 +182,14 @@ static gboolean on_place(GtkOverlay *overlay, GtkWidget *child, GdkRectangle *pl
 
   if (child != h->box)
     return FALSE;
+  if (h->tab->app->settings.minimal) {
+    if (!signature_place(h->tab, place) ||
+        !gtk_widget_compute_point(GTK_WIDGET(view), GTK_WIDGET(overlay), &GRAPHENE_POINT_INIT(place->x, place->y), &at))
+      return FALSE;
+    place->x = (int)at.x;
+    place->y = (int)at.y;
+    return TRUE;
+  }
   gtk_text_buffer_get_iter_at_mark(buffer, &iter, gtk_text_buffer_get_insert(buffer));
   gtk_text_view_get_iter_location(view, &iter, &cursor);
   gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, cursor.x, cursor.y, &cursor.x, &cursor.y);
@@ -202,6 +229,7 @@ static void on_hint(JsonNode *result, gpointer data)
       gtk_widget_set_visible(h->box, TRUE);
       gtk_widget_queue_allocate(h->tab->view->overlay);
       h->retrigger = TRUE;
+      corner_changed(h->tab);
     }
   }
   g_free(markup);

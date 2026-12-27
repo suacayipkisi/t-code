@@ -294,6 +294,7 @@ void picker_place(App *t)
     gtk_box_append(GTK_BOX(bar), GTK_WIDGET(p->entry));
     gtk_popover_set_child(p->popover, p->results);
     gtk_search_entry_set_placeholder_text(p->entry, IDLE_PLACEHOLDER);
+    gtk_editable_set_text(GTK_EDITABLE(p->entry), ""); /* what was typed in the box stayed in it */
   } else {
     gtk_box_append(GTK_BOX(p->box), GTK_WIDGET(p->entry));
     gtk_box_append(GTK_BOX(p->box), p->results);
