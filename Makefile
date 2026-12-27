@@ -204,8 +204,8 @@ build/test-langenv: tests/test_langenv.c tests/util.h src/project/langenv.c src/
 	  src/project/langenv.c $(WIN32_TEST) $(shell pkg-config --libs json-glib-1.0) $(WIN32_TEST_LIBS)
 
 build/test-trust: tests/test_trust.c tests/util.h src/project/trust.c src/project/trust.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) -o $@ tests/test_trust.c src/project/trust.c \
-	  $(shell pkg-config --libs gio-2.0)
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_trust.c src/project/trust.c \
+	  $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 build/test-detect: tests/test_detect.c tests/util.h src/editor/text/detect.c src/editor/text/detect.h src/editor/text/indentconf.c \
                    src/editor/text/indentconf.h src/editor/text/blocks.c src/editor/text/blocks.h | build

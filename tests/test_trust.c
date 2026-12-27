@@ -39,7 +39,9 @@ static void test_folders(void)
   char *expected = g_strdup_printf("%s\n", project);
   g_assert_cmpstr(text, ==, expected);
   g_assert_cmpint(g_stat(list, &st), ==, 0);
+#ifndef G_OS_WIN32 /* no such bits: the list is in the user's own folder */
   g_assert_cmpint(st.st_mode & 0777, ==, 0600);
+#endif
   g_free(expected);
   g_free(text);
   g_free(list);
@@ -48,6 +50,7 @@ static void test_folders(void)
   g_free(project);
 }
 
+#ifndef G_OS_WIN32 /* no names with a line break there, and links need a right of their own */
 /* A link to a trusted folder is that folder; a link inside a trusted folder pointing out of it is
  * not trusted for what it points to; a name with a line break is refused. */
 static void test_links(void)
@@ -78,6 +81,7 @@ static void test_links(void)
   g_free(outside);
   g_free(project);
 }
+#endif
 
 int main(int argc, char **argv)
 {
@@ -86,7 +90,9 @@ int main(int argc, char **argv)
   g_test_init(&argc, &argv, G_TEST_OPTION_ISOLATE_DIRS, NULL);
   root = g_dir_make_tmp("t-code-trust-XXXXXX", NULL);
   g_test_add_func("/trust/folders", test_folders);
+#ifndef G_OS_WIN32
   g_test_add_func("/trust/links", test_links);
+#endif
   status = g_test_run();
   char *cmd = g_strdup_printf("rm -rf '%s'", root);
   g_assert_cmpint(system(cmd), ==, 0);

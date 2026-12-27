@@ -192,6 +192,18 @@ static void test_nothing_to_recover(void)
 
 /* The files with changes left behind are found by their folder; not the stale ones, those of another folder,
  * or those of a t-code that still runs. */
+static int parent_pid(void)
+{
+#ifdef G_OS_WIN32
+  Win32Proc me = { 0 };
+  g_assert_true(win32_proc_read(getpid(), &me));
+  g_free(me.name);
+  return me.ppid;
+#else
+  return getppid();
+#endif
+}
+
 static void test_waiting(void)
 {
   Tab *lost = editor("lost \t1.c", "typed\n", TRUE), *stale = editor("stale2.c", "old\n", FALSE);
@@ -208,8 +220,8 @@ static void test_waiting(void)
   journal = g_build_filename(g_get_user_cache_dir(), "t-code", "recovery", hash, NULL);
   g_assert_true(g_file_get_contents(journal, &raw, NULL, NULL));
   char **parts = g_strsplit(raw, mine, 2);
-  char *other = g_strdup_printf("%s\t%d\n%s", parts[0], (int)getppid(), parts[1]);
-  char *name = g_strdup_printf("t-code-%d.sock", (int)getppid());
+  char *other = g_strdup_printf("%s\t%d\n%s", parts[0], parent_pid(), parts[1]);
+  char *name = g_strdup_printf("t-code-%d.sock", parent_pid());
   char *socket = g_build_filename(g_get_user_runtime_dir(), name, NULL);
   g_assert_true(g_file_set_contents(journal, other, -1, NULL));
   g_mkdir_with_parents(g_get_user_runtime_dir(), 0700);

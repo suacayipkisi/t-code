@@ -6953,7 +6953,11 @@ static void test_terminal_panes(void)
   shell_rename(first, "a");
   assert_terminals("a b *c");
   run_until(wide_enough, three);
+#ifdef G_OS_WIN32 /* cmd has no printf */
+  shell_type(three, "echo kept text\r", -1);
+#else
   shell_type(three, " printf 'kept %s\\n' text\r", -1);
+#endif
   run_until(shows_kept_text, three);
   g_assert_true(shows_kept_text(three));
 
@@ -6962,6 +6966,7 @@ static void test_terminal_panes(void)
   g_assert_cmpint(panes_count(&app), ==, 2);
   run_until(wide_enough, three);
   g_assert_true(gtk_widget_get_mapped(GTK_WIDGET(two))); /* both show */
+  run_until(shows_kept_text, three); /* Windows' console draws it all again at the new size */
   g_assert_true(shows_kept_text(three));
   g_assert_false(drop_term(three, three, DROP_LEFT)); /* alone in its pane: nothing to split off */
 
