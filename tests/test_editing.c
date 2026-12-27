@@ -1041,16 +1041,14 @@ static void test_guide_blank_lines(void)
   free_tab(tab);
 }
 
-/* Indent dots: a level starts and ends at each multiple of the tab size, a tab goes up to it. */
+/* Indent dots: each space is one column, a tab the ones up to the next level. */
 static void test_indent_dots(void)
 {
   Tab *tab = new_tab("      x y;\n \t\tz\n\n");
   const struct {
     int line, column, width;
-    gboolean starts, ends;
-  } want[] = { { 0, 0, 1, TRUE, FALSE }, { 0, 1, 1, FALSE, FALSE }, { 0, 2, 1, FALSE, FALSE },
-               { 0, 3, 1, FALSE, TRUE }, { 0, 4, 1, TRUE, FALSE },  { 0, 5, 1, FALSE, FALSE },
-               { 1, 0, 1, TRUE, FALSE }, { 1, 1, 3, FALSE, TRUE },  { 1, 4, 4, TRUE, TRUE } };
+  } want[] = { { 0, 0, 1 }, { 0, 1, 1 }, { 0, 2, 1 }, { 0, 3, 1 }, { 0, 4, 1 },
+               { 0, 5, 1 }, { 1, 0, 1 }, { 1, 1, 3 }, { 1, 4, 4 } };
   size_t n = 0;
 
   for (int line = 0; line < 3; line++) {
@@ -1063,8 +1061,6 @@ static void test_indent_dots(void)
       g_assert_cmpint(line, ==, want[n].line);
       g_assert_cmpint(blank.column, ==, want[n].column);
       g_assert_cmpint(blank.width, ==, want[n].width);
-      g_assert_cmpint(blank.starts, ==, want[n].starts);
-      g_assert_cmpint(blank.ends, ==, want[n].ends);
       n++;
     }
   }

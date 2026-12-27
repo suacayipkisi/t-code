@@ -386,11 +386,9 @@ static void draw_guides(TcodeView *self, GtkSnapshot *snapshot)
   }
 }
 
-/* A blank before a line's text: its column, how many it takes (a tab: up to the next level), and whether an
- * indentation level starts or ends with it. */
+/* A blank before a line's text: its column, and how many it takes (a tab: up to the next level). */
 typedef struct {
   int column, width;
-  gboolean starts, ends;
 } Blank;
 
 /* The blank at iter in a line's indentation, column on; FALSE once the text starts or the line ends. */
@@ -402,9 +400,7 @@ static gboolean next_blank(GtkTextIter *iter, int tab_size, int *column, Blank *
     return FALSE;
   blank->column = *column;
   blank->width = c == '\t' ? tab_size - *column % tab_size : 1;
-  blank->starts = *column % tab_size == 0;
   *column += blank->width;
-  blank->ends = *column % tab_size == 0;
   gtk_text_iter_forward_char(iter);
   return TRUE;
 }
@@ -421,7 +417,8 @@ static void draw_indent_dot(GtkSnapshot *snapshot, const GdkRGBA *ink, double x,
   gtk_snapshot_pop(snapshot);
 }
 
-/* "•···" before each line's text, or (settings.dots_first off) "···•"; a tab is its dot and a line. */
+/* "•···" before each line's text, or (settings.dots_first off) "···•"; a tab has the dots of the
+ * spaces it takes. */
 static void draw_indent_dots(TcodeView *self, GtkSnapshot *snapshot)
 {
   GtkTextView *view = GTK_TEXT_VIEW(self);
@@ -442,12 +439,10 @@ static void draw_indent_dots(TcodeView *self, GtkSnapshot *snapshot)
     gtk_text_view_get_iter_location(view, &iter, &row); /* the line's first row, when it wraps */
     double y = row.y + row.height / 2.0;
     while (row.x + column * cw < visible.x + visible.width && next_blank(&iter, ts, &column, &blank)) {
-      double left = row.x + (blank.column + 0.5) * cw, right = left + (blank.width - 1) * cw;
-      gboolean stronger = at_start ? blank.starts : blank.ends;
-      if (blank.width > 1)
-        gtk_snapshot_append_color(snapshot, weak,
-                                  &GRAPHENE_RECT_INIT((float)left, (float)y - 0.5f, (float)(right - left), 1));
-      draw_indent_dot(snapshot, stronger ? strong : weak, at_start ? left : right, y, stronger ? big : small);
+      for (int c = blank.column; c < blank.column + blank.width; c++) {
+        gboolean stronger = at_start ? c % ts == 0 : (c + 1) % ts == 0;
+        draw_indent_dot(snapshot, stronger ? strong : weak, row.x + (c + 0.5) * cw, y, stronger ? big : small);
+      }
     }
   } while (gtk_text_iter_get_line(&iter) < end && gtk_text_iter_forward_line(&iter));
 }

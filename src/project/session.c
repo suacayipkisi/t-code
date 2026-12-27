@@ -175,7 +175,7 @@ static const Setting settings[] = {
                " at its top"),
   BOOL_SETTING("indent-guides", guides, TRUE, " Lines at each indentation level; the block around the cursor in color"),
   BOOL_SETTING("indent-dots", indent_dots, FALSE,
-               " A dot for each space before a line's text, one of each indentation level stronger; a tab is a line"),
+               " A dot for each space before a line's text, one of each indentation level stronger"),
   BOOL_SETTING("indent-dots-first", dots_first, TRUE,
                " The stronger dot is each level's first; false: its last"),
   BOOL_SETTING("word-wrap", word_wrap, FALSE, " Lines longer than the editor continue on the next row"),
