@@ -8,3 +8,7 @@
 
 /* Adds the hover to a new editor. */
 void hover_attach(Tab *tab);
+
+/* Shows the same for the cursor, without the mouse, until the cursor moves, the text changes, the editor
+ * loses the keyboard or Escape. */
+void hover_show(Tab *tab);

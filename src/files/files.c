@@ -601,6 +601,16 @@ void files_git_v2(App *t, const char *out, gsize len)
   files_paint_all();
 }
 
+gboolean files_has_selection(void)
+{
+  GtkTreeListRow *row = files_selected_row();
+  gboolean selected = row != NULL;
+
+  if (row)
+    g_object_unref(row);
+  return selected;
+}
+
 void files_focus(App *t G_GNUC_UNUSED)
 {
   gtk_widget_grab_focus(GTK_WIDGET(files.list));

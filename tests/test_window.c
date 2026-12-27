@@ -14,6 +14,8 @@
 #include "debug/debugger.h"
 #include "debug/view/debugview.h"
 #include "lsp/json.h"
+#include "files/panel.h"
+#include "window/hints.h"
 #include "debug/disassembly.h"
 #include "debug/memory.h"
 #include "application/processes.h"
@@ -4065,7 +4067,10 @@ static void test_files_only(void)
   session_save(&app); /* no tabs, no panels: the project's session stays */
   g_assert_true(g_file_get_contents(session, &after, NULL, NULL));
   g_assert_null(strstr(after, "alone2.c"));
-  g_assert_null(strstr(after, "files-visible=false"));
+  GKeyFile *kept = g_key_file_new(); /* [window]'s: Insane Minimal mode has its own */
+  g_assert_true(g_key_file_load_from_data(kept, after, -1, G_KEY_FILE_NONE, NULL));
+  g_assert_true(g_key_file_get_boolean(kept, "window", "files-visible", NULL));
+  g_key_file_free(kept);
 
   gulong handler = g_signal_connect(app.window, "close-request", G_CALLBACK(count_close), &closes);
   g_signal_handlers_block_matched(app.window, G_SIGNAL_MATCH_ID | G_SIGNAL_MATCH_DATA,
@@ -5351,6 +5356,86 @@ static void test_settings_typo(void)
   g_free(text);
   g_free(bad);
   g_free(path);
+}
+
+static int place_of(const char *name)
+{
+  return tab_position(named_tab(name));
+}
+
+/* Tabs without the mouse: moving one along its group and to the next, and going back to the last used. */
+static void test_tab_keys(void)
+{
+  open_kept("k1.txt");
+  open_kept("k2.txt");
+  open_kept("k3.txt");
+  int at = place_of("k3.txt");
+  run_command(&app, "Move Tab Right"); /* the last one stays */
+  g_assert_cmpint(place_of("k3.txt"), ==, at);
+  run_command(&app, "Move Tab Left");
+  g_assert_cmpint(place_of("k3.txt"), ==, at - 1);
+  g_assert_cmpint(place_of("k2.txt"), ==, at);
+  g_assert_true(current_tab(&app) == named_tab("k3.txt"));
+
+  select_tab(named_tab("k1.txt"));
+  run_command(&app, "Last Used Tab");
+  g_assert_true(current_tab(&app) == named_tab("k3.txt"));
+  run_command(&app, "Last Used Tab");
+  g_assert_true(current_tab(&app) == named_tab("k1.txt"));
+
+  g_assert_cmpint(group_count(&app), ==, 1);
+  run_command(&app, "Move Tab to Next Group"); /* a new one */
+  g_assert_cmpint(group_count(&app), ==, 2);
+  g_assert_cmpint(group_of("k1.txt"), ==, 1);
+  g_assert_true(current_tab(&app) == named_tab("k1.txt"));
+  run_command(&app, "Last Used Tab"); /* in the other group */
+  g_assert_true(current_tab(&app) == named_tab("k3.txt"));
+  select_tab(named_tab("k1.txt"));
+  run_command(&app, "Move Tab to Next Group"); /* back to the first; the empty one goes */
+  run_until(groups_are, GINT_TO_POINTER(1));
+  g_assert_cmpint(group_of("k1.txt"), ==, 0);
+  close_everything();
+}
+
+static gboolean hints_have(gconstpointer text)
+{
+  return strstr(gtk_label_get_text(app.status.hints), text) != NULL;
+}
+
+/* Insane Minimal mode's key hints follow the keyboard, and Escape or q leaves Files and hides it. */
+static void test_key_hints(void)
+{
+  gboolean handled = FALSE;
+
+  settings_set_minimal(&app, TRUE);
+  open_kept("k1.txt");
+  open_kept("k2.txt");
+  g_assert_true(gtk_widget_get_visible(gtk_widget_get_parent(GTK_WIDGET(app.status.hints))));
+  run_until(hints_have, "Last File");
+  g_assert_true(hints_have("Alt+1 Files"));
+  gtk_text_buffer_set_text(GTK_TEXT_BUFFER(named_tab("k2.txt")->buffer), "word word", -1);
+  GtkTextIter start, end;
+  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(named_tab("k2.txt")->buffer), &start, &end);
+  gtk_text_buffer_select_range(GTK_TEXT_BUFFER(named_tab("k2.txt")->buffer), &start, &end);
+  run_until(hints_have, "Ctrl+D");
+  g_assert_false(hints_have("Last File"));
+
+  show_sidebar_page(&app, "files");
+  run_until(hints_have, "Back to Code");
+  GtkWidget *focus = gtk_window_get_focus(app.window);
+  g_assert_true(gtk_widget_is_ancestor(focus, app.files));
+  files_on_key(NULL, GDK_KEY_q, 0, 0, NULL);
+  g_assert_false(panel_shown(&app, "files"));
+  run_until(hints_have, "Ctrl+D"); /* the code again */
+
+  settings_set_minimal(&app, FALSE);
+  g_assert_false(gtk_widget_get_visible(gtk_widget_get_parent(GTK_WIDGET(app.status.hints))));
+  show_sidebar_page(&app, "files"); /* in the usual window the panel stays */
+  handled = files_on_key(NULL, GDK_KEY_Escape, 0, 0, NULL);
+  g_assert_true(handled && panel_shown(&app, "files"));
+  g_assert_false(gtk_widget_is_ancestor(gtk_window_get_focus(app.window), app.files));
+  gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(named_tab("k2.txt")->buffer), FALSE);
+  close_everything();
 }
 
 /* Insane Minimal mode hides the panels and parts of the window with values of its own: what is changed in it
@@ -9100,6 +9185,8 @@ int main(int argc, char **argv)
   g_test_add_func("/window/settings-edited", test_settings_edited);
   g_test_add_func("/window/settings-typo", test_settings_typo);
   g_test_add_func("/window/minimal-mode", test_minimal_mode);
+  g_test_add_func("/window/tab-keys", test_tab_keys);
+  g_test_add_func("/window/key-hints", test_key_hints);
   g_test_add_func("/window/open-user-files", test_open_user_files);
   g_test_add_func("/window/settings-pages", test_settings_pages);
   g_test_add_func("/window/settings-clangd-presets", test_settings_clangd_presets);

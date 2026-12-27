@@ -52,6 +52,7 @@ typedef struct Tab {
   Preview *preview; /* previews only */
   GtkLabel *label;
   GtkImage *icon;  /* left of the label: the file's icon, as the Files panel shows it */
+  gint64 used;     /* when it was last the active one (last_tab) */
   GtkWidget *item; /* its tab in the group's tab strip (editor/tabs.c): the label and a close button */
   char *path;
   gboolean temporary; /* a click in Files opens it, the next one replaces it */
@@ -140,6 +141,8 @@ struct App {
     GtkLabel *errors, *warnings; /* the open files' problems, each after its icon */
     GtkLabel *progress;          /* "rust-analyzer: Indexing 45%": what a language server is busy with */
     guint progress_id;           /* shows the progress when it runs */
+    GtkLabel *hints;             /* Insane Minimal mode's key hints (window/hints.c) */
+    guint hints_id;              /* works them out when it runs */
     GtkWidget *flags;            /* "No compile flags": clangd cannot find a file's headers */
     GtkWidget *no_lsp;           /* "No LSP": the current file's language server is not installed */
     GtkWidget *font_scale;       /* Shows text scale if it's not initial value(1.0), click sets initial value */

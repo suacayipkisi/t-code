@@ -526,6 +526,35 @@ static void test_hover_fixes(void)
 }
 
 /* jdtls answers hover with MarkedStrings (the signature, then the Javadoc): both show, one per line. */
+/* "Show Hover": the same without the mouse, at the cursor; it goes when the cursor moves. */
+static void test_hover_key(void)
+{
+  Tab *tab = new_tab(TEST_TMP "/t-code-test/hover-key.c", "int a;\nint bb;\n");
+  GtkWidget *window = gtk_window_new(), *view = GTK_WIDGET(tab->source), *label = NULL;
+  gint64 deadline = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+  GtkTextIter iter;
+
+  gtk_window_set_child(GTK_WINDOW(window), tab->page);
+  gtk_window_present(GTK_WINDOW(window));
+  lsp_open(tab);
+  g_assert_true(server_agrees(tab));
+  iter = iter_at(tab, 1, 5);
+  gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(tab->buffer), &iter);
+  hover_show(tab);
+  hover_show(tab); /* again before the answer: one popover */
+  while (!(label = find_widget(view, GTK_TYPE_LABEL, NULL, "symbol")) && g_get_monotonic_time() < deadline)
+    g_main_context_iteration(NULL, FALSE);
+  g_assert_nonnull(label);
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(label)), ==, "hover at 1:5");
+  iter = iter_at(tab, 0, 0);
+  gtk_text_buffer_place_cursor(GTK_TEXT_BUFFER(tab->buffer), &iter);
+  g_assert_null(find_widget(view, GTK_TYPE_LABEL, NULL, "symbol"));
+  hover_show(tab); /* the editor closes before the answer */
+  gtk_window_set_child(GTK_WINDOW(window), NULL);
+  gtk_window_destroy(GTK_WINDOW(window));
+  free_tab(tab);
+}
+
 static void test_hover_marked(void)
 {
   Tab *tab = new_tab(TEST_TMP "/t-code-test/Marked.java", "int MARKED;\n");
@@ -3126,6 +3155,7 @@ int main(int argc, char **argv)
   g_test_add_func("/lsp/plugin-server", test_plugin_server);
   g_test_add_func("/lsp/uri-contents", test_uri_contents);
   g_test_add_func("/lsp/hover-fixes", test_hover_fixes);
+  g_test_add_func("/lsp/hover-key", test_hover_key);
   g_test_add_func("/lsp/hover-marked", test_hover_marked);
   g_test_add_func("/lsp/toolchain-options", test_toolchain_options);
   g_test_add_func("/lsp/untrusted-project", test_untrusted_project);

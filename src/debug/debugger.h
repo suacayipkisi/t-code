@@ -16,6 +16,9 @@ GtkWidget *debug_panel(App *t);
 /* Whether a program is being debugged (the step keys work only then). */
 gboolean debug_active(App *t);
 
+/* Whether it stands still at a line, so that it can step and go on. */
+gboolean debug_paused(App *t);
+
 /* A line of t-code's own in the program's terminal, in red: why something cannot be done. */
 void debug_say(App *t, const char *text);
 

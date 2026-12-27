@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-26 01:49+0300\n"
+"POT-Creation-Date: 2026-12-27 03:49+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,7 +26,7 @@ msgid ""
 msgstr ""
 
 #: src/dialogs/keybinds.c:92 src/dialogs/settings.c:956
-#: src/window/commands.c:492 src/window/titlebar.c:253
+#: src/window/commands.c:513 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -117,7 +117,7 @@ msgid ""
 "Settings › C / C++."
 msgstr ""
 
-#: src/dialogs/settings.c:155
+#: src/dialogs/settings.c:155 src/window/hints.c:26
 msgid "Open"
 msgstr ""
 
@@ -677,7 +677,7 @@ msgstr ""
 msgid "Panels"
 msgstr ""
 
-#: src/dialogs/settings.c:860 src/window/titlebar.c:153
+#: src/dialogs/settings.c:860 src/window/hints.c:62 src/window/titlebar.c:153
 msgid "Files"
 msgstr ""
 
@@ -687,7 +687,7 @@ msgid ""
 "line blame)"
 msgstr ""
 
-#: src/dialogs/settings.c:861 src/window/commands.c:472
+#: src/dialogs/settings.c:861 src/window/commands.c:493
 #: src/window/titlebar.c:153
 msgid "Source Control"
 msgstr ""
@@ -716,7 +716,7 @@ msgstr ""
 msgid "Outline"
 msgstr ""
 
-#: src/dialogs/settings.c:863 src/window/titlebar.c:154
+#: src/dialogs/settings.c:863 src/window/hints.c:54 src/window/titlebar.c:154
 msgid "Problems"
 msgstr ""
 
@@ -1004,7 +1004,8 @@ msgstr ""
 msgid "Welcome to %s"
 msgstr ""
 
-#: src/editor/tabmenu.c:260
+#: src/editor/tabmenu.c:260 src/window/hints.c:26 src/window/hints.c:29
+#: src/window/hints.c:32
 msgid "Close"
 msgstr ""
 
@@ -1080,12 +1081,12 @@ msgstr ""
 msgid "Save as Template…"
 msgstr ""
 
-#: src/files/actions.c:238
+#: src/files/actions.c:240
 #, c-format
 msgid "Delete %s and everything in it?"
 msgstr ""
 
-#: src/files/actions.c:238
+#: src/files/actions.c:240
 #, c-format
 msgid "Delete %s?"
 msgstr ""
@@ -1106,587 +1107,735 @@ msgstr ""
 msgid "Go to file by name (# for commands)"
 msgstr ""
 
-#: src/window/commands.c:356
+#: src/window/commands.c:372
 msgid "Save"
 msgstr ""
 
-#: src/window/commands.c:357
+#: src/window/commands.c:373
 msgid "Close Tab"
 msgstr ""
 
-#: src/window/commands.c:358
+#: src/window/commands.c:374
 msgid "Close Tab or Quit"
 msgstr ""
 
-#: src/window/commands.c:359
+#: src/window/commands.c:375
 msgid "Go to File…"
 msgstr ""
 
-#: src/window/commands.c:360
+#: src/window/commands.c:376 src/window/hints.c:50
 msgid "Search in Files"
 msgstr ""
 
-#: src/window/commands.c:361 src/window/titlebar.c:210
+#: src/window/commands.c:377 src/window/titlebar.c:210
 msgid "Command Palette…"
 msgstr ""
 
-#: src/window/commands.c:362
+#: src/window/commands.c:378
 msgid "Go to Line…"
 msgstr ""
 
-#: src/window/commands.c:363
+#: src/window/commands.c:379
 msgid "Find"
 msgstr ""
 
-#: src/window/commands.c:364
+#: src/window/commands.c:380
 msgid "Replace"
 msgstr ""
 
-#: src/window/commands.c:365
+#: src/window/commands.c:381
 msgid "Find Next"
 msgstr ""
 
-#: src/window/commands.c:366
+#: src/window/commands.c:382
 msgid "Find Previous"
 msgstr ""
 
-#: src/window/commands.c:367
+#: src/window/commands.c:383
 msgid "Toggle Line Comment"
 msgstr ""
 
-#: src/window/commands.c:368
+#: src/window/commands.c:384
 msgid "Toggle Block Comment"
 msgstr ""
 
-#: src/window/commands.c:369
+#: src/window/commands.c:385
 msgid "Block Comment Lines"
 msgstr ""
 
-#: src/window/commands.c:370
+#: src/window/commands.c:386
 msgid "Duplicate Line"
 msgstr ""
 
-#: src/window/commands.c:371
+#: src/window/commands.c:387
 msgid "Add Selection to Next Find Match"
 msgstr ""
 
-#: src/window/commands.c:372
+#: src/window/commands.c:388
 msgid "Select All Occurrences"
 msgstr ""
 
-#: src/window/commands.c:373
+#: src/window/commands.c:389
 msgid "Add Cursor Above"
 msgstr ""
 
-#: src/window/commands.c:374
+#: src/window/commands.c:390
 msgid "Add Cursor Below"
 msgstr ""
 
-#: src/window/commands.c:375
+#: src/window/commands.c:391
 msgid "Move Line Up"
 msgstr ""
 
-#: src/window/commands.c:376
+#: src/window/commands.c:392
 msgid "Move Line Down"
 msgstr ""
 
-#: src/window/commands.c:377
+#: src/window/commands.c:393
 msgid "Fold"
 msgstr ""
 
-#: src/window/commands.c:378
+#: src/window/commands.c:394
 msgid "Unfold"
 msgstr ""
 
-#: src/window/commands.c:380
+#: src/window/commands.c:396
 msgid "Fold All"
 msgstr ""
 
-#: src/window/commands.c:381
+#: src/window/commands.c:397
 msgid "Unfold All"
 msgstr ""
 
-#: src/window/commands.c:382
+#: src/window/commands.c:398
 msgid "Delete Line"
 msgstr ""
 
-#: src/window/commands.c:383
+#: src/window/commands.c:399
 msgid "Redo"
 msgstr ""
 
-#: src/window/commands.c:384
+#: src/window/commands.c:400
 msgid "Go to Definition"
 msgstr ""
 
-#: src/window/commands.c:385
+#: src/window/commands.c:401
 msgid "Go Back"
 msgstr ""
 
-#: src/window/commands.c:386
+#: src/window/commands.c:402
 msgid "Find All References"
 msgstr ""
 
-#: src/window/commands.c:387
+#: src/window/commands.c:403
 msgid "Show Call Hierarchy"
 msgstr ""
 
-#: src/window/commands.c:388
+#: src/window/commands.c:404
 msgid "Show Type Hierarchy"
 msgstr ""
 
-#: src/window/commands.c:389
+#: src/window/commands.c:405
 msgid "Quick Fix…"
 msgstr ""
 
-#: src/window/commands.c:390
+#: src/window/commands.c:406
 msgid "Go to Symbol in File…"
 msgstr ""
 
-#: src/window/commands.c:392
+#: src/window/commands.c:408
 msgid "Go to Symbol in Workspace…"
 msgstr ""
 
-#: src/window/commands.c:393
+#: src/window/commands.c:409
 msgid "Switch Source / Header"
 msgstr ""
 
-#: src/window/commands.c:394
+#: src/window/commands.c:410
 msgid "Rename Symbol"
 msgstr ""
 
-#: src/window/commands.c:395
+#: src/window/commands.c:411
 msgid "Format Document"
 msgstr ""
 
-#: src/window/commands.c:396
+#: src/window/commands.c:412
 msgid "Trigger Suggest"
 msgstr ""
 
-#: src/window/commands.c:397
+#: src/window/commands.c:413
 msgid "Trigger Parameter Hints"
 msgstr ""
 
-#: src/window/commands.c:398
-msgid "Build"
-msgstr ""
-
-#: src/window/commands.c:399
-msgid "Test"
-msgstr ""
-
-#: src/window/commands.c:400
-msgid "Test: Run All Tests"
-msgstr ""
-
-#: src/window/commands.c:401
-msgid "Test: Run Failed Tests"
-msgstr ""
-
-#: src/window/commands.c:402
-msgid "Test: Refresh Tests"
-msgstr ""
-
-#: src/window/commands.c:403
-msgid "Test: Stop"
-msgstr ""
-
-#: src/window/commands.c:404
-msgid "Python: Select Interpreter…"
-msgstr ""
-
-#: src/window/commands.c:405
-msgid "Rust: Select Features…"
-msgstr ""
-
-#: src/window/commands.c:406
-msgid "Rust: Select Target…"
-msgstr ""
-
-#: src/window/commands.c:407
-msgid "Run Without Debugging"
-msgstr ""
-
-#: src/window/commands.c:408
-msgid "Debug: Start Debugging / Continue"
-msgstr ""
-
-#: src/window/commands.c:409
-msgid "Debug: Toggle Breakpoint"
-msgstr ""
-
-#: src/window/commands.c:410
-msgid "Debug: Step Over"
-msgstr ""
-
-#: src/window/commands.c:411
-msgid "Debug: Step Into"
-msgstr ""
-
-#: src/window/commands.c:412
-msgid "Debug: Step Out"
-msgstr ""
-
-#: src/window/commands.c:413
-msgid "Debug: Pause"
-msgstr ""
-
 #: src/window/commands.c:414
-msgid "Debug: Stop"
+msgid "Show Hover"
 msgstr ""
 
 #: src/window/commands.c:415
-msgid "Debug: Restart"
+msgid "Build"
 msgstr ""
 
 #: src/window/commands.c:416
-msgid "View: Run and Debug"
+msgid "Test"
 msgstr ""
 
 #: src/window/commands.c:417
-msgid "View: Toggle Problems"
+msgid "Test: Run All Tests"
 msgstr ""
 
 #: src/window/commands.c:418
-msgid "View: Toggle Outline"
+msgid "Test: Run Failed Tests"
 msgstr ""
 
 #: src/window/commands.c:419
-msgid "View: Toggle Hierarchy"
+msgid "Test: Refresh Tests"
 msgstr ""
 
 #: src/window/commands.c:420
-msgid "View: Toggle Testing"
+msgid "Test: Stop"
 msgstr ""
 
 #: src/window/commands.c:421
-msgid "View: Toggle Plugins"
+msgid "Python: Select Interpreter…"
 msgstr ""
 
 #: src/window/commands.c:422
-msgid "Debug: Add to Watch"
+msgid "Rust: Select Features…"
 msgstr ""
 
 #: src/window/commands.c:423
-msgid "Debug: Open Disassembly View"
+msgid "Rust: Select Target…"
 msgstr ""
 
 #: src/window/commands.c:424
-msgid "Debug: Open Memory View…"
+msgid "Run Without Debugging"
 msgstr ""
 
 #: src/window/commands.c:425
-msgid "Debug: Attach to Process…"
+msgid "Debug: Start Debugging / Continue"
+msgstr ""
+
+#: src/window/commands.c:426
+msgid "Debug: Toggle Breakpoint"
 msgstr ""
 
 #: src/window/commands.c:427
-msgid "Debug: Open Core Dump…"
+msgid "Debug: Step Over"
+msgstr ""
+
+#: src/window/commands.c:428
+msgid "Debug: Step Into"
 msgstr ""
 
 #: src/window/commands.c:429
-msgid "Debug: Remove All Breakpoints"
+msgid "Debug: Step Out"
 msgstr ""
 
 #: src/window/commands.c:430
-msgid "Debug: Select Program to Debug…"
+msgid "Debug: Pause"
 msgstr ""
 
 #: src/window/commands.c:431
-msgid "Git: Checkout to…"
+msgid "Debug: Stop"
 msgstr ""
 
 #: src/window/commands.c:432
-msgid "Git: Create Branch…"
+msgid "Debug: Restart"
 msgstr ""
 
 #: src/window/commands.c:433
-msgid "Git: Pull"
+msgid "View: Run and Debug"
 msgstr ""
 
 #: src/window/commands.c:434
-msgid "Git: Push"
+msgid "View: Toggle Problems"
 msgstr ""
 
 #: src/window/commands.c:435
-msgid "Git: Fetch"
+msgid "View: Toggle Outline"
 msgstr ""
 
 #: src/window/commands.c:436
-msgid "Git: Stash…"
+msgid "View: Toggle Hierarchy"
 msgstr ""
 
 #: src/window/commands.c:437
-msgid "Git: Pop Stash…"
+msgid "View: Toggle Testing"
 msgstr ""
 
 #: src/window/commands.c:438
-msgid "Git: Apply Stash…"
+msgid "View: Toggle Plugins"
 msgstr ""
 
 #: src/window/commands.c:439
-msgid "Git: Drop Stash…"
+msgid "Debug: Add to Watch"
 msgstr ""
 
 #: src/window/commands.c:440
-msgid "Subversion: Changelists…"
+msgid "Debug: Open Disassembly View"
 msgstr ""
 
 #: src/window/commands.c:441
-msgid "Git: Compare with HEAD"
+msgid "Debug: Open Memory View…"
 msgstr ""
 
 #: src/window/commands.c:442
-msgid "Git: File History…"
-msgstr ""
-
-#: src/window/commands.c:443
-msgid "Git: Stop Comparing"
+msgid "Debug: Attach to Process…"
 msgstr ""
 
 #: src/window/commands.c:444
-msgid "Git: Show / Hide Unchanged Lines"
-msgstr ""
-
-#: src/window/commands.c:445
-msgid "Markdown Preview"
+msgid "Debug: Open Core Dump…"
 msgstr ""
 
 #: src/window/commands.c:446
-msgid "Split Editor"
+msgid "Debug: Remove All Breakpoints"
 msgstr ""
 
 #: src/window/commands.c:447
-msgid "View: Move Editor into New Window"
+msgid "Debug: Select Program to Debug…"
 msgstr ""
 
 #: src/window/commands.c:448
-msgid "View: Reset Panel Layout"
+msgid "Git: Checkout to…"
 msgstr ""
 
 #: src/window/commands.c:449
-msgid "Split Editor Down"
+msgid "Git: Create Branch…"
 msgstr ""
 
 #: src/window/commands.c:450
-msgid "Close Editor Group"
+msgid "Git: Pull"
 msgstr ""
 
 #: src/window/commands.c:451
-msgid "Join All Editor Groups"
+msgid "Git: Push"
 msgstr ""
 
 #: src/window/commands.c:452
-msgid "Focus Editor Group 1"
+msgid "Git: Fetch"
 msgstr ""
 
 #: src/window/commands.c:453
-msgid "Focus Editor Group 2"
+msgid "Git: Stash…"
 msgstr ""
 
 #: src/window/commands.c:454
-msgid "Focus Editor Group 3"
+msgid "Git: Pop Stash…"
 msgstr ""
 
 #: src/window/commands.c:455
-msgid "Focus Editor Group 4"
+msgid "Git: Apply Stash…"
 msgstr ""
 
 #: src/window/commands.c:456
-msgid "Focus Editor Group 5"
+msgid "Git: Drop Stash…"
 msgstr ""
 
 #: src/window/commands.c:457
-msgid "Focus Editor Group 6"
+msgid "Subversion: Changelists…"
 msgstr ""
 
 #: src/window/commands.c:458
-msgid "Focus Editor Group 7"
+msgid "Git: Compare with HEAD"
 msgstr ""
 
 #: src/window/commands.c:459
-msgid "Focus Editor Group 8"
+msgid "Git: File History…"
 msgstr ""
 
 #: src/window/commands.c:460
-msgid "Focus Editor Group 9"
+msgid "Git: Stop Comparing"
 msgstr ""
 
 #: src/window/commands.c:461
-msgid "Next Tab"
+msgid "Git: Show / Hide Unchanged Lines"
 msgstr ""
 
 #: src/window/commands.c:462
-msgid "Previous Tab"
+msgid "Markdown Preview"
 msgstr ""
 
 #: src/window/commands.c:463
-msgid "Focus File Manager"
+msgid "Split Editor"
 msgstr ""
 
 #: src/window/commands.c:464
-msgid "Focus Editor"
+msgid "View: Move Editor into New Window"
 msgstr ""
 
 #: src/window/commands.c:465
-msgid "Focus Shell"
+msgid "View: Reset Panel Layout"
 msgstr ""
 
 #: src/window/commands.c:466
-msgid "Toggle Sidebar"
+msgid "Split Editor Down"
 msgstr ""
 
 #: src/window/commands.c:467
-msgid "Toggle Shell"
+msgid "Close Editor Group"
 msgstr ""
 
 #: src/window/commands.c:468
-msgid "Terminal: New Terminal"
+msgid "Join All Editor Groups"
+msgstr ""
+
+#: src/window/commands.c:469
+msgid "Focus Editor Group 1"
 msgstr ""
 
 #: src/window/commands.c:470
-msgid "Terminal: Close Terminal"
+msgid "Focus Editor Group 2"
 msgstr ""
 
 #: src/window/commands.c:471
-msgid "Terminal: Rename Terminal…"
+msgid "Focus Editor Group 3"
+msgstr ""
+
+#: src/window/commands.c:472
+msgid "Focus Editor Group 4"
 msgstr ""
 
 #: src/window/commands.c:473
-msgid "Toggle Code Coloring"
+msgid "Focus Editor Group 5"
 msgstr ""
 
 #: src/window/commands.c:474
-msgid "Toggle Relative Line Numbers"
+msgid "Focus Editor Group 6"
 msgstr ""
 
 #: src/window/commands.c:475
-msgid "Restart Language Servers"
+msgid "Focus Editor Group 7"
 msgstr ""
 
 #: src/window/commands.c:476
-msgid "Change Indentation for This Project…"
+msgid "Focus Editor Group 8"
 msgstr ""
 
 #: src/window/commands.c:477
-msgid "Zoom In"
+msgid "Focus Editor Group 9"
 msgstr ""
 
 #: src/window/commands.c:478
-msgid "Zoom Out"
+msgid "Next Tab"
 msgstr ""
 
 #: src/window/commands.c:479
-msgid "Reset Zoom"
+msgid "Previous Tab"
 msgstr ""
 
 #: src/window/commands.c:480
-msgid "Template: Save File as Template…"
+msgid "Last Used Tab"
 msgstr ""
 
 #: src/window/commands.c:481
-msgid "Template: New File from Template…"
+msgid "Move Tab Left"
 msgstr ""
 
 #: src/window/commands.c:482
-msgid "Template: Delete Template…"
+msgid "Move Tab Right"
 msgstr ""
 
-#: src/window/commands.c:483 src/window/titlebar.c:199
-msgid "Open Folder…"
+#: src/window/commands.c:483
+msgid "Move Tab to Next Group"
 msgstr ""
 
-#: src/window/commands.c:484 src/window/titlebar.c:201
-msgid "Close Project"
+#: src/window/commands.c:484
+msgid "Focus File Manager"
 msgstr ""
 
-#: src/window/commands.c:485 src/window/titlebar.c:224
-msgid "Settings…"
+#: src/window/commands.c:485
+msgid "Focus Editor"
 msgstr ""
 
 #: src/window/commands.c:486
-msgid "Change to Insane Minimal Mode"
+msgid "Focus Shell"
 msgstr ""
 
 #: src/window/commands.c:487
-msgid "Preferences: Color Theme…"
+msgid "Toggle Sidebar"
 msgstr ""
 
 #: src/window/commands.c:488
-msgid "Preferences: Open Settings File"
+msgid "Toggle Shell"
 msgstr ""
 
 #: src/window/commands.c:489
-msgid "Preferences: Open Theme CSS"
-msgstr ""
-
-#: src/window/commands.c:490
-msgid "Preferences: Open Editor Colors"
+msgid "Terminal: New Terminal"
 msgstr ""
 
 #: src/window/commands.c:491
-msgid "Preferences: Open User Snippets"
+msgid "Terminal: Close Terminal"
 msgstr ""
 
-#: src/window/commands.c:493
-msgid "Help: Open Log File"
+#: src/window/commands.c:492
+msgid "Terminal: Rename Terminal…"
 msgstr ""
 
 #: src/window/commands.c:494
-msgid "Help: Process Monitor"
+msgid "Toggle Code Coloring"
 msgstr ""
 
 #: src/window/commands.c:495
-msgid "Help: Having a Problem?"
+msgid "Toggle Relative Line Numbers"
 msgstr ""
 
-#: src/window/commands.c:496 src/window/titlebar.c:248
-msgid "About t-code"
+#: src/window/commands.c:496
+msgid "Restart Language Servers"
 msgstr ""
 
-#: src/window/commands.c:497 src/window/titlebar.c:212
-msgid "Check for Updates Now"
+#: src/window/commands.c:497
+msgid "Change Indentation for This Project…"
 msgstr ""
 
 #: src/window/commands.c:498
-msgid "Plugins: Manage Plugins"
+msgid "Zoom In"
 msgstr ""
 
 #: src/window/commands.c:499
-msgid "Plugins: Browse the Registry"
+msgid "Zoom Out"
 msgstr ""
 
 #: src/window/commands.c:500
-msgid "Plugins: Reload Installed Plugins"
+msgid "Reset Zoom"
 msgstr ""
 
 #: src/window/commands.c:501
+msgid "Template: Save File as Template…"
+msgstr ""
+
+#: src/window/commands.c:502
+msgid "Template: New File from Template…"
+msgstr ""
+
+#: src/window/commands.c:503
+msgid "Template: Delete Template…"
+msgstr ""
+
+#: src/window/commands.c:504 src/window/titlebar.c:199
+msgid "Open Folder…"
+msgstr ""
+
+#: src/window/commands.c:505 src/window/titlebar.c:201
+msgid "Close Project"
+msgstr ""
+
+#: src/window/commands.c:506 src/window/titlebar.c:224
+msgid "Settings…"
+msgstr ""
+
+#: src/window/commands.c:507
+msgid "Change to Insane Minimal Mode"
+msgstr ""
+
+#: src/window/commands.c:508
+msgid "Preferences: Color Theme…"
+msgstr ""
+
+#: src/window/commands.c:509
+msgid "Preferences: Open Settings File"
+msgstr ""
+
+#: src/window/commands.c:510
+msgid "Preferences: Open Theme CSS"
+msgstr ""
+
+#: src/window/commands.c:511
+msgid "Preferences: Open Editor Colors"
+msgstr ""
+
+#: src/window/commands.c:512
+msgid "Preferences: Open User Snippets"
+msgstr ""
+
+#: src/window/commands.c:514
+msgid "Help: Open Log File"
+msgstr ""
+
+#: src/window/commands.c:515
+msgid "Help: Process Monitor"
+msgstr ""
+
+#: src/window/commands.c:516
+msgid "Help: Having a Problem?"
+msgstr ""
+
+#: src/window/commands.c:517 src/window/titlebar.c:248
+msgid "About t-code"
+msgstr ""
+
+#: src/window/commands.c:518 src/window/titlebar.c:212
+msgid "Check for Updates Now"
+msgstr ""
+
+#: src/window/commands.c:519
+msgid "Plugins: Manage Plugins"
+msgstr ""
+
+#: src/window/commands.c:520
+msgid "Plugins: Browse the Registry"
+msgstr ""
+
+#: src/window/commands.c:521
+msgid "Plugins: Reload Installed Plugins"
+msgstr ""
+
+#: src/window/commands.c:522
 msgid "Plugins: Open Plugins Folder"
 msgstr ""
 
-#: src/window/commands.c:855
+#: src/window/commands.c:876
 msgid "Leave Insane Minimal Mode"
 msgstr ""
 
-#: src/window/commands.c:882
+#: src/window/commands.c:903
 msgid "No matching commands"
 msgstr ""
 
-#: src/window/statusbar.c:576 src/window/titlebar.c:49
+#: src/window/hints.c:21
+msgid "Move"
+msgstr ""
+
+#: src/window/hints.c:21
+msgid "Open / Close Folder"
+msgstr ""
+
+#: src/window/hints.c:21
+msgid "Open File"
+msgstr ""
+
+#: src/window/hints.c:22 src/window/hints.c:35
+msgid "Back to Code"
+msgstr ""
+
+#: src/window/hints.c:22
+msgid "New"
+msgstr ""
+
+#: src/window/hints.c:22
+msgid "Rename"
+msgstr ""
+
+#: src/window/hints.c:23
+msgid "Delete"
+msgstr ""
+
+#: src/window/hints.c:26 src/window/hints.c:32
+msgid "Choose"
+msgstr ""
+
+#: src/window/hints.c:29
+msgid "Next"
+msgstr ""
+
+#: src/window/hints.c:29
+msgid "Previous"
+msgstr ""
+
+#: src/window/hints.c:32
+msgid "Insert"
+msgstr ""
+
+#: src/window/hints.c:35
+msgid "Hide"
+msgstr ""
+
+#: src/window/hints.c:36
+msgid "New Terminal"
+msgstr ""
+
+#: src/window/hints.c:39
+msgid "Step Into"
+msgstr ""
+
+#: src/window/hints.c:39
+msgid "Step Over"
+msgstr ""
+
+#: src/window/hints.c:40
+msgid "Continue"
+msgstr ""
+
+#: src/window/hints.c:40
+msgid "Step Out"
+msgstr ""
+
+#: src/window/hints.c:41
+msgid "Breakpoint"
+msgstr ""
+
+#: src/window/hints.c:41 src/window/hints.c:44
+msgid "Stop"
+msgstr ""
+
+#: src/window/hints.c:44
+msgid "Pause"
+msgstr ""
+
+#: src/window/hints.c:45
+msgid "Restart"
+msgstr ""
+
+#: src/window/hints.c:48
+msgid "Add Next Match"
+msgstr ""
+
+#: src/window/hints.c:49
+msgid "All Matches"
+msgstr ""
+
+#: src/window/hints.c:49
+msgid "Comment"
+msgstr ""
+
+#: src/window/hints.c:50
+msgid "Move Up"
+msgstr ""
+
+#: src/window/hints.c:53 src/window/hints.c:58
+msgid "Details"
+msgstr ""
+
+#: src/window/hints.c:53
+msgid "Quick Fix"
+msgstr ""
+
+#: src/window/hints.c:57
+msgid "Definition"
+msgstr ""
+
+#: src/window/hints.c:57
+msgid "Suggest"
+msgstr ""
+
+#: src/window/hints.c:60
+msgid "Last File"
+msgstr ""
+
+#: src/window/hints.c:62
+msgid "Go to File"
+msgstr ""
+
+#: src/window/hints.c:63
+msgid "Commands"
+msgstr ""
+
+#: src/window/statusbar.c:586 src/window/titlebar.c:49
 msgid "Status Bar"
 msgstr ""
 
-#: src/window/statusbar.c:618
+#: src/window/statusbar.c:628
 msgid "Switch to another branch, or create one"
 msgstr ""
 
-#: src/window/statusbar.c:630
+#: src/window/statusbar.c:640
 msgid "Errors and warnings in the open files (click to show Problems)"
 msgstr ""
 
-#: src/window/statusbar.c:660
+#: src/window/statusbar.c:671
 msgid "Large File"
 msgstr ""
 
-#: src/window/statusbar.c:662
+#: src/window/statusbar.c:673
 msgid ""
 "Over 50 000 lines or 2 MB: the minimap, the block around the cursor and line "
 "blame are off, so scrolling and typing stay fast"

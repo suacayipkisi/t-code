@@ -45,6 +45,9 @@ void files_stop(App *t);
 /* Opens the folders on the way to path and selects it ("Reveal in Files"). */
 void files_reveal(App *t, const char *path);
 
+/* Whether a row is selected. */
+gboolean files_has_selection(void);
+
 /* "New File from Template…": picks a template, then asks the new file's name in the selected row's
  * folder (the project's root when none). */
 void files_new_from_template(App *t);

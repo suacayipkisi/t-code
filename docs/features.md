@@ -603,7 +603,12 @@ use.
     Settings). The mode keeps its own values and panel layout (`[insane-minimal]` in settings.ini),
     and leaving it brings the usual ones back;
   - typing opens no completion list: `Ctrl+Space` does, at the editor's bottom right (top right
-    while the cursor is down there). Parameter hints and hovers show there too.
+    while the cursor is down there). Parameter hints and hovers show there too;
+    "Show Hover" in the command palette shows the hover for the cursor, without the mouse (in every
+    mode; give it a key in Keyboard Shortcuts);
+  - the status bar lists the keys most useful right now: for the code, a selection, a problem, the
+    completion list, Files, a terminal, a search, a program being debugged. They follow your own
+    shortcuts; right-click the bar to hide them ("Key Hints").
 - Right-click the title bar's empty part for the same choices (instead of the window manager's
   menu), or a dock's tab bar beside its icons for them plus collapsing or hiding that dock.
 - Right-click the status bar to choose each of its items: the branch, errors and warnings, Build
@@ -838,6 +843,8 @@ key) and the results drop down from the bar.
 | anywhere    | `Ctrl+\`                               | a new editor group on the right / close an empty one |
 | anywhere    | `Ctrl+1` … `Ctrl+9`                    | editor group 1 … 9                        |
 | anywhere    | `Ctrl+PageDown` / `Ctrl+PageUp`, `Alt+.` / `Alt+,` | next / previous tab           |
+| anywhere    | `Ctrl+Tab`                             | the tab used before this one (again: back) |
+| anywhere    | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` | move the tab left / right ("Move Tab to Next Group" in the palette: to the next group, or a new one) |
 | anywhere    | `Alt+1` / `Alt+2` / `Alt+3`            | Files / editor / shell                    |
 | anywhere    | `Ctrl+B` / `Ctrl+J`                    | hide / show the Files panel / the shell   |
 | anywhere    | `Ctrl+Shift+T`, ``Ctrl+Shift+` ``      | a new terminal tab                        |
@@ -850,6 +857,7 @@ key) and the results drop down from the bar.
 | tab         | double click                           | keep a temporary (italic) tab             |
 | files       | click, `Enter`, `l`                    | open or close a folder, or open the file in a temporary tab (italic; the next click replaces it) |
 | files       | double click / middle click            | open the file for good / the same, a Markdown, HTML or SVG file as its preview |
+| files       | `Esc`, `q`                             | back to the code (in Insane Minimal mode the panel hides too, also when `Enter` opens a file) |
 | files       | `→` / `←`, `h`, `Backspace`            | open a folder or go into it / close it or go to its parent |
 | files       | `↑` `↓`, `j` `k`, `g` `G`, wheel        | move / first / last / scroll              |
 | files       | `a` / `r`, `F2` / `d`, `Delete`        | new file (`a/b.c` makes folders, end with `/` for a folder) / rename / delete |

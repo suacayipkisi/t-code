@@ -32,6 +32,7 @@
 #include "lsp/symbols/hierarchy.h"
 #include "testing/testing.h"
 #include "lsp/symbols/navigate.h"
+#include "lsp/inline/hover.h"
 #include "lsp/inline/signature.h"
 #include "git/compare.h"
 #include "popups/picker.h"
@@ -73,6 +74,8 @@ static void run(App *t) { build_project(t, TRUE); }
 static void test_project(App *t) { run_project_tests(t); }
 static void next_tab(App *t) { step_tab(t, 1); }
 static void prev_tab(App *t) { step_tab(t, -1); }
+static void tab_left(App *t) { shift_tab(t, -1); }
+static void tab_right(App *t) { shift_tab(t, 1); }
 static void focus_group_1(App *t) { focus_group(t, group_nth(t, 0)); }
 static void focus_group_2(App *t) { focus_group(t, group_nth(t, 1)); }
 static void focus_group_3(App *t) { focus_group(t, group_nth(t, 2)); }
@@ -143,10 +146,15 @@ static void open_log(App *t)
     status_say(t, "The log file could not be written");
 }
 
-/* Alt+1: the file manager, showing the sidebar. */
+/* Alt+1: the arrows start at the current file. The usual window keeps a row chosen there before; in Insane
+ * Minimal mode the panel opens anew each time. */
 static void focus_fm(App *t)
 {
+  Tab *tab = current_tab(t);
+
   show_sidebar_page(t, "files");
+  if (tab && tab->kind == TAB_EDITOR && (t->settings.minimal || !files_has_selection()))
+    files_reveal(t, tab->path);
 }
 
 /* Alt+3: the shell, showing it. */
@@ -322,6 +330,14 @@ static void go_to_line(App *t)
 }
 
 /* Ctrl+Shift+V: a preview of the current Markdown (or SVG) file. */
+static void show_hover(App *t)
+{
+  Tab *tab = current_tab(t);
+
+  if (tab && tab->kind == TAB_EDITOR)
+    hover_show(tab);
+}
+
 static void preview(App *t)
 {
   Tab *tab = current_tab(t);
@@ -395,6 +411,7 @@ static const Command commands[] = {
   { N_("Format Document"), "<Shift><Alt>f|<Alt>f", "Shift+Alt+F", format, TRUE, FALSE, FALSE },
   { N_("Trigger Suggest"), "<Control>space", "Ctrl+Space", suggest, TRUE, FALSE, FALSE },
   { N_("Trigger Parameter Hints"), "<Control><Shift>space", "Ctrl+Shift+Space", parameter_hints, TRUE, FALSE, FALSE },
+  { N_("Show Hover"), NULL, NULL, show_hover, TRUE, FALSE, FALSE },
   { N_("Build"), "<Control><Shift>b", "Ctrl+Shift+B", build, FALSE, FALSE, FALSE },
   { N_("Test"), NULL, NULL, test_project, FALSE, FALSE, FALSE },
   { N_("Test: Run All Tests"), NULL, NULL, run_all_tests, FALSE, FALSE, FALSE },
@@ -460,6 +477,10 @@ static const Command commands[] = {
   { N_("Focus Editor Group 9"), "<Control>9", "Ctrl+9", focus_group_9, FALSE, FALSE, FALSE },
   { N_("Next Tab"), "<Control>Page_Down|<Alt>period", "Ctrl+PageDown, Alt+.", next_tab, FALSE, TRUE, FALSE },
   { N_("Previous Tab"), "<Control>Page_Up|<Alt>comma", "Ctrl+PageUp, Alt+,", prev_tab, FALSE, TRUE, FALSE },
+  { N_("Last Used Tab"), "<Control>Tab", "Ctrl+Tab", last_tab, FALSE, TRUE, FALSE },
+  { N_("Move Tab Left"), "<Control><Shift>Page_Up", "Ctrl+Shift+PageUp", tab_left, FALSE, TRUE, FALSE },
+  { N_("Move Tab Right"), "<Control><Shift>Page_Down", "Ctrl+Shift+PageDown", tab_right, FALSE, TRUE, FALSE },
+  { N_("Move Tab to Next Group"), NULL, NULL, move_tab_to_next_group, FALSE, TRUE, FALSE },
   { N_("Focus File Manager"), "<Alt>1", "Alt+1", focus_fm, FALSE, FALSE, FALSE },
   { N_("Focus Editor"), "<Alt>2", "Alt+2", focus_current_tab, FALSE, TRUE, FALSE },
   { N_("Focus Shell"), "<Alt>3", "Alt+3", focus_shell, FALSE, FALSE, FALSE },

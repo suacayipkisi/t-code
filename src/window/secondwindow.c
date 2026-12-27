@@ -6,6 +6,7 @@
 
 #include "editor/editor.h"
 #include "editor/tabs.h"
+#include "window/hints.h"
 #include "window/commands.h"
 #include "window/theme.h"
 
@@ -50,6 +51,7 @@ void show_second_window(App *t)
   gtk_widget_add_css_class(view, "tcode-workspace");
   gtk_window_set_child(window, view);
   add_shortcuts_to(t, window);
+  hints_follow(t, window);
   g_signal_connect(window, "close-request", G_CALLBACK(on_close_request), t);
   g_signal_connect(window, "destroy", G_CALLBACK(on_destroy), t);
   gtk_window_present(window);

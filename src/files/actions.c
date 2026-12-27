@@ -8,11 +8,13 @@
 #include "dialogs/templates.h"
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
+#include "editor/tabs.h"
 #include "files/fileops.h"
 #include "git/compare.h"
 #include "project/project.h"
 #include "window/secondwindow.h"
 #include "window/terminal.h"
+#include "window/window.h"
 
 #include <string.h>
 
@@ -432,7 +434,20 @@ void files_show_menu(const char *path, double x, double y)
 
 /* Keys --------------------------------------------------------------------------------------- */
 
-/* Enter, l: open; →: opens a folder or goes into it; ←, h, Backspace: closes a folder or goes to its
+/* Esc, q: back to the code; in Insane Minimal mode the panel goes too (without a tab it stays: there is
+ * nothing else to go to). */
+static void leave_files(void)
+{
+  App *t = files.app;
+
+  if (!current_tab(t))
+    return;
+  if (t->settings.minimal && panel_shown(t, "files"))
+    toggle_panel(t, "files");
+  focus_current_tab(t);
+}
+
+/* Esc, q: back to the code; Enter, l: open; →: opens a folder or goes into it; ←, h, Backspace: closes a folder or goes to its
  * parent; j k: move; g G: first / last; a: new file; r, F2: rename; d, Delete: delete; Ctrl+X C V;
  * ".": dotfiles; R: read again. ↑ ↓ Home End PgUp PgDn are the list's own. */
 gboolean files_on_key(GtkEventControllerKey *controller G_GNUC_UNUSED, guint key, guint code G_GNUC_UNUSED,
@@ -458,6 +473,8 @@ gboolean files_on_key(GtkEventControllerKey *controller G_GNUC_UNUSED, guint key
     files.show_hidden = !files.show_hidden;
     gtk_filter_changed(files.filter, GTK_FILTER_CHANGE_DIFFERENT);
     files_say(FALSE, files.show_hidden ? "Dotfiles shown" : "Dotfiles hidden");
+  } else if (!ctrl && (key == GDK_KEY_Escape || key == GDK_KEY_q)) {
+    leave_files();
   } else if (key == GDK_KEY_R) {
     files_build_tree(TRUE);
     files_schedule_git();
@@ -473,6 +490,8 @@ gboolean files_on_key(GtkEventControllerKey *controller G_GNUC_UNUSED, guint key
     handled = FALSE;
   } else if (key == GDK_KEY_Return || key == GDK_KEY_KP_Enter || key == GDK_KEY_l) {
     files_activate_row(row, FALSE);
+    if (!dir && files.app->settings.minimal)
+      leave_files();
   } else if (key == GDK_KEY_Right) {
     if (dir && !open)
       gtk_tree_list_row_set_expanded(row, TRUE);

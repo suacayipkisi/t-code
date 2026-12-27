@@ -27,6 +27,7 @@
 #include "editor/gutter/breakpoints.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
+#include "window/hints.h"
 #include "lsp/json.h"
 #include "plugins/plugins.h"
 #include "popups/picker.h"
@@ -184,6 +185,7 @@ static void update_ui(App *t, const char *status)
   Debugger *s = t->debug.session;
   gboolean stopped = s && s->state == STOPPED, moves = stopped && !s->examining;
 
+  hints_changed(t);
   if (!ui.start)
     return;
   gtk_widget_set_sensitive(ui.start, !s || moves);
@@ -1395,6 +1397,11 @@ void debug_open_core(App *t)
 gboolean debug_active(App *t)
 {
   return t->debug.session != NULL;
+}
+
+gboolean debug_paused(App *t)
+{
+  return t->debug.session && t->debug.session->state == STOPPED && !t->debug.session->examining;
 }
 
 Dap *debug_dap(App *t)

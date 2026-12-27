@@ -44,6 +44,10 @@ gboolean is_html(const char *path) { return g_str_has_suffix(path, ".html"); }
 void open_in_new_window(App *t G_GNUC_UNUSED, const char *path G_GNUC_UNUSED) {}
 GtkWidget *open_tabs_new(App *t G_GNUC_UNUSED) { return gtk_box_new(GTK_ORIENTATION_VERTICAL, 0); }
 void open_tabs_changed(App *t G_GNUC_UNUSED) {}
+Tab *current_tab(App *t G_GNUC_UNUSED) { return NULL; }
+void focus_current_tab(App *t G_GNUC_UNUSED) {}
+gboolean panel_shown(App *t G_GNUC_UNUSED, const char *page G_GNUC_UNUSED) { return TRUE; }
+void toggle_panel(App *t G_GNUC_UNUSED, const char *page G_GNUC_UNUSED) {}
 gboolean is_markdown(const char *path) { return g_str_has_suffix(path, ".md"); }
 gboolean has_preview(const char *path) { return is_markdown(path) || g_str_has_suffix(path, ".svg") || is_html(path); }
 gboolean preview_shares_tab(App *t G_GNUC_UNUSED, const char *path) { return is_html(path); }

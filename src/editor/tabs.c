@@ -529,6 +529,44 @@ void move_tab(Tab *tab, GtkNotebook *to)
   g_object_unref(frame);
 }
 
+void shift_tab(App *t, int step)
+{
+  Tab *tab = current_tab(t);
+
+  if (!tab)
+    return;
+  int position = tab_position(tab) + step;
+  if (position >= 0 && position < gtk_notebook_get_n_pages(tab_group(tab)))
+    set_tab_position(tab, position);
+}
+
+void move_tab_to_next_group(App *t)
+{
+  Tab *tab = current_tab(t);
+
+  if (!tab)
+    return;
+  GtkNotebook *group = tab_group(tab);
+  int groups = group_count(t);
+  if (groups == 1 && gtk_notebook_get_n_pages(group) == 1)
+    return;
+  move_tab(tab, groups > 1 ? group_nth(t, (group_index(t, group) + 1) % groups) : split_group(group, SPLIT_RIGHT));
+  select_tab(tab);
+}
+
+void last_tab(App *t)
+{
+  Tab *now = current_tab(t), *last = NULL;
+
+  for (int i = 0; i < tab_count(t); i++) {
+    Tab *tab = tab_nth(t, i);
+    if (tab != now && (!now || frame_of(tab) != frame_of(now)) && (!last || tab->used > last->used))
+      last = tab;
+  }
+  if (last)
+    select_tab(last);
+}
+
 /* Groups ------------------------------------------------------------------------------------- */
 
 /* A group without tabs goes once the change is over (another tab may come in first). */
@@ -568,6 +606,15 @@ static void tell_active(App *t, Tab *tab)
   preview_follow_editor(t, tab);
 }
 
+/* tab is the active one now: last_tab() goes by the order. A count, not a time: two in one tick differ. */
+static void mark_used(Tab *tab)
+{
+  static gint64 count;
+
+  if (tab)
+    tab->used = ++count;
+}
+
 /* Another tab became the current one of a group: that group is the active one now. Connected after the
  * notebook's own handler, so that current_tab() is the new tab (the outline and status bar read it). */
 static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_GNUC_UNUSED, App *t)
@@ -576,6 +623,7 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
     return;
   Tab *tab = tab_of(page);
   t->editors.active = group;
+  mark_used(tab);
   if (tab && tab->kind == TAB_EDITOR && !tab->view)
     return; /* open_editor is still building it (add_tab shows it first): it tells them once done */
   update_status(t);
@@ -589,6 +637,7 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
 static void on_group_focus(GtkEventControllerFocus *focus, App *t)
 {
   t->editors.active = GTK_NOTEBOOK(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(focus)));
+  mark_used(current_tab(t));
   update_status(t);
   tell_active(t, current_tab(t));
 }

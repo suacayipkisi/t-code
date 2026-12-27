@@ -11,6 +11,7 @@
 #include "lsp/inline/diagnostics.h"
 #include "lsp/symbols/navigate.h"
 #include "window/palette.h"
+#include "window/statusbar.h"
 
 #define MAX_WIDTH_CHARS 90
 #define MAX_FIXES 3
@@ -330,4 +331,112 @@ void hover_attach(Tab *tab)
   provider->tab = tab;
   gtk_source_hover_add_provider(hover, GTK_SOURCE_HOVER_PROVIDER(provider));
   g_object_unref(provider); /* the hover holds it */
+}
+
+/* The hover at the cursor ---------------------------------------------------------------------- */
+
+#define KEY_HOVER "t-code-key-hover"
+
+/* The one shown, or still being filled, on an editor's view. */
+typedef struct {
+  GtkWidget *popover;
+  GtkEventController *keys;
+  GCancellable *cancel;
+} KeyHover;
+
+static void hide_key_hover(GtkWidget *view)
+{
+  KeyHover *h = g_object_steal_data(G_OBJECT(view), KEY_HOVER);
+
+  if (!h)
+    return;
+  g_cancellable_cancel(h->cancel);
+  g_object_unref(h->cancel);
+  gtk_widget_remove_controller(view, h->keys);
+  gtk_widget_unparent(h->popover);
+  g_object_unref(h->popover);
+  g_free(h);
+}
+
+static void on_hover_focus(GtkWidget *popover)
+{
+  GtkWidget *view = gtk_widget_get_parent(popover);
+
+  if (view && !gtk_widget_has_focus(view))
+    hide_key_hover(view);
+}
+
+static void on_hover_outdated(GtkWidget *popover)
+{
+  GtkWidget *view = gtk_widget_get_parent(popover);
+
+  if (view)
+    hide_key_hover(view);
+}
+
+static gboolean on_hover_key(GtkEventControllerKey *keys, guint key, guint code G_GNUC_UNUSED,
+                             GdkModifierType state G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+  if (key != GDK_KEY_Escape)
+    return FALSE;
+  hide_key_hover(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(keys)));
+  return TRUE;
+}
+
+/* The answers came: the popover shows at the cursor, or (corner_keep) in the corner. */
+static void on_key_hover_filled(GObject *source, GAsyncResult *result, gpointer data)
+{
+  GtkWidget *popover = data, *view = gtk_widget_get_parent(popover);
+  gboolean filled = g_task_propagate_boolean(G_TASK(result), NULL);
+
+  (void)source;
+  if (view && filled) {
+    GtkTextBuffer *buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
+    GdkRectangle at;
+    GtkTextIter cursor;
+    gtk_text_buffer_get_iter_at_mark(buffer, &cursor, gtk_text_buffer_get_insert(buffer));
+    gtk_text_view_get_iter_location(GTK_TEXT_VIEW(view), &cursor, &at);
+    gtk_text_view_buffer_to_window_coords(GTK_TEXT_VIEW(view), GTK_TEXT_WINDOW_WIDGET, at.x, at.y, &at.x, &at.y);
+    at.width = MAX(at.width, 1);
+    gtk_popover_set_pointing_to(GTK_POPOVER(popover), &at);
+    gtk_popover_popup(GTK_POPOVER(popover));
+  } else if (view) {
+    App *t = g_object_get_data(G_OBJECT(popover), "t-code-app");
+    hide_key_hover(view);
+    status_say(t, "Nothing to show here");
+  }
+  g_object_unref(popover);
+}
+
+void hover_show(Tab *tab)
+{
+  GtkWidget *view = GTK_WIDGET(tab->source);
+  GtkSourceHoverDisplay *display = g_object_new(GTK_SOURCE_TYPE_HOVER_DISPLAY, NULL);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  KeyHover *h = g_new0(KeyHover, 1);
+  GtkTextIter cursor;
+
+  hide_key_hover(view);
+  h->popover = g_object_ref_sink(gtk_popover_new());
+  h->cancel = g_cancellable_new();
+  h->keys = gtk_event_controller_key_new();
+  g_object_set_data(G_OBJECT(h->popover), "t-code-app", tab->app);
+  gtk_popover_set_autohide(GTK_POPOVER(h->popover), FALSE); /* the editor keeps the keyboard */
+  gtk_popover_set_has_arrow(GTK_POPOVER(h->popover), FALSE);
+  gtk_popover_set_position(GTK_POPOVER(h->popover), GTK_POS_TOP);
+  gtk_widget_set_halign(h->popover, GTK_ALIGN_START);
+  gtk_popover_set_child(GTK_POPOVER(h->popover), GTK_WIDGET(display));
+  gtk_widget_set_parent(h->popover, view);
+  gtk_event_controller_set_propagation_phase(h->keys, GTK_PHASE_CAPTURE);
+  g_signal_connect(h->keys, "key-pressed", G_CALLBACK(on_hover_key), NULL);
+  gtk_widget_add_controller(view, h->keys);
+  g_object_set_data(G_OBJECT(view), KEY_HOVER, h);
+  g_signal_connect_object(buffer, "notify::cursor-position", G_CALLBACK(on_hover_outdated), h->popover,
+                          G_CONNECT_SWAPPED);
+  g_signal_connect_object(buffer, "changed", G_CALLBACK(on_hover_outdated), h->popover, G_CONNECT_SWAPPED);
+  g_signal_connect_object(view, "notify::has-focus", G_CALLBACK(on_hover_focus), h->popover, G_CONNECT_SWAPPED);
+  g_signal_connect_object(view, "unmap", G_CALLBACK(on_hover_outdated), h->popover, G_CONNECT_SWAPPED);
+  g_signal_connect_object(view, "destroy", G_CALLBACK(on_hover_outdated), h->popover, G_CONNECT_SWAPPED);
+  gtk_text_buffer_get_iter_at_mark(buffer, &cursor, gtk_text_buffer_get_insert(buffer));
+  populate(NULL, tab, &cursor, display, h->cancel, on_key_hover_filled, g_object_ref(h->popover));
 }

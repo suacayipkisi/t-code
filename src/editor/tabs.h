@@ -67,6 +67,16 @@ void comparison_show(Tab *left, GtkWidget *start, GtkWidget *end);
 int tab_position(Tab *tab);
 void set_tab_position(Tab *tab, int position);
 
+/* The current tab goes step places along its group (it stops at the ends). */
+void shift_tab(App *t, int step);
+
+/* The current tab goes to the next group (after the last: the first); with one group and more tabs in it,
+ * to a new group on the right. */
+void move_tab_to_next_group(App *t);
+
+/* Shows the tab used before the current one, in whichever group: again and again, it goes between two. */
+void last_tab(App *t);
+
 /* Moves a tab (with its editor) to the end of another group. */
 void move_tab(Tab *tab, GtkNotebook *group);
 

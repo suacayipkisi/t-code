@@ -23,6 +23,7 @@
 #include "popups/picker.h"
 #include "project/session.h"
 #include "project/run/run.h"
+#include "window/hints.h"
 #include "window/palette.h"
 #include "window/window.h"
 
@@ -234,6 +235,7 @@ void status_show_position(App *t)
 {
   Tab *tab = current_tab(t);
 
+  hints_changed(t);
   if (tab && tab->kind == TAB_EDITOR && tab->cursor.line > 0) {
     char *text = g_strdup_printf("Ln %d, Col %d", tab->cursor.line, tab->cursor.column);
     gtk_label_set_text(t->status.position, text);
@@ -247,6 +249,7 @@ void status_show_position(App *t)
 void start_status_updates(App *t)
 {
   git_status_start(t);
+  hints_follow(t, t->window);
   update_status(t);
 }
 
@@ -456,6 +459,7 @@ static void on_font_scale_reset(App *t)
 
 /* The bar's items, in its order: each one's id (settings.status_off) and its name in the right-click
  * menu. */
+#define HINTS "hints"
 static const struct {
   const char *id, *label;
 } items[] = {
@@ -464,7 +468,8 @@ static const struct {
   { "flags", "No Compile Flags Warning" },
   { "build", "Build and Run Buttons" },
   { "build-status", "Build Target and Messages" },
-  { "plugins", NULL }, /* each plugin item on its own */
+  { HINTS, "Key Hints" }, /* in Insane Minimal mode only */
+  { "plugins", NULL },    /* each plugin item on its own */
   { "progress", "Language Server Progress" },
   { "no-lsp", "No LSP Warning" },
   { "font-scale", "Text Size" },
@@ -499,7 +504,9 @@ void status_bar_apply(App *t)
        child = gtk_widget_get_next_sibling(child)) {
     const char *id = g_object_get_data(G_OBJECT(child), "t-code-status-item");
     if (id)
-      gtk_widget_set_visible(child, strcmp(id, "build") == 0 ? t->settings.build_buttons : !status_item_off(t, id));
+      gtk_widget_set_visible(child, strcmp(id, "build") == 0
+                                        ? t->settings.build_buttons
+                                        : !status_item_off(t, id) && (strcmp(id, HINTS) != 0 || t->settings.minimal));
   }
   for (GtkWidget *child = gtk_widget_get_first_child(GTK_WIDGET(t->status.plugins)); child;
        child = gtk_widget_get_next_sibling(child)) {
@@ -507,6 +514,7 @@ void status_bar_apply(App *t)
     gtk_widget_set_visible(child, !status_item_off(t, id));
     g_free(id);
   }
+  hints_changed(t);
 }
 
 /* status.item: turns the item of that id off or on. */
@@ -559,6 +567,8 @@ static void on_bar_right_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUS
       g_menu_append(section, items[i].label, "win.ui-build-buttons");
       continue;
     }
+    if (strcmp(items[i].id, HINTS) == 0 && !t->settings.minimal)
+      continue;
     if (strcmp(items[i].id, "plugins") != 0) {
       add_item_check(t, section, group, n++, items[i].id, items[i].label);
       continue;
@@ -640,6 +650,7 @@ GtkWidget *status_bar(App *t)
   t->status.build_buttons[1] = status_button(build, "tcode-run-symbolic", "Run",
                                              "Build and run, without debugging (Ctrl+F5)", G_CALLBACK(on_run), t);
   t->status.build = status_label(status_slot(bar, "build-status"), TRUE);
+  gtk_box_append(GTK_BOX(status_slot(bar, HINTS)), hints_label(t));
 
   gtk_widget_set_hexpand(spacer, TRUE);
   gtk_box_append(GTK_BOX(bar), spacer);
