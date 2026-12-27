@@ -944,6 +944,20 @@ static gunichar2 *environment_block(char **envv, gboolean cmd)
   return (gunichar2 *)g_string_free(block, FALSE);
 }
 
+/* PowerShell's prompt says its folder too (OSC 9;9), in front of the user's own, which the profile has set by
+ * then. That one runs first: it may show how the last command ended ($?). */
+static const char *const powershell_prompt =
+    "$global:TCodePrompt = $function:prompt; "
+    "function global:prompt { $shown = & $global:TCodePrompt; $at = $ExecutionContext.SessionState.Path.CurrentLocation; "
+    "if ($at.Provider.Name -eq 'FileSystem') "
+    "{ $shown = [char]27 + ']9;9;' + $at.ProviderPath + [char]27 + '\\' + $shown }; $shown }";
+
+static gboolean is_powershell(const char *name)
+{
+  return g_ascii_strcasecmp(name, "powershell.exe") == 0 || g_ascii_strcasecmp(name, "pwsh.exe") == 0 ||
+         g_ascii_strcasecmp(name, "powershell") == 0 || g_ascii_strcasecmp(name, "pwsh") == 0;
+}
+
 static gboolean start_program(VteTerminal *term, const char *dir, char **argv, char **envv, GError **error)
 {
   HANDLE in_read = NULL, in_write = NULL, out_read = NULL, out_write = NULL;
@@ -973,6 +987,11 @@ static gboolean start_program(VteTerminal *term, const char *dir, char **argv, c
     append_argument(line, argv[i]);
   if (cmd && !argv[1]) /* UTF-8 from the programs it runs too, like everything else t-code reads */
     g_string_append(line, " /K \"chcp 65001>nul\"");
+  if (is_powershell(name) && !argv[1]) {
+    append_argument(line, "-NoExit");
+    append_argument(line, "-Command");
+    append_argument(line, powershell_prompt);
+  }
 
   if (!CreatePipe(&in_read, &in_write, NULL, 0) || !CreatePipe(&out_read, &out_write, NULL, 0)) {
     g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "%s", g_win32_error_message((int)GetLastError()));
@@ -1026,9 +1045,7 @@ static gboolean start_program(VteTerminal *term, const char *dir, char **argv, c
   detach(term);
   term->pty = pty; /* the terminal's reference */
   term->cmd = cmd;
-  term->no_ctrl_u = cmd || g_ascii_strcasecmp(name, "powershell.exe") == 0 ||
-                    g_ascii_strcasecmp(name, "pwsh.exe") == 0 || g_ascii_strcasecmp(name, "powershell") == 0 ||
-                    g_ascii_strcasecmp(name, "pwsh") == 0;
+  term->no_ctrl_u = cmd || is_powershell(name);
   g_thread_unref(g_thread_new("t-code-pty", read_output, g_atomic_rc_box_acquire(pty)));
   g_child_watch_add_full(G_PRIORITY_DEFAULT, pty->process, on_exit, g_atomic_rc_box_acquire(pty), pty_unref);
   ok = TRUE;

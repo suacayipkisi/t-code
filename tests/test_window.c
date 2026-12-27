@@ -6942,6 +6942,51 @@ static gboolean shells_are(gconstpointer n)
   return shell_count(&app) == GPOINTER_TO_INT(n);
 }
 
+#ifdef G_OS_WIN32
+static gboolean third_shell_in(gconstpointer dir)
+{
+  char **names = NULL, **folders = shell_folders(&app, &names);
+  gboolean in = folders[0] && folders[1] && strcmp(folders[1], dir) == 0;
+
+  g_strfreev(names);
+  g_strfreev(folders);
+  return in;
+}
+
+/* PowerShell says its folder at each prompt: a split terminal opens where cd went. */
+static void test_terminal_powershell_folder(void)
+{
+  char *made = g_dir_make_tmp("t-code powershell-XXXXXX", NULL), *dir = realpath(made, NULL);
+  char *sub = g_build_path("/", dir, "a b", NULL), *shell = g_strdup(g_getenv("SHELL"));
+
+  g_assert_cmpint(g_mkdir(sub, 0700), ==, 0);
+  g_setenv("SHELL", "powershell.exe", TRUE);
+  VteTerminal *second = open_shell(&app, dir);
+  run_until(second_shell_in, dir);
+  vte_terminal_feed_child(second, "cd 'a b'\r", -1);
+  run_until(second_shell_in, sub);
+  g_assert_true(second_shell_in(sub));
+  split_current_shell(&app);
+  g_assert_cmpint(shell_count(&app), ==, 3);
+  run_until(third_shell_in, sub);
+  g_assert_true(third_shell_in(sub));
+
+  close_current_shell(&app);
+  close_shell_tab(&app, second);
+  g_assert_cmpint(shell_count(&app), ==, 1);
+  if (shell)
+    g_setenv("SHELL", shell, TRUE);
+  else
+    g_unsetenv("SHELL");
+  g_rmdir(sub);
+  g_rmdir(made);
+  g_free(shell);
+  g_free(sub);
+  free(dir);
+  g_free(made);
+}
+#endif
+
 /* Terminal tabs: + opens a shell in a folder, named after the lowest free number; a tab renames
  * from its entry; × and exit close it but the first one stays; Build goes to the first, the
  * session keeps the others' folders and names, and a project switch closes them. */
@@ -9897,6 +9942,9 @@ int main(int argc, char **argv)
   g_test_add_func("/window/dock-tree", test_dock_tree);
   g_test_add_func("/window/panel-drop", test_panel_drop);
   g_test_add_func("/window/terminal-tabs", test_terminal_tabs);
+#ifdef G_OS_WIN32
+  g_test_add_func("/window/terminal-powershell-folder", test_terminal_powershell_folder);
+#endif
   g_test_add_func("/window/terminal-panes", test_terminal_panes);
   g_test_add_func("/window/thin-layout", test_thin_layout);
   g_test_add_func("/window/temporary-tabs", test_temporary);
