@@ -532,6 +532,21 @@ static GtkWidget *list_box(GtkWidget *widget)
   return NULL;
 }
 
+/* The list's popover on the view; NULL before it is built. */
+GtkWidget *completion_list(Tab *tab)
+{
+  GtkWidget *rows = list_box(GTK_WIDGET(tab->source));
+
+  return rows ? gtk_widget_get_ancestor(rows, GTK_TYPE_POPOVER) : NULL;
+}
+
+gboolean completion_list_open(Tab *tab)
+{
+  GtkWidget *popover = completion_list(tab);
+
+  return popover && gtk_widget_get_visible(popover);
+}
+
 /* Keys while the list is open, on the view's parent: before the view's own handlers.
  * Enter starts a new line (the list is closed first). Tab takes the proposal even while a
  * snippet's fields are filled in: the view would give it to the snippet, which closes the list,
@@ -543,7 +558,7 @@ static gboolean on_list_key(GtkEventControllerKey *keys, guint key, guint code G
   GdkModifierType mods = state & gtk_accelerator_get_default_mod_mask();
   GtkWidget *rows;
 
-  if (!g_object_get_data(G_OBJECT(completion), "t-code-shown"))
+  if (!completion_list_open(tab))
     return FALSE;
   if ((key == GDK_KEY_Return || key == GDK_KEY_KP_Enter || key == GDK_KEY_ISO_Enter) && !mods)
     gtk_source_completion_hide(completion);
@@ -557,12 +572,10 @@ static gboolean on_list_key(GtkEventControllerKey *keys, guint key, guint code G
   return FALSE; /* the view gets it */
 }
 
-/* Whether the list is open: GtkSourceCompletion does not tell, its signals do. */
-static void on_list_shown(GtkSourceCompletion *completion, Tab *tab)
+static void on_list_shown(GtkSourceCompletion *completion G_GNUC_UNUSED, Tab *tab)
 {
   GtkWidget *parent = gtk_widget_get_parent(GTK_WIDGET(tab->source));
 
-  g_object_set_data(G_OBJECT(completion), "t-code-shown", GINT_TO_POINTER(TRUE));
   if (parent && !g_object_get_data(G_OBJECT(parent), "t-code-enter")) { /* the first time: the page is built */
     GtkEventController *keys = gtk_event_controller_key_new();
     gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
@@ -570,11 +583,6 @@ static void on_list_shown(GtkSourceCompletion *completion, Tab *tab)
     gtk_widget_add_controller(parent, keys);
     g_object_set_data(G_OBJECT(parent), "t-code-enter", keys);
   }
-}
-
-static void on_list_hidden(GtkSourceCompletion *completion)
-{
-  g_object_set_data(G_OBJECT(completion), "t-code-shown", NULL);
 }
 
 /* Insane Minimal mode: the list opens only when asked. The completion is blocked but from Ctrl+Space
@@ -590,21 +598,6 @@ static void block_list(Tab *tab, gboolean block)
     gtk_source_completion_block_interactive(completion); /* closes the list too */
   else
     gtk_source_completion_unblock_interactive(completion);
-}
-
-/* The list's popover on the view; NULL before it is built. */
-static GtkWidget *list_popover(Tab *tab)
-{
-  GtkWidget *rows = list_box(GTK_WIDGET(tab->source));
-
-  return rows ? gtk_widget_get_ancestor(rows, GTK_TYPE_POPOVER) : NULL;
-}
-
-static gboolean list_open(Tab *tab)
-{
-  GtkWidget *popover = list_popover(tab);
-
-  return popover && gtk_widget_get_visible(popover);
 }
 
 /* Before the text goes in (and GtkSourceView looks at it): only a word's next letter keeps an asked
@@ -623,7 +616,7 @@ static void on_typed(GtkTextBuffer *buffer G_GNUC_UNUSED, const GtkTextIter *whe
 /* The cursor went elsewhere (typing does not tell so) with no list open. */
 static void on_moved(GtkTextBuffer *buffer, const GtkTextIter *where G_GNUC_UNUSED, GtkTextMark *mark, Tab *tab)
 {
-  if (tab->app->settings.minimal && mark == gtk_text_buffer_get_insert(buffer) && !list_open(tab))
+  if (tab->app->settings.minimal && mark == gtk_text_buffer_get_insert(buffer) && !completion_list_open(tab))
     block_list(tab, TRUE);
 }
 
@@ -633,7 +626,7 @@ static gboolean block_closed(gpointer data)
 
   if (!gtk_widget_get_root(data)) /* the editor closed meanwhile: its Tab may be gone */
     return G_SOURCE_REMOVE;
-  if (tab->app->settings.minimal && !list_open(tab))
+  if (tab->app->settings.minimal && !completion_list_open(tab))
     block_list(tab, TRUE);
   return G_SOURCE_REMOVE;
 }
@@ -656,7 +649,6 @@ void completion_attach(Tab *tab)
 
   provider->tab = tab;
   g_signal_connect(completion, "show", G_CALLBACK(on_list_shown), tab);
-  g_signal_connect(completion, "hide", G_CALLBACK(on_list_hidden), NULL);
   g_object_set(completion, "page-size", 12, "select-on-show", TRUE, "show-icons", TRUE, "remember-info-visibility",
                TRUE, NULL);
   gtk_source_completion_add_provider(completion, GTK_SOURCE_COMPLETION_PROVIDER(provider));
@@ -688,11 +680,11 @@ void completion_show(Tab *tab)
     gtk_source_completion_show(completion);
     return;
   }
-  if (list_open(tab))
+  if (completion_list_open(tab))
     return;
   block_list(tab, FALSE);
   gtk_source_completion_show(completion); /* builds the list; it shows once there is something in it */
-  popover = list_popover(tab);
+  popover = completion_list(tab);
   if (popover && !g_object_get_data(G_OBJECT(popover), "t-code-closed")) {
     g_object_set_data(G_OBJECT(popover), "t-code-closed", GINT_TO_POINTER(TRUE));
     g_signal_connect(popover, "unmap", G_CALLBACK(on_list_closed), tab->source);

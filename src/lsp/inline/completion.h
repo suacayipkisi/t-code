@@ -18,5 +18,10 @@ void completion_use_words(Tab *tab);
 /* t->settings.minimal turned on or off: in Insane Minimal mode typing opens no list. */
 void completion_apply_setting(Tab *tab);
 
+/* The list's popover (NULL before it was first shown), and whether it is open: closed with Escape,
+ * GtkSourceCompletion does not say so ("hide" does not come). */
+GtkWidget *completion_list(Tab *tab);
+gboolean completion_list_open(Tab *tab);
+
 /* Opens the list at the cursor (Ctrl+Space); in Insane Minimal mode in the corner (corner.h). */
 void completion_show(Tab *tab);

@@ -6,6 +6,7 @@
 #include "debug/debugger.h"
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
+#include "lsp/inline/completion.h"
 #include "lsp/inline/diagnostics.h"
 #include "window/commands.h"
 
@@ -97,32 +98,21 @@ static gboolean inside(GtkWidget *focus, const char *css_class)
   return FALSE;
 }
 
-static void on_list(GObject *completion, App *t, gboolean shown)
-{
-  g_object_set_data(completion, "t-code-list-shown", GINT_TO_POINTER(shown));
-  hints_changed(t);
-}
-
-static void on_list_show(GObject *completion, App *t)
-{
-  on_list(completion, t, TRUE);
-}
-
-static void on_list_hide(GObject *completion, App *t)
-{
-  on_list(completion, t, FALSE);
-}
-
 /* The editor's completion list and selection tell the hints from now on. */
 static void follow_editor(Tab *tab)
 {
   GObject *completion = G_OBJECT(gtk_source_view_get_completion(tab->source));
+  GtkWidget *list = completion_list(tab); /* built when it is first shown */
 
+  if (list && !g_object_get_data(G_OBJECT(list), "t-code-hints")) {
+    g_object_set_data(G_OBJECT(list), "t-code-hints", tab->app);
+    g_signal_connect_swapped(list, "map", G_CALLBACK(hints_changed), tab->app);
+    g_signal_connect_swapped(list, "unmap", G_CALLBACK(hints_changed), tab->app);
+  }
   if (g_object_get_data(completion, "t-code-hints"))
     return;
   g_object_set_data(completion, "t-code-hints", tab->app);
-  g_signal_connect(completion, "show", G_CALLBACK(on_list_show), tab->app);
-  g_signal_connect(completion, "hide", G_CALLBACK(on_list_hide), tab->app);
+  g_signal_connect_swapped(completion, "show", G_CALLBACK(hints_changed), tab->app);
   g_signal_connect_swapped(tab->buffer, "notify::has-selection", G_CALLBACK(hints_changed), tab->app);
 }
 
@@ -133,7 +123,7 @@ static gboolean add_editor_hints(GString *markup, Tab *tab)
   GtkTextIter cursor;
 
   follow_editor(tab);
-  if (g_object_get_data(G_OBJECT(gtk_source_view_get_completion(tab->source)), "t-code-list-shown")) {
+  if (completion_list_open(tab)) {
     add_hints(markup, in_list);
     return FALSE;
   }

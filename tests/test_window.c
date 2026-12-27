@@ -13,6 +13,7 @@
 #include "project/trust.h"
 #include "debug/debugger.h"
 #include "debug/view/debugview.h"
+#include "lsp/inline/completion.h"
 #include "lsp/json.h"
 #include "files/panel.h"
 #include "window/hints.h"
@@ -5889,6 +5890,103 @@ static void test_key_hints(void)
   close_everything();
 }
 
+/* A completion provider with one proposal, whatever is typed: the list opens without a language server. */
+typedef GObject OneWord;
+typedef GObjectClass OneWordClass;
+
+static void one_word_populate(GtkSourceCompletionProvider *self, GtkSourceCompletionContext *context G_GNUC_UNUSED,
+                              GCancellable *cancellable, GAsyncReadyCallback done, gpointer data)
+{
+  GTask *task = g_task_new(self, cancellable, done, data);
+  GListStore *list = g_list_store_new(GTK_SOURCE_TYPE_COMPLETION_PROPOSAL);
+
+  g_list_store_append(list, self); /* it is its proposal, too */
+  g_task_return_pointer(task, list, g_object_unref);
+  g_object_unref(task);
+}
+
+static GListModel *one_word_populated(GtkSourceCompletionProvider *self G_GNUC_UNUSED, GAsyncResult *result,
+                                      GError **error)
+{
+  return g_task_propagate_pointer(G_TASK(result), error);
+}
+
+static void one_word_display(GtkSourceCompletionProvider *self G_GNUC_UNUSED,
+                             GtkSourceCompletionContext *context G_GNUC_UNUSED,
+                             GtkSourceCompletionProposal *proposal G_GNUC_UNUSED, GtkSourceCompletionCell *cell)
+{
+  if (gtk_source_completion_cell_get_column(cell) == GTK_SOURCE_COMPLETION_COLUMN_TYPED_TEXT)
+    gtk_source_completion_cell_set_text(cell, "wordy");
+}
+
+static void one_word_provider(GtkSourceCompletionProviderInterface *iface)
+{
+  iface->populate_async = one_word_populate;
+  iface->populate_finish = one_word_populated;
+  iface->display = one_word_display;
+}
+
+static GType one_word_get_type(void);
+G_DEFINE_TYPE_WITH_CODE(OneWord, one_word, G_TYPE_OBJECT,
+                        G_IMPLEMENT_INTERFACE(GTK_SOURCE_TYPE_COMPLETION_PROPOSAL, NULL)
+                            G_IMPLEMENT_INTERFACE(GTK_SOURCE_TYPE_COMPLETION_PROVIDER, one_word_provider))
+
+static void one_word_class_init(OneWordClass *klass G_GNUC_UNUSED)
+{
+}
+
+static void one_word_init(OneWord *self G_GNUC_UNUSED)
+{
+}
+
+static gboolean list_is_open(gconstpointer tab)
+{
+  return completion_list_open((Tab *)tab);
+}
+
+static gboolean list_hinted_or_closed(gconstpointer tab)
+{
+  return hints_have("Tab Insert") || !list_is_open(tab);
+}
+
+/* The completion list closed with Escape: Tab is a tab again, not the proposal, and the hints are the editor's.
+ * GtkSourceView hides the list then without saying so. */
+static void test_completion_closed(void)
+{
+  gboolean handled = TRUE;
+
+  settings_set_minimal(&app, TRUE);
+  open_kept("k1.txt");
+  Tab *tab = named_tab("k1.txt");
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  gtk_text_buffer_set_text(buffer, "wordy ", -1);
+  run_until(hints_have, "Alt+1 Files");
+  gtk_text_buffer_insert_at_cursor(buffer, "wor", -1);
+  GObject *provider = g_object_new(one_word_get_type(), NULL);
+  gtk_source_completion_add_provider(gtk_source_view_get_completion(tab->source),
+                                     GTK_SOURCE_COMPLETION_PROVIDER(provider));
+  g_object_unref(provider);
+  completion_show(tab);
+  run_until(list_is_open, tab);
+  g_assert_true(completion_list_open(tab));
+  run_until(list_hinted_or_closed, tab); /* GtkSourceView 5.18 closes it again at once here */
+  g_assert_true(list_hinted_or_closed(tab));
+
+  gtk_widget_set_visible(completion_list(tab), FALSE);
+  g_assert_false(completion_list_open(tab));
+  run_until(hints_have, "Alt+1 Files");
+  g_assert_true(hints_have("Alt+1 Files"));
+  g_assert_false(hints_have("Tab Insert"));
+  GtkEventController *keys = g_object_get_data(G_OBJECT(gtk_widget_get_parent(GTK_WIDGET(tab->source))), "t-code-enter");
+  g_assert_nonnull(keys);
+  g_signal_emit_by_name(keys, "key-pressed", GDK_KEY_Tab, 0, 0, &handled); /* to the list: a critical */
+  g_assert_false(handled);
+
+  settings_set_minimal(&app, FALSE);
+  gtk_text_buffer_set_modified(buffer, FALSE);
+  close_everything();
+}
+
 /* Insane Minimal mode hides the panels and parts of the window with values of its own: what is changed in it
  * stays in it, and turning it off gives the usual ones back. */
 static void test_minimal_mode(void)
@@ -9777,6 +9875,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/minimal-mode", test_minimal_mode);
   g_test_add_func("/window/tab-keys", test_tab_keys);
   g_test_add_func("/window/key-hints", test_key_hints);
+  g_test_add_func("/window/completion-closed", test_completion_closed);
   g_test_add_func("/window/open-user-files", test_open_user_files);
   g_test_add_func("/window/settings-pages", test_settings_pages);
   g_test_add_func("/window/settings-clangd-presets", test_settings_clangd_presets);
