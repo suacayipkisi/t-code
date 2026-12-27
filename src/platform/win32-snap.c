@@ -243,6 +243,32 @@ static void without_frame(HWND hwnd, WINDOWPOS *pos)
   }
 }
 
+/* Resized from an edge, each step is drawn before the next. GDK runs the main loop ten times at a step for
+ * that, but whatever else is ready goes before the frame, which came many steps later: the edge moved without
+ * its content, unevenly. The frame clock's source is first now, and due at once unless the screen could not
+ * show it yet. Without it (another GTK, nothing to draw) all is as GDK does it. */
+static gboolean sizing;
+
+static void draw_now(GtkWindow *window, gint64 drawn)
+{
+  static gint64 last; /* when a frame was last asked for here, in µs */
+  GdkFrameClock *clock = gtk_widget_get_frame_clock(GTK_WIDGET(window));
+  GSource *frame;
+
+  if (!clock || gdk_frame_clock_get_frame_counter(clock) != drawn) /* drawn already */
+    return;
+  frame = g_main_context_find_source_by_funcs_user_data(NULL, &g_timeout_funcs, clock);
+  if (!frame)
+    return;
+  gint64 now = g_get_monotonic_time(), interval = 0;
+  gdk_frame_clock_get_refresh_info(clock, 0, &interval, NULL);
+  g_source_set_priority(frame, G_PRIORITY_HIGH);
+  if (now - last >= interval)
+    g_source_set_ready_time(frame, 0);
+  last = now;
+  g_main_context_iteration(NULL, FALSE);
+}
+
 static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id, DWORD_PTR data)
 {
   GtkWindow *window = GTK_IS_WINDOW((gpointer)data) ? GTK_WINDOW((gpointer)data) : NULL;
@@ -281,6 +307,13 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     }
     return result;
   }
+  if (message == WM_WINDOWPOSCHANGED && sizing && window && !(((WINDOWPOS *)lparam)->flags & SWP_NOSIZE)) {
+    GdkFrameClock *clock = gtk_widget_get_frame_clock(GTK_WIDGET(window));
+    gint64 drawn = clock ? gdk_frame_clock_get_frame_counter(clock) : 0;
+    result = DefSubclassProc(hwnd, message, wparam, lparam);
+    draw_now(window, drawn);
+    return result;
+  }
   if (message == WM_NCHITTEST) {
     LRESULT hit = edge_hit(hwnd, window, lparam);
     if (hit != HTNOWHERE)
@@ -290,9 +323,9 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     /* Windows resizes only a window it may resize: for the size loop, as for the move (see move()) */
     LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE), added = WS_THICKFRAME & ~style;
     SetWindowLongPtr(hwnd, GWL_STYLE, style | added);
-    moving = TRUE;
+    moving = sizing = TRUE;
     result = DefSubclassProc(hwnd, message, wparam, lparam);
-    moving = FALSE;
+    moving = sizing = FALSE;
     SetWindowLongPtr(hwnd, GWL_STYLE, GetWindowLongPtr(hwnd, GWL_STYLE) & ~added);
     return result;
   }
@@ -317,7 +350,7 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
       hold(hwnd, TRUE);
     return 0;
   }
-  if (held == hwnd && message == WM_WINDOWPOSCHANGING)
+  if ((moving || held == hwnd) && message == WM_WINDOWPOSCHANGING)
     without_frame(hwnd, (WINDOWPOS *)lparam);
   if (message == WM_NCCALCSIZE && wparam && (moving || held == hwnd))
     return 0; /* no frame: the client area is the window */

@@ -211,6 +211,37 @@ static void test_windows_sizes(gconstpointer key_held)
   gtk_window_destroy(GTK_WINDOW(window));
 }
 
+static gboolean always_ready(gpointer data G_GNUC_UNUSED)
+{
+  return G_SOURCE_CONTINUE;
+}
+
+/* Resized from an edge, each new size is drawn before the next one comes, whatever else is waiting. */
+static void test_resize_draws(void)
+{
+  win32_snap_init();
+  GtkWidget *window = gtk_window_new();
+  gtk_window_set_titlebar(GTK_WINDOW(window), gtk_header_bar_new());
+  gtk_window_set_default_size(GTK_WINDOW(window), 400, 300);
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(300);
+  HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+  GdkFrameClock *clock = gtk_widget_get_frame_clock(window);
+  guint busy = g_idle_add_full(G_PRIORITY_DEFAULT, always_ready, NULL, NULL);
+
+  sizing = TRUE;
+  for (int i = 1; i <= 5; i++) {
+    gint64 drawn = gdk_frame_clock_get_frame_counter(clock);
+    g_usleep(30000); /* the screen has shown the last one */
+    SetWindowPos(hwnd, NULL, 0, 0, 400 + 20 * i, 300 + 10 * i, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    g_assert_cmpint(gdk_frame_clock_get_frame_counter(clock), >, drawn);
+    g_assert_cmpint(gdk_surface_get_width(gtk_native_get_surface(GTK_NATIVE(window))), ==, 400 + 20 * i);
+  }
+  sizing = FALSE;
+  g_source_remove(busy);
+  gtk_window_destroy(GTK_WINDOW(window));
+}
+
 /* Minimized while maximized, from the taskbar or by GTK, it comes back maximized, then gets its size back. */
 static void test_minimized_maximized(gconstpointer by_gtk)
 {
@@ -284,6 +315,7 @@ int main(int argc, char **argv)
   g_test_add_data_func("/gpu/windows-sizes-key-held", GINT_TO_POINTER(1), test_windows_sizes);
   g_test_add_data_func("/gpu/minimized-maximized", NULL, test_minimized_maximized);
   g_test_add_data_func("/gpu/minimized-maximized-gtk", GINT_TO_POINTER(1), test_minimized_maximized);
+  g_test_add_func("/gpu/resize-draws", test_resize_draws);
   g_test_add_func("/gpu/mouse-through", test_mouse_through);
 #endif
   return g_test_run();
