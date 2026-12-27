@@ -1156,6 +1156,34 @@ static void test_session_survives(void)
   g_free(path);
 }
 
+static gboolean narrower_than(gconstpointer width)
+{
+  return gtk_widget_get_width(GTK_WIDGET(app.window)) < GPOINTER_TO_INT(width);
+}
+
+/* The window's saved size is all of it, its border too: it opens as big as it was, not smaller at each start. */
+static void test_session_window_size(void)
+{
+  char *session = g_build_filename(g_get_user_config_dir(), "t-code", "session.ini", NULL);
+  GtkCssProvider *css = gtk_css_provider_new();
+  GKeyFile *kf = g_key_file_new();
+  int width, height;
+
+  gtk_window_get_default_size(app.window, &width, &height);
+  g_assert_cmpint(width, >, 0);
+  gtk_css_provider_load_from_string(css, "window { border: 5px solid red; }");
+  gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(css), 1000);
+  run_until(narrower_than, GINT_TO_POINTER(width));
+  session_save(&app);
+  g_assert_true(g_key_file_load_from_file(kf, session, G_KEY_FILE_NONE, NULL));
+  g_assert_cmpint(g_key_file_get_integer(kf, "window", "width", NULL), ==, width);
+  g_assert_cmpint(g_key_file_get_integer(kf, "window", "height", NULL), ==, height);
+  gtk_style_context_remove_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(css));
+  g_object_unref(css);
+  g_key_file_unref(kf);
+  g_free(session);
+}
+
 static int runs; /* how often unless_unsaved() went on */
 
 static void went_on(App *t G_GNUC_UNUSED, const char *arg)
@@ -9797,6 +9825,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/file-symlink", test_file_symlink);
 #endif
   g_test_add_func("/window/session-survives", test_session_survives);
+  g_test_add_func("/window/session-window-size", test_session_window_size);
   g_test_add_func("/window/socket-requests", test_socket_requests);
   g_test_add_func("/window/socket-while-closing", test_socket_while_closing);
   g_test_add_func("/window/socket-tapi", test_socket_tapi);

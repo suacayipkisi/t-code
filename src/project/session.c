@@ -1182,14 +1182,27 @@ static void save_project(App *t, GKeyFile *kf)
   g_free(group);
 }
 
+/* The size the window is to open with again: GTK keeps the default size at the one it has (not the maximized
+ * one), with its border. The widget's own size is without: on Windows, where the border is 1 px, the window
+ * was 2 px smaller at each start. */
+static void window_size(App *t, int *width, int *height)
+{
+  gtk_window_get_default_size(t->window, width, height);
+  if (*width <= 0 || *height <= 0) {
+    *width = gtk_widget_get_width(GTK_WIDGET(t->window));
+    *height = gtk_widget_get_height(GTK_WIDGET(t->window));
+  }
+}
+
 void session_save(App *t)
 {
   g_clear_handle_id(&save_id, g_source_remove); /* this is it */
   GKeyFile *kf = load_to_change();
   gboolean maximized = gtk_window_is_maximized(t->window);
+  int width, height;
 
+  window_size(t, &width, &height);
   if (t->project.files_only) { /* no project: only the window's own size, the panels' layout stays */
-    int width = gtk_widget_get_width(GTK_WIDGET(t->window)), height = gtk_widget_get_height(GTK_WIDGET(t->window));
     int fit_width, fit_height;
     files_only_size(t, t->settings.font_scale, &fit_width, &fit_height);
     gboolean normal = !maximized && !gtk_window_is_fullscreen(t->window) && width > 0;
@@ -1206,8 +1219,8 @@ void session_save(App *t)
     return;
   }
   if (!maximized) {
-    g_key_file_set_integer(kf, "window", "width", gtk_widget_get_width(GTK_WIDGET(t->window)));
-    g_key_file_set_integer(kf, "window", "height", gtk_widget_get_height(GTK_WIDGET(t->window)));
+    g_key_file_set_integer(kf, "window", "width", width);
+    g_key_file_set_integer(kf, "window", "height", height);
   }
   g_key_file_set_boolean(kf, "window", "maximized", maximized);
   save_layout(t, kf);
