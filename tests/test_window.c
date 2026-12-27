@@ -7135,6 +7135,40 @@ static void test_terminal_text_scale(void)
   g_assert_cmpint(vte_terminal_get_column_count(app.shell.term), ==, columns);
 }
 
+/* The divider over the bottom panel does not take the pointer from the terminals' tabs under it (a press on their
+ * top half resized the panel), and can still be grabbed, also as a thin line. */
+static void test_terminal_tab_top(void)
+{
+  GtkWidget *paned = GTK_WIDGET(app.layout.vpaned), *handle = gtk_widget_get_first_child(paned);
+  int size = app.settings.divider_size;
+
+  while (handle && g_strcmp0(gtk_widget_get_css_name(handle), "separator") != 0)
+    handle = gtk_widget_get_next_sibling(handle);
+  g_assert_nonnull(handle);
+  set_pane_visible(&app, app.shell.panel, TRUE);
+  for (int gap = 0; gap <= 1; gap++) { /* the theme's own, then 1 px */
+    graphene_rect_t line, tab;
+    int grab = 0;
+
+    app.settings.divider_size = gap;
+    apply_theme(&app);
+    run_for(200);
+    g_assert_true(gtk_widget_compute_bounds(handle, paned, &line));
+    g_assert_true(
+        gtk_widget_compute_bounds(gtk_widget_get_first_child(GTK_WIDGET(app.shell.strip_tabs)), paned, &tab));
+    /* where GtkPaned's own gesture takes a press, before any child: the handle, 6 px more unless it is wide */
+    double end = line.origin.y + line.size.height + (gtk_paned_get_wide_handle(app.layout.vpaned) ? 0 : 6);
+    for (int y = -20; y < 40; y++)
+      grab += gtk_widget_pick(paned, 200, line.origin.y + y + 0.5, GTK_PICK_DEFAULT) == handle;
+    g_test_message("divider %d: taken until %g, tab at %g + %g, cursor over %d px", gap, end, tab.origin.y,
+                   tab.size.height, grab);
+    g_assert_cmpfloat(end, <=, tab.origin.y + gap); /* a line's room may touch the tab's edge */
+    g_assert_cmpint(grab, >=, 4);
+  }
+  app.settings.divider_size = size;
+  apply_theme(&app);
+}
+
 /* Terminals side by side: dragged onto the markers and along the strip, split off by command, their text kept;
  * a pane goes with its last terminal; the session keeps them. */
 static void test_terminal_panes(void)
@@ -9974,6 +10008,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/terminal-powershell-folder", test_terminal_powershell_folder);
 #endif
   g_test_add_func("/window/terminal-panes", test_terminal_panes);
+  g_test_add_func("/window/terminal-tab-top", test_terminal_tab_top);
   g_test_add_func("/window/terminal-text-scale", test_terminal_text_scale);
   g_test_add_func("/window/thin-layout", test_thin_layout);
   g_test_add_func("/window/temporary-tabs", test_temporary);

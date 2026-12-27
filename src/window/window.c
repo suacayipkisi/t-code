@@ -294,6 +294,21 @@ static GtkWidget *edge_strip(App *t, int side)
   return strip;
 }
 
+/* A divider between the cards (start | end): only its gap takes the pointer. By default a paned's handle reaches
+ * 14 px past it, over the top half of the tabs under it (theme.c gives a thin one a little room). */
+static GtkPaned *gap_paned(GtkOrientation orientation, GtkWidget *start, GtkWidget *end)
+{
+  GtkPaned *paned = GTK_PANED(gtk_paned_new(orientation));
+  GtkWidget *handle = gtk_widget_get_first_child(GTK_WIDGET(paned)); /* the only child yet */
+
+  gtk_paned_set_wide_handle(paned, TRUE);
+  gtk_widget_add_css_class(GTK_WIDGET(paned), "tcode-gap");
+  gtk_paned_set_start_child(paned, start);
+  gtk_paned_set_end_child(paned, end);
+  gtk_widget_insert_before(handle, GTK_WIDGET(paned), NULL); /* over end: its cursor shows on that room too */
+  return paned;
+}
+
 /* Wraps a paned in an overlay holding the edge strips of the given sides. */
 static GtkWidget *with_edges(App *t, GtkPaned *paned, int first, int last)
 {
@@ -386,9 +401,7 @@ void build_window(App *t, GtkApplication *app)
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(editors_clip), t->editors.view);
   gtk_viewport_set_scroll_to_focus(GTK_VIEWPORT(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(editors_clip))),
                                    FALSE);
-  t->layout.vpaned = GTK_PANED(gtk_paned_new(GTK_ORIENTATION_VERTICAL));
-  gtk_paned_set_start_child(t->layout.vpaned, editors_clip);
-  gtk_paned_set_end_child(t->layout.vpaned, t->layout.bottom);
+  t->layout.vpaned = gap_paned(GTK_ORIENTATION_VERTICAL, editors_clip, t->layout.bottom);
   gtk_paned_set_resize_end_child(t->layout.vpaned, FALSE);
   gtk_paned_set_shrink_start_child(t->layout.vpaned, TRUE);
   gtk_paned_set_shrink_end_child(t->layout.vpaned, TRUE);
@@ -396,9 +409,7 @@ void build_window(App *t, GtkApplication *app)
   g_signal_connect(t->layout.vpaned, "notify::max-position", G_CALLBACK(on_paned_first_size), t);
 
   /* The right sidebar right of the center area. */
-  t->layout.rpaned = GTK_PANED(gtk_paned_new(GTK_ORIENTATION_HORIZONTAL));
-  gtk_paned_set_start_child(t->layout.rpaned, with_edges(t, t->layout.vpaned, 1, 1));
-  gtk_paned_set_end_child(t->layout.rpaned, t->layout.right);
+  t->layout.rpaned = gap_paned(GTK_ORIENTATION_HORIZONTAL, with_edges(t, t->layout.vpaned, 1, 1), t->layout.right);
   gtk_paned_set_resize_end_child(t->layout.rpaned, FALSE);
   gtk_paned_set_shrink_start_child(t->layout.rpaned, TRUE);
   gtk_paned_set_shrink_end_child(t->layout.rpaned, TRUE);
@@ -406,9 +417,7 @@ void build_window(App *t, GtkApplication *app)
   g_signal_connect(t->layout.rpaned, "notify::max-position", G_CALLBACK(on_paned_first_size), t);
 
   /* The left sidebar left of them. */
-  t->layout.hpaned = GTK_PANED(gtk_paned_new(GTK_ORIENTATION_HORIZONTAL));
-  gtk_paned_set_start_child(t->layout.hpaned, t->layout.left);
-  gtk_paned_set_end_child(t->layout.hpaned, GTK_WIDGET(t->layout.rpaned));
+  t->layout.hpaned = gap_paned(GTK_ORIENTATION_HORIZONTAL, t->layout.left, GTK_WIDGET(t->layout.rpaned));
   gtk_paned_set_resize_start_child(t->layout.hpaned, FALSE);
   gtk_paned_set_shrink_start_child(t->layout.hpaned, TRUE);
   gtk_paned_set_shrink_end_child(t->layout.hpaned, TRUE);

@@ -32,6 +32,7 @@
 #include <unistd.h>
 
 #define CARD_RADIUS "10px"
+#define GRAB_SIZE 4 /* a divider between the cards takes the pointer over at least this much */
 
 static const char *const css =
     /* The frame: title bar, status bar and the gaps between the cards. */
@@ -364,6 +365,14 @@ static char *layout_css(App *t)
                            "  background-size: 14px 2px; background-position: center %dpx; }",
                            bars, at, bars, at);
     g_free(bars);
+  }
+  if (size < GRAB_SIZE) { /* thin: a few invisible pixels after it take the pointer too, still not the tabs there */
+    int room = GRAB_SIZE - size;
+    g_string_append_printf(out,
+                           ".tcode-gap > separator { background-clip: content-box; background-origin: content-box; }"
+                           ".tcode-gap.horizontal > separator { margin-right: -%dpx; padding-right: %dpx; }"
+                           ".tcode-gap.vertical > separator { margin-bottom: -%dpx; padding-bottom: %dpx; }",
+                           room, room, room, room);
   }
   if (!t->settings.square && style != DIVIDER_LINE && size != 6) /* the frame's margins as wide as its gaps */
     g_string_append_printf(out, ".tcode-workspace { margin: 0 %dpx; }", size);
