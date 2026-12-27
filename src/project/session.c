@@ -417,7 +417,7 @@ static const struct {
 } minimal_settings[] = {
   { "indent-dots", TRUE },  { "minimap", FALSE },     { "sticky-scroll", FALSE }, { "indent-guides", FALSE },
   { "inlay-hints", FALSE }, { "breadcrumbs", FALSE }, { "line-blame", FALSE },    { "compact", TRUE },
-  { "menu-bar", FALSE },    { "status-bar", TRUE },   { "build-buttons", FALSE }, { "sidebar-buttons", FALSE },
+  { "menu-bar", FALSE },    { "status-bar", TRUE },   { "build-buttons", FALSE }, { "sidebar-buttons", TRUE },
   { "search-bar", FALSE },
 };
 

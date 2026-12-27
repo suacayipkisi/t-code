@@ -6004,8 +6004,15 @@ static void test_minimal_mode(void)
   g_assert_true(app.settings.status_bar);
   g_assert_true(status_item_off(&app, "branch"));
   g_assert_false(gtk_widget_get_visible(app.layout.menu_bar));
+  for (int side = 0; side < 3; side++) /* the title bar's buttons still show the sides */
+    g_assert_true(gtk_widget_get_visible(app.layout.side_buttons[side]));
   g_assert_false(gtk_widget_get_visible(app.layout.left));
   g_assert_false(gtk_widget_get_visible(app.layout.bottom));
+  g_assert_false(gtk_widget_get_visible(app.layout.right));
+  run_command(&app, "Toggle Right Sidebar"); /* Ctrl+Alt+B */
+  g_assert_true(gtk_widget_get_visible(app.layout.right));
+  run_command(&app, "Toggle Right Sidebar");
+  g_assert_false(gtk_widget_get_visible(app.layout.right));
 
   app.settings.minimap = TRUE; /* turned on again in the mode, and a panel shown */
   session_save_settings(&app);

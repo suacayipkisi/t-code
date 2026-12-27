@@ -256,10 +256,58 @@ The ones to know first:
 | `Ctrl+Shift+B` / `Ctrl+F5` / `F5` | build / build and run / debug |
 | `F12` / `Shift+F12` / `F2` / `Ctrl+.` | go to definition / references / rename / quick fix |
 | `Ctrl+Shift+M` / `Ctrl+Shift+G` | Problems / Source Control |
-| `Ctrl+\` / `Ctrl+B` / `Ctrl+J` | split the editor / Files panel / shell |
+| `Ctrl+\` / `Ctrl+B` / `Ctrl+Alt+B` / `Ctrl+J` | split the editor / Files panel / right side / shell |
 | click / double click a file | open in a temporary tab / keep it open |
 
 The full table: [docs/features.md](docs/features.md#keys).
+
+### Insane Minimal mode from the keyboard
+
+Insane Minimal mode leaves the code, the tabs and a short status bar on the screen. Turn it on with
+`Ctrl+Shift+P`, "Change to Insane Minimal Mode" (the same command turns it off). Everything else is a
+key away, and the status bar shows the keys that help where you are.
+
+**Between files**
+
+| Key | Action |
+|---|---|
+| `Ctrl+P` | open a file by typing part of its name |
+| `Alt+1` | the file tree |
+| `Ctrl+Tab` | the last used tab (again: back) |
+| `Alt+,` / `Alt+.` | previous / next tab |
+| `Ctrl+W` | close the tab |
+
+**In the file tree**
+
+| Key | Action |
+|---|---|
+| `j` / `k`, `↓` / `↑` | down / up |
+| `g` / `G` | the first / the last row |
+| `→` / `←` (or `h`) | open a folder or go into it / close it or go to its parent |
+| `Enter` or `l` | open the file; the tree hides and you are in the code |
+| `Esc` or `q` | hide the tree, back to the code |
+| `a` / `r` / `d` | new file / rename / delete |
+
+**In the code**
+
+| Key | Action |
+|---|---|
+| `F12` / `Alt+←` | go to definition / back |
+| `Ctrl+Shift+.` | go to a symbol in the file |
+| `Ctrl+G` / `Ctrl+F` | go to a line / find |
+| `Ctrl+Space` | the completion list (typing does not open it in this mode) |
+| `Ctrl+.` | quick fix |
+
+**Panels**
+
+| Key | Action |
+|---|---|
+| `Ctrl+B` / `Ctrl+J` / `Ctrl+Alt+B` | show or hide the left side / the terminal / the right side |
+| `Alt+3` / `Alt+2` | go to the terminal / back to the code |
+| `Ctrl+Shift+F` / `Ctrl+Shift+M` | search in all files / problems |
+
+A round trip: `Alt+1`, `j` `j` `Enter` opens a file, `F12` follows a name, `Alt+←` comes back,
+`Ctrl+Tab` returns to the file before.
 
 ## Plugins
 

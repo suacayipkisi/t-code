@@ -108,6 +108,8 @@ void apply_panels(App *t);
 
 /* titlebar.c: the menu bar on the left; the sides' toggles on the right. */
 GtkWidget *title_bar(App *t);
+/* Hides or shows the right side (its button, Ctrl+Alt+B); nothing when no panel is there. */
+void toggle_right_side(App *t);
 /* The menu bar or t-code's icon as its button, the side buttons, the Panels menu's checks. */
 void title_bar_apply(App *t);
 /* name in the middle of the title bar instead of the search bar; NULL: the search bar again. */

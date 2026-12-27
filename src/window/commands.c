@@ -45,6 +45,7 @@
 #include "plugins/manager.h"
 #include "plugins/plugins.h"
 #include "plugins/webview.h"
+#include "window/docks/docks.h"
 #include "window/secondwindow.h"
 #include "window/statusbar.h"
 #include "window/terminal.h"
@@ -485,6 +486,7 @@ static const Command commands[] = {
   { N_("Focus Editor"), "<Alt>2", "Alt+2", focus_current_tab, FALSE, TRUE, FALSE },
   { N_("Focus Shell"), "<Alt>3", "Alt+3", focus_shell, FALSE, FALSE, FALSE },
   { N_("Toggle Sidebar"), "<Control>b", "Ctrl+B", toggle_files, FALSE, FALSE, FALSE },
+  { N_("Toggle Right Sidebar"), "<Control><Alt>b", "Ctrl+Alt+B", toggle_right_side, FALSE, FALSE, FALSE },
   { N_("Toggle Shell"), "<Control>j", "Ctrl+J", toggle_shell, FALSE, FALSE, FALSE },
   { N_("Terminal: New Terminal"), "<Control><Shift>grave|<Control><Shift>asciitilde|<Control><Shift>t",
     "Ctrl+Shift+`, Ctrl+Shift+T", new_terminal_cmd, FALSE, FALSE, FALSE },

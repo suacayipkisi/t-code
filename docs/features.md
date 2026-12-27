@@ -604,7 +604,7 @@ use.
 - Under **Window** the same menu hides the menu bar (t-code's icon then opens the menus), the
   status bar, its Build and Run buttons, the title bar's sidebar buttons and its search bar.
 - **Insane Minimal mode** ("Change to Insane Minimal Mode" in the command palette, or Settings →
-  Appearance) leaves the code, the tabs, the line numbers and a short status bar:
+  Appearance) leaves the code, the tabs, the line numbers, the title bar's sidebar buttons and a short status bar:
   - panels, menu bar, search bar, minimap, breadcrumbs, sticky scroll, guides, inlay hints, line
     blame and code coloring are off; every shortcut works as before;
   - anything can be turned on again in the mode (its key, the Panels menu under t-code's icon, or
@@ -861,6 +861,7 @@ key) and the results drop down from the bar.
 | anywhere    | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` | move the tab left / right ("Move Tab to Next Group" in the palette: to the next group, or a new one) |
 | anywhere    | `Alt+1` / `Alt+2` / `Alt+3`            | Files / editor / shell                    |
 | anywhere    | `Ctrl+B` / `Ctrl+J`                    | hide / show the Files panel / the shell   |
+| anywhere    | `Ctrl+Alt+B`                           | hide / show the right side (Outline, Hierarchy, Testing) |
 | anywhere    | `Ctrl+Shift+T`, ``Ctrl+Shift+` ``      | a new terminal tab                        |
 | anywhere    | `F7`                                   | code coloring on / off (all tabs)         |
 | anywhere    | `Ctrl+Alt+L`                           | relative line numbers on / off            |

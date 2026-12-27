@@ -21,7 +21,7 @@ static void on_toggle_left(App *t)
   toggle_pane(t, t->layout.left);
 }
 
-static void on_toggle_right(App *t)
+void toggle_right_side(App *t)
 {
   if (side_has_pages(t, 2))
     toggle_pane(t, t->layout.right);
@@ -540,8 +540,8 @@ GtkWidget *title_bar(App *t)
   g_object_set_data_full(G_OBJECT(header), "t-code-file-title", g_object_ref_sink(t->layout.file_title),
                          g_object_unref);
 
-  gtk_widget_set_tooltip_text(right_btn, _("Toggle Right Sidebar"));
-  g_signal_connect_swapped(right_btn, "clicked", G_CALLBACK(on_toggle_right), t);
+  gtk_widget_set_tooltip_text(right_btn, _("Toggle Right Sidebar (Ctrl+Alt+B)"));
+  g_signal_connect_swapped(right_btn, "clicked", G_CALLBACK(toggle_right_side), t);
   gtk_header_bar_pack_end(GTK_HEADER_BAR(header), right_btn);
 
   gtk_widget_set_tooltip_text(bottom_btn, _("Toggle Bottom Panel (Ctrl+J)"));
