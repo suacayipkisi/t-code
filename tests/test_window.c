@@ -1272,21 +1272,27 @@ static gboolean shell_runs(gconstpointer name)
 /* A program running in a terminal: leaving asks first; Cancel leaves it running, the button goes on. */
 static void test_running_asks(void)
 {
+#ifdef G_OS_WIN32 /* no sleep there */
+  const char *command = "ping -n 300 127.0.0.1", *name = "PING";
+#else
+  const char *command = "sleep 300", *name = "sleep";
+#endif
+
   run_until(shell_ready, NULL);
   run_until(shell_runs, NULL);
   runs = 0;
   before_leaving(&app, "Close?", "Close", went_on, "arg"); /* at the prompt: no question */
   g_assert_cmpint(runs, ==, 1);
 
-  run_in_shell(&app, "sleep 300");
-  run_until(shell_runs, "sleep");
+  run_in_shell(&app, command);
+  run_until(shell_runs, name);
   runs = 0;
   before_leaving(&app, "Close?", "Close", went_on, "arg");
   run_until(asks, NULL);
   g_signal_emit_by_name(alert(), "response", 0);
   run_for(50);
   g_assert_cmpint(runs, ==, 0);
-  g_assert_true(shell_runs("sleep"));
+  g_assert_true(shell_runs(name));
   before_leaving(&app, "Close?", "Close", went_on, "arg");
   run_until(asks, NULL);
   g_signal_emit_by_name(alert(), "response", 1);

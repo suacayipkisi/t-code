@@ -325,8 +325,9 @@ gboolean procs_older_than(int pid, double seconds)
     return FALSE;
   g_free(st.name);
 #ifdef G_OS_WIN32
-  (void)seconds; /* start is no time since boot there: every program counts */
-  return TRUE;
+  /* start: hundredths of a second since 1601 there, 11644473600 s before 1970 */
+  double now = (double)g_get_real_time() / G_USEC_PER_SEC + 11644473600.0;
+  return now - (double)st.start / 100 >= seconds;
 #else
   char *text = NULL;
   double up = g_file_get_contents("/proc/uptime", &text, NULL, NULL) ? g_ascii_strtod(text, NULL) : 0;

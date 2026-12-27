@@ -273,23 +273,27 @@ static void test_gpu_env(void)
 }
 #endif
 
-#ifndef G_OS_WIN32
 /* A process is as old as the time since it started; one that is gone has no age. */
 static void test_age(void)
 {
+#ifdef G_OS_WIN32
+  char *argv[] = { "ping", "-n", "30", "127.0.0.1", NULL };
+#else
   char *argv[] = { "sleep", "30", NULL };
+#endif
   GPid pid = 0;
 
   g_assert_true(
       g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &pid, NULL));
-  g_assert_false(procs_older_than(pid, 5));
+  int id = pid_of(pid);
+  g_assert_false(procs_older_than(id, 5));
   g_usleep(300000);
-  g_assert_true(procs_older_than(pid, 0.2));
-  kill(pid, SIGKILL);
-  waitpid(pid, NULL, 0);
-  g_assert_false(procs_older_than(pid, 0));
+  g_assert_true(procs_older_than(id, 0.2));
+  kill(id, SIGKILL);
+  reap(pid);
+  g_spawn_close_pid(pid);
+  g_assert_false(procs_older_than(id, 0));
 }
-#endif
 
 int main(int argc, char **argv)
 {
@@ -300,9 +304,7 @@ int main(int argc, char **argv)
   g_test_add_func("/processes/sample", test_processes_sample);
   g_test_add_func("/processes/tree", test_processes_tree);
   g_test_add_func("/processes/format", test_processes_format);
-#ifndef G_OS_WIN32
   g_test_add_func("/processes/age", test_age);
-#endif
 #ifdef G_OS_WIN32
   g_test_add_func("/processes/start-folder", test_start_folder);
   g_test_add_func("/processes/gpu-env", test_gpu_env);

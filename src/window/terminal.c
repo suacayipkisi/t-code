@@ -603,10 +603,17 @@ static int shell_foreground(VteTerminal *term)
 /* The process pid's name (g_free). */
 static char *program_name(int pid)
 {
-  char *path = g_strdup_printf("/proc/%d/comm", pid), *name = NULL;
+  char *name = NULL;
 
+#ifdef G_OS_WIN32
+  Win32Proc proc = { 0 };
+  if (win32_proc_read(pid, &proc))
+    name = proc.name;
+#else
+  char *path = g_strdup_printf("/proc/%d/comm", pid);
   g_file_get_contents(path, &name, NULL, NULL);
   g_free(path);
+#endif
   return name && *g_strstrip(name) ? name : (g_free(name), g_strdup("A program"));
 }
 
