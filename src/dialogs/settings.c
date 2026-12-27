@@ -729,8 +729,11 @@ void show_settings(App *t)
           _("Lines at each indentation level; the block around the cursor in color"),
           setting_switch(&t->settings.guides, each_editor));
   add_row(GTK_GRID(grid), &row, _("Indent dots"),
-          _("A dot for each space before a line's text, the last of each indentation level stronger"),
+          _("A dot for each space before a line's text, one of each indentation level stronger"),
           setting_switch(&t->settings.indent_dots, each_editor));
+  add_row(GTK_GRID(grid), &row, _("Stronger dot first"),
+          _("With indent dots: on each level's first space; off: on its last"),
+          setting_switch(&t->settings.dots_first, each_editor));
   add_row(GTK_GRID(grid), &row, _("Word wrap"), _("Lines longer than the editor continue on the next row"),
           setting_switch(&t->settings.word_wrap, each_editor));
   add_row(GTK_GRID(grid), &row, _("Wrap at ruler"),

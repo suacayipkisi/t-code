@@ -215,7 +215,8 @@ struct App {
     int tab_size;
     gboolean detect_indent; /* a file's own indentation overrides the two above */
     gboolean guides;        /* indent and bracket pair guides in editors */
-    gboolean indent_dots;   /* a dot per blank at the lines' starts, each level's last one stronger */
+    gboolean indent_dots;   /* a dot per blank at the lines' starts, one of each level stronger */
+    gboolean dots_first;    /* that one is the level's first, not its last */
     gboolean word_wrap;     /* long lines continue on the next row instead of running off */
     gboolean wrap_at_ruler; /* with word_wrap: at the ruler's column, in a narrower editor at its edge */
     gboolean inlay_hints;   /* parameter names and deduced types inside the lines (lsp/inline/inlay.c) */
