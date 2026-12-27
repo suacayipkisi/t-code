@@ -323,6 +323,7 @@ gboolean procs_older_than(int pid, double seconds)
 
   if (!read_stat(pid, &st))
     return FALSE;
+  g_free(st.name);
 #ifdef G_OS_WIN32
   (void)seconds; /* start is no time since boot there: every program counts */
   return TRUE;
