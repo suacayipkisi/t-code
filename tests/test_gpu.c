@@ -151,6 +151,101 @@ static void test_snap_maximize(void)
   gtk_window_destroy(GTK_WINDOW(window));
 }
 
+static void assert_place(HWND hwnd, RECT expected)
+{
+  RECT rect;
+
+  GetWindowRect(hwnd, &rect);
+  g_assert_cmpint(rect.left, ==, expected.left);
+  g_assert_cmpint(rect.top, ==, expected.top);
+  g_assert_cmpint(rect.right - rect.left, ==, expected.right - expected.left);
+  g_assert_cmpint(rect.bottom - rect.top, ==, expected.bottom - expected.top);
+}
+
+/* Maximized and given its size back by Windows alone (Win+Up, Win+Down), with the Windows key held and
+ * without: the window has the size Windows gave it, GTK knows, and another size holds afterwards. */
+static void test_windows_sizes(gconstpointer key_held)
+{
+  win32_snap_init();
+  GtkWidget *window = gtk_window_new();
+  gtk_window_set_titlebar(GTK_WINDOW(window), gtk_header_bar_new());
+  gtk_window_set_default_size(GTK_WINDOW(window), 400, 300);
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(300);
+  HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+  MONITORINFO monitor = { .cbSize = sizeof monitor };
+  RECT normal = { 60, 50, 560, 450 }, other = { 80, 70, 680, 520 };
+  GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+  SetWindowPos(hwnd, NULL, 60, 50, 500, 400, SWP_NOZORDER | SWP_NOACTIVATE);
+  run_for(200);
+  assert_place(hwnd, normal);
+  if (key_held) {
+    hold(hwnd, TRUE);
+    run_for(100);
+    assert_place(hwnd, normal);
+    g_assert_true(GetWindowLongPtr(hwnd, GWL_STYLE) & WS_THICKFRAME);
+  }
+  ShowWindow(hwnd, SW_MAXIMIZE);
+  run_for(300);
+  g_assert_true(gtk_window_is_maximized(GTK_WINDOW(window)));
+  assert_place(hwnd, monitor.rcWork);
+  ShowWindow(hwnd, SW_RESTORE);
+  run_for(300);
+  g_assert_false(gtk_window_is_maximized(GTK_WINDOW(window)));
+  assert_place(hwnd, normal);
+  if (key_held) {
+    hold(hwnd, FALSE);
+    run_for(100);
+    assert_place(hwnd, normal);
+    g_assert_false(GetWindowLongPtr(hwnd, GWL_STYLE) & WS_THICKFRAME);
+  }
+  gtk_window_maximize(GTK_WINDOW(window)); /* by GTK, given back by Windows */
+  run_for(300);
+  assert_place(hwnd, monitor.rcWork);
+  ShowWindow(hwnd, SW_RESTORE);
+  run_for(300);
+  assert_place(hwnd, normal);
+  SetWindowPos(hwnd, NULL, 80, 70, 600, 450, SWP_NOZORDER | SWP_NOACTIVATE);
+  run_for(200);
+  assert_place(hwnd, other);
+  gtk_window_destroy(GTK_WINDOW(window));
+}
+
+/* Minimized while maximized, from the taskbar or by GTK, it comes back maximized, then gets its size back. */
+static void test_minimized_maximized(gconstpointer by_gtk)
+{
+  win32_snap_init();
+  GtkWidget *window = gtk_window_new();
+  gtk_window_set_titlebar(GTK_WINDOW(window), gtk_header_bar_new());
+  gtk_window_set_default_size(GTK_WINDOW(window), 400, 300);
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(300);
+  HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+  MONITORINFO monitor = { .cbSize = sizeof monitor };
+  RECT normal = { 60, 50, 560, 450 };
+  GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+  SetWindowPos(hwnd, NULL, 60, 50, 500, 400, SWP_NOZORDER | SWP_NOACTIVATE);
+  run_for(200);
+  gtk_window_maximize(GTK_WINDOW(window));
+  run_for(300);
+  if (by_gtk)
+    gtk_window_minimize(GTK_WINDOW(window));
+  else
+    ShowWindow(hwnd, SW_MINIMIZE);
+  run_for(300);
+  g_assert_true(IsIconic(hwnd));
+  ShowWindow(hwnd, SW_RESTORE);
+  run_for(300);
+  g_assert_false(IsIconic(hwnd));
+  g_assert_true(IsZoomed(hwnd));
+  g_assert_true(gtk_window_is_maximized(GTK_WINDOW(window)));
+  assert_place(hwnd, monitor.rcWork);
+  gtk_window_unmaximize(GTK_WINDOW(window));
+  run_for(300);
+  assert_place(hwnd, normal);
+  gtk_window_destroy(GTK_WINDOW(window));
+}
+
 /* The mouse over a window that lets it through (a tooltip) is on the one under it. */
 static void test_mouse_through(void)
 {
@@ -180,10 +275,15 @@ int main(int argc, char **argv)
   win32_gtk_env_init(); /* as t-code starts: Direct Composition, no Vulkan (which crashes without it) */
 #endif
   gtk_test_init(&argc, &argv, NULL);
+  g_type_class_ref(GTK_TYPE_WIDGET); /* its signals exist, for a test run by itself */
 #ifdef G_OS_WIN32
   g_test_add_func("/gpu/no-client-shadow", test_no_client_shadow);
   g_test_add_func("/gpu/title-bar", test_title_bar);
   g_test_add_func("/gpu/snap-maximize", test_snap_maximize);
+  g_test_add_data_func("/gpu/windows-sizes", NULL, test_windows_sizes);
+  g_test_add_data_func("/gpu/windows-sizes-key-held", GINT_TO_POINTER(1), test_windows_sizes);
+  g_test_add_data_func("/gpu/minimized-maximized", NULL, test_minimized_maximized);
+  g_test_add_data_func("/gpu/minimized-maximized-gtk", GINT_TO_POINTER(1), test_minimized_maximized);
   g_test_add_func("/gpu/mouse-through", test_mouse_through);
 #endif
   return g_test_run();

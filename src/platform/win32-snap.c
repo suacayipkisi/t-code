@@ -186,6 +186,63 @@ static LRESULT edge_hit(HWND hwnd, GtkWindow *window, LPARAM lparam)
   return left ? HTLEFT : right ? HTRIGHT : top ? HTTOP : bottom ? HTBOTTOM : HTNOWHERE;
 }
 
+#define SNAP_STYLES (WS_THICKFRAME | WS_MAXIMIZEBOX)
+
+/* A window GTK maximized and Windows gave its size back (Win+Down, Win+Left, the taskbar's menu): GDK still
+ * holds on to the maximized size, and wrote it over every other one from then on. GTK gives the size back too,
+ * and the window goes where Windows had put it. One Windows maximized (Win+Up) got its old size again from
+ * GTK, which maximizes it too now. */
+static UINT settle_message;
+static RECT settled;
+static gboolean settling;
+
+static void settle(HWND hwnd, GtkWindow *window)
+{
+  GdkSurface *surface = window ? gtk_native_get_surface(GTK_NATIVE(window)) : NULL;
+
+  /* back from the taskbar, GTK may not know it yet: asked for anything now, it minimizes the window again */
+  if (!surface || IsIconic(hwnd) || (gdk_toplevel_get_state(GDK_TOPLEVEL(surface)) & GDK_TOPLEVEL_STATE_MINIMIZED))
+    return;
+  settling = TRUE;
+  if (IsZoomed(hwnd)) {
+    gtk_window_maximize(window);
+  } else {
+    gtk_window_unmaximize(window);
+    SetWindowPos(hwnd, NULL, settled.left, settled.top, settled.right - settled.left, settled.bottom - settled.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+  }
+  settling = FALSE;
+}
+
+/* While the Windows key is held, the window says it may be resized and maximized, as in move(): Win+arrow
+ * snaps only such windows. */
+static UINT hold_message;
+static HWND held;
+
+static void hold(HWND hwnd, gboolean on)
+{
+  LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+
+  held = on ? hwnd : NULL;
+  SetWindowLongPtr(hwnd, GWL_STYLE, on ? style | SNAP_STYLES : style & ~SNAP_STYLES);
+}
+
+/* GDK reckons with the frame a window with those styles has, and this one has none (WM_NCCALCSIZE): what it
+ * adds for it as it sets a size is taken off again, and its taking the styles away changes no size. */
+static void without_frame(HWND hwnd, WINDOWPOS *pos)
+{
+  LONG style = GetWindowLong(hwnd, GWL_STYLE), exstyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+  RECT frame = { 0 };
+
+  if ((pos->flags & (SWP_FRAMECHANGED | SWP_NOREPOSITION)) == (SWP_FRAMECHANGED | SWP_NOREPOSITION)) {
+    pos->flags |= SWP_NOSIZE | SWP_NOMOVE; /* _gdk_win32_surface_update_style_bits() */
+  } else if ((style & WS_THICKFRAME) && pos->flags == (SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER) &&
+             AdjustWindowRectEx(&frame, style, FALSE, exstyle)) { /* gdk_win32_surface_resize() */
+    pos->cx -= frame.right - frame.left;
+    pos->cy -= frame.bottom - frame.top;
+  }
+}
+
 static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR id, DWORD_PTR data)
 {
   GtkWindow *window = GTK_IS_WINDOW((gpointer)data) ? GTK_WINDOW((gpointer)data) : NULL;
@@ -201,6 +258,17 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     else
       maximize(hwnd, window);
     return 0;
+  }
+  if (message == settle_message) {
+    settle(hwnd, window);
+    return 0;
+  }
+  if (message == WM_WINDOWPOSCHANGED && !restoring && !moving && !settling) {
+    gboolean zoomed = IsZoomed(hwnd), was = window && gtk_window_is_maximized(window);
+    if (window && was != zoomed && !IsIconic(hwnd) && !gtk_window_is_fullscreen(window)) {
+      GetWindowRect(hwnd, &settled);
+      PostMessage(hwnd, settle_message, 0, 0);
+    }
   }
   if (message == WM_WINDOWPOSCHANGED && (remember_before || restoring)) {
     result = DefSubclassProc(hwnd, message, wparam, lparam); /* GTK sees it first */
@@ -228,10 +296,36 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     SetWindowLongPtr(hwnd, GWL_STYLE, GetWindowLongPtr(hwnd, GWL_STYLE) & ~added);
     return result;
   }
-  if (message == WM_NCCALCSIZE && wparam && moving)
+  if (message == WM_KEYDOWN && (wparam == VK_LWIN || wparam == VK_RWIN) && held != hwnd && window &&
+      gtk_window_get_resizable(window) && !gtk_window_is_fullscreen(window))
+    hold(hwnd, TRUE);
+  if (held == hwnd && ((message == WM_KEYUP && (wparam == VK_LWIN || wparam == VK_RWIN)) || message == WM_KILLFOCUS))
+    SetTimer(hwnd, SUBCLASS_ID, 500, NULL); /* the shell snaps a moment after the keys */
+  if (message == WM_TIMER && wparam == SUBCLASS_ID) {
+    if (GetAsyncKeyState(VK_LWIN) >= 0 && GetAsyncKeyState(VK_RWIN) >= 0) { /* else it looks again */
+      KillTimer(hwnd, SUBCLASS_ID);
+      if (held == hwnd)
+        hold(hwnd, FALSE);
+    }
+    return 0;
+  }
+  if (held == hwnd && message == WM_STYLECHANGED && (int)wparam == GWL_STYLE &&
+      !(((STYLESTRUCT *)lparam)->styleNew & WS_THICKFRAME))
+    PostMessage(hwnd, hold_message, 0, 0); /* GDK takes them away at every layout */
+  if (message == hold_message) {
+    if (held == hwnd)
+      hold(hwnd, TRUE);
+    return 0;
+  }
+  if (held == hwnd && message == WM_WINDOWPOSCHANGING)
+    without_frame(hwnd, (WINDOWPOS *)lparam);
+  if (message == WM_NCCALCSIZE && wparam && (moving || held == hwnd))
     return 0; /* no frame: the client area is the window */
-  if (message == WM_NCDESTROY)
+  if (message == WM_NCDESTROY) {
+    if (held == hwnd)
+      held = NULL;
     RemoveWindowSubclass(hwnd, frame_proc, id);
+  }
   return DefSubclassProc(hwnd, message, wparam, lparam);
 }
 
@@ -344,6 +438,8 @@ void win32_snap_init(void)
     return;
   move_message = RegisterWindowMessageW(L"TCodeSnapMove");
   maximize_message = RegisterWindowMessageW(L"TCodeSnapMaximize");
+  settle_message = RegisterWindowMessageW(L"TCodeSnapSettle");
+  hold_message = RegisterWindowMessageW(L"TCodeSnapHold");
   g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, on_realize, NULL, NULL);
 }
 
