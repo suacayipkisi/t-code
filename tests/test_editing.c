@@ -1041,6 +1041,35 @@ static void test_guide_blank_lines(void)
   free_tab(tab);
 }
 
+/* Indent dots: a level ends at each multiple of the tab size, a tab goes up to it. */
+static void test_indent_dots(void)
+{
+  Tab *tab = new_tab("      x y;\n \t\tz\n\n");
+  const struct {
+    int line, column, width;
+    gboolean ends;
+  } want[] = { { 0, 0, 1, FALSE }, { 0, 1, 1, FALSE }, { 0, 2, 1, FALSE }, { 0, 3, 1, TRUE }, { 0, 4, 1, FALSE },
+               { 0, 5, 1, FALSE }, { 1, 0, 1, FALSE }, { 1, 1, 3, TRUE },  { 1, 4, 4, TRUE } };
+  size_t n = 0;
+
+  for (int line = 0; line < 3; line++) {
+    GtkTextIter iter;
+    Blank blank;
+    int column = 0;
+    gtk_text_buffer_get_iter_at_line(GTK_TEXT_BUFFER(tab->buffer), &iter, line);
+    while (next_blank(&iter, 4, &column, &blank)) {
+      g_assert_cmpuint(n, <, G_N_ELEMENTS(want));
+      g_assert_cmpint(line, ==, want[n].line);
+      g_assert_cmpint(blank.column, ==, want[n].column);
+      g_assert_cmpint(blank.width, ==, want[n].width);
+      g_assert_cmpint(blank.ends, ==, want[n].ends);
+      n++;
+    }
+  }
+  g_assert_cmpuint(n, ==, G_N_ELEMENTS(want));
+  free_tab(tab);
+}
+
 /* Diff gutter -------------------------------------------------------------------------------- */
 
 /* Typing on: a small text's marks and blocks come at most a moment after its first change; a big
@@ -2242,6 +2271,7 @@ int main(int argc, char **argv)
   g_test_add_func("/guides/pair-utf8", test_guide_pair_utf8);
   g_test_add_func("/guides/pair-big-file", test_guide_pair_big_file);
   g_test_add_func("/guides/blank-lines", test_guide_blank_lines);
+  g_test_add_func("/guides/indent-dots", test_indent_dots);
   g_test_add_func("/signature/outlived", test_signature_outlived);
   g_test_add_func("/editing/line-blame", test_line_blame);
   g_test_add_func("/editing/blame-summary", test_blame_summary);

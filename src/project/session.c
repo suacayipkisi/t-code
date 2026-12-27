@@ -174,6 +174,8 @@ static const Setting settings[] = {
                " The first lines of the blocks around the editor's top (namespace, function, loop) stay\n"
                " at its top"),
   BOOL_SETTING("indent-guides", guides, TRUE, " Lines at each indentation level; the block around the cursor in color"),
+  BOOL_SETTING("indent-dots", indent_dots, FALSE,
+               " A dot for each space before a line's text, the last of each indentation level stronger; a tab is a line"),
   BOOL_SETTING("word-wrap", word_wrap, FALSE, " Lines longer than the editor continue on the next row"),
   BOOL_SETTING("wrap-at-ruler", wrap_at_ruler, FALSE,
                " With word-wrap: lines wrap at the ruler's column, in a narrower editor at its edge"),
@@ -303,9 +305,10 @@ static const struct {
   const char *key;
   gboolean fallback;
 } minimal_settings[] = {
-  { "minimap", FALSE },     { "sticky-scroll", FALSE }, { "indent-guides", FALSE },   { "inlay-hints", FALSE },
-  { "breadcrumbs", FALSE }, { "line-blame", FALSE },    { "compact", TRUE },          { "menu-bar", FALSE },
-  { "status-bar", TRUE },   { "build-buttons", FALSE }, { "sidebar-buttons", FALSE }, { "search-bar", FALSE },
+  { "indent-dots", TRUE },  { "minimap", FALSE },     { "sticky-scroll", FALSE }, { "indent-guides", FALSE },
+  { "inlay-hints", FALSE }, { "breadcrumbs", FALSE }, { "line-blame", FALSE },    { "compact", TRUE },
+  { "menu-bar", FALSE },    { "status-bar", TRUE },   { "build-buttons", FALSE }, { "sidebar-buttons", FALSE },
+  { "search-bar", FALSE },
 };
 
 static const char *const minimal_status_off[] = { "branch", "indent", "keybinds", NULL };

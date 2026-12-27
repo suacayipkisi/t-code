@@ -5450,6 +5450,7 @@ static void test_minimal_mode(void)
   gtk_widget_set_visible(app.layout.bottom, TRUE);
   settings_set_minimal(&app, TRUE);
   g_assert_true(app.settings.minimal && app.settings.plain && app.settings.square);
+  g_assert_true(app.settings.indent_dots);
   g_assert_false(app.settings.minimap || app.settings.menu_bar || app.settings.search_bar);
   g_assert_true(app.settings.status_bar);
   g_assert_true(status_item_off(&app, "branch"));
@@ -7483,7 +7484,7 @@ static void test_settings_pages(void)
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
-  g_assert_cmpint(switches, ==, 30 + SERVER_NONE + has_preview("index.html"));
+  g_assert_cmpint(switches, ==, 31 + SERVER_NONE + has_preview("index.html"));
   /* the editor's font: fixed width ones only; the Files panel's and the interface's: any */
   GPtrArray *fonts = g_ptr_array_new();
   font_buttons(gtk_stack_get_child_by_name(stack, "appearance"), fonts);

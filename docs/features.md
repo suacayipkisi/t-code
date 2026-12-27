@@ -666,7 +666,9 @@ same project. Settings → General → Install updates turns the button off (onl
 - **General:** autosave, reopening the last project, checking for updates (the latest release on
   GitHub against this one, asking once when a newer one is out; "Check for Updates Now" from the
   palette asks at any moment), installing updates (below).
-- **Editor:** minimap, sticky scroll, code coloring, indent guides, word wrap (off by default; with
+- **Editor:** minimap, sticky scroll, code coloring, indent guides, indent dots (off by default, on in
+  Insane Minimal mode: `···•` before a line's text, the last dot of each indentation level stronger, a
+  tab a line up to its dot), word wrap (off by default; with
   it off, long lines run off the screen and scroll sideways with the horizontal scrollbar or Shift +
   wheel), wrap at ruler (off by default; word wrap then breaks lines at the ruler column, and an
   editor narrower than that still wraps at its edge), inlay hints, breadcrumbs, line blame, a ruler (a vertical line after a chosen column,

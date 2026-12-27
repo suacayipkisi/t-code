@@ -386,6 +386,71 @@ static void draw_guides(TcodeView *self, GtkSnapshot *snapshot)
   }
 }
 
+/* A blank before a line's text: its column, how many it takes (a tab: up to the next level), and whether an
+ * indentation level ends with it. */
+typedef struct {
+  int column, width;
+  gboolean ends;
+} Blank;
+
+/* The blank at iter in a line's indentation, column on; FALSE once the text starts or the line ends. */
+static gboolean next_blank(GtkTextIter *iter, int tab_size, int *column, Blank *blank)
+{
+  gunichar c = gtk_text_iter_ends_line(iter) ? 0 : gtk_text_iter_get_char(iter);
+
+  if (c != ' ' && c != '\t')
+    return FALSE;
+  blank->column = *column;
+  blank->width = c == '\t' ? tab_size - *column % tab_size : 1;
+  *column += blank->width;
+  blank->ends = *column % tab_size == 0;
+  gtk_text_iter_forward_char(iter);
+  return TRUE;
+}
+
+static void draw_indent_dot(GtkSnapshot *snapshot, const GdkRGBA *ink, double x, double y, double size)
+{
+  GskRoundedRect dot;
+
+  gsk_rounded_rect_init_from_rect(
+      &dot, &GRAPHENE_RECT_INIT((float)(x - size / 2), (float)(y - size / 2), (float)size, (float)size),
+      (float)(size / 2));
+  gtk_snapshot_push_rounded_clip(snapshot, &dot);
+  gtk_snapshot_append_color(snapshot, ink, &dot.bounds);
+  gtk_snapshot_pop(snapshot);
+}
+
+/* "···•" before each line's text; a tab is a line up to its dot. */
+static void draw_indent_dots(TcodeView *self, GtkSnapshot *snapshot)
+{
+  GtkTextView *view = GTK_TEXT_VIEW(self);
+  int ts = MAX((int)gtk_source_view_get_tab_width(GTK_SOURCE_VIEW(self)), 1);
+  const GdkRGBA *weak = palette_rgba(PAL_GUIDE_ACTIVE), *strong = palette_rgba(PAL_FG_DIM);
+  double cw = char_width(self), small = MAX(cw * 0.22, 1.5), big = MAX(cw * 0.5, 3);
+  GdkRectangle visible, row;
+  GtkTextIter iter, last;
+
+  gtk_text_view_get_visible_rect(view, &visible);
+  gtk_text_view_get_line_at_y(view, &iter, visible.y, NULL);
+  gtk_text_view_get_line_at_y(view, &last, visible.y + visible.height, NULL);
+  int end = gtk_text_iter_get_line(&last);
+  do {
+    Blank blank;
+    int column = 0;
+    gtk_text_view_get_iter_location(view, &iter, &row); /* the line's first row, when it wraps */
+    double y = row.y + row.height / 2.0;
+    while (row.x + column * cw < visible.x + visible.width && next_blank(&iter, ts, &column, &blank)) {
+      double x = row.x + (blank.column + blank.width - 0.5) * cw;
+      if (blank.width > 1) {
+        double from = row.x + (blank.column + 0.4) * cw;
+        gtk_snapshot_append_color(snapshot, weak,
+                                  &GRAPHENE_RECT_INIT((float)from, (float)y - 0.5f, (float)(x - from), 1));
+      }
+      draw_indent_dot(snapshot, blank.ends ? strong : weak, x, y, blank.ends ? big : small);
+    }
+  } while (gtk_text_iter_get_line(&iter) < end && gtk_text_iter_forward_line(&iter));
+}
+
 /* The ruler's x after its column (Settings), in buffer coordinates; -1 when it is off. */
 static double ruler_x(TcodeView *self)
 {
@@ -467,6 +532,8 @@ static void snapshot_layer(GtkTextView *view, GtkTextViewLayer layer, GtkSnapsho
     conflicts_draw(self->tab, view, snapshot);
     if (self->tab->app->settings.guides)
       draw_guides(self, snapshot);
+    if (self->tab->app->settings.indent_dots)
+      draw_indent_dots(self, snapshot);
     diagnostics_draw(self->tab, view, snapshot);
     folding_draw(self->tab, view, snapshot);
     breakpoints_draw(self->tab, view, snapshot);
