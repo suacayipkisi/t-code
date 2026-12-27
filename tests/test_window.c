@@ -926,7 +926,11 @@ static void test_file_moved(void)
   /* the folder around it, while a save of the file is on its way */
   save_editor(tab);
   g_assert_true(tab->view->saving);
-  g_assert_cmpint(g_rename(dir, dir2), ==, 0);
+  gint64 until = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+  while (g_rename(dir, dir2) != 0) { /* Windows moves no folder while a file in it is being written */
+    g_assert_cmpint(g_get_monotonic_time(), <, until);
+    g_main_context_iteration(NULL, FALSE); /* the save goes on in the main loop */
+  }
   editors_moved(&app, dir, dir2);
   g_assert_cmpstr(tab->path, ==, last);
   run_until(saved, tab);
@@ -1009,9 +1013,6 @@ static void test_file_deleted(void)
   g_free(path);
 }
 
-#ifdef G_OS_UNIX
-/* A file opened through a symlink: a change of the file it leads to is loaded, and its own name finds the
- * same tab. */
 static const char *moved_to;
 
 static gboolean at_moved_to(gconstpointer tab)
@@ -1082,6 +1083,9 @@ static void test_file_moved_outside(void)
   g_free(top);
 }
 
+#ifdef G_OS_UNIX
+/* A file opened through a symlink: a change of the file it leads to is loaded, and its own name finds the
+ * same tab. */
 static void test_file_symlink(void)
 {
   char *path = g_build_filename(app.project.root, "target.txt", NULL);
@@ -9777,8 +9781,8 @@ int main(int argc, char **argv)
   g_test_add_func("/window/close-saves", test_close_saves);
   g_test_add_func("/window/running-asks", test_running_asks);
   g_test_add_func("/window/file-deleted", test_file_deleted);
-#ifdef G_OS_UNIX
   g_test_add_func("/window/file-moved-outside", test_file_moved_outside);
+#ifdef G_OS_UNIX
   g_test_add_func("/window/file-symlink", test_file_symlink);
 #endif
   g_test_add_func("/window/session-survives", test_session_survives);

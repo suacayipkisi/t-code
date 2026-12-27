@@ -237,6 +237,14 @@ static inline uid_t geteuid(void)
 char *win32_slashes(char *path);
 const char *win32_dir_slashes(const char *dir); /* a copy kept for good, for GLib's const dirs */
 
+/* Watches root (the project's folder; NULL: none) with all that is in it, through one handle; the monitors made
+ * in it from then on hear from that (see win32-watch.c). To be called before they are made. */
+void win32_watch_project(const char *root);
+/* g_file_monitor_directory() (folder) or g_file_monitor_file(). */
+GFileMonitor *win32_file_monitor(GFile *file, GFileMonitorFlags flags, gboolean folder, GError **error);
+#define g_file_monitor_directory(file, flags, cancel, error) win32_file_monitor((file), (flags), TRUE, (error))
+#define g_file_monitor_file(file, flags, cancel, error) win32_file_monitor((file), (flags), FALSE, (error))
+
 #define g_file_get_path(file) win32_slashes(g_file_get_path(file))
 #define g_build_filename(...) win32_slashes(g_build_filename(__VA_ARGS__))
 #define g_build_filenamev(parts) win32_slashes(g_build_filenamev(parts))

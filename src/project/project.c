@@ -242,6 +242,9 @@ static void switch_project(App *t, const char *root)
     set_pane_visible(t, t->layout.bottom, side_has_pages(t, 1));
     update_close_project(t);
   }
+#ifdef G_OS_WIN32
+  win32_watch_project(root);
+#endif
   g_message("Switched to the project %s", root); /* for the log: what came before a warning */
   restart_shell_pane(t); /* before session_load_project opens the terminals the new project kept */
   session_load_project(t);
