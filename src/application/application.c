@@ -347,6 +347,19 @@ static gboolean on_signal(gpointer data)
 }
 #endif
 
+#ifdef G_OS_WIN32
+/* "query-end": Windows asks before it logs off or shuts down, then ends t-code without a word. The session
+ * and what is typed but not saved are written now, the next start offers them. Nothing closes: the user may
+ * still stay logged in. */
+static void on_query_end(GtkApplication *app G_GNUC_UNUSED, App *t)
+{
+  if (!t->window || t->closing)
+    return;
+  session_save(t);
+  recovery_save_all(t);
+}
+#endif
+
 /* Another t-code with option, from the home directory. */
 static void start_another(char *option)
 {
@@ -435,6 +448,9 @@ int application_run(int argc, char **argv)
 #ifdef G_OS_UNIX
   g_unix_signal_add(SIGTERM, on_signal, &t);
   g_unix_signal_add(SIGINT, on_signal, &t);
+#endif
+#ifdef G_OS_WIN32
+  g_signal_connect(app, "query-end", G_CALLBACK(on_query_end), &t);
 #endif
   char **spelled = cli_spelled(argc, argv);
   status = g_application_run(G_APPLICATION(app), argc, spelled);
