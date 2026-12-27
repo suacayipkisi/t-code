@@ -96,7 +96,7 @@ static void close_window(App *t, const char *arg G_GNUC_UNUSED)
  * asks for the next folder (a fresh process: the old project's servers and terminals go with this one). */
 static void welcome_then_close(App *t)
 {
-  application_new_window();
+  application_show_welcome();
   destroy_windows(t);
 }
 

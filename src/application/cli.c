@@ -13,11 +13,16 @@
 #define TCODE_VERSION "unknown"
 #endif
 
-static gboolean new_window, project, preview;
+static gboolean new_window, welcome, project, preview;
 
 gboolean cli_new_window(void)
 {
   return new_window;
+}
+
+gboolean cli_welcome(void)
+{
+  return welcome;
 }
 
 gboolean cli_project(void)
@@ -72,6 +77,7 @@ static int on_local_options(GApplication *app G_GNUC_UNUSED, GVariantDict *optio
     return program ? 0 : 1;
   }
   new_window = g_variant_dict_contains(options, "new-window");
+  welcome = g_variant_dict_contains(options, "welcome");
   project = g_variant_dict_contains(options, "project");
   preview = g_variant_dict_contains(options, "preview");
   return -1;
@@ -113,7 +119,9 @@ void cli_add_options(GApplication *app)
   g_application_add_main_option(app, "version", 'v', G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE, "Show the version and exit",
                                 NULL);
   g_application_add_main_option(app, "new-window", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
-                                "Open an empty window that asks for a folder", NULL);
+                                "Open another window that asks for a folder; with none open, the last project", NULL);
+  g_application_add_main_option(app, "welcome", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE,
+                                "Ask for a folder (what Close Project starts)", NULL);
   g_application_add_main_option(app, "project", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
                                 "With files only: their folder opens as the project (also -project)", NULL);
   g_application_add_main_option(app, "preview", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,

@@ -45,8 +45,8 @@ static gboolean already_running(void)
   gboolean found = FALSE;
 
   while (dir && !found && (name = g_dir_read_name(dir))) {
-    int pid = 0;
-    if (sscanf(name, TCODE_NAME "-%d.sock", &pid) != 1 || pid <= 0 || pid == getpid())
+    int pid = 0, end = 0; /* the whole name: plugins keep files named after the socket, which stay */
+    if (sscanf(name, TCODE_NAME "-%d.sock%n", &pid, &end) != 1 || end == 0 || name[end] || pid <= 0 || pid == getpid())
       continue;
 #ifdef G_OS_WIN32
     /* %TEMP% outlives a session, and Windows soon gives a gone t-code's pid to another program: the
@@ -95,9 +95,8 @@ static void on_welcome_chosen(const char *folder, gpointer data)
   session_restore_tabs(t);
 }
 
-/* "activate": started without folder/file arguments. --new-window (and Close Project, which starts
- * one) asks for its folder in the welcome window; so does a start from the app menu while another
- * window is open: the last project is probably open over there, and two editors on one file
+/* "activate": started without folder/file arguments. Close Project's --welcome asks for a folder in
+ * the welcome window; so do --new-window and a start from the app menu while another window is open: the last project is probably open over there, and two editors on one file
  * overwrite each other. Otherwise the current folder, or the last project (see above), comes back
  * with its tabs; with neither (the first start), the welcome window asks too. */
 #define TRIM_LATER_SECONDS 5 /* files load and color themselves in the background meanwhile */
@@ -121,7 +120,9 @@ void application_trim_later(void)
 
 static void on_activate(GApplication *app, App *t)
 {
-  gboolean second = cli_new_window() || (already_running() && strcmp(t->project.root, g_get_home_dir()) == 0);
+  if (cli_new_window()) /* a dock's: the folder it starts t-code in says nothing */
+    g_set_str(&t->project.root, g_get_home_dir());
+  gboolean second = cli_welcome() || (strcmp(t->project.root, g_get_home_dir()) == 0 && already_running());
 
   if (!second)
     reopen_last_project(t);
@@ -332,16 +333,27 @@ static gboolean on_signal(gpointer data)
 }
 #endif
 
-void application_new_window(void)
+/* Another t-code with option, from the home directory. */
+static void start_another(char *option)
 {
   char *exe = g_file_read_link("/proc/self/exe", NULL);
-  char *argv[] = { exe, "--new-window", NULL };
+  char *argv[] = { exe, option, NULL };
   GError *error = NULL;
 
   if (!exe || !g_spawn_async(g_get_home_dir(), argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &error))
     g_warning("cannot open a new window: %s", error ? error->message : "no /proc/self/exe");
   g_clear_error(&error);
   g_free(exe);
+}
+
+void application_new_window(void)
+{
+  start_another("--new-window");
+}
+
+void application_show_welcome(void)
+{
+  start_another("--welcome");
 }
 
 /* app.new-window, on the session bus: the docks (GNOME's, Dash to Dock) open a new window on a

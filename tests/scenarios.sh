@@ -269,5 +269,37 @@ else
 fi
 check "the log says t-code quit cleanly" grep -q '^=== quit' "$log"
 check "  ... and holds one run: t-code --send wrote none" test "$(grep -c '^=== 20' "$log")" -eq 1
+
+# The dock's "New Window" (--new-window) after every window closed brings the last project back, and with
+# that one open it asks for a folder.
+start_another() { # <option>
+  before=$(pgrep -x t-code -U "$(id -u)" | tr '\n' ' ')
+  (cd "$HOME" && GDK_BACKEND=x11 GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GTK_A11Y=none \
+    exec dbus-run-session --config-file="$work/session.conf" -- "$root/build/t-code" "$1") \
+    >> "$work/stderr.log" 2>&1 &
+  started=
+  for _ in $(seq 100); do
+    for p in $(pgrep -x t-code -U "$(id -u)"); do
+      [[ " $before" != *" $p "* ]] && grep -qa "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$p/environ" 2>/dev/null && started=$p
+    done
+    [[ -n "$started" ]] && return
+    sleep 0.1
+  done
+}
+window_named() { xdotool search --onlyvisible --pid "$1" --name "$2" >/dev/null 2>&1; }
+sed -i 's/^reopen-last-project=.*/reopen-last-project=true/' "$XDG_CONFIG_HOME/t-code/settings.ini"
+touch "$XDG_RUNTIME_DIR/t-code-$$.sock.plugin" # a plugin's file is no running t-code
+start_another --new-window
+tcode=$started
+project_is_back() { [[ "$(send get-project 2>/dev/null)" == "$project" ]]; }
+check "New Window with no window open brings the last project back" eventually project_is_back
+start_another --new-window
+check "New Window beside an open one asks for a folder" eventually window_named "$started" "Welcome"
+[[ -n "$started" ]] && kill -TERM "$started" 2>/dev/null
+kill -TERM "$tcode"
+eventually gone
+start_another --welcome # what Close Project starts
+tcode=$started
+check "Close Project's window asks for a folder with none open" eventually window_named "$started" "Welcome"
 echo "1..$n"
 ((failed == 0))

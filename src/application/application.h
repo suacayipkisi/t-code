@@ -19,14 +19,20 @@ void application_trim_later(void);
  * whose welcome window asks for a folder. */
 void application_new_window(void);
 
+/* The same with --welcome, for Close Project: it asks for a folder even once this window is gone. */
+void application_show_welcome(void);
+
 /* cli.c: adds t-code [dir] [file...]'s options (--version, --new-window, --project, --preview, --send)
  * to app. --version and --send are answered before GTK starts, so they work without a display. */
 void cli_add_options(GApplication *app);
 
 /* Whether --new-window was given (the desktop file's "New Window" action, e.g. a middle click on the
- * dock, or Close Project): the welcome window asks for a folder, instead of the last project, which
- * may be open in another one. */
+ * dock, also when no t-code runs): with another window open the welcome window asks for a folder, as the
+ * last project may be open there; with none the last project comes back. */
 gboolean cli_new_window(void);
+
+/* Whether --welcome was given (Close Project): the welcome window asks for a folder in any case. */
+gboolean cli_welcome(void);
 
 /* Whether --project (or -project) was given: t-code main.c --project opens main.c's folder as the
  * project, where files alone open on their own (App.project.files_only). */
