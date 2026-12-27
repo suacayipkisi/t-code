@@ -2,7 +2,8 @@
  * Moving a window by its title bar on Windows, the way Windows does it: with Snap (dragged to a screen
  * edge it fills that half, to the top it is maximized) and its layouts. GTK 4.24 moves a window it decorates
  * itself on its own, with SetWindowPos, so Windows never sees a move and never snaps it. Win+arrow snaps it
- * too, and a size Windows gives it that way stays. Tooltips let the mouse through, too, as elsewhere.
+ * too, and a size Windows gives it that way stays. Tooltips let the mouse through, too, as elsewhere, and the
+ * text follows the screen's scale between 100 and 200 %, which GTK leaves out.
  */
 #pragma once
 

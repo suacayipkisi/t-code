@@ -496,6 +496,11 @@ void vte_terminal_set_font(VteTerminal *term, const PangoFontDescription *font_d
   update_fonts(term);
 }
 
+glong vte_terminal_get_column_count(VteTerminal *term)
+{
+  return term->cols;
+}
+
 void vte_terminal_set_font_scale(VteTerminal *term, double scale)
 {
   term->scale = scale > 0 ? scale : 1.0;
@@ -1691,6 +1696,21 @@ static void vte_finalize(GObject *object)
   G_OBJECT_CLASS(vte_terminal_parent_class)->finalize(object);
 }
 
+/* The text's scale changed (another screen): the cells are measured again. */
+static void vte_system_setting_changed(GtkWidget *widget, GtkSystemSetting setting)
+{
+  GTK_WIDGET_CLASS(vte_terminal_parent_class)->system_setting_changed(widget, setting);
+  if (setting == GTK_SYSTEM_SETTING_DPI || setting == GTK_SYSTEM_SETTING_FONT_CONFIG)
+    update_fonts(VTE_TERMINAL(widget));
+}
+
+/* In a window: the text's scale may have changed since the terminal was made. */
+static void vte_root(GtkWidget *widget)
+{
+  GTK_WIDGET_CLASS(vte_terminal_parent_class)->root(widget);
+  update_fonts(VTE_TERMINAL(widget));
+}
+
 static void vte_terminal_class_init(VteTerminalClass *klass)
 {
   GObjectClass *object_class = G_OBJECT_CLASS(klass);
@@ -1700,6 +1720,8 @@ static void vte_terminal_class_init(VteTerminalClass *klass)
   object_class->finalize = vte_finalize;
   widget_class->snapshot = vte_snapshot;
   widget_class->measure = vte_measure;
+  widget_class->root = vte_root;
+  widget_class->system_setting_changed = vte_system_setting_changed;
   widget_class->size_allocate = vte_size_allocate;
   gtk_widget_class_set_css_name(widget_class, "vte-terminal");
   signals[CHILD_EXITED] = g_signal_new("child-exited", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL,

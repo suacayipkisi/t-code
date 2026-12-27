@@ -7107,6 +7107,34 @@ static gboolean drop_term(VteTerminal *term, VteTerminal *at, DropZone zone)
   return panes_marker(&app, zone, &x, &y) && panes_drop(&app, term, x, y);
 }
 
+static gboolean columns_below(gconstpointer n)
+{
+  return vte_terminal_get_column_count(app.shell.term) < GPOINTER_TO_INT(n);
+}
+
+static gboolean columns_are(gconstpointer n)
+{
+  return vte_terminal_get_column_count(app.shell.term) == GPOINTER_TO_INT(n);
+}
+
+/* The text's scale grows (another screen's): the terminal has fewer, wider cells, and as many again after. */
+static void test_terminal_text_scale(void)
+{
+  GtkSettings *settings = gtk_settings_get_default();
+  int dpi = 0;
+
+  set_pane_visible(&app, app.shell.panel, TRUE);
+  run_for(200);
+  int columns = (int)vte_terminal_get_column_count(app.shell.term);
+  g_object_get(settings, "gtk-xft-dpi", &dpi, NULL);
+  g_object_set(settings, "gtk-xft-dpi", 144 * 1024, NULL);
+  run_until(columns_below, GINT_TO_POINTER(columns * 9 / 10));
+  g_assert_cmpint(vte_terminal_get_column_count(app.shell.term), <, columns * 9 / 10);
+  g_object_set(settings, "gtk-xft-dpi", dpi, NULL);
+  run_until(columns_are, GINT_TO_POINTER(columns));
+  g_assert_cmpint(vte_terminal_get_column_count(app.shell.term), ==, columns);
+}
+
 /* Terminals side by side: dragged onto the markers and along the strip, split off by command, their text kept;
  * a pane goes with its last terminal; the session keeps them. */
 static void test_terminal_panes(void)
@@ -9946,6 +9974,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/terminal-powershell-folder", test_terminal_powershell_folder);
 #endif
   g_test_add_func("/window/terminal-panes", test_terminal_panes);
+  g_test_add_func("/window/terminal-text-scale", test_terminal_text_scale);
   g_test_add_func("/window/thin-layout", test_thin_layout);
   g_test_add_func("/window/temporary-tabs", test_temporary);
   g_test_add_func("/window/temporary-per-group", test_temporary_per_group);

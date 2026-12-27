@@ -211,6 +211,33 @@ static void test_windows_sizes(gconstpointer key_held)
   gtk_window_destroy(GTK_WINDOW(window));
 }
 
+/* What GTK's whole-number scale leaves out goes to the text; a size the user set stays. */
+static void test_text_scale(void)
+{
+  GtkSettings *settings = gtk_settings_get_default();
+  int before = 0, dpi = 0;
+
+  g_assert_cmpint(text_dpi(96), ==, 96 * 1024);
+  g_assert_cmpint(text_dpi(120), ==, 120 * 1024);
+  g_assert_cmpint(text_dpi(168), ==, 168 * 1024);
+  g_assert_cmpint(text_dpi(192), ==, 96 * 1024);
+  g_assert_cmpint(text_dpi(240), ==, 120 * 1024);
+
+  g_object_get(settings, "gtk-xft-dpi", &before, NULL);
+  g_object_set(settings, "gtk-xft-dpi", 96 * 1024, NULL);
+  scale_text(120);
+  g_object_get(settings, "gtk-xft-dpi", &dpi, NULL);
+  g_assert_cmpint(dpi, ==, 120 * 1024);
+  scale_text(96); /* back on a 100 % screen */
+  g_object_get(settings, "gtk-xft-dpi", &dpi, NULL);
+  g_assert_cmpint(dpi, ==, 96 * 1024);
+  g_object_set(settings, "gtk-xft-dpi", 110 * 1024, NULL);
+  scale_text(144);
+  g_object_get(settings, "gtk-xft-dpi", &dpi, NULL);
+  g_assert_cmpint(dpi, ==, 110 * 1024);
+  g_object_set(settings, "gtk-xft-dpi", before, NULL);
+}
+
 static gboolean always_ready(gpointer data G_GNUC_UNUSED)
 {
   return G_SOURCE_CONTINUE;
@@ -315,6 +342,7 @@ int main(int argc, char **argv)
   g_test_add_data_func("/gpu/windows-sizes-key-held", GINT_TO_POINTER(1), test_windows_sizes);
   g_test_add_data_func("/gpu/minimized-maximized", NULL, test_minimized_maximized);
   g_test_add_data_func("/gpu/minimized-maximized-gtk", GINT_TO_POINTER(1), test_minimized_maximized);
+  g_test_add_func("/gpu/text-scale", test_text_scale);
   g_test_add_func("/gpu/resize-draws", test_resize_draws);
   g_test_add_func("/gpu/mouse-through", test_mouse_through);
 #endif

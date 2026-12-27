@@ -35,6 +35,7 @@ void vte_terminal_reset(VteTerminal *terminal, gboolean clear_tabstops, gboolean
 
 void vte_terminal_set_font(VteTerminal *terminal, const PangoFontDescription *font_desc);
 void vte_terminal_set_font_scale(VteTerminal *terminal, double scale);
+glong vte_terminal_get_column_count(VteTerminal *terminal);
 void vte_terminal_set_colors(VteTerminal *terminal, const GdkRGBA *foreground, const GdkRGBA *background,
                              const GdkRGBA *palette, gsize palette_size);
 void vte_terminal_set_scrollback_lines(VteTerminal *terminal, glong lines);

@@ -243,6 +243,30 @@ static void without_frame(HWND hwnd, WINDOWPOS *pos)
   }
 }
 
+/* GTK 4.24 scales by whole numbers here: at 125, 150 or 175 % everything stayed as at 100 %, small beside
+ * the other programs. The text grows by what GTK leaves out, and the rows with it; the icons stay. One
+ * setting for all windows: the last one to change screens decides. The user's own gtk-xft-dpi stays. */
+static int text_dpi(int dpi)
+{
+  return dpi * 1024 / MAX(dpi / 96, 1);
+}
+
+static void scale_text(int dpi)
+{
+  static int ours; /* what was set here last */
+  GtkSettings *settings = gtk_settings_get_default();
+  int now = 0;
+
+  if (!settings || dpi <= 0)
+    return;
+  g_object_get(settings, "gtk-xft-dpi", &now, NULL);
+  if (now > 0 && now != 96 * 1024 && now != ours)
+    return;
+  ours = text_dpi(dpi);
+  if (ours != now)
+    g_object_set(settings, "gtk-xft-dpi", ours, NULL);
+}
+
 /* Resized from an edge, each step is drawn before the next. GDK runs the main loop ten times at a step for
  * that, but whatever else is ready goes before the frame, which came many steps later: the edge moved without
  * its content, unevenly. The frame clock's source is first now, and due at once unless the screen could not
@@ -305,6 +329,11 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
       restoring = FALSE;
       PostMessage(hwnd, move_message, 1, 0);
     }
+    return result;
+  }
+  if (message == WM_DPICHANGED) {
+    result = DefSubclassProc(hwnd, message, wparam, lparam);
+    scale_text(LOWORD(wparam));
     return result;
   }
   if (message == WM_WINDOWPOSCHANGED && sizing && window && !(((WINDOWPOS *)lparam)->flags & SWP_NOSIZE)) {
@@ -437,8 +466,11 @@ static gboolean on_realize(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, c
 
   if (GTK_IS_WINDOW(widget) && gtk_window_get_titlebar(GTK_WINDOW(widget))) { /* decorated by GTK */
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(widget));
-    if (GDK_IS_WIN32_SURFACE(surface))
-      SetWindowSubclass(gdk_win32_surface_get_handle(surface), frame_proc, SUBCLASS_ID, (DWORD_PTR)widget);
+    if (GDK_IS_WIN32_SURFACE(surface)) {
+      HWND hwnd = gdk_win32_surface_get_handle(surface);
+      SetWindowSubclass(hwnd, frame_proc, SUBCLASS_ID, (DWORD_PTR)widget);
+      scale_text((int)GetDpiForWindow(hwnd));
+    }
     return TRUE;
   }
   if (GTK_IS_NATIVE(widget) && strcmp(G_OBJECT_TYPE_NAME(widget), "GtkTooltipWindow") == 0) { /* a private type */
@@ -473,6 +505,7 @@ void win32_snap_init(void)
   maximize_message = RegisterWindowMessageW(L"TCodeSnapMaximize");
   settle_message = RegisterWindowMessageW(L"TCodeSnapSettle");
   hold_message = RegisterWindowMessageW(L"TCodeSnapHold");
+  scale_text((int)GetDpiForSystem()); /* the main screen's; each window says its own once it is there */
   g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, on_realize, NULL, NULL);
 }
 
