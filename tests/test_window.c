@@ -959,6 +959,101 @@ static void test_file_moved(void)
   g_free(dir);
 }
 
+static int runs; /* how often unless_unsaved() went on */
+
+static void went_on(App *t G_GNUC_UNUSED, const char *arg)
+{
+  g_assert_cmpstr(arg, ==, "arg");
+  runs++;
+}
+
+static gboolean has_run(gconstpointer data G_GNUC_UNUSED)
+{
+  return runs > 0;
+}
+
+/* The question's box, or NULL (GtkAlertDialog shows a GtkMessageDialog). */
+static GtkWidget *alert(void)
+{
+  GType type = g_type_from_name("GtkMessageDialog");
+  GListModel *toplevels = gtk_window_get_toplevels();
+  GtkWidget *found = NULL;
+
+  for (guint i = 0; type && !found && i < g_list_model_get_n_items(toplevels); i++) {
+    GtkWidget *window = g_list_model_get_item(toplevels, i);
+    if (G_TYPE_CHECK_INSTANCE_TYPE(window, type) && gtk_widget_get_visible(window))
+      found = window;
+    g_object_unref(window);
+  }
+  return found;
+}
+
+static gboolean asks(gconstpointer data G_GNUC_UNUSED)
+{
+  return alert() != NULL;
+}
+
+/* Closing with unsaved changes: autosave saves them without a question; without it, or with a file changed on
+ * disk too, the question has a Save, and its Don't Save leaves the file. */
+static void test_close_saves(void)
+{
+  char *path = g_build_filename(app.project.root, "closing.txt", NULL), *text = NULL;
+  gboolean autosave = app.settings.autosave;
+
+  g_assert_true(g_file_set_contents(path, "a\n", -1, NULL));
+  open_file(&app, path);
+  Tab *tab = find_tab(&app, TAB_EDITOR, path);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  run_until(loaded, tab);
+
+  app.settings.autosave = TRUE;
+  gtk_text_buffer_insert_at_cursor(buffer, "1", -1);
+  runs = 0;
+  unless_unsaved(&app, "Close?", went_on, "arg");
+  unless_unsaved(&app, "Close?", went_on, "arg"); /* pressed twice */
+  run_until(has_run, NULL);
+  g_assert_null(alert());
+  run_for(50);
+  g_assert_cmpint(runs, ==, 1);
+  g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+  g_assert_cmpstr(text, ==, "1a\n");
+  g_clear_pointer(&text, g_free);
+
+  app.settings.autosave = FALSE;
+  for (int i = 0; i < 2; i++) {
+    gtk_text_buffer_insert_at_cursor(buffer, "2", -1);
+    runs = 0;
+    unless_unsaved(&app, "Close?", went_on, "arg");
+    run_until(asks, NULL);
+    g_assert_cmpint(runs, ==, 0);
+    g_signal_emit_by_name(alert(), "response", i == 0 ? 2 : 1); /* Save, then Don't Save */
+    run_until(has_run, NULL);
+    g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+    g_assert_cmpstr(text, ==, "12a\n");
+    g_clear_pointer(&text, g_free);
+  }
+  gtk_text_buffer_set_modified(buffer, FALSE);
+
+  app.settings.autosave = TRUE;
+  gtk_text_buffer_insert_at_cursor(buffer, "3", -1);
+  g_usleep(20000);
+  g_assert_true(g_file_set_contents(path, "theirs\n", -1, NULL));
+  runs = 0;
+  unless_unsaved(&app, "Close?", went_on, "arg");
+  run_until(asks, NULL);
+  g_assert_true(editor_in_conflict(tab));
+  g_signal_emit_by_name(alert(), "response", 0);
+  run_for(50);
+  g_assert_cmpint(runs, ==, 0);
+  g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+  g_assert_cmpstr(text, ==, "theirs\n");
+  g_free(text);
+  gtk_text_buffer_set_modified(buffer, FALSE);
+  app.settings.autosave = autosave;
+  close_everything();
+  g_free(path);
+}
+
 /* While the bar offers the last session's journal, new edits do not write over it: Restore still
  * brings back what was there before the crash. */
 static void test_recovery_bar_keeps_journal(void)
@@ -9308,6 +9403,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/large-file", test_large_file);
   g_test_add_func("/window/recovery-journal", test_recovery_journal);
   g_test_add_func("/window/file-moved", test_file_moved);
+  g_test_add_func("/window/close-saves", test_close_saves);
   g_test_add_func("/window/socket-requests", test_socket_requests);
   g_test_add_func("/window/socket-while-closing", test_socket_while_closing);
   g_test_add_func("/window/socket-tapi", test_socket_tapi);

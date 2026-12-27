@@ -26,6 +26,10 @@ void open_file_at(App *t, const char *path, int line, int column);
  * same file is never in two tabs at once. */
 void open_to_side(App *t, const char *path);
 
+/* Opens the project's files that have unsaved changes left from a t-code that ended badly, unless their tabs
+ * are open already: a bar in each offers the changes. */
+void open_recovered(App *t);
+
 /* Moves the cursor to line and column (1-based) and scrolls there. */
 void editor_goto(Tab *tab, int line, int column);
 

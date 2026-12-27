@@ -1,6 +1,9 @@
 /*
  * Crash Recovery: journals unsaved editor buffers and recovers them after a crash.
  */
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE /* kill */
+#endif
 #include "editor/recovery.h"
 
 #include "application/identity.h"
@@ -11,7 +14,10 @@
 
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <signal.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define RECOVERY_DEBOUNCE_MS 1500
 #define JOURNAL_MARK "TCODE_RECOVERY_V1 "
@@ -67,10 +73,10 @@ void recovery_save_snapshot(Tab *tab)
     return;
   }
 
-  /* Header: TCODE_RECOVERY_V1 <timestamp> <path>\n */
+  /* Header: TCODE_RECOVERY_V1 <timestamp> <path>\t<pid>\n (older ones have no pid) */
   gint64 now = g_get_real_time() / G_USEC_PER_SEC;
   char *shown = g_strescape(tab->path, NULL); /* one line, whatever the name holds */
-  char *content = g_strdup_printf(JOURNAL_MARK "%" G_GINT64_FORMAT " %s\n%s", now, shown, text);
+  char *content = g_strdup_printf(JOURNAL_MARK "%" G_GINT64_FORMAT " %s\t%d\n%s", now, shown, (int)getpid(), text);
   g_free(shown);
 
   /* Replaced in one step (never half written), without waiting for the disk (fsync): this runs on the
@@ -104,6 +110,9 @@ void recovery_schedule_snapshot(Tab *tab)
 {
   if (!tab || !tab->view || !tab->modified)
     return;
+  /* Typing without a rest is journaled too; a big file waits for one, so writing it never gets in the way. */
+  if (tab->view->recovery_id && !tab->view->large)
+    return;
   g_clear_handle_id(&tab->view->recovery_id, g_source_remove);
   tab->view->recovery_id = g_timeout_add(RECOVERY_DEBOUNCE_MS, on_snapshot_timer, tab);
 }
@@ -119,12 +128,20 @@ void recovery_forget(Tab *tab)
   }
 }
 
+void recovery_save_all(App *t)
+{
+  int n = tab_count(t);
+
+  for (int i = 0; i < n; i++)
+    recovery_save_snapshot(tab_nth(t, i));
+}
+
 void recovery_moved(Tab *tab, const char *old)
 {
   char *from = journal_path_for(old), *to = journal_path_for(tab->path), *raw = NULL;
 
   /* The header names the file: it is written again, with the same time and text. */
-  char *body = from && g_file_get_contents(from, &raw, NULL, NULL) ? strchr(raw, '\n') : NULL;
+  char *body = from && g_file_get_contents(from, &raw, NULL, NULL) ? strpbrk(raw, "\t\n") : NULL;
   if (body && g_str_has_prefix(raw, JOURNAL_MARK)) {
     char *shown = g_strescape(tab->path, NULL);
     char *content = g_strdup_printf(JOURNAL_MARK "%" G_GINT64_FORMAT " %s%s",
@@ -177,6 +194,74 @@ static char *read_journal_content(const char *journal, gint64 *out_time)
   return body;
 }
 
+/* The file the journal is for (g_free), or NULL when its header is damaged. */
+static char *journal_file(const char *raw)
+{
+  if (!g_str_has_prefix(raw, JOURNAL_MARK))
+    return NULL;
+  const char *path = strchr(raw + strlen(JOURNAL_MARK), ' '), *end = path ? strpbrk(path, "\t\n") : NULL;
+  if (!end)
+    return NULL;
+  char *shown = g_strndup(path + 1, end - path - 1), *file = g_strcompress(shown);
+  g_free(shown);
+  return file;
+}
+
+/* Whether another t-code that still runs wrote the journal: its changes are in its own window, not lost. */
+static gboolean journal_in_use(const char *raw)
+{
+  const char *tab = strpbrk(raw, "\t\n");
+  int pid = tab && *tab == '\t' ? atoi(tab + 1) : 0;
+
+  if (pid <= 0 || pid == getpid() || kill(pid, 0) != 0)
+    return FALSE;
+  char *name = g_strdup_printf(TCODE_NAME "-%d.sock", pid); /* another program may have its pid now */
+  char *socket = g_build_filename(g_get_user_runtime_dir(), name, NULL);
+  gboolean ours = g_file_test(socket, G_FILE_TEST_EXISTS);
+  g_free(socket);
+  g_free(name);
+  return ours;
+}
+
+/* When path was last changed, in seconds; 0 when it is not there. */
+static gint64 changed_at(const char *path)
+{
+  GStatBuf st;
+
+  return g_stat(path, &st) == 0 ? (gint64)st.st_mtime : 0;
+}
+
+GPtrArray *recovery_waiting(const char *root)
+{
+  GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
+  char *dir_path = recovery_dir();
+  GDir *dir = g_dir_open(dir_path, 0, NULL);
+  const char *name;
+  size_t n = strlen(root);
+
+  while (dir && (name = g_dir_read_name(dir))) {
+    char *journal = g_build_filename(dir_path, name, NULL), *raw = NULL, *disk = NULL;
+    char *file = g_file_get_contents(journal, &raw, NULL, NULL) ? journal_file(raw) : NULL;
+    if (file && strncmp(file, root, n) == 0 && file[n] == '/' && !journal_in_use(raw)) {
+      gboolean stale = changed_at(file) > g_ascii_strtoll(raw + strlen(JOURNAL_MARK), NULL, 10);
+      if (!stale && g_file_get_contents(file, &disk, NULL, NULL))
+        stale = strcmp(disk, strchr(raw, '\n') + 1) == 0; /* saved after all */
+      if (stale)
+        g_unlink(journal);
+      else
+        g_ptr_array_add(files, g_steal_pointer(&file));
+    }
+    g_free(file);
+    g_free(disk);
+    g_free(raw);
+    g_free(journal);
+  }
+  if (dir)
+    g_dir_close(dir);
+  g_free(dir_path);
+  return files;
+}
+
 static void on_restore(GtkButton *btn G_GNUC_UNUSED, gpointer data)
 {
   Tab *tab = data;
@@ -227,6 +312,14 @@ void recovery_check_and_prompt(Tab *tab)
 
   char *journal = journal_path_for(tab->path);
   if (!journal || !g_file_test(journal, G_FILE_TEST_IS_REGULAR)) {
+    g_free(journal);
+    return;
+  }
+
+  char *raw = NULL;
+  gboolean in_use = g_file_get_contents(journal, &raw, NULL, NULL) && journal_in_use(raw);
+  g_free(raw);
+  if (in_use) {
     g_free(journal);
     return;
   }

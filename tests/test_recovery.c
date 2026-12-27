@@ -5,6 +5,7 @@
 
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <unistd.h>
 
 /* clang-format off */
 void status_say(App *t, const char *message) { (void)t; (void)message; }
@@ -189,6 +190,63 @@ static void test_nothing_to_recover(void)
   editor_free(stale);
 }
 
+/* The files with changes left behind are found by their folder; not the stale ones, those of another folder,
+ * or those of a t-code that still runs. */
+static void test_waiting(void)
+{
+  Tab *lost = editor("lost \t1.c", "typed\n", TRUE), *stale = editor("stale2.c", "old\n", FALSE);
+  Tab *live = editor("live.c", "there\n", TRUE);
+  char *journal = NULL, *raw = NULL, *mine = g_strdup_printf("\t%d\n", (int)getpid());
+
+  recovery_save_snapshot(lost);
+  g_assert_true(g_file_set_contents(stale->path, "new\n", -1, NULL));
+  write_journal(stale->path, 1, "old\n");
+
+  /* live's journal says a running program wrote it: this test's parent, with a t-code's socket */
+  recovery_save_snapshot(live);
+  char *hash = g_compute_checksum_for_string(G_CHECKSUM_SHA1, live->path, -1);
+  journal = g_build_filename(g_get_user_cache_dir(), "t-code", "recovery", hash, NULL);
+  g_assert_true(g_file_get_contents(journal, &raw, NULL, NULL));
+  char **parts = g_strsplit(raw, mine, 2);
+  char *other = g_strdup_printf("%s\t%d\n%s", parts[0], (int)getppid(), parts[1]);
+  char *name = g_strdup_printf("t-code-%d.sock", (int)getppid());
+  char *socket = g_build_filename(g_get_user_runtime_dir(), name, NULL);
+  g_assert_true(g_file_set_contents(journal, other, -1, NULL));
+  g_mkdir_with_parents(g_get_user_runtime_dir(), 0700);
+  g_assert_true(g_file_set_contents(socket, "", -1, NULL));
+
+  GPtrArray *files = recovery_waiting(folder);
+  g_assert_cmpuint(files->len, ==, 1);
+  g_assert_cmpstr(g_ptr_array_index(files, 0), ==, lost->path);
+  g_ptr_array_unref(files);
+  g_assert_false(has_journal(stale->path));
+  g_assert_true(has_journal(live->path));
+  recovery_check_and_prompt(live);
+  g_assert_null(live->view->recovery_bar);
+
+  g_unlink(socket); /* it ended without a word */
+  files = recovery_waiting(folder);
+  g_assert_cmpuint(files->len, ==, 2);
+  g_ptr_array_unref(files);
+  char *elsewhere = g_strconcat(folder, "2", NULL);
+  files = recovery_waiting(elsewhere);
+  g_assert_cmpuint(files->len, ==, 0);
+  g_ptr_array_unref(files);
+
+  g_free(elsewhere);
+  g_free(socket);
+  g_free(name);
+  g_free(other);
+  g_strfreev(parts);
+  g_free(raw);
+  g_free(journal);
+  g_free(hash);
+  g_free(mine);
+  editor_free(live);
+  editor_free(stale);
+  editor_free(lost);
+}
+
 int main(int argc, char **argv)
 {
   char *home = g_dir_make_tmp("t-code-recovery-XXXXXX", NULL);
@@ -196,9 +254,13 @@ int main(int argc, char **argv)
   int status;
 
   g_setenv("XDG_CACHE_HOME", cache, TRUE); /* not the real ~/.cache */
+  char *run = g_build_filename(home, "run", NULL);
+  g_setenv("XDG_RUNTIME_DIR", run, TRUE);
+  g_free(run);
   folder = g_build_filename(home, "project", NULL);
   g_mkdir_with_parents(folder, 0700);
   g_test_init(&argc, &argv, NULL);
+  g_test_add_func("/recovery/waiting", test_waiting);
   g_test_add_func("/recovery/lifecycle", test_lifecycle);
   g_test_add_func("/recovery/snapshot", test_snapshot);
   g_test_add_func("/recovery/forget", test_forget);

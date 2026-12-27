@@ -11,6 +11,7 @@
 #include "debug/debugger.h"
 #include "dialogs/about.h"
 #include "dialogs/keybinds.h"
+#include "editor/editor.h"
 #include "editor/recovery.h"
 #include "editor/tabs.h"
 #include "files/files.h"
@@ -40,45 +41,98 @@
 
 typedef struct {
   App *app;
+  char *question;
   ConfirmedFunc then;
   char *arg;
 } Confirm;
 
-/* The user answered unless_unsaved()'s question. */
-static void on_confirm_answer(GObject *dialog, GAsyncResult *result, gpointer data)
-{
-  Confirm *c = data;
+static gboolean saving; /* unless_unsaved() waits for its saves */
 
-  if (gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(dialog), result, NULL) == 1) {
-    recovery_forget_unsaved(c->app); /* their unsaved changes are given up on purpose */
-    c->then(c->app, c->arg);
-  }
+static void confirm_free(Confirm *c)
+{
+  g_free(c->question);
   g_free(c->arg);
   g_free(c);
 }
 
-/* Asks before throwing away unsaved changes; runs then(t, arg) on "yes", or right away when
- * nothing is unsaved. */
-void unless_unsaved(App *t, const char *question, const char *button, ConfirmedFunc then, const char *arg)
+/* Saved because the user said so: on, unless a file could not be saved (its error or conflict shows). */
+static void on_saved_all(App *t, gpointer data)
 {
+  Confirm *c = data;
+
+  saving = FALSE;
+  if (any_unsaved(t))
+    status_say(t, "Some files could not be saved");
+  else if (!t->closing)
+    c->then(t, c->arg);
+  confirm_free(c);
+}
+
+/* The user answered: 0 Cancel, 1 Don't Save, 2 Save. */
+static void on_confirm_answer(GObject *dialog, GAsyncResult *result, gpointer data)
+{
+  Confirm *c = data;
+  int answer = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(dialog), result, NULL);
+
+  if (answer == 2 && !saving) {
+    saving = TRUE;
+    save_all(c->app, on_saved_all, c);
+    return;
+  }
+  if (answer == 1 && !c->app->closing) {
+    recovery_forget_unsaved(c->app); /* their unsaved changes are given up on purpose */
+    c->then(c->app, c->arg);
+  }
+  confirm_free(c);
+}
+
+static void ask(Confirm *c)
+{
+  GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", c->question);
+  const char *buttons[] = { "Cancel", "Don't Save", "Save", NULL };
+
+  gtk_alert_dialog_set_detail(dialog, "Some files have changes that are not saved yet.");
+  gtk_alert_dialog_set_buttons(dialog, buttons);
+  gtk_alert_dialog_set_cancel_button(dialog, 0);
+  gtk_alert_dialog_set_default_button(dialog, 2);
+  gtk_alert_dialog_choose(dialog, c->app->window, NULL, on_confirm_answer, c);
+  g_object_unref(dialog);
+}
+
+/* Autosave's last save is done: on, or the question when something is still not saved. */
+static void on_autosaved(App *t, gpointer data)
+{
+  Confirm *c = data;
+
+  saving = FALSE;
+  if (any_unsaved(t) && !t->closing) {
+    ask(c);
+    return;
+  }
+  if (!t->closing)
+    c->then(t, c->arg);
+  confirm_free(c);
+}
+
+void unless_unsaved(App *t, const char *question, ConfirmedFunc then, const char *arg)
+{
+  if (saving) /* asked again meanwhile */
+    return;
   if (!any_unsaved(t)) {
     then(t, arg);
     return;
   }
-
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", question);
-  const char *buttons[] = { "Cancel", button, NULL };
   Confirm *c = g_new0(Confirm, 1);
-
   c->app = t;
+  c->question = g_strdup(question);
   c->then = then;
   c->arg = g_strdup(arg);
-  gtk_alert_dialog_set_detail(dialog, "Some files have changes that are not saved yet.");
-  gtk_alert_dialog_set_buttons(dialog, buttons);
-  gtk_alert_dialog_set_cancel_button(dialog, 0);
-  gtk_alert_dialog_set_default_button(dialog, 1);
-  gtk_alert_dialog_choose(dialog, t->window, NULL, on_confirm_answer, c);
-  g_object_unref(dialog);
+  if (t->settings.autosave && !t->project.files_only) { /* as it would have saved in a moment */
+    saving = TRUE;
+    save_all(t, on_autosaved, c);
+  } else {
+    ask(c);
+  }
 }
 
 /* Switching ---------------------------------------------------------------------------------- */
@@ -168,6 +222,7 @@ static void switch_project(App *t, const char *root)
   files_set_root(t);
 
   session_restore_tabs(t);
+  open_recovered(t);
   outline_show_tab(t);
   update_editor_area(t);
   g_clear_handle_id(&t->status.say_id, g_source_remove);
@@ -184,10 +239,10 @@ void open_project(App *t, const char *root)
 #ifdef G_OS_WIN32
   /* "C:\\dir" (a plugin's, --send's) and an 8.3 name are the project "C:/dir", as in build_window */
   char *own = win32_long_path(root);
-  unless_unsaved(t, "Open another folder?", "Open", switch_project, own);
+  unless_unsaved(t, "Open another folder?", switch_project, own);
   g_free(own);
 #else
-  unless_unsaved(t, "Open another folder?", "Open", switch_project, root);
+  unless_unsaved(t, "Open another folder?", switch_project, root);
 #endif
 }
 

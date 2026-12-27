@@ -8,9 +8,9 @@
 
 typedef void (*ConfirmedFunc)(App *t, const char *arg);
 
-/* Asks before throwing away unsaved changes; runs then(t, arg) on "yes", or right away when
- * nothing is unsaved. */
-void unless_unsaved(App *t, const char *question, const char *button, ConfirmedFunc then, const char *arg);
+/* Runs then(t, arg) once nothing is unsaved: right away, after saving what autosave had not saved yet, or
+ * after asking (Save, Don't Save, Cancel). */
+void unless_unsaved(App *t, const char *question, ConfirmedFunc then, const char *arg);
 
 /* Switches to another project folder (after asking about unsaved changes). */
 void open_project(App *t, const char *root);

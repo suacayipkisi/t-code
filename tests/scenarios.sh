@@ -301,5 +301,45 @@ eventually gone
 start_another --welcome # what Close Project starts
 tcode=$started
 check "Close Project's window asks for a folder with none open" eventually window_named "$started" "Welcome"
+kill -TERM "$started" 2>/dev/null
+eventually gone
+
+# Ended by the system (a logout) right after typing: what was typed is saved. Killed without autosave: the
+# next start opens the file again, with its bar, though its tab was never in a session.
+socket_there() { [[ -S "$XDG_RUNTIME_DIR/t-code-$tcode.sock" ]]; }
+end_project="$work/ending"
+mkdir -p "$end_project"
+echo 'one' > "$end_project/a.txt"
+echo 'two' > "$end_project/b.txt"
+type_into() { # <file> <text>
+  send "open $end_project/$1" > /dev/null
+  sleep 0.8
+  window=$(xdotool search --onlyvisible --pid "$tcode" | tail -1)
+  xdotool windowfocus --sync "$window"
+  keys ctrl+End
+  xdotool type --delay 5 "$2"
+}
+sed -i 's/^autosave=.*/autosave=true/' "$XDG_CONFIG_HOME/t-code/settings.ini"
+start_another "$end_project"
+tcode=$started
+eventually socket_there
+type_into a.txt "typed last"
+kill -TERM "$tcode"
+eventually gone
+check "a logout right after typing saves the file" file_has "$end_project/a.txt" "typed last"
+sed -i 's/^autosave=.*/autosave=false/' "$XDG_CONFIG_HOME/t-code/settings.ini"
+start_another "$end_project"
+tcode=$started
+eventually socket_there
+type_into b.txt "never saved"
+sleep 2
+kill -KILL "$tcode"
+eventually gone
+start_another "$end_project"
+tcode=$started
+has_b() { grep -q '1 more file with unsaved changes' "$log"; }
+check "after a crash the file with unsaved changes opens again" eventually has_b
+kill -TERM "$tcode"
+eventually gone
 echo "1..$n"
 ((failed == 0))

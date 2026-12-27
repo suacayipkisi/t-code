@@ -110,16 +110,16 @@ static void close_project_now(App *t, const char *arg G_GNUC_UNUSED)
 void close_project(App *t)
 {
   if (!t->project.files_only && !t->closing)
-    unless_unsaved(t, "Close the project?", "Close", close_project_now, NULL);
+    unless_unsaved(t, "Close the project?", close_project_now, NULL);
 }
 
-/* The window manager asks to close: TRUE keeps the window until unless_unsaved() has asked about
- * unsaved changes. (Autosave leaves little: a second's worth of typing.) */
+/* The window manager asks to close: TRUE keeps the window until unless_unsaved() has saved or
+ * asked about unsaved changes. */
 static gboolean on_close_request(GtkWindow *window G_GNUC_UNUSED, App *t)
 {
   if (t->closing)
     return FALSE;
-  unless_unsaved(t, "Close t-code?", "Close", close_window, NULL);
+  unless_unsaved(t, "Close t-code?", close_window, NULL);
   return TRUE;
 }
 

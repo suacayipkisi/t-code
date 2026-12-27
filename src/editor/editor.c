@@ -32,7 +32,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define RELOAD_MS 200 /* a burst of changes on disk is looked at once */
+#define MAX_RECOVERED 10 /* tabs opened for unsaved changes found at start */
+#define RELOAD_MS 200    /* a burst of changes on disk is looked at once */
 #define CONFLICT_TEXT "%s changed on disk. Your changes are not saved."
 #define SNIFF_BYTES 65536 /* the start of a file, enough to tell its language and indentation */
 
@@ -974,6 +975,33 @@ void open_to_side(App *t, const char *path)
   } else {
     open_file(t, path);
   }
+}
+
+void open_recovered(App *t)
+{
+  if (t->project.files_only || strcmp(t->project.root, g_get_home_dir()) == 0)
+    return;
+  GPtrArray *files = recovery_waiting(t->project.root);
+  Tab *current = current_tab(t);
+  guint opened = 0;
+
+  for (guint i = 0; i < files->len && opened < MAX_RECOVERED; i++) {
+    const char *path = g_ptr_array_index(files, i);
+    if (find_tab(t, TAB_EDITOR, path)) /* offered there already */
+      continue;
+    open_file(t, path);
+    opened++;
+  }
+  if (opened) {
+    if (current)
+      select_tab(current);
+    char *text = g_strdup_printf("%u more %s with unsaved changes from last time: see the bar in %s", opened,
+                                 opened == 1 ? "file" : "files", opened == 1 ? "its tab" : "their tabs");
+    status_say(t, text);
+    g_message("%s", text);
+    g_free(text);
+  }
+  g_ptr_array_unref(files);
 }
 
 /* The tab being closed, for as long as it is there (the user may switch projects meanwhile). */

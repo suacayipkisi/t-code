@@ -108,10 +108,11 @@ the mouse. On top of that:
 
 - A file with changes is saved a second after the last one (the autosave setting), so `Ctrl+S` is
   rarely needed.
-- A tab shows `●` while its file has unsaved changes, and closing it then asks whether to save.
+- A tab shows `●` while its file has unsaved changes, and closing it then asks whether to save. Closing the
+  window or changing the project saves them first with autosave on, and asks (Save, Don't Save) with it off.
 - Unsaved changes are also copied to `~/.cache/t-code/recovery/` a moment after each edit: if t-code
-  or the system stops unexpectedly, opening the file again shows a bar that restores them (or
-  discards the copy).
+  or the system stops unexpectedly, the project opens these files again, each with a bar that restores
+  the changes (or discards the copy).
 - A file changed on disk (a `git checkout`, another program) is loaded again when the editor has
   nothing unsaved.
 

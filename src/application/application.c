@@ -13,6 +13,7 @@
 #include "dialogs/welcome.h"
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
+#include "editor/recovery.h"
 #include "files/files.h"
 #include "git/compare.h"
 #include "ipc/socket.h"
@@ -93,6 +94,7 @@ static void on_welcome_chosen(const char *folder, gpointer data)
   g_set_str(&t->project.root, folder);
   build_window(t, GTK_APPLICATION(g_application_get_default()));
   session_restore_tabs(t);
+  open_recovered(t);
 }
 
 /* "activate": started without folder/file arguments. Close Project's --welcome asks for a folder in
@@ -135,6 +137,7 @@ static void on_activate(GApplication *app, App *t)
   }
   build_window(t, GTK_APPLICATION(app));
   session_restore_tabs(t);
+  open_recovered(t);
 }
 
 /* t-code [dir] [file...]: a directory becomes the project root, files open as tabs.
@@ -178,6 +181,7 @@ static void on_open(GApplication *app, GFile **files, int n, const char *hint G_
     }
   if (!any_file)
     session_restore_tabs(t);
+  open_recovered(t);
 }
 
 /* A widget's place for the log: its type, name and CSS classes, then its parents'. */
@@ -313,6 +317,12 @@ static void quit_now(App *t)
   g_application_quit(g_application_get_default());
 }
 
+static void on_signal_saved(App *t, gpointer data G_GNUC_UNUSED)
+{
+  if (ending) /* else a second signal came meanwhile */
+    end_programs(t, quit_now);
+}
+
 /* SIGTERM / SIGINT: save the session and quit normally, so the socket file is removed. The window
  * goes like on a normal close: the plugins' programs in terminal tabs end first, its tabs stop their
  * editors, the terminals hang up on theirs. A second signal while they end quits at once. */
@@ -324,7 +334,11 @@ static gboolean on_signal(gpointer data)
     session_save(t);
     t->closing = TRUE;
     ending = TRUE;
-    end_programs(t, quit_now);
+    recovery_save_all(t); /* first: nothing typed is lost, whatever happens to the saves */
+    if (t->settings.autosave && !t->project.files_only)
+      save_all(t, on_signal_saved, NULL);
+    else
+      end_programs(t, quit_now);
     return G_SOURCE_REMOVE;
   }
   t->closing = TRUE; /* closing: the window is gone already, unless its programs are still ending */

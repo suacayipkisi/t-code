@@ -8,11 +8,17 @@
 /* What the bar over an editor says (the file's name). */
 #define RECOVERY_TEXT "Unsaved changes for %s recovered from previous session."
 
-/* Schedules a debounced snapshot write for a modified editor tab. */
+/* Schedules a snapshot of a modified editor tab, a moment from now. */
 void recovery_schedule_snapshot(Tab *tab);
 
 /* Immediately writes a recovery journal snapshot for tab. */
 void recovery_save_snapshot(Tab *tab);
+
+/* The same for every modified editor, now: t-code is told to end. */
+void recovery_save_all(App *t);
+
+/* The files under root whose unsaved changes an earlier t-code left behind (g_ptr_array_unref). */
+GPtrArray *recovery_waiting(const char *root);
 
 /* Deletes the recovery journal for path. */
 void recovery_discard_snapshot(const char *path);
