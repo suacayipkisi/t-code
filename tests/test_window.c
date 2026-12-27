@@ -1011,6 +1011,76 @@ static void test_file_deleted(void)
 #ifdef G_OS_UNIX
 /* A file opened through a symlink: a change of the file it leads to is loaded, and its own name finds the
  * same tab. */
+static const char *moved_to;
+
+static gboolean at_moved_to(gconstpointer tab)
+{
+  return strcmp(((const Tab *)tab)->path, moved_to) == 0;
+}
+
+/* Moved by another program: the tab follows, also with a folder far above it; a new file is not mistaken for it. */
+static void test_file_moved_outside(void)
+{
+  char *top = g_build_filename(app.project.root, "out", NULL), *top2 = g_build_filename(app.project.root, "out2", NULL);
+  char *deep = g_build_filename(top, "a", "b", NULL), *path = g_build_filename(deep, "one.c", NULL);
+  char *next = g_build_filename(top, "two.c", NULL), *last = g_build_filename(top2, "two.c", NULL);
+  char *path2 = g_build_filename(deep, "stay.c", NULL), *last2 = g_build_filename(top2, "a", "b", "stay.c", NULL);
+  char *text = NULL;
+  gboolean autosave = app.settings.autosave;
+
+  app.settings.autosave = FALSE;
+  g_mkdir_with_parents(deep, 0755);
+  g_assert_true(g_file_set_contents(path, "int a;\n", -1, NULL));
+  g_assert_true(g_file_set_contents(path2, "int s;\n", -1, NULL));
+  open_file(&app, path2);
+  Tab *stay = find_tab(&app, TAB_EDITOR, path2);
+  run_until(loaded, stay);
+  open_file(&app, path);
+  Tab *tab = find_tab(&app, TAB_EDITOR, path);
+  run_until(loaded, tab);
+  gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(tab->buffer), "x", -1);
+
+  g_assert_cmpint(g_rename(path, next), ==, 0);
+  moved_to = next;
+  run_until(at_moved_to, tab);
+  g_assert_true(tab->modified);
+  g_assert_false(tab->view->deleted);
+  g_assert_true(gtk_text_buffer_get_can_undo(GTK_TEXT_BUFFER(tab->buffer)));
+
+  g_assert_cmpint(g_rename(top, top2), ==, 0); /* "stay.c" is two folders below: its own watch says nothing */
+  moved_to = last;
+  run_until(at_moved_to, tab);
+  moved_to = last2;
+  run_until(at_moved_to, stay);
+  save_editor(tab);
+  run_until(saved, tab);
+  g_assert_true(g_file_get_contents(last, &text, NULL, NULL));
+  g_assert_cmpstr(text, ==, "xint a;\n");
+  g_assert_false(g_file_test(top, G_FILE_TEST_EXISTS));
+
+  /* deleted, and another file made at once: not a move, even with the same inode */
+  g_unlink(last);
+  g_free(next);
+  next = g_build_filename(top2, "new.c", NULL);
+  g_assert_true(g_file_set_contents(next, "new\n", -1, NULL));
+  run_until(says_deleted, tab);
+  run_for(400);
+  g_assert_cmpstr(tab->path, ==, last);
+  g_assert_true(says_deleted(tab));
+
+  app.settings.autosave = autosave;
+  close_everything();
+  g_free(text);
+  g_free(last2);
+  g_free(path2);
+  g_free(last);
+  g_free(next);
+  g_free(path);
+  g_free(deep);
+  g_free(top2);
+  g_free(top);
+}
+
 static void test_file_symlink(void)
 {
   char *path = g_build_filename(app.project.root, "target.txt", NULL);
@@ -9573,6 +9643,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/running-asks", test_running_asks);
   g_test_add_func("/window/file-deleted", test_file_deleted);
 #ifdef G_OS_UNIX
+  g_test_add_func("/window/file-moved-outside", test_file_moved_outside);
   g_test_add_func("/window/file-symlink", test_file_symlink);
 #endif
   g_test_add_func("/window/session-survives", test_session_survives);

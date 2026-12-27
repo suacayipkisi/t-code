@@ -16,6 +16,7 @@
 #include "editor/editorview.h"
 #include "editor/gutter/folding.h"
 #include "editor/editing/multicursor.h"
+#include "editor/moves.h"
 #include "editor/preview/preview.h"
 #include "editor/tabs.h"
 #include "editor/recovery.h"
@@ -81,6 +82,17 @@ static gboolean is_deleted(Tab *tab)
   set_deleted(tab, tab->view->etag && !now);
   g_free(now);
   return tab->view->deleted;
+}
+
+/* The file is as the editor knows it: etag (taken) is its state on disk. */
+static void set_etag(Tab *tab, char *etag)
+{
+  EditorView *v = tab->view;
+
+  g_free(v->etag);
+  v->etag = etag;
+  g_free(v->mark);
+  v->mark = etag && !v->readonly ? moves_mark(tab->path) : NULL;
 }
 
 /* The save conflict ---------------------------------------------------------------------------- */
@@ -191,7 +203,20 @@ static gboolean autosave_now(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* Typed, pasted, undone: with autosave on, the file is saved a second after the last change. */
+/* With autosave on, the file is saved a second after the last change. */
+static void schedule_autosave(Tab *tab)
+{
+  EditorView *v = tab->view;
+
+  /* files alone (no project) save only when asked, as a terminal editor does */
+  if (!tab->app->settings.autosave || tab->app->project.files_only || v->readonly || editor_in_conflict(tab))
+    return; /* the user decides first */
+  g_clear_handle_id(&v->autosave_id, g_source_remove);
+  guint delay = tab->app->settings.autosave_ms > 0 ? (guint)tab->app->settings.autosave_ms : 1000;
+  v->autosave_id = g_timeout_add(delay, autosave_now, tab);
+}
+
+/* Typed, pasted, undone. */
 static void on_changed(GtkTextBuffer *buffer G_GNUC_UNUSED, Tab *tab)
 {
   EditorView *v = tab->view;
@@ -203,12 +228,7 @@ static void on_changed(GtkTextBuffer *buffer G_GNUC_UNUSED, Tab *tab)
   socket_did_change(tab->app, tab->path);
   if (!v->readonly && !editor_in_conflict(tab))
     recovery_schedule_snapshot(tab);
-  /* files alone (no project) save only when asked, as a terminal editor does */
-  if (!tab->app->settings.autosave || tab->app->project.files_only || v->readonly || editor_in_conflict(tab))
-    return; /* the user decides first */
-  g_clear_handle_id(&v->autosave_id, g_source_remove);
-  guint delay = tab->app->settings.autosave_ms > 0 ? (guint)tab->app->settings.autosave_ms : 1000;
-  v->autosave_id = g_timeout_add(delay, autosave_now, tab);
+  schedule_autosave(tab);
 }
 
 /* Scrolls the cursor into view (editor_view_reveal_cursor). A view not on the screen yet (a hidden
@@ -280,7 +300,7 @@ static void save_moved(SaveJob *job, gboolean ok, const char *etag)
   if (old && g_strcmp0(old, etag) == 0)
     g_unlink(job->path);
   if (ok && g_strcmp0(now, etag) == 0)
-    g_set_str(&v->etag, etag);
+    set_etag(job->tab, g_strdup(etag));
   v->save_again = FALSE;
   g_array_append_vals(job->waiters, v->next_waiters->data, v->next_waiters->len);
   g_array_set_size(v->next_waiters, 0);
@@ -305,8 +325,7 @@ static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
       save_moved(job, ok, etag);
     } else if (ok) {
       hide_conflict(tab);
-      g_free(v->etag);
-      v->etag = g_steal_pointer(&etag);
+      set_etag(tab, g_steal_pointer(&etag));
       v->save_failed = FALSE;
       set_deleted(tab, FALSE);
       if (v->changes == job->changes)
@@ -649,8 +668,7 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
                gtk_text_buffer_get_char_count(buffer) >= LARGE_FILE_CHARS;
     editor_view_apply_settings(tab);
     gtk_text_buffer_set_modified(buffer, FALSE);
-    g_free(v->etag);
-    v->etag = disk_etag(tab->path);
+    set_etag(tab, disk_etag(tab->path));
     set_deleted(tab, FALSE);
     editor_goto(tab, MAX(v->goto_line, 1), MAX(v->goto_column, 1));
     watch_file(tab);
@@ -735,6 +753,8 @@ void editor_reload(Tab *tab)
     load(tab, tab->cursor.line, tab->cursor.column);
 }
 
+static void moved_on_disk(App *t, const char *from, const char *to);
+
 /* A while after the file changed on disk: unless the change was our own save, or the editor has
  * unsaved changes (they would be lost), it is loaded again. */
 static gboolean check_disk(gpointer data)
@@ -744,8 +764,8 @@ static gboolean check_disk(gpointer data)
   char *etag = disk_etag(tab->path);
 
   v->reload_id = 0;
-  if (!v->loading && !v->saving)
-    is_deleted(tab);
+  if (!v->loading && !v->saving && is_deleted(tab))
+    moves_look(tab->app, moved_on_disk);
   if (etag && g_strcmp0(etag, v->etag) != 0 && !v->saving && !v->loading) {
     if (!tab->modified)
       load(tab, tab->cursor.line, tab->cursor.column);
@@ -754,6 +774,16 @@ static gboolean check_disk(gpointer data)
   }
   g_free(etag);
   return G_SOURCE_REMOVE;
+}
+
+/* A folder with open files in it went away. */
+static void check_all(App *t)
+{
+  for (int i = 0; i < tab_count(t); i++) {
+    Tab *tab = tab_nth(t, i);
+    if (tab->kind == TAB_EDITOR && !tab->view->reload_id)
+      tab->view->reload_id = g_timeout_add(0, check_disk, tab);
+  }
 }
 
 static void on_file_changed(GFileMonitor *monitor G_GNUC_UNUSED, GFile *file G_GNUC_UNUSED, GFile *other G_GNUC_UNUSED,
@@ -779,6 +809,7 @@ static void watch_file(Tab *tab)
   if (v->monitor)
     g_signal_connect(v->monitor, "changed", G_CALLBACK(on_file_changed), tab);
   g_object_unref(file);
+  moves_watch(tab->app, check_all);
 }
 
 /* Moving ------------------------------------------------------------------------------------- */
@@ -864,6 +895,27 @@ void editors_moved(App *t, const char *from, const char *to)
   update_title(t);
   update_status(t);
   outline_show_tab(t);
+}
+
+/* An editor's file was moved by another program (mv in the terminal): the editor goes along, unless its file is
+ * back meanwhile or the new one has a tab already. */
+static void moved_on_disk(App *t, const char *from, const char *to)
+{
+  Tab *tab = find_tab(t, TAB_EDITOR, from);
+
+  if (!tab || tab->view->saving || tab->view->loading || !is_deleted(tab) || find_tab(t, TAB_EDITOR, to))
+    return;
+  editors_moved(t, from, to);
+  for (int i = 0; i < tab_count(t); i++) {
+    Tab *moved = tab_nth(t, i);
+    if (moved->kind != TAB_EDITOR || strcmp(moved->path, to) != 0)
+      continue;
+    set_deleted(moved, FALSE);
+    if (moved->modified)
+      schedule_autosave(moved); /* it did not write while the file was gone */
+    if (!moved->view->reload_id)
+      moved->view->reload_id = g_timeout_add(RELOAD_MS, check_disk, moved); /* written again since */
+  }
 }
 
 /* Opening and closing ------------------------------------------------------------------------ */

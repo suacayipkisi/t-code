@@ -63,6 +63,7 @@ struct EditorView {
                    * in the indent guides, no line blame (each costs a big file's whole text when it changes) */
   guint changes;  /* counts changes, to know whether a save wrote the latest text */
   char *etag;     /* the file on disk as last loaded or saved: other changes reload it */
+  char *mark;     /* the same file, wherever it is moved to (moves.h) */
   gboolean saving, save_again; /* a save is in flight; another one is due after it */
   gboolean deleted;            /* the file is gone from the disk: only Ctrl+S makes it again */
   gboolean save_failed;        /* told the user once; quiet until a save works again */

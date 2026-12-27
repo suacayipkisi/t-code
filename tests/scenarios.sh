@@ -345,6 +345,15 @@ check "after a crash the file with unsaved changes opens again" eventually has_b
 first=$tcode
 eventually socket_there
 
+# An open file moved by another program (mv in a terminal) keeps its tab.
+mkdir "$end_project/sub"
+echo 'three' > "$end_project/c.txt"
+send "open $end_project/c.txt" > /dev/null
+eventually current_is "$end_project/c.txt"
+sleep 0.5
+mv "$end_project/c.txt" "$end_project/sub/moved.txt"
+check "a file moved with mv keeps its tab" eventually current_is "$end_project/sub/moved.txt"
+
 # Two windows closing at the same moment (a logout) keep both projects' tabs.
 start_another "$project"
 tcode=$started

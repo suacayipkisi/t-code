@@ -116,6 +116,9 @@ the mouse. On top of that:
 - A file changed on disk (a `git checkout`, another program) is loaded again when the editor has
   nothing unsaved.
 - A file deleted on disk stays in its tab, marked "(deleted)": autosave does not bring it back, `Ctrl+S` does.
+- A file renamed or moved, in the Files panel or by another program (`mv`, `git mv` in the terminal), keeps its
+  tab, with its unsaved changes and undo history, and is saved in its new place. One moved by another program is
+  looked for in the project (a file outside the project: only in its own folder).
 
 ### Indentation
 

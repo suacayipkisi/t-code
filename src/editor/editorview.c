@@ -772,5 +772,6 @@ void editor_view_free(EditorView *v)
   g_object_unref(v->cancel);
   g_object_unref(v->file);
   g_free(v->etag);
+  g_free(v->mark);
   g_free(v);
 }
