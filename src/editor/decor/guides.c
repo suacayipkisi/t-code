@@ -423,8 +423,8 @@ static void draw_indent_dots(TcodeView *self, GtkSnapshot *snapshot)
 {
   GtkTextView *view = GTK_TEXT_VIEW(self);
   int ts = MAX((int)gtk_source_view_get_tab_width(GTK_SOURCE_VIEW(self)), 1);
-  const GdkRGBA *weak = palette_rgba(PAL_GUIDE_ACTIVE), *strong = palette_rgba(PAL_FG_DIM);
-  double cw = char_width(self), small = MAX(cw * 0.22, 1.5), big = MAX(cw * 0.5, 3);
+  const GdkRGBA *weak = palette_rgba(PAL_GUIDE_ACTIVE), *strong = palette_rgba(PAL_LINE_NUMBER);
+  double cw = char_width(self), small = MAX(cw * 0.22, 1.5), big = MAX(cw * 0.38, 2.5);
   GdkRectangle visible, row;
   GtkTextIter iter, last;
   gboolean at_start = self->tab->app->settings.dots_first;
