@@ -746,7 +746,7 @@ void show_settings(App *t)
           _("The file's folders and the symbols around the cursor, over each editor"),
           setting_switch(&t->settings.breadcrumbs, each_editor));
   add_row(GTK_GRID(grid), &row, _("Line blame"),
-          _("Who last changed the cursor's line, and in which commit, after its end"),
+          _("Who last changed the line you click, and in which commit, after its end"),
           setting_switch(&t->settings.line_blame, each_editor));
   add_row(GTK_GRID(grid), &row, _("Relative line numbers"),
           _("Numbers count up and down from the cursor's line, which shows its own (also Ctrl+Alt+L)"),

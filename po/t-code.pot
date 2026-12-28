@@ -340,7 +340,7 @@ msgid "Line blame"
 msgstr ""
 
 #: src/dialogs/settings.c:749
-msgid "Who last changed the cursor's line, and in which commit, after its end"
+msgid "Who last changed the line you click, and in which commit, after its end"
 msgstr ""
 
 #: src/dialogs/settings.c:751

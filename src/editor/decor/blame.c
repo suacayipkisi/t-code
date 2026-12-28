@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-#define BLAME_MS 400     /* the cursor rests this long before its line is asked about */
+#define BLAME_MS 100     /* from a click to asking about its line (the cursor is there by then) */
 #define BLAME_GAP "    " /* between the line's end and the blame */
 #define SUMMARY_MAX 60   /* characters of the commit's subject shown */
 
@@ -18,8 +18,9 @@ struct Blame {
   GtkTextBuffer *buffer; /* outlives the page: the tab holds a reference */
   guint rest_id;
   GCancellable *asking;
-  int line;   /* the line text is about, -1 for none */
-  char *text; /* NULL: nothing shown */
+  GtkGesture *click; /* the view's */
+  int line;          /* the clicked line, -1 for none */
+  char *text;        /* NULL: nothing shown */
 };
 
 /* An answer about to come: dropped once cancelled (the Blame may be gone then). */
@@ -130,6 +131,10 @@ static gboolean blame_rested(gpointer data)
     return G_SOURCE_REMOVE;
   gtk_text_buffer_get_iter_at_mark(b->buffer, &cursor, gtk_text_buffer_get_insert(b->buffer));
   int line = gtk_text_iter_get_line(&cursor);
+  if (line != b->line) { /* the click did something else (a link followed, a selection dragged) */
+    b->line = -1;
+    return G_SOURCE_REMOVE;
+  }
   char *range = g_strdup_printf("%d,%d", line + 1, line + 1), *name = g_path_get_basename(b->tab->path);
   char *folder = g_path_get_dirname(b->tab->path);
   VcsKind kind = vcs_kind_of(folder, NULL);
@@ -175,30 +180,60 @@ static gboolean blame_rested(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* What is shown is wrong now: it goes, and the line is asked about once the cursor rests. */
-static void blame_later(Blame *b)
+/* What is shown, asked or about to be asked is dropped, until the next click. */
+static void blame_drop(Blame *b)
 {
-  blame_clear(b);
   g_clear_handle_id(&b->rest_id, g_source_remove);
-  if (blame_wanted(b))
-    b->rest_id = g_timeout_add(BLAME_MS, blame_rested, b);
+  blame_clear(b);
 }
 
+/* A click on line: it is asked about, unless it already is. */
+static void blame_clicked(Blame *b, int line)
+{
+  if (line == b->line && (b->text || b->rest_id || b->asking))
+    return;
+  blame_drop(b);
+  if (blame_wanted(b)) {
+    b->line = line;
+    b->rest_id = g_timeout_add(BLAME_MS, blame_rested, b);
+  }
+}
+
+/* Seen before the view moves the cursor there, so the line comes from the click itself. */
+static void on_blame_pressed(GtkGestureClick *click G_GNUC_UNUSED, int n G_GNUC_UNUSED, double x, double y, Blame *b)
+{
+  GtkTextView *view = GTK_TEXT_VIEW(b->tab->source);
+  GtkTextIter at;
+  int left, top;
+
+  gtk_text_view_window_to_buffer_coords(view, GTK_TEXT_WINDOW_WIDGET, (int)x, (int)y, &left, &top);
+  if (left < 0) /* the gutter */
+    return;
+  gtk_text_view_get_line_at_y(view, &at, top, NULL);
+  blame_clicked(b, gtk_text_iter_get_line(&at));
+}
+
+/* The cursor left the clicked line (the keyboard, a search, a jump). */
 static void on_blame_mark_set(GtkTextBuffer *buffer, const GtkTextIter *where, GtkTextMark *mark, Blame *b)
 {
-  if (mark == gtk_text_buffer_get_insert(buffer) && (gtk_text_iter_get_line(where) != b->line || !b->text))
-    blame_later(b);
+  if (b->line >= 0 && mark == gtk_text_buffer_get_insert(buffer) && gtk_text_iter_get_line(where) != b->line)
+    blame_drop(b);
 }
 
 void blame_attach(Tab *tab)
 {
   Blame *b = g_new0(Blame, 1);
+  GtkGesture *click = gtk_gesture_click_new();
 
   b->tab = tab;
   b->buffer = GTK_TEXT_BUFFER(tab->buffer);
   b->line = -1;
   g_signal_connect(b->buffer, "mark-set", G_CALLBACK(on_blame_mark_set), b);
-  g_signal_connect_swapped(b->buffer, "changed", G_CALLBACK(blame_later), b);
+  g_signal_connect_swapped(b->buffer, "changed", G_CALLBACK(blame_drop), b);
+  gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(click), GTK_PHASE_CAPTURE); /* before the view's */
+  g_signal_connect(click, "pressed", G_CALLBACK(on_blame_pressed), b);
+  gtk_widget_add_controller(GTK_WIDGET(tab->source), GTK_EVENT_CONTROLLER(click));
+  b->click = g_object_ref(click); /* the page may go first */
   tab->view->blame = b;
 }
 
@@ -210,6 +245,8 @@ void blame_free(Blame *b)
   g_clear_object(&b->asking);
   g_clear_handle_id(&b->rest_id, g_source_remove);
   g_signal_handlers_disconnect_by_data(b->buffer, b);
+  g_signal_handlers_disconnect_by_data(b->click, b);
+  g_object_unref(b->click);
   g_free(b->text);
   g_free(b);
 }
@@ -218,8 +255,8 @@ void blame_apply_setting(Tab *tab)
 {
   Blame *b = tab->view ? tab->view->blame : NULL;
 
-  if (b && blame_wanted(b) != (b->text || b->rest_id || b->asking))
-    blame_later(b);
+  if (b && !blame_wanted(b))
+    blame_drop(b);
 }
 
 void blame_draw(Tab *tab, GtkTextView *view, GtkSnapshot *snapshot)

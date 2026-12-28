@@ -1190,7 +1190,8 @@ static void test_blame_summary(void)
   g_free(subject);
 }
 
-/* The cursor's line says who committed it; once edited, that it is not committed. */
+/* A clicked line says who committed it, until the cursor leaves it or the text changes; the cursor
+ * alone brings nothing. */
 static void test_line_blame(void)
 {
   char *dir = g_dir_make_tmp("t-code-blame-XXXXXX", NULL), *path;
@@ -1204,23 +1205,43 @@ static void test_line_blame(void)
   page_git_repo = dir;
   tab = new_tab("int a;\nint b;\n");
   g_set_str(&tab->path, path);
-  cursor_at(tab, 1, 0);
+  cursor_at(tab, 1, 0); /* as the keyboard does */
+  run_for(600);
+  g_assert_null(blame_text(tab));
+
+  blame_clicked(tab->view->blame, 1);
   run_until(blame_shown, tab);
   g_assert_cmpstr(blame_text(tab), ==, "Ada, just now · First commit");
+  cursor_at(tab, 1, 3); /* along the line: it stays */
+  g_assert_nonnull(blame_text(tab));
+  cursor_at(tab, 0, 0);
+  g_assert_null(blame_text(tab));
+  cursor_at(tab, 1, 0); /* back on it: only a click shows it again */
+  run_for(600);
+  g_assert_null(blame_text(tab));
+
+  blame_clicked(tab->view->blame, 0); /* the click is seen before the cursor moves */
+  cursor_at(tab, 0, 0);
+  run_until(blame_shown, tab);
 
   gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(tab->buffer), "x", -1); /* the shown blame goes at once */
   g_assert_null(blame_text(tab));
+  run_for(600);
+  g_assert_null(blame_text(tab));
+  blame_clicked(tab->view->blame, 0);
   run_until(blame_shown, tab);
   g_assert_cmpstr(blame_text(tab), ==, "Not committed yet");
 
-  cursor_at(tab, 0, 0);
-  app.settings.line_blame = FALSE; /* off: nothing is asked */
+  app.settings.line_blame = FALSE; /* off: it goes, and nothing is asked */
   blame_apply_setting(tab);
+  g_assert_null(blame_text(tab));
+  blame_clicked(tab->view->blame, 0);
   run_for(600);
   g_assert_null(blame_text(tab));
 
   app.settings.line_blame = TRUE;
-  blame_apply_setting(tab);
+  blame_clicked(tab->view->blame, 0);
+  run_for(BLAME_MS + 1);
   free_tab(tab); /* while it is asked about: the answer is dropped */
   run_for(600);
   page_git_repo = NULL;

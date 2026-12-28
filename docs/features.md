@@ -348,9 +348,10 @@ the Debug panel each time the line runs, and the program goes on.
 
 - **Diff gutter:** changed lines are marked in the gutter (blue changed, green added, red where
   lines were deleted), following new commits by itself.
-- **Line blame:** once the cursor rests on a line, who last changed it, when and the commit's
-  subject show dim after its end ("Ada, 3 days ago · Fix the parser"); a line you changed and did
-  not commit says "Not committed yet". The "Line blame" setting turns it off.
+- **Line blame:** click anywhere on a line with the mouse, and who last changed it, when and the
+  commit's subject show dim after its end ("Ada, 3 days ago · Fix the parser"); a line you changed
+  and did not commit says "Not committed yet". It goes once the cursor leaves the line or you type;
+  moving with the keyboard never shows it. The "Line blame" setting turns it off.
 - **Files panel:** files are colored by their git state (modified, added, untracked, conflicted,
   ignored) with the letter at the end of the row.
 
