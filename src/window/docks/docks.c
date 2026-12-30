@@ -406,13 +406,13 @@ void show_sidebar_page(App *t, const char *page)
 
   if (!dock || !panel_enabled(t, page))
     return;
+  gtk_stack_set_visible_child_name(dock->stack, page); /* first: a hidden card opens with it, no fade from the last */
   gtk_widget_set_visible(dock->card, TRUE);
   if (dock->collapsed)
     set_dock_collapsed(dock, FALSE);
   gtk_widget_set_visible(side_widget(t, dock->side), TRUE);
   make_room(t, dock->side);
   fit_side(t, dock->side);
-  gtk_stack_set_visible_child_name(dock->stack, page);
   focus_panel(t, page);
 }
 

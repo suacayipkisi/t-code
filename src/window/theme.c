@@ -37,6 +37,7 @@
  *   text     1.2em titles, 1em, 0.85em notes and details
  *   spacing  4, 8, 12, 16 px; 2 px only inside a tight row */
 #define CARD_RADIUS "10px"
+#define FADE "100ms ease-out"
 #define GRAB_SIZE 4 /* a divider between the cards takes the pointer over at least this much */
 
 static const char *const css =
@@ -150,6 +151,14 @@ static const char *const css =
     "button.suggested-action:hover, button.suggested-action:active {"
     "  background: var(--tc-accent-hover); border-color: var(--tc-accent-hover); }"
     "button.suggested-action:disabled { opacity: .5; }"
+    /* Short fades where the mouse goes, all of one length (GTK's own run from none to 500 ms). Presses, the
+     * keyboard's focus and selection, and switching tabs show at once; a row fades in only, so none trail behind
+     * the pointer or a scrolling list. GTK drops them all where the desktop has animations off. */
+    "button { transition: background-color " FADE ", background-image " FADE ", border-color " FADE ", color " FADE
+    ", opacity " FADE "; }"
+    "button:active, button:checked, .tcode-tab button, row, .tcode-tab { transition: none; }"
+    "row:hover:not(:selected), .tcode-tab:hover:not(:checked), .tcode-tab:hover button:not(:active) {"
+    "  transition: background-color " FADE ", color " FADE ", opacity " FADE "; }"
     "row:selected { background-color: var(--tc-selection); color: var(--tc-fg-strong); }"
     "entry, spinbutton { background-color: var(--tc-input); border-color: var(--tc-border-strong); color: var(--tc-fg); }"
     "switch:focus:focus-visible, row:focus-visible, button:focus:focus-visible, entry:focus-within, spinbutton:focus-within {"

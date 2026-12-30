@@ -5472,6 +5472,24 @@ static void test_theme_terminal_background(void)
   g_free(saved);
 }
 
+/* One page fades into the next; a page asked for while the card is hidden is the one it opens with. */
+static void test_panel_fades(void)
+{
+  Dock *dock = panel_dock(&app, "outline");
+  gboolean shown = panel_shown(&app, "outline");
+
+  g_assert_nonnull(dock);
+  g_assert_cmpint(gtk_stack_get_transition_type(dock->stack), ==, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+  g_assert_cmpuint(gtk_stack_get_transition_duration(dock->stack), ==, PANEL_FADE_MS);
+  hide_dock(dock);
+  g_assert_cmpfloat(gtk_widget_get_opacity(dock->card), ==, 1); /* hidden in the middle of a fade or not */
+  show_sidebar_page(&app, "outline");
+  g_assert_true(panel_shown(&app, "outline"));
+  g_assert_false(gtk_stack_get_transition_running(dock->stack));
+  if (!shown)
+    hide_dock(dock);
+}
+
 /* The black and white themes after Insane Dark: each one applies with its own panel color and cursor. */
 static void test_theme_extreme_family(void)
 {
@@ -6031,7 +6049,8 @@ static void test_completion_closed(void)
   run_until(hints_have, "Alt+1 Files");
   g_assert_true(hints_have("Alt+1 Files"));
   g_assert_false(hints_have("Tab Insert"));
-  GtkEventController *keys = g_object_get_data(G_OBJECT(gtk_widget_get_parent(GTK_WIDGET(tab->source))), "t-code-enter");
+  GtkEventController *keys =
+      g_object_get_data(G_OBJECT(gtk_widget_get_parent(GTK_WIDGET(tab->source))), "t-code-enter");
   g_assert_nonnull(keys);
   g_signal_emit_by_name(keys, "key-pressed", GDK_KEY_Tab, 0, 0, &handled); /* to the list: a critical */
   g_assert_false(handled);
@@ -7215,8 +7234,7 @@ static void test_terminal_tab_top(void)
     apply_theme(&app);
     run_for(200);
     g_assert_true(gtk_widget_compute_bounds(handle, paned, &line));
-    g_assert_true(
-        gtk_widget_compute_bounds(gtk_widget_get_first_child(GTK_WIDGET(app.shell.strip_tabs)), paned, &tab));
+    g_assert_true(gtk_widget_compute_bounds(gtk_widget_get_first_child(GTK_WIDGET(app.shell.strip_tabs)), paned, &tab));
     /* where GtkPaned's own gesture takes a press, before any child: the handle, 6 px more unless it is wide */
     double end = line.origin.y + line.size.height + (gtk_paned_get_wide_handle(app.layout.vpaned) ? 0 : 6);
     for (int y = -20; y < 40; y++)
@@ -7260,7 +7278,7 @@ static void test_terminal_panes(void)
   g_assert_cmpint(panes_count(&app), ==, 2);
   run_until(wide_enough, three);
   g_assert_true(gtk_widget_get_mapped(GTK_WIDGET(two))); /* both show */
-  run_until(shows_kept_text, three); /* Windows' console draws it all again at the new size */
+  run_until(shows_kept_text, three);                     /* Windows' console draws it all again at the new size */
   g_assert_true(shows_kept_text(three));
   g_assert_false(drop_term(three, three, DROP_LEFT)); /* alone in its pane: nothing to split off */
 
@@ -10136,6 +10154,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/theme-current-line", test_theme_current_line);
   g_test_add_func("/window/theme-insane-dark", test_theme_insane_dark);
   g_test_add_func("/window/theme-extreme-family", test_theme_extreme_family);
+  g_test_add_func("/window/panel-fades", test_panel_fades);
   g_test_add_func("/window/theme-terminal-background", test_theme_terminal_background);
   g_test_add_func("/window/selection-opacity", test_selection_opacity);
   g_test_add_func("/window/dialog-edge", test_dialog_edge);

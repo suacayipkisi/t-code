@@ -474,6 +474,45 @@ static void queue_fit_icons(GtkAdjustment *adjustment G_GNUC_UNUSED, GtkWidget *
         GUINT_TO_POINTER(g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, fit_icons, g_object_ref(more), g_object_unref)));
 }
 
+/* One frame of a card's fade. A CSS animation does not start in a widget that is just being shown. */
+static gboolean fade_card(GtkWidget *card, GdkFrameClock *clock, gpointer data)
+{
+  Dock *dock = data;
+  gint64 now = gdk_frame_clock_get_frame_time(clock);
+
+  if (!dock->fade_start)
+    dock->fade_start = now;
+  double left = 1 - (double)(now - dock->fade_start) / (PANEL_FADE_MS * 1000);
+  gtk_widget_set_opacity(card, left > 0 ? 1 - left * left : 1); /* fast first, as ease-out */
+  if (left > 0)
+    return G_SOURCE_CONTINUE;
+  dock->fade = 0;
+  return G_SOURCE_REMOVE;
+}
+
+/* A card shown in a window already on screen fades in, at its full size: a growing one would lay the
+ * editor out again in every frame. The panels a window opens with are simply there. */
+static void on_card_map(GtkWidget *card, Dock *dock)
+{
+  GdkFrameClock *clock = gtk_widget_get_frame_clock(card);
+  gboolean animations = FALSE;
+
+  g_object_get(gtk_widget_get_settings(card), "gtk-enable-animations", &animations, NULL);
+  if (!animations || dock->fade || !clock || gdk_frame_clock_get_frame_counter(clock) <= 1)
+    return;
+  dock->fade_start = 0;
+  gtk_widget_set_opacity(card, 0);
+  dock->fade = gtk_widget_add_tick_callback(card, fade_card, dock, NULL);
+}
+
+static void on_card_unmap(GtkWidget *card, Dock *dock)
+{
+  if (dock->fade)
+    gtk_widget_remove_tick_callback(card, dock->fade);
+  dock->fade = 0;
+  gtk_widget_set_opacity(card, 1);
+}
+
 /* The card is going: its dock leaves the list. */
 static void on_card_destroy(GtkWidget *card G_GNUC_UNUSED, Dock *dock)
 {
@@ -500,10 +539,14 @@ Dock *dock_new(App *t, int side)
   dock->switcher = switcher;
   g_object_set_data_full(G_OBJECT(box), "t-code-dock", dock, g_free);
   g_signal_connect(box, "destroy", G_CALLBACK(on_card_destroy), dock);
+  g_signal_connect(box, "map", G_CALLBACK(on_card_map), dock);
+  g_signal_connect(box, "unmap", G_CALLBACK(on_card_unmap), dock);
   g_ptr_array_add(t->dock.list, dock);
 
   gtk_widget_set_vexpand(GTK_WIDGET(stack), TRUE);
   gtk_widget_set_hexpand(GTK_WIDGET(stack), TRUE);
+  gtk_stack_set_transition_type(stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+  gtk_stack_set_transition_duration(stack, PANEL_FADE_MS);
   gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(switcher), stack);
   gtk_widget_set_focusable(switcher, FALSE);
   gtk_widget_set_halign(switcher, GTK_ALIGN_START);

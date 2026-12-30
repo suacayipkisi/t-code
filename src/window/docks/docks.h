@@ -24,6 +24,8 @@ typedef struct Dock {
   gboolean vertical;   /* the tab bar is a column (left docks only, t->settings.left_vertical) */
   gboolean collapsed;  /* only the tab bar shows */
   int saved_pos;       /* its split's position before it collapsed */
+  guint fade;          /* the tick callback fading the card in as it opens, or 0 */
+  gint64 fade_start;   /* the frame time it began at, 0 before its first frame */
 } Dock;
 
 /* widgets.c ----------------------------------------------------------------------------------------- */
