@@ -142,7 +142,7 @@ static const char *const css =
      * background themselves (terminal.c): the card shows instead. */
     "vte-terminal { background: none; }"
 
-    /* GTK's own blue in its controls: the theme's accent. */
+    /* GTK's own blue and grays in its controls: the theme's colors. */
     "switch:checked { background-color: var(--tc-accent); border-color: var(--tc-accent); }"
     "switch:checked > slider { border-color: var(--tc-accent); }"
     "progressbar > trough > progress { background-color: var(--tc-accent); border-color: var(--tc-accent); }"
@@ -150,6 +150,8 @@ static const char *const css =
     "button.suggested-action:hover, button.suggested-action:active {"
     "  background: var(--tc-accent-hover); border-color: var(--tc-accent-hover); }"
     "button.suggested-action:disabled { opacity: .5; }"
+    "row:selected { background-color: var(--tc-selection); color: var(--tc-fg-strong); }"
+    "entry, spinbutton { background-color: var(--tc-input); border-color: var(--tc-border-strong); color: var(--tc-fg); }"
     "switch:focus:focus-visible, row:focus-visible, button:focus:focus-visible, entry:focus-within, spinbutton:focus-within {"
     "  outline-color: color-mix(in srgb, var(--tc-accent) 70%, transparent); }"
     "entry > text > selection:focus-within, spinbutton > text > selection:focus-within,"

@@ -17,7 +17,10 @@ DebugView view;
 
 static const char *const css =
     ".tcode-debug-view { background: var(--tc-panel); }"
-    ".tcode-debug-view .section { font-size: 0.85em; font-weight: bold; color: var(--tc-fg); padding: 4px 8px; }"
+    /* Its own background: without it GTK repaints only the text's box when another panel takes this one's
+     * place, a pixel row less than it drew, and the letters' tops stayed behind. */
+    ".tcode-debug-view .section { font-size: 0.85em; font-weight: bold; color: var(--tc-fg); padding: 4px 8px;"
+    "  background: var(--tc-panel); }"
     ".tcode-debug-view .note { color: var(--tc-fg-dim); margin: 8px; }"
     ".tcode-debug-view listview, .tcode-debug-view list { background: none; }"
     ".tcode-debug-view .name { color: var(--tc-variable); }"

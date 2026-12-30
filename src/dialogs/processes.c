@@ -54,6 +54,7 @@ static const char *const css =
     ".tcode-processes .head { color: var(--tc-fg-dim); font-size: 0.85em; }"
     ".tcode-processes .note { color: var(--tc-fg-dim); font-size: 0.85em; }"
     ".tcode-processes .number { font-feature-settings: \"tnum\"; }"
+    ".tcode-processes grid button { min-height: 20px; padding: 0 8px; }" /* rows nearly as tight as those without */
     ".tcode-processes .busy { color: var(--tc-warning); }";
 
 typedef struct {
