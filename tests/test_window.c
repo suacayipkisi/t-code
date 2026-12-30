@@ -5418,6 +5418,60 @@ static void test_theme_insane_dark(void)
   g_free(saved);
 }
 
+/* The color drawn in the middle of widget with the card it is on: the card is drawn here, as Broadway draws no
+ * frames without a browser. Its alpha is 0 when nothing is drawn there. */
+static GdkRGBA drawn_color(GtkWidget *widget)
+{
+  GtkWidget *card = widget, *window = GTK_WIDGET(app.window);
+  graphene_point_t at;
+  GdkRGBA color = { 0 };
+
+  gtk_widget_measure(window, GTK_ORIENTATION_HORIZONTAL, -1, NULL, NULL, NULL, NULL);
+  gtk_widget_allocate(window, 1400, 900, -1, NULL); /* nor does it lay anything out */
+  graphene_point_t middle = { gtk_widget_get_width(widget) / 2.0f, gtk_widget_get_height(widget) / 2.0f };
+  while (card && !gtk_widget_has_css_class(card, "tcode-card"))
+    card = gtk_widget_get_parent(card);
+  g_assert_nonnull(card);
+  GtkWidget *parent = gtk_widget_get_parent(card);
+  g_assert_true(gtk_widget_compute_point(widget, parent, &middle, &at));
+  GtkSnapshot *snapshot = gtk_snapshot_new();
+  gtk_widget_snapshot_child(parent, card, snapshot);
+  GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
+  if (node) {
+    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+    cairo_t *cr = cairo_create(surface);
+    cairo_translate(cr, -(int)at.x, -(int)at.y);
+    gsk_render_node_draw(node, cr);
+    cairo_destroy(cr);
+    cairo_surface_flush(surface);
+    const guchar *px = cairo_image_surface_get_data(surface); /* B, G, R, A */
+    color = (GdkRGBA){ px[2] / 255.0f, px[1] / 255.0f, px[0] / 255.0f, px[3] / 255.0f };
+    cairo_surface_destroy(surface);
+    gsk_render_node_unref(node);
+  }
+  return color;
+}
+
+/* The terminal's background is the theme's panel color, not the one in VTE's own CSS (#1e1e1e). */
+static void test_theme_terminal_background(void)
+{
+  char *saved = g_strdup(app.settings.color_theme);
+  gboolean shown = gtk_widget_get_visible(app.shell.panel);
+
+  set_pane_visible(&app, app.shell.panel, TRUE);
+  color_theme_apply(&app, "ayu-dark");
+  run_for(300);
+  GdkRGBA drawn = drawn_color(GTK_WIDGET(app.shell.term));
+  const GdkRGBA *panel = palette_rgba(PAL_PANEL);
+  g_assert_cmpfloat_with_epsilon(drawn.alpha, 1, 0.01);
+  g_assert_cmpfloat_with_epsilon(drawn.red, panel->red, 0.01);
+  g_assert_cmpfloat_with_epsilon(drawn.green, panel->green, 0.01);
+  g_assert_cmpfloat_with_epsilon(drawn.blue, panel->blue, 0.01);
+  color_theme_apply(&app, saved);
+  set_pane_visible(&app, app.shell.panel, shown);
+  g_free(saved);
+}
+
 /* The black and white themes after Insane Dark: each one applies with its own panel color and cursor. */
 static void test_theme_extreme_family(void)
 {
@@ -10082,6 +10136,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/theme-current-line", test_theme_current_line);
   g_test_add_func("/window/theme-insane-dark", test_theme_insane_dark);
   g_test_add_func("/window/theme-extreme-family", test_theme_extreme_family);
+  g_test_add_func("/window/theme-terminal-background", test_theme_terminal_background);
   g_test_add_func("/window/selection-opacity", test_selection_opacity);
   g_test_add_func("/window/dialog-edge", test_dialog_edge);
   g_test_add_func("/window/theme-renamed", test_theme_renamed);

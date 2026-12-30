@@ -130,7 +130,24 @@ static const char *const css =
     "popover.menu modelbutton.tcode-no-icon > label { margin-left: 24px; }"
     "popover.menu modelbutton > check:checked { color: var(--tc-accent); }"
     "popover.menu label.title { color: var(--tc-fg-dim); font-weight: bold; padding: 6px 10px 2px; }"
-    "popover.menu separator { background: var(--tc-border); margin: 4px 6px; min-height: 1px; }";
+    "popover.menu separator { background: var(--tc-border); margin: 4px 6px; min-height: 1px; }"
+
+    /* VTE's own CSS paints @text_view_bg (#1e1e1e in the dark) behind the shells, which do not paint their
+     * background themselves (terminal.c): the card shows instead. */
+    "vte-terminal { background: none; }"
+
+    /* GTK's own blue in its controls: the theme's accent. */
+    "switch:checked { background-color: var(--tc-accent); border-color: var(--tc-accent); }"
+    "switch:checked > slider { border-color: var(--tc-accent); }"
+    "progressbar > trough > progress { background-color: var(--tc-accent); border-color: var(--tc-accent); }"
+    "button.suggested-action { background: var(--tc-accent); border-color: var(--tc-accent); color: var(--tc-accent-fg); }"
+    "button.suggested-action:hover, button.suggested-action:active {"
+    "  background: var(--tc-accent-hover); border-color: var(--tc-accent-hover); }"
+    "button.suggested-action:disabled { opacity: .5; }"
+    "switch:focus:focus-visible, button:focus:focus-visible, entry:focus-within, spinbutton:focus-within {"
+    "  outline-color: color-mix(in srgb, var(--tc-accent) 70%, transparent); }"
+    "entry > text > selection:focus-within, spinbutton > text > selection:focus-within,"
+    " label > selection:focus-within { background-color: color-mix(in srgb, var(--tc-accent) 40%, transparent); }";
 
 /* The square theme: flat panels, side by side with a line between them, square tabs with
  * the accent line on top of the current one, and small corners on the controls. Over the panels'
