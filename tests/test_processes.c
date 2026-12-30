@@ -295,6 +295,32 @@ static void test_age(void)
   g_assert_false(procs_older_than(id, 0));
 }
 
+#ifdef G_OS_WIN32
+/* A program is found as soon as it is started, while GLib's spawn helper may still be ending. */
+static void test_just_started(void)
+{
+  for (int i = 0; i < 20; i++) {
+    GPid handle;
+    Win32Proc p = { 0 };
+    gboolean found = FALSE;
+
+    g_assert_true(g_spawn_async(NULL, (char **)sleep_argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL,
+                                NULL, &handle, NULL));
+    int child = pid_of(handle);
+    g_assert_true(win32_proc_read(child, &p)); /* not in the last snapshot: takes a new one */
+    g_free(p.name);
+    GArray *children = win32_proc_children(getpid());
+    for (guint c = 0; c < children->len; c++)
+      found = found || g_array_index(children, int, c) == child;
+    g_array_unref(children);
+    TerminateProcess(handle, 1);
+    reap(handle);
+    g_spawn_close_pid(handle);
+    g_assert_true(found);
+  }
+}
+#endif
+
 int main(int argc, char **argv)
 {
   g_test_init(&argc, &argv, NULL);
@@ -306,6 +332,7 @@ int main(int argc, char **argv)
   g_test_add_func("/processes/format", test_processes_format);
   g_test_add_func("/processes/age", test_age);
 #ifdef G_OS_WIN32
+  g_test_add_func("/processes/just-started", test_just_started);
   g_test_add_func("/processes/start-folder", test_start_folder);
   g_test_add_func("/processes/gpu-env", test_gpu_env);
 #endif

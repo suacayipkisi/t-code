@@ -208,9 +208,16 @@ static GHashTable *job_members(void)
   return members;
 }
 
+/* GLib's spawn helper (gspawn-win64-helper, -console): it starts the program and exits at once. */
+static gboolean is_spawn_helper(const Entry *e)
+{
+  return e && e->name && g_ascii_strncasecmp(e->name, "gspawn-win", 10) == 0;
+}
+
 /* A process whose parent's pid was taken by a newer process is not that one's child: it started
- * before it. t-code's own children are also those in its job whose parent is not: GLib started them
- * through its helper, which is gone. */
+ * before it. What GLib started is the child of GLib's spawn helper: while the helper runs it is left out
+ * and its children are pid's (it may be gone before the caller asks for them); once it is gone, they are
+ * those in t-code's job whose parent is not. */
 GArray *win32_proc_children(int pid)
 {
   GArray *pids = g_array_new(FALSE, FALSE, sizeof(int));
@@ -219,8 +226,13 @@ GArray *win32_proc_children(int pid)
   GHashTableIter iter;
   gpointer key, value;
 
-  if (!table || !win32_proc_read(pid, &parent))
+  if (!table)
     return pids;
+  g_hash_table_ref(table); /* reading a process may take a new snapshot, which frees the last one */
+  if (!win32_proc_read(pid, &parent)) {
+    g_hash_table_unref(table);
+    return pids;
+  }
   g_free(parent.name);
   GHashTable *members = pid == (int)GetCurrentProcessId() ? job_members() : NULL;
   g_hash_table_iter_init(&iter, table);
@@ -230,7 +242,10 @@ GArray *win32_proc_children(int pid)
     Win32Proc c = { 0 };
     gboolean orphan = members && g_hash_table_contains(members, key) &&
                       !g_hash_table_contains(members, GINT_TO_POINTER((int)e->ppid));
-    if (((int)e->ppid != pid && !orphan) || child == pid || (e->name && g_ascii_strcasecmp(e->name, "conhost") == 0))
+    Entry *from = g_hash_table_lookup(table, GINT_TO_POINTER((int)e->ppid));
+    gboolean spawned = is_spawn_helper(from) && (int)from->ppid == pid;
+    if (((int)e->ppid != pid && !orphan && !spawned) || child == pid || is_spawn_helper(e) ||
+        (e->name && g_ascii_strcasecmp(e->name, "conhost") == 0))
       continue;
     if (win32_proc_read(child, &c) && c.start >= parent.start)
       g_array_append_val(pids, child);
@@ -238,6 +253,7 @@ GArray *win32_proc_children(int pid)
   }
   if (members)
     g_hash_table_unref(members);
+  g_hash_table_unref(table);
   return pids;
 }
 
