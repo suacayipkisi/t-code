@@ -30,9 +30,9 @@ G_DEFINE_FINAL_TYPE_WITH_CODE(TcodeHover, tcode_hover, G_TYPE_OBJECT,
                               G_IMPLEMENT_INTERFACE(GTK_SOURCE_TYPE_HOVER_PROVIDER, hover_provider_init))
 
 static const char *const hover_css =
-    ".tcode-hover { padding: 4px 6px; }"
-    ".tcode-hover label.symbol { font-family: 'Cascadia Code', monospace; font-size: 0.95em; color: var(--tc-fg); }"
-    ".tcode-hover separator { margin: 6px 0; background: var(--tc-border-strong); }"
+    ".tcode-hover { padding: 4px 8px; }"
+    ".tcode-hover label.symbol { font-family: 'Cascadia Code', monospace; color: var(--tc-fg); }"
+    ".tcode-hover separator { margin: 4px 0; background: var(--tc-border-strong); }"
     ".tcode-hover button.fix { margin-top: 4px; padding: 2px 8px; min-height: 0; }";
 
 /* One hover being filled. */

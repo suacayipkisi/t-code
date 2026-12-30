@@ -15,17 +15,17 @@
 static const char *const css =
     ".tcode-plugins-panel { background: var(--tc-panel); }"
     ".tcode-plugins-panel list { background: transparent; }"
-    ".tcode-plugins-panel .header { margin: 4px 6px 2px 10px; }"
+    ".tcode-plugins-panel .header { margin: 4px 8px; }"
     ".tcode-plugins-panel .header button { min-height: 22px; min-width: 22px; padding: 1px 2px; }"
     ".tcode-plugins-panel .summary { color: var(--tc-fg-dim); }"
-    ".tcode-plugins-panel .note { color: var(--tc-fg-dim); margin: 8px 10px; }"
-    ".tcode-plugins-panel row { padding: 2px 6px; margin: 0 4px; min-height: 26px; border-radius: 6px;"
+    ".tcode-plugins-panel .note { color: var(--tc-fg-dim); margin: 8px; }"
+    ".tcode-plugins-panel row { padding: 2px 8px; margin: 0 4px; min-height: 26px; border-radius: 4px;"
     "  color: var(--tc-fg); }"
     ".tcode-plugins-panel row:hover { background: var(--tc-hover); }"
     ".tcode-plugins-panel row .off { color: var(--tc-fg-dim); font-style: italic; }"
     ".tcode-plugins-panel switch { min-height: 16px; min-width: 30px; }"
     ".tcode-plugins-panel switch slider { min-height: 14px; min-width: 14px; }"
-    ".tcode-plugins-panel .browse { margin: 6px 8px 8px 8px; }";
+    ".tcode-plugins-panel .browse { margin: 8px; }";
 
 static struct {
   App *app;

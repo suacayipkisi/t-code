@@ -10,14 +10,14 @@
 #include <string.h>
 
 static const char *const breadcrumbs_css =
-    ".tcode-breadcrumbs { padding: 1px 10px; font-size: 0.85em; background: var(--tc-panel); }"
+    ".tcode-breadcrumbs { padding: 2px 8px; font-size: 0.85em; background: var(--tc-panel); }"
     ".tcode-breadcrumbs label { color: var(--tc-fg-dim); }"
     ".tcode-breadcrumbs label.separator { color: var(--tc-fg-faint); margin: 0 4px; }"
     ".tcode-breadcrumbs label.file { color: var(--tc-fg); }"
-    ".tcode-breadcrumbs button { min-height: 0; min-width: 0; padding: 0 3px; border: none; box-shadow: none;"
+    ".tcode-breadcrumbs button { min-height: 0; min-width: 0; padding: 0 4px; border: none; box-shadow: none;"
     "  background: none; color: var(--tc-fg); }"
     ".tcode-breadcrumbs button:hover { background: color-mix(in srgb, var(--tc-fg) 12%, transparent); }"
-    ".tcode-breadcrumbs .kind { color: var(--tc-accent); margin-right: 3px; }";
+    ".tcode-breadcrumbs .kind { color: var(--tc-accent); margin-right: 4px; }";
 
 /* The bar's scrolled window: it asks for no width of its own, so a long path and symbol never widen
  * the editor (which then rewraps its lines and jumps); what does not fit is cut off at the start. */

@@ -48,8 +48,6 @@ static const char *const css =
     ".tcode-editor scrollbar slider:hover { background: rgba(100, 100, 100, .7); }"
     ".tcode-editor textview, .tcode-editor textview text { background: var(--tc-panel); }"
     ".tcode-editor textview border.left gutter { background: var(--tc-panel); padding-right: 12px; }"
-    ".tcode-editor .tcode-minimap { border-left: 1px solid var(--tc-border); }"
-    ".tcode-editor .tcode-overview { border-left: 1px solid var(--tc-border); }"
     ".tcode-conflict { background: var(--tc-warning-bg); color: var(--tc-fg); padding: 4px 8px; border-bottom: 1px solid var(--tc-warning-border); }"
     ".tcode-conflict button { padding: 2px 10px; min-height: 0; }"
     /* Completion: square and compact, not GtkSourceView's rounded

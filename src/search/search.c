@@ -110,7 +110,7 @@ static struct {
 
 static const char *const css =
     ".tcode-search { background: var(--tc-panel); }"
-    ".tcode-search .field { background: var(--tc-input); border: 1px solid var(--tc-border-strong); border-radius: 6px; margin: 8px 10px 0; }"
+    ".tcode-search .field { background: var(--tc-input); border: 1px solid var(--tc-border-strong); border-radius: 6px; margin: 8px 8px 0; }"
     ".tcode-search .field:focus-within { border-color: var(--tc-accent); }"
     ".tcode-search .field entry { background: none; border: none; box-shadow: none; outline: none; color: var(--tc-fg);"
     "  min-height: 24px; padding: 0 6px; }"
@@ -120,26 +120,26 @@ static const char *const css =
     ".tcode-search .field button.option:hover { background: color-mix(in srgb, var(--tc-fg) 25%, transparent); }"
     ".tcode-search .field button.option:checked { background: color-mix(in srgb, var(--tc-accent) 51%, transparent); border-color: var(--tc-accent);"
     "  color: var(--tc-fg-strong); }"
-    ".tcode-search .label { color: var(--tc-fg-dim); font-size: 0.8em; margin: 6px 10px 0; }"
-    ".tcode-search button.details { min-height: 0; min-width: 0; padding: 0 6px; margin: 2px 10px 0;"
+    ".tcode-search .label { color: var(--tc-fg-dim); font-size: 0.85em; margin: 8px 8px 0; }"
+    ".tcode-search button.details { min-height: 0; min-width: 0; padding: 0 6px; margin: 4px 8px 0;"
     "  background: none; box-shadow: none; color: var(--tc-fg); }"
     ".tcode-search button.details:checked { color: var(--tc-fg-strong); background: color-mix(in srgb, var(--tc-fg) 8%, transparent); }"
-    ".tcode-search .summary { color: var(--tc-fg-dim); font-size: 0.85em; margin: 8px 6px 4px 10px; }"
+    ".tcode-search .summary { color: var(--tc-fg-dim); font-size: 0.85em; margin: 8px 8px 4px; }"
     ".tcode-search .summary.error { color: var(--tc-error); }"
     ".tcode-search button.tool { min-height: 0; min-width: 0; padding: 0 5px; margin-top: 4px; }"
     ".tcode-search listview { background: transparent; }"
-    ".tcode-search listview > row { padding: 0 6px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
-    ".tcode-search .hit-row { padding-left: 22px; }"
+    ".tcode-search listview > row { padding: 0 8px; margin: 0 4px; min-height: 22px; border-radius: 4px; color: var(--tc-fg); }"
+    ".tcode-search .hit-row { padding-left: 24px; }"
     ".tcode-search row:hover { background: var(--tc-hover); }"
     ".tcode-search row:selected { background: var(--tc-selection); }"
-    ".tcode-search row .dim { color: var(--tc-fg-faint); font-size: 0.9em; }"
+    ".tcode-search row .dim { color: var(--tc-fg-faint); font-size: 0.85em; }"
     ".tcode-search row .chevron { color: var(--tc-fg); min-width: 14px; }"
     ".tcode-search row .removed { text-decoration: line-through; }"
-    ".tcode-search button.replacing { min-height: 0; min-width: 0; padding: 0 6px; margin: 2px 0 0 10px;"
+    ".tcode-search button.replacing { min-height: 0; min-width: 0; padding: 0 6px; margin: 4px 0 0 8px;"
     "  background: none; box-shadow: none; color: var(--tc-fg); }"
     ".tcode-search button.replacing:checked { color: var(--tc-fg-strong); background: color-mix(in srgb, var(--tc-fg) 8%, transparent); }"
     ".tcode-search row .badge { background: var(--tc-border-strong); color: var(--tc-fg-strong); border-radius: 9px; padding: 0 6px;"
-    "  font-size: 0.8em; }";
+    "  font-size: 0.85em; }";
 
 /* Searching ---------------------------------------------------------------------------------- */
 

@@ -18,11 +18,11 @@
 #define DETAIL_DIFF_LINES 4000 /* a bigger diff is cut there */
 
 static const char *const css =
-    ".tcode-commit-tip { padding: 4px 2px; }"
+    ".tcode-commit-tip { padding: 4px; }"
     ".tcode-commit-tip .rule { min-height: 1px; background: var(--tc-border-strong); margin: 4px 0; }"
-    ".tcode-commit-tip .ref { padding: 0 7px; border-radius: 9px; font-size: 0.85em;"
+    ".tcode-commit-tip .ref { padding: 0 8px; border-radius: 9px; font-size: 0.85em;"
     "  border: 1px solid var(--tc-border-strong); color: var(--tc-fg-bright); }"
-    ".tcode-commit-tip .hash { font-family: 'Cascadia Code', monospace; color: var(--tc-fg-dim); font-size: 0.9em; }";
+    ".tcode-commit-tip .hash { font-family: 'Cascadia Code', monospace; color: var(--tc-fg-dim); font-size: 0.85em; }";
 
 /* A commit in the Commits list, from git log. */
 typedef struct {

@@ -35,13 +35,13 @@ struct Picker {
 };
 
 static const char *const css =
-    ".tcode-picker { background: var(--tc-raised); border: 1px solid var(--tc-border-strong); border-radius: 12px;"
-    "  box-shadow: 0 4px 16px rgba(0,0,0,.6); padding: 6px; }"
+    ".tcode-picker { background: var(--tc-raised); border: 1px solid var(--tc-border-strong); border-radius: 10px;"
+    "  box-shadow: 0 4px 16px rgba(0,0,0,.6); padding: 8px; }"
     ".tcode-picker-list list { background: transparent; }"
-    ".tcode-picker-list row { padding: 3px 8px; border-radius: 7px; }"
+    ".tcode-picker-list row { padding: 4px 8px; border-radius: 4px; }"
     ".tcode-picker-list row:selected { background: var(--tc-selection); }"
-    ".tcode-picker-list .detail { color: var(--tc-fg-dim); font-size: smaller; }"
-    ".tcode-picker-list .message { color: var(--tc-fg-dim); padding: 6px 8px; }"
+    ".tcode-picker-list .detail { color: var(--tc-fg-dim); font-size: 0.85em; }"
+    ".tcode-picker-list .message { color: var(--tc-fg-dim); padding: 8px; }"
     /* The search bar: one frame with its dropdown, the accent around both while it is open. The corners
      * come from window/theme.c (the corner radius setting). */
     ".tcode-search-bar { background: var(--tc-input); border: 1px solid var(--tc-border-strong); }"

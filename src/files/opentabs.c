@@ -23,20 +23,20 @@ static struct {
 } open_tabs;
 
 static const char *const css =
-    ".tcode-opentabs .section { font-size: 0.8em; font-weight: bold; color: var(--tc-fg); padding: 4px 10px 4px 2px; }"
+    ".tcode-opentabs .section { font-size: 0.85em; font-weight: bold; color: var(--tc-fg); padding: 4px 8px 4px 4px; }"
     ".tcode-opentabs .section .chevron { -gtk-icon-size: 12px; margin-right: 4px; }"
-    ".tcode-opentabs .group { font-size: 0.75em; font-weight: bold; color: var(--tc-fg-faint); padding: 4px 0 0 20px; }"
+    ".tcode-opentabs .group { font-size: 0.85em; font-weight: bold; color: var(--tc-fg-faint); padding: 4px 0 0 20px; }"
     ".tcode-opentabs list { background: transparent; }"
-    ".tcode-opentabs list row { min-height: 22px; padding: 0 6px 0 20px; color: var(--tc-fg); }"
+    ".tcode-opentabs list row { min-height: 22px; padding: 0 8px 0 20px; color: var(--tc-fg); }"
     ".tcode-opentabs list row:hover { background: var(--tc-hover); }"
     ".tcode-opentabs list row:selected { background: var(--tc-inactive-selection); }"
-    ".tcode-opentabs .dir { color: var(--tc-fg-faint); font-size: 0.9em; margin-left: 6px; }"
+    ".tcode-opentabs .dir { color: var(--tc-fg-faint); font-size: 0.85em; margin-left: 8px; }"
     ".tcode-opentabs label.temporary { font-style: italic; }"
     ".tcode-opentabs .close { min-height: 0; min-width: 0; padding: 0 4px; background: none; box-shadow: none;"
     "  opacity: 0; }"
     ".tcode-opentabs row:hover .close, .tcode-opentabs .close.modified { opacity: 1; }"
     ".tcode-opentabs .close:hover { background: color-mix(in srgb, var(--tc-fg) 12%, transparent); }"
-    ".tcode-opentabs { border-bottom: 1px solid var(--tc-border); padding-bottom: 2px; }";
+    ".tcode-opentabs { border-bottom: 1px solid var(--tc-border); padding-bottom: 4px; }";
 
 /* Whether tab is still open (a click may come before the list follows a close). */
 static gboolean is_open(Tab *tab)

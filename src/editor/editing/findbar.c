@@ -23,8 +23,8 @@ struct FindBar {
 
 static const char *const find_css =
     ".tcode-find { background: var(--tc-raised); border: 1px solid var(--tc-input); border-top: none;"
-    "  border-radius: 0 0 6px 6px; padding: 4px 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .36); }"
-    ".tcode-find entry { min-height: 24px; background: var(--tc-input); border: 1px solid var(--tc-border-strong); border-radius: 4px;"
+    "  border-radius: 0 0 6px 6px; padding: 4px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .36); }"
+    ".tcode-find entry { min-height: 24px; background: var(--tc-input); border: 1px solid var(--tc-border-strong); border-radius: 6px;"
     "  box-shadow: none; color: var(--tc-fg); }"
     ".tcode-find entry:focus-within { border-color: var(--tc-accent); outline: none; }"
     ".tcode-find entry.error { border-color: var(--tc-error); }"

@@ -31,6 +31,11 @@
 #include <string.h>
 #include <unistd.h>
 
+/* One set of sizes for the whole interface, here and in the panels' own CSS:
+ *   corners  10 px panels and popups, 6 px buttons and fields, 4 px rows and what is inside a control
+ *            (corners_css() scales them with the setting)
+ *   text     1.2em titles, 1em, 0.85em notes and details
+ *   spacing  4, 8, 12, 16 px; 2 px only inside a tight row */
 #define CARD_RADIUS "10px"
 #define GRAB_SIZE 4 /* a divider between the cards takes the pointer over at least this much */
 
@@ -49,14 +54,14 @@ static const char *const css =
     "headerbar { min-height: 30px; padding: 0 4px 0 6px; background: var(--tc-frame); box-shadow: none; border: none; }"
     /* Thin: the theme's own heights and paddings (46px in all) go. */
     "headerbar * { min-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }"
-    "headerbar .title { font-size: 0.9em; font-weight: normal; color: var(--tc-fg); }"
+    "headerbar .title { font-size: 0.85em; font-weight: normal; color: var(--tc-fg); }"
     "headerbar button { min-height: 22px; min-width: 24px; padding: 0 5px; margin: 4px 1px;"
-    "  border-radius: 7px; background: none; box-shadow: none; border: none; color: var(--tc-fg); }"
+    "  border-radius: 6px; background: none; box-shadow: none; border: none; color: var(--tc-fg); }"
     "headerbar button:hover { background: color-mix(in srgb, var(--tc-fg) 8%, transparent); }"
     "headerbar button:active, headerbar button:checked { background: color-mix(in srgb, var(--tc-fg) 14%, transparent); color: var(--tc-fg-strong); }"
     /* The menu bar (Files, T-Code, ...): its items look like the buttons, the open one pressed. */
     "headerbar menubar { padding: 0; }"
-    "headerbar menubar > item { min-height: 22px; padding: 0 8px; margin: 4px 1px; border-radius: 7px; color: var(--tc-fg); }"
+    "headerbar menubar > item { min-height: 22px; padding: 0 8px; margin: 4px 1px; border-radius: 6px; color: var(--tc-fg); }"
     "headerbar menubar > item:hover { background: color-mix(in srgb, var(--tc-fg) 8%, transparent); }"
     "headerbar menubar > item:selected { background: color-mix(in srgb, var(--tc-fg) 14%, transparent); color: var(--tc-fg-strong); }"
     /* Settings, Keybinds, ... (their windows' "tcode-dialog"): an edge that shows on any theme, black on
@@ -65,7 +70,7 @@ static const char *const css =
     "  0 4px 18px 4px rgba(0, 0, 0, .5); }"
     "window.solid-csd.tcode-dialog, window.tcode-dialog:not(.csd) { border: 1px solid color-mix(in srgb, var(--tc-fg) 24%, var(--tc-panel)); }"
     "windowcontrols { border-spacing: 2px; margin-left: 8px; }" /* their icons: titlebar.c */
-    "windowcontrols > button { min-width: 36px; min-height: 22px; padding: 0; margin: 4px 0; border-radius: 7px; }"
+    "windowcontrols > button { min-width: 36px; min-height: 22px; padding: 0; margin: 4px 0; border-radius: 6px; }"
     "windowcontrols > button > image, windowcontrols > button:hover > image,"
     "windowcontrols > button:active > image { background: none; box-shadow: none; padding: 0; margin: 0;"
     "  border-radius: 0; min-width: 16px; min-height: 16px; -gtk-icon-size: 14px; }"
@@ -80,18 +85,19 @@ static const char *const css =
     "notebook, notebook.frame { background: none; border: none; }"
     ".tcode-tabs { background: var(--tc-frame); padding: 4px 4px 0 0; }"
     ".tcode-drop-hint { color: var(--tc-accent); }" /* editor/dropzone.c's markers */
-    ".tcode-tab { min-height: 30px; padding: 0 4px 0 12px; margin: 0 1px; border-radius: 9px 9px 0 0;"
+    ".tcode-tab { min-height: 30px; padding: 0 4px 0 12px; margin: 0 1px; border-radius: " CARD_RADIUS " " CARD_RADIUS
+    " 0 0;"
     "  color: var(--tc-fg-dim); }"
     ".tcode-tab:first-child { margin-left: 0; }" /* the first tab at the group's left edge */
     ".tcode-tab:hover { background: var(--tc-raised); color: var(--tc-fg); }"
     ".tcode-tab:checked { background: var(--tc-panel); color: var(--tc-fg-strong); box-shadow: inset 0 2px var(--tc-accent); }"
     ".tcode-tab button { min-width: 20px; min-height: 20px; padding: 0; margin: 0;"
-    "  border-radius: 6px; background: none; box-shadow: none; opacity: 0; }"
+    "  border-radius: 4px; background: none; box-shadow: none; opacity: 0; }"
     ".tcode-tab:hover button, .tcode-tab:checked button { opacity: 1; }"
     ".tcode-tab button:hover { background: color-mix(in srgb, var(--tc-fg) 12%, transparent); }"
     ".tcode-tab label.temporary { font-style: italic; }"
     ".tcode-terminal-tab button { min-width: 20px; min-height: 20px; padding: 0; margin: 0;"
-    "  border-radius: 6px; background: none; box-shadow: none; }"
+    "  border-radius: 4px; background: none; box-shadow: none; }"
     ".tcode-terminal-tab button:hover { background: color-mix(in srgb, var(--tc-fg) 12%, transparent); }"
     /* The strip's scrollbar: thin, over the tabs' bottom edge. */
     ".tcode-tabs scrollbar.horizontal slider { min-height: 3px; border-radius: 0; background: rgba(121, 121, 121, .4); }"
@@ -100,11 +106,11 @@ static const char *const css =
     "notebook > stack { background: var(--tc-panel); }"
 
     /* Everything else rounded too. */
-    "button, entry, spinbutton, textview, .tcode-scm .message { border-radius: 8px; }"
-    "tooltip, tooltip.background { border-radius: 8px; background: var(--tc-raised); border: 1px solid var(--tc-border-strong); color: var(--tc-fg); }"
+    "button, entry, spinbutton, textview, .tcode-scm .message { border-radius: 6px; }"
+    "tooltip, tooltip.background { border-radius: 6px; background: var(--tc-raised); border: 1px solid var(--tc-border-strong); color: var(--tc-fg); }"
     "popover > contents, popover > arrow { background: var(--tc-raised); border-color: var(--tc-border-strong); }"
     "popover > contents { border-radius: 10px; }"
-    "popover modelbutton { border-radius: 6px; }"
+    "popover modelbutton { border-radius: 4px; }"
     /* Menus (the menu bar's, t-code's icon's, the right-click ones): roomy rows, t-code's hover and
      * chevrons, dim shortcuts and section titles. */
     "popover.menu > contents { padding: 5px; }"
@@ -113,7 +119,7 @@ static const char *const css =
     "dropdown > popover > contents { padding: 3px; }"
     "dropdown > popover listview { margin: 0; padding: 0; background: none; }"
     "dropdown > popover listview > row image { margin-left: 8px; }" /* the check after the current choice */
-    "dropdown > popover listview > row { padding: 3px 8px; border-radius: 6px; color: var(--tc-fg); }"
+    "dropdown > popover listview > row { padding: 4px 8px; border-radius: 4px; color: var(--tc-fg); }"
     "dropdown > popover listview > row:hover, dropdown > popover listview > row:selected {"
     "  background: color-mix(in srgb, var(--tc-fg) 10%, transparent); color: var(--tc-fg-strong); }"
     "popover.menu modelbutton { min-height: 26px; padding: 0 10px; color: var(--tc-fg); }"
@@ -144,7 +150,7 @@ static const char *const css =
     "button.suggested-action:hover, button.suggested-action:active {"
     "  background: var(--tc-accent-hover); border-color: var(--tc-accent-hover); }"
     "button.suggested-action:disabled { opacity: .5; }"
-    "switch:focus:focus-visible, button:focus:focus-visible, entry:focus-within, spinbutton:focus-within {"
+    "switch:focus:focus-visible, row:focus-visible, button:focus:focus-visible, entry:focus-within, spinbutton:focus-within {"
     "  outline-color: color-mix(in srgb, var(--tc-accent) 70%, transparent); }"
     "entry > text > selection:focus-within, spinbutton > text > selection:focus-within,"
     " label > selection:focus-within { background-color: color-mix(in srgb, var(--tc-accent) 40%, transparent); }";
@@ -273,30 +279,31 @@ static char *corners_css(int radius)
 {
   /* clang-format off */
   static const struct { const char *selector; int at_ten; } corners[] = {
-    { ".tcode-picker", 12 },
-    { ".tcode-card, popover > contents", 10 },
+    /* panels and what opens over them */
+    { ".tcode-card, .tcode-picker, popover > contents", 10 },
+    /* a label as round as it is high */
     { ".tcode-commit-tip .ref, .tcode-plugins .pill, .tcode-search row .badge", 9 },
+    /* what is clicked or typed in */
     { "button, entry, spinbutton, textview, .tcode-scm .message, tooltip, tooltip.background,"
-      " .tcode-plugins .plugin-list row, .tcode-plugins .card, .tcode-plugins .browse-list row,"
-      " .tcode-view-input, .tcode-view-prompt", 8 },
-    { "headerbar button, headerbar menubar > item, windowcontrols > button,"
-      " .tcode-sidebar stackswitcher button, .tcode-dock-close, .tcode-picker-list row", 7 },
-    { ".tcode-tab button, .tcode-terminal-tab button, popover modelbutton, dropdown > popover listview > row,"
-      " .tcode-terminals-strip .tcode-terminal-tab, .tcode-terminals-strip > button, .tcode-status button,"
+      " headerbar button, headerbar menubar > item, windowcontrols > button,"
+      " .tcode-sidebar stackswitcher button, .tcode-dock-close, .tcode-terminals-strip .tcode-terminal-tab,"
+      " .tcode-status button, .tcode-search .field, .tcode-find entry, .tcode-plugins .card,"
+      " .tcode-plugins .browse-list row, .tcode-view-input, .tcode-view-prompt", 6 },
+    /* rows, and what is inside one of those */
+    { ".tcode-tab button, .tcode-terminal-tab button, .tcode-terminals-strip > button, popover modelbutton,"
+      " dropdown > popover listview > row, .tcode-picker-list row, .tcode-settings stacksidebar row,"
       " .tcode-scm row, .tcode-outline row, .tcode-testing row, .tcode-plugins-panel row,"
-      " .tcode-search .field, .tcode-search listview > row, .tcode-preview .tcode-copy-code,"
-      " .tcode-plugins .command, .tcode-view-input button, .tcode-view-chip", 6 },
-    { ".tcode-keybinds .keys, .tcode-signature, .tcode-find entry, .tcode-find button,"
-      " .tcode-search .field button.option", 4 },
+      " .tcode-plugins .plugin-list row, .tcode-search listview > row, .tcode-search .field button.option,"
+      " .tcode-find button, .tcode-preview .tcode-copy-code, .tcode-plugins .command, .tcode-view-input button,"
+      " .tcode-view-chip, .tcode-keybinds .keys, .tcode-signature", 4 },
   };
   /* clang-format on */
   GString *out = g_string_new(NULL);
-  int tab = (9 * radius + 5) / 10;
 
   for (size_t i = 0; i < G_N_ELEMENTS(corners); i++)
     g_string_append_printf(out, "%s { border-radius: %dpx; }", corners[i].selector,
                            (corners[i].at_ten * radius + 5) / 10);
-  g_string_append_printf(out, ".tcode-tab { border-radius: %dpx %dpx 0 0; }", tab, tab);
+  g_string_append_printf(out, ".tcode-tab { border-radius: %dpx %dpx 0 0; }", radius, radius);
   /* windows GTK decorates (the main one, Settings, Keybinds, ...), as round as the panels, not while they
    * fill the screen or a side of it; on Windows drawing on the graphics card Windows rounds them instead */
   g_string_append_printf(out,
@@ -304,7 +311,7 @@ static char *corners_css(int radius)
                          ":not(.tiled-left):not(.tiled-right) { border-radius: %dpx; }",
                          radius);
   /* the title bar's search and its dropdown: one frame */
-  int bar = (8 * radius + 5) / 10;
+  int bar = (6 * radius + 5) / 10;
   g_string_append_printf(
       out,
       ".tcode-search-bar { border-radius: %dpx; } .tcode-search-bar.open { border-radius: %dpx %dpx 0 0; }"

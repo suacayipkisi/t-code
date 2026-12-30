@@ -800,11 +800,11 @@ void docks_create(App *t)
       ".tcode-sidebar.tcode-vertical .tcode-terminals-strip { margin-left: 0; box-shadow: none; }"
       ".tcode-sidebar stackswitcher { padding: 4px 2px; border-spacing: 4px; }"
       ".tcode-sidebar stackswitcher button, .tcode-dock-close { min-height: 24px; min-width: 24px;"
-      "  padding: 2px 5px; border-radius: 7px; background: none; box-shadow: none; border: none; color: var(--tc-fg-dim); }"
+      "  padding: 2px 5px; border-radius: 6px; background: none; box-shadow: none; border: none; color: var(--tc-fg-dim); }"
       ".tcode-sidebar stackswitcher button:checked { color: var(--tc-fg-bright); background: color-mix(in srgb, var(--tc-fg) 10%, transparent); }"
       ".tcode-sidebar stackswitcher button:hover, .tcode-dock-close:hover {"
       "  color: var(--tc-fg-bright); background: color-mix(in srgb, var(--tc-fg) 5%, transparent); }"
-      ".tcode-scm-badge { font-size: 0.78em; font-weight: bold; }"
+      ".tcode-scm-badge { font-size: 0.85em; font-weight: bold; }"
       ".tcode-sidebar stackswitcher button.tcode-scm-changed, .tcode-sidebar stackswitcher button.tcode-scm-changed:hover,"
       ".tcode-sidebar stackswitcher button.tcode-scm-changed:checked { color: var(--tc-warning); }";
   GtkDropTarget *ed_drop = gtk_drop_target_new(G_TYPE_FILE, GDK_ACTION_MOVE | GDK_ACTION_COPY); /* from Files */

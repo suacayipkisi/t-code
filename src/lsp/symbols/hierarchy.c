@@ -399,11 +399,11 @@ static void hier_on_direction(GtkToggleButton *button, gpointer data G_GNUC_UNUS
 
 static const char *const hierarchy_css = ".tcode-hierarchy { background: var(--tc-panel); }"
                                          ".tcode-hierarchy listview { background: transparent; }"
-                                         ".tcode-hierarchy .title { color: var(--tc-fg-strong); margin: 8px 10px 2px; }"
-                                         ".tcode-hierarchy .note { color: var(--tc-fg-dim); margin: 8px 10px; }"
+                                         ".tcode-hierarchy .title { color: var(--tc-fg-strong); margin: 8px 8px 4px; }"
+                                         ".tcode-hierarchy .note { color: var(--tc-fg-dim); margin: 8px; }"
                                          ".tcode-hierarchy .kind { color: var(--tc-accent); min-width: 16px; }"
-                                         ".tcode-hierarchy .where { color: var(--tc-fg-faint); font-size: 0.9em; }"
-                                         ".tcode-hierarchy .directions { margin: 2px 10px 4px; }"
+                                         ".tcode-hierarchy .where { color: var(--tc-fg-faint); font-size: 0.85em; }"
+                                         ".tcode-hierarchy .directions { margin: 4px 8px; }"
                                          ".tcode-hierarchy .directions button { min-height: 0; padding: 1px 8px; }";
 
 static const char *const hier_default_note =

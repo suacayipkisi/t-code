@@ -1423,11 +1423,11 @@ static GtkWidget *header_button(const char *icon, const char *tooltip, GCallback
 static const char *const testing_css =
     ".tcode-testing { background: var(--tc-panel); }"
     ".tcode-testing listview { background: transparent; }"
-    ".tcode-testing .header { margin: 4px 6px 2px 10px; }"
+    ".tcode-testing .header { margin: 4px 8px; }"
     ".tcode-testing .header button { min-height: 22px; min-width: 22px; padding: 1px 2px; }"
     ".tcode-testing .summary { color: var(--tc-fg-dim); }"
-    ".tcode-testing .note { color: var(--tc-fg-dim); margin: 8px 10px; }"
-    ".tcode-testing row { padding: 0 4px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
+    ".tcode-testing .note { color: var(--tc-fg-dim); margin: 8px; }"
+    ".tcode-testing row { padding: 0 8px; margin: 0 4px; min-height: 22px; border-radius: 4px; color: var(--tc-fg); }"
     ".tcode-testing row:hover { background: var(--tc-hover); }"
     ".tcode-testing row:selected { background: var(--tc-selection); }"
     ".tcode-testing row .group { color: var(--tc-fg-strong); }"
@@ -1438,10 +1438,10 @@ static const char *const testing_css =
     ".tcode-testing .mark.failed { color: var(--tc-error); }"
     ".tcode-testing .mark.running { color: var(--tc-accent); }"
     ".tcode-testing .mark.idle { color: var(--tc-fg-faint); }"
-    ".tcode-testing .dim { color: var(--tc-fg-faint); font-size: 0.9em; }"
+    ".tcode-testing .dim { color: var(--tc-fg-faint); font-size: 0.85em; }"
     ".tcode-testing row .run { min-height: 18px; min-width: 18px; padding: 0 2px; opacity: 0; }"
     ".tcode-testing row:hover .run, .tcode-testing row:selected .run { opacity: 1; }"
-    ".tcode-testing textview { font-family: monospace; font-size: 0.9em; }"
+    ".tcode-testing textview { font-family: monospace; font-size: 0.85em; }"
     ".tcode-testing textview text { background: var(--tc-panel); color: var(--tc-fg); }";
 
 GtkWidget *testing_panel(App *t)

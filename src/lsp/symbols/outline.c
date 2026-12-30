@@ -54,12 +54,12 @@ static struct {
 static const char *const outline_css =
     ".tcode-outline { background: var(--tc-panel); }"
     ".tcode-outline listview { background: transparent; }"
-    ".tcode-outline row { padding: 0 6px; margin: 0 4px; min-height: 22px; border-radius: 6px; color: var(--tc-fg); }"
+    ".tcode-outline row { padding: 0 8px; margin: 0 4px; min-height: 22px; border-radius: 4px; color: var(--tc-fg); }"
     ".tcode-outline row:hover { background: var(--tc-hover); }"
     ".tcode-outline row:selected { background: var(--tc-selection); }"
     ".tcode-outline .kind { color: var(--tc-accent); min-width: 16px; }"
-    ".tcode-outline .detail { color: var(--tc-fg-faint); font-size: 0.9em; }"
-    ".tcode-outline .note { color: var(--tc-fg-dim); margin: 10px; }";
+    ".tcode-outline .detail { color: var(--tc-fg-faint); font-size: 0.85em; }"
+    ".tcode-outline .note { color: var(--tc-fg-dim); margin: 8px; }";
 
 static void set_note(const char *text)
 {

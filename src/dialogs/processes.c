@@ -49,10 +49,10 @@
 
 static const char *const css =
     ".tcode-processes { background: var(--tc-panel); }"
-    ".tcode-processes .summary { font-weight: bold; font-size: larger; color: var(--tc-fg-bright); }"
-    ".tcode-processes .section { font-weight: bold; color: var(--tc-fg-bright); margin-top: 10px; }"
-    ".tcode-processes .head { color: var(--tc-fg-dim); font-size: smaller; }"
-    ".tcode-processes .note { color: var(--tc-fg-dim); font-size: smaller; }"
+    ".tcode-processes .summary { font-weight: bold; font-size: 1.2em; color: var(--tc-fg-bright); }"
+    ".tcode-processes .section { font-weight: bold; color: var(--tc-fg-bright); margin-top: 12px; }"
+    ".tcode-processes .head { color: var(--tc-fg-dim); font-size: 0.85em; }"
+    ".tcode-processes .note { color: var(--tc-fg-dim); font-size: 0.85em; }"
     ".tcode-processes .number { font-feature-settings: \"tnum\"; }"
     ".tcode-processes .busy { color: var(--tc-warning); }";
 

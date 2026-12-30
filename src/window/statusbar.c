@@ -32,8 +32,8 @@
 
 static const char *const css =
     /* The title bar is in window/theme.c. */
-    ".tcode-status { background: var(--tc-frame); padding: 3px 6px; }"
-    ".tcode-status button { min-height: 0; padding: 1px 8px; border-radius: 6px; background: none;"
+    ".tcode-status { background: var(--tc-frame); padding: 2px 8px; }"
+    ".tcode-status button { min-height: 0; padding: 2px 8px; border-radius: 6px; background: none;"
     "  box-shadow: none; border: none; color: var(--tc-fg); }"
     ".tcode-status button:hover { background: color-mix(in srgb, var(--tc-fg) 12%, transparent); }"
     ".tcode-status label { color: var(--tc-fg); padding: 0 8px; }"

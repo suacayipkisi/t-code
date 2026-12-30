@@ -24,12 +24,12 @@
 
 static const char *const css =
     ".tcode-settings { background: var(--tc-panel); }"
-    ".tcode-settings .section { font-weight: bold; font-size: larger; color: var(--tc-fg-bright); margin: 18px 0 6px; }"
+    ".tcode-settings .section { font-weight: bold; font-size: 1.2em; color: var(--tc-fg-bright); margin: 16px 0 8px; }"
     ".tcode-settings stacksidebar { min-width: 150px; border-right: 1px solid var(--tc-border); }"
     ".tcode-settings stacksidebar list { background: var(--tc-frame); }"
-    ".tcode-settings stacksidebar row { padding: 6px 12px; }"
+    ".tcode-settings stacksidebar row { padding: 4px 12px; }"
     ".tcode-settings .name { color: var(--tc-fg); }"
-    ".tcode-settings .note { color: var(--tc-fg-dim); font-size: smaller; }";
+    ".tcode-settings .note { color: var(--tc-fg-dim); font-size: 0.85em; }";
 
 static GtkWidget *window; /* the Settings window while it is open */
 static char *last_page;   /* the page shown when it closed: it opens there again */

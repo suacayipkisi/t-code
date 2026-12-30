@@ -17,19 +17,19 @@ DebugView view;
 
 static const char *const css =
     ".tcode-debug-view { background: var(--tc-panel); }"
-    ".tcode-debug-view .section { font-size: 0.8em; font-weight: bold; color: var(--tc-fg); padding: 4px 10px; }"
-    ".tcode-debug-view .note { color: var(--tc-fg-dim); margin: 10px; }"
+    ".tcode-debug-view .section { font-size: 0.85em; font-weight: bold; color: var(--tc-fg); padding: 4px 8px; }"
+    ".tcode-debug-view .note { color: var(--tc-fg-dim); margin: 8px; }"
     ".tcode-debug-view listview, .tcode-debug-view list { background: none; }"
     ".tcode-debug-view .name { color: var(--tc-variable); }"
     ".tcode-debug-view .value { color: var(--tc-fg); }"
     ".tcode-debug-view .value.changed { color: var(--tc-warning); font-weight: bold; }"
-    ".tcode-debug-view .where { color: var(--tc-fg-dim); font-size: 0.9em; }"
+    ".tcode-debug-view .where { color: var(--tc-fg-dim); font-size: 0.85em; }"
     ".tcode-debug-view row.no-source .function { color: var(--tc-fg-faint); }"
     ".tcode-debug-view .value.missing, .tcode-debug-view .condition { color: var(--tc-fg-faint); }"
-    ".tcode-debug-view .heading button { min-height: 20px; min-width: 20px; padding: 0 4px; margin-right: 6px; }"
+    ".tcode-debug-view .heading button { min-height: 20px; min-width: 20px; padding: 0 4px; margin-right: 8px; }"
     ".tcode-debug-view .remove { min-height: 18px; min-width: 18px; padding: 0; opacity: 0.6; }"
     ".tcode-debug-view .remove:hover { opacity: 1; }"
-    ".tcode-debug-view entry { margin: 2px 10px 4px 10px; }";
+    ".tcode-debug-view entry { margin: 4px 8px; }";
 
 /* From the debugger -------------------------------------------------------------------------- */
 

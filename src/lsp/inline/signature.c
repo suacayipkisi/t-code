@@ -40,7 +40,7 @@ struct Asking {
 static const char *const signature_css =
     ".tcode-signature { background: var(--tc-raised); border: 1px solid var(--tc-border-strong); border-radius: 4px;"
     "  padding: 4px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .36); }"
-    ".tcode-signature label { font-family: 'Cascadia Code', monospace; font-size: 0.95em; color: var(--tc-fg); }";
+    ".tcode-signature label { font-family: 'Cascadia Code', monospace; color: var(--tc-fg); }";
 
 static void hide_hint(SignatureHelp *h)
 {

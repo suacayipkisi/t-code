@@ -47,10 +47,10 @@ static const KeyHelp editor_keys[] = {
 
 static const char *const css =
     ".tcode-keybinds { background: var(--tc-panel); }"
-    ".tcode-keybinds .section { font-weight: bold; color: var(--tc-fg-bright); margin: 18px 0 6px; }"
+    ".tcode-keybinds .section { font-weight: bold; color: var(--tc-fg-bright); margin: 16px 0 8px; }"
     ".tcode-keybinds .action { color: var(--tc-fg); }"
-    ".tcode-keybinds .keys { font-family: 'Cascadia Code', monospace; font-size: smaller; color: var(--tc-fg);"
-    "  background: var(--tc-input); border: 1px solid var(--tc-border-strong); border-radius: 4px; padding: 1px 6px; }";
+    ".tcode-keybinds .keys { font-family: 'Cascadia Code', monospace; font-size: 0.85em; color: var(--tc-fg);"
+    "  background: var(--tc-input); border: 1px solid var(--tc-border-strong); border-radius: 4px; padding: 2px 8px; }";
 
 /* A heading, then one row per shortcut: what it does on the left, the keys on the right. */
 static void add_section(GtkGrid *grid, int *row, const char *title, const KeyHelp *keys, int n)
