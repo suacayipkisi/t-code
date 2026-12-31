@@ -1735,7 +1735,7 @@ GtkWidget *debug_panel(App *t)
 void debug_own_processes(App *t, GHashTable *owners)
 {
   if (t->debug.session) {
-    char *label = g_strdup_printf("Debugger: %s", session_name(t->debug.session));
+    char *label = g_strdup_printf(_("Debugger: %s"), session_name(t->debug.session));
     procs_own(owners, dap_pid(t->debug.session->dap), PROC_DEBUGGER, label);
     if (t->debug.session->child && g_subprocess_get_identifier(t->debug.session->child))
       procs_own(owners, atoi(g_subprocess_get_identifier(t->debug.session->child)), PROC_DEBUGGER, label);

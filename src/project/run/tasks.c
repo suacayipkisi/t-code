@@ -5,6 +5,8 @@
  */
 #include "project/run/runner.h"
 
+#include "application/i18n.h"
+
 #include <json-glib/json-glib.h>
 
 typedef struct {
@@ -181,8 +183,8 @@ char *tasks_command(const char *root, Goal goal)
 {
   TaskProfile tp = { 0 };
   if (!load_task_profile(root, &tp))
-    return goal == GOAL_TEST ? g_strdup("echo 't-code: could not read .t-code/tasks.json'; false")
-                             : g_strdup("echo 't-code: could not read .t-code/tasks.json'");
+    return goal == GOAL_TEST ? say_command(_("t-code: could not read .t-code/tasks.json"), TRUE)
+                             : say_command(_("t-code: could not read .t-code/tasks.json"), FALSE);
 
   char *workdir = task_folder(root, &tp);
   char *qdir = g_shell_quote(workdir);
@@ -192,11 +194,11 @@ char *tasks_command(const char *root, Goal goal)
     if (tp.build)
       cmd = g_strdup_printf("cd %s && %s", qdir, tp.build);
     else
-      cmd = g_strdup("echo 'Build OK (no build command configured in tasks.json)'");
+      cmd = say_command(_("Build OK (no build command configured in tasks.json)"), FALSE);
   } else if (goal == GOAL_TEST) {
     cmd = tp.test && *tp.test ? g_strdup_printf("cd %s && %s%s%s", qdir, tp.env && *tp.env ? tp.env : "",
                                                 tp.env && *tp.env ? " " : "", tp.test)
-                              : g_strdup("echo 't-code: no test command configured in tasks.json'; false");
+                              : say_command(_("t-code: no test command configured in tasks.json"), TRUE);
   } else if (goal == GOAL_RUN) {
     const char *run_cmd = tp.run ? tp.run : tp.debug;
     if (run_cmd) {
@@ -214,7 +216,7 @@ char *tasks_command(const char *root, Goal goal)
         cmd = g_strdup(exec_line->str);
       g_string_free(exec_line, TRUE);
     } else {
-      cmd = g_strdup("echo 't-code: no run command configured in tasks.json'");
+      cmd = say_command(_("t-code: no run command configured in tasks.json"), FALSE);
     }
   } else if (goal == GOAL_DEBUG) {
     const char *dbg_exe = tp.debug ? tp.debug : tp.run;
@@ -230,7 +232,7 @@ char *tasks_command(const char *root, Goal goal)
       g_free(qexe);
       g_free(full_exe);
     } else {
-      cmd = g_strdup("echo 't-code: no debug target configured in tasks.json'");
+      cmd = say_command(_("t-code: no debug target configured in tasks.json"), FALSE);
     }
   }
 
@@ -253,7 +255,7 @@ char *tasks_batch(const char *root, Goal goal, const char *tcode)
   char *failed = goal == GOAL_DEBUG ? batch_send(tcode, "_debug-failed", root) : NULL;
 
   if (!load_task_profile(root, &tp)) {
-    char *echo = batch_echo("t-code: could not read .t-code/tasks.json");
+    char *echo = batch_echo(_("t-code: could not read .t-code/tasks.json"));
     g_string_append_printf(script, "%s\r\n%s", echo, goal == GOAL_BUILD || goal == GOAL_RUN ? "" : "goto failed\r\n");
     g_free(echo);
   } else {
@@ -262,10 +264,10 @@ char *tasks_batch(const char *root, Goal goal, const char *tcode)
                       : goal == GOAL_DEBUG ? (tp.debug ? tp.debug : tp.run)
                       : goal == GOAL_RUN   ? (tp.run ? tp.run : tp.debug)
                                            : tp.build;
-    const char *none = goal == GOAL_TEST    ? "t-code: no test command configured in tasks.json"
-                       : goal == GOAL_DEBUG ? "t-code: no debug target configured in tasks.json"
-                       : goal == GOAL_RUN   ? "t-code: no run command configured in tasks.json"
-                                            : "Build OK (no build command configured in tasks.json)";
+    const char *none = goal == GOAL_TEST    ? _("t-code: no test command configured in tasks.json")
+                       : goal == GOAL_DEBUG ? _("t-code: no debug target configured in tasks.json")
+                       : goal == GOAL_RUN   ? _("t-code: no run command configured in tasks.json")
+                                            : _("Build OK (no build command configured in tasks.json)");
 
     g_string_append_printf(script, "cd /d %s || goto failed\r\n", qdir);
     if (!run || !*run) {

@@ -7,6 +7,7 @@
  */
 #include "editor/decor/guides.h"
 
+#include "application/i18n.h"
 #include "editor/decor/blame.h"
 #include "editor/decor/conflicts.h"
 #include "editor/gutter/breakpoints.h"
@@ -247,7 +248,7 @@ static void draw_gap(GtkSnapshot *snapshot, const GdkRGBA *fill, const GdkRGBA *
 static void draw_folded(TcodeView *self, GtkSnapshot *snapshot, const GdkRectangle *visible, int y, int height,
                         int count)
 {
-  char *text = g_strdup_printf("⋯ %d unchanged line%s", count, count == 1 ? "" : "s");
+  char *text = g_strdup_printf(i18n_plural("⋯ %d unchanged line", "⋯ %d unchanged lines", count), count);
   PangoLayout *layout = gtk_widget_create_pango_layout(GTK_WIDGET(self), text);
   int text_height;
 

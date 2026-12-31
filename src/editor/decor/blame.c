@@ -3,6 +3,7 @@
  */
 #include "editor/decor/blame.h"
 
+#include "application/i18n.h"
 #include "editor/editorview.h"
 #include "git/gitstatus.h"
 #include "window/palette.h"
@@ -51,19 +52,25 @@ static void blame_clear(Blame *b)
 /* "3 days ago" for a Unix time. */
 static char *time_ago(gint64 when)
 {
-  static const struct {
-    gint64 seconds;
-    const char *unit;
-  } units[] = { { 365 * 86400, "year" }, { 30 * 86400, "month" }, { 7 * 86400, "week" },
-                { 86400, "day" },        { 3600, "hour" },        { 60, "minute" } };
   gint64 ago = g_get_real_time() / G_USEC_PER_SEC - when;
+  const char *text;
+  int n;
 
-  for (guint i = 0; i < G_N_ELEMENTS(units); i++)
-    if (ago >= units[i].seconds) {
-      gint64 n = ago / units[i].seconds;
-      return g_strdup_printf("%" G_GINT64_FORMAT " %s%s ago", n, units[i].unit, n == 1 ? "" : "s");
-    }
-  return g_strdup("just now");
+  if ((n = (int)(ago / (365 * 86400))) > 0)
+    text = i18n_plural("%d year ago", "%d years ago", n);
+  else if ((n = (int)(ago / (30 * 86400))) > 0)
+    text = i18n_plural("%d month ago", "%d months ago", n);
+  else if ((n = (int)(ago / (7 * 86400))) > 0)
+    text = i18n_plural("%d week ago", "%d weeks ago", n);
+  else if ((n = (int)(ago / 86400)) > 0)
+    text = i18n_plural("%d day ago", "%d days ago", n);
+  else if ((n = (int)(ago / 3600)) > 0)
+    text = i18n_plural("%d hour ago", "%d hours ago", n);
+  else if ((n = (int)(ago / 60)) > 0)
+    text = i18n_plural("%d minute ago", "%d minutes ago", n);
+  else
+    return g_strdup(_("just now"));
+  return g_strdup_printf(text, n);
 }
 
 /* git blame --porcelain's answer for one line: "Ada, 3 days ago · Fix the parser", or NULL. */
@@ -82,7 +89,7 @@ static char *blame_line_text(const char *porcelain)
     else if (g_str_has_prefix(lines[i], "summary "))
       summary = lines[i] + strlen("summary ");
   if (lines[0] && strspn(lines[0], "0") == 40) /* git's name for the text that is not committed */
-    text = g_strdup(BLAME_GAP "Not committed yet");
+    text = g_strdup_printf(BLAME_GAP "%s", _("Not committed yet"));
   else if (author && when >= 0) {
     gboolean cut = g_utf8_strlen(summary, -1) > SUMMARY_MAX;
     char *ago = time_ago(when), *subject = cut ? g_utf8_substring(summary, 0, SUMMARY_MAX - 1) : NULL;

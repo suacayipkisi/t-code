@@ -5,6 +5,7 @@
  */
 #include "editor/tabs.h"
 
+#include "application/i18n.h"
 #include "editor/dropzone.h"
 #include "project/project.h"
 #include "window/docks/docks.h"
@@ -284,7 +285,7 @@ void update_editor_area(App *t)
 /* The editor area: a hint while nothing is open, otherwise the groups. */
 void create_groups(App *t)
 {
-  GtkWidget *hint = gtk_label_new("Open a file from the file manager on the left, or press Ctrl+P");
+  GtkWidget *hint = gtk_label_new(_("Open a file from the file manager on the left, or press Ctrl+P"));
   GtkWidget *root;
 
   t->editors.groups = g_ptr_array_new();

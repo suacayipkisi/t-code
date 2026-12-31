@@ -5,6 +5,7 @@
  */
 #include "lsp/client/state.h"
 
+#include "application/i18n.h"
 #include "application/processes.h"
 #include "editor/editorview.h"
 #include "lsp/inline/diagnostics.h"
@@ -627,7 +628,7 @@ static char *typescript_for(Lsp *l, gboolean *refused)
   g_hash_table_iter_init(&iter, l->docs);
   while (!local && g_hash_table_iter_next(&iter, &tab, NULL))
     local = server_typescript_path(((Tab *)tab)->path, l->workspace);
-  if (local ? trust_project(l->app, "its TypeScript") : trust_folder(l->app))
+  if (local ? trust_project(l->app, N_("its TypeScript")) : trust_folder(l->app))
     return local;
   g_free(local);
   if (!(global = server_global_typescript()))
@@ -928,7 +929,7 @@ void lsp_own_processes(App *t, GHashTable *owners)
     Lsp *l = g_ptr_array_index(t->lsps, i);
     const char *id = l->process ? g_subprocess_get_identifier(l->process) : NULL;
     if (id) {
-      char *label = g_strdup_printf("Language server: %s", server_name(l->kind));
+      char *label = g_strdup_printf(_("Language server: %s"), server_name(l->kind));
       procs_own(owners, atoi(id), PROC_SERVER, label);
       g_free(label);
     }

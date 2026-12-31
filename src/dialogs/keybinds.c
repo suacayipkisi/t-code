@@ -12,37 +12,37 @@
 #include <string.h>
 
 static const KeyHelp tab_keys[] = {
-  { "Switch to a tab", "Click" },
-  { "Close a tab (a comparison closes with both sides)", "Middle click, ×" },
-  { "Keep a temporary (italic) tab", "Double click it, or edit the file" },
-  { "Move a tab to the other group", "Drag it" },
-  { "Open a compiler message's file and line", "Ctrl+Click in the shell" },
+  { N_("Switch to a tab"), N_("Click") },
+  { N_("Close a tab (a comparison closes with both sides)"), N_("Middle click, ×") },
+  { N_("Keep a temporary (italic) tab"), N_("Double click it, or edit the file") },
+  { N_("Move a tab to the other group"), N_("Drag it") },
+  { N_("Open a compiler message's file and line"), N_("Ctrl+Click in the shell") },
 };
 
 static const KeyHelp files_keys[] = {
-  { "Open file (in a temporary tab: the next click replaces it) / open or close folder", "Click, Enter, l" },
-  { "Open file for good / to the side", "Double click / middle click" },
-  { "Open folder or go into it / close it or go to its parent", "→ / ←, h, Backspace" },
-  { "Move", "↑ ↓, j k, Home End" },
-  { "More (open to the side, preview, git, …)", "Right click" },
-  { "New file (a/b.c makes folders, end with / for a folder)", "a" },
-  { "Rename / delete", "r, F2 / d, Delete" },
-  { "Cut / copy / paste files", "Ctrl+X / Ctrl+C / Ctrl+V" },
-  { "Move into a folder / open in an editor", "Drag a file onto it / onto the editors" },
-  { "Hide / show dotfiles / read the tree again", ". / R" },
+  { N_("Open file (in a temporary tab: the next click replaces it) / open or close folder"), N_("Click, Enter, l") },
+  { N_("Open file for good / to the side"), N_("Double click / middle click") },
+  { N_("Open folder or go into it / close it or go to its parent"), "→ / ←, h, Backspace" },
+  { N_("Move"), "↑ ↓, j k, Home End" },
+  { N_("More (open to the side, preview, git, …)"), N_("Right click") },
+  { N_("New file (a/b.c makes folders, end with / for a folder)"), "a" },
+  { N_("Rename / delete"), "r, F2 / d, Delete" },
+  { N_("Cut / copy / paste files"), "Ctrl+X / Ctrl+C / Ctrl+V" },
+  { N_("Move into a folder / open in an editor"), N_("Drag a file onto it / onto the editors") },
+  { N_("Hide / show dotfiles / read the tree again"), ". / R" },
 };
 
 /* The editor's own keys (GtkSourceView's); its commands (save, find, comment, ...) are in the
  * window's table above. */
 static const KeyHelp editor_keys[] = {
-  { "Undo / redo", "Ctrl+Z / Ctrl+Shift+Z" },
-  { "Copy / cut / paste", "Ctrl+C / Ctrl+X / Ctrl+V" },
-  { "Select all", "Ctrl+A" },
-  { "Indent / outdent the selected lines", "Tab / Shift+Tab" },
-  { "Word left / right, delete a word", "Ctrl+← / Ctrl+→, Ctrl+Backspace" },
-  { "Start of the text, then of the line", "Home" },
-  { "Start / end of the file", "Ctrl+Home / Ctrl+End" },
-  { "Brackets and quotes close by themselves", "( [ { \" '" },
+  { N_("Undo / redo"), "Ctrl+Z / Ctrl+Shift+Z" },
+  { N_("Copy / cut / paste"), "Ctrl+C / Ctrl+X / Ctrl+V" },
+  { N_("Select all"), "Ctrl+A" },
+  { N_("Indent / outdent the selected lines"), "Tab / Shift+Tab" },
+  { N_("Word left / right, delete a word"), "Ctrl+← / Ctrl+→, Ctrl+Backspace" },
+  { N_("Start of the text, then of the line"), "Home" },
+  { N_("Start / end of the file"), "Ctrl+Home / Ctrl+End" },
+  { N_("Brackets and quotes close by themselves"), "( [ { \" '" },
 };
 
 static const char *const css =
@@ -61,8 +61,8 @@ static void add_section(GtkGrid *grid, int *row, const char *title, const KeyHel
   gtk_label_set_xalign(GTK_LABEL(heading), 0);
   gtk_grid_attach(grid, heading, 0, (*row)++, 2, 1);
   for (int i = 0; i < n; i++) {
-    GtkWidget *action = gtk_label_new(keys[i].name);
-    GtkWidget *shortcut = gtk_label_new(keys[i].keys ? keys[i].keys : "—");
+    GtkWidget *action = gtk_label_new(_(keys[i].name));
+    GtkWidget *shortcut = gtk_label_new(keys[i].keys ? _(keys[i].keys) : "—");
 
     gtk_widget_add_css_class(action, "action");
     gtk_label_set_xalign(GTK_LABEL(action), 0);
@@ -102,10 +102,10 @@ void show_keybinds(App *t)
   gtk_widget_set_margin_start(grid, 24);
   gtk_widget_set_margin_end(grid, 24);
   gtk_widget_set_margin_bottom(grid, 24);
-  add_section(GTK_GRID(grid), &row, "Window", window_list, n);
-  add_section(GTK_GRID(grid), &row, "Tabs and mouse", tab_keys, G_N_ELEMENTS(tab_keys));
-  add_section(GTK_GRID(grid), &row, "Files", files_keys, G_N_ELEMENTS(files_keys));
-  add_section(GTK_GRID(grid), &row, "Editor", editor_keys, G_N_ELEMENTS(editor_keys));
+  add_section(GTK_GRID(grid), &row, _("Window"), window_list, n);
+  add_section(GTK_GRID(grid), &row, _("Tabs and mouse"), tab_keys, G_N_ELEMENTS(tab_keys));
+  add_section(GTK_GRID(grid), &row, _("Files"), files_keys, G_N_ELEMENTS(files_keys));
+  add_section(GTK_GRID(grid), &row, _("Editor"), editor_keys, G_N_ELEMENTS(editor_keys));
 
   scroll = gtk_scrolled_window_new();
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
@@ -146,7 +146,7 @@ static void editor_refresh(Editor *e)
 {
   for (int i = 0; i < command_count(); i++) {
     const char *keys = command_shortcut(i);
-    gtk_button_set_label(GTK_BUTTON(e->buttons[i]), i == e->waiting ? "Press keys…" : keys ? keys : "—");
+    gtk_button_set_label(GTK_BUTTON(e->buttons[i]), i == e->waiting ? _("Press keys…") : keys ? keys : "—");
     gtk_widget_set_visible(e->resets[i], command_shortcut_changed(i));
   }
 }

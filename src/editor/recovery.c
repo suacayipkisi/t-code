@@ -6,6 +6,7 @@
 #endif
 #include "editor/recovery.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
@@ -280,7 +281,7 @@ static void on_restore(GtkButton *btn G_GNUC_UNUSED, gpointer data)
     gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(tab->buffer), TRUE);
     tab->view->journaled = TRUE; /* the journal now stands for this buffer's changes */
     g_free(body);
-    status_say(tab->app, "Unsaved changes restored from recovery journal");
+    status_say(tab->app, _("Unsaved changes restored from recovery journal"));
   }
 
   if (tab->view->recovery_bar) {
@@ -365,7 +366,7 @@ void recovery_check_and_prompt(Tab *tab)
   /* Build recovery banner over editor if not already built */
   if (!tab->view->recovery_bar) {
     char *name = g_path_get_basename(tab->path);
-    char *msg = g_strdup_printf(RECOVERY_TEXT, name);
+    char *msg = g_strdup_printf(_(RECOVERY_TEXT), name);
     GtkWidget *label = gtk_label_new(msg);
     GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_add_css_class(bar, "tcode-conflict");
@@ -374,8 +375,8 @@ void recovery_check_and_prompt(Tab *tab)
     gtk_widget_set_hexpand(label, TRUE);
     gtk_box_append(GTK_BOX(bar), label);
 
-    add_bar_button(bar, "Restore", G_CALLBACK(on_restore), tab);
-    add_bar_button(bar, "Discard", G_CALLBACK(on_discard), tab);
+    add_bar_button(bar, _("Restore"), G_CALLBACK(on_restore), tab);
+    add_bar_button(bar, _("Discard"), G_CALLBACK(on_discard), tab);
 
     tab->view->recovery_bar = bar;
     gtk_box_prepend(GTK_BOX(tab->view->column), bar);

@@ -144,7 +144,7 @@ static void open_log(App *t)
   if (path && g_file_test(path, G_FILE_TEST_EXISTS))
     open_file(t, path);
   else
-    status_say(t, "The log file could not be written");
+    status_say(t, _("The log file could not be written"));
 }
 
 /* Alt+1: the arrows start at the current file. The usual window keeps a row chosen there before; in Insane
@@ -302,12 +302,12 @@ static void line_query(App *t, const char *text, guint generation)
   long line = strtol(text, &end, 10);
 
   if (*text && *end == '\0' && line >= 1 && line <= lines) {
-    char *label = g_strdup_printf("Go to line %ld", line), *payload = g_strdup_printf("%ld", line);
+    char *label = g_strdup_printf(_("Go to line %ld"), line), *payload = g_strdup_printf("%ld", line);
     picker_add(t, generation, label, NULL, payload);
     g_free(payload);
     g_free(label);
   } else {
-    char *message = g_strdup_printf("Type a line number between 1 and %d", lines);
+    char *message = g_strdup_printf(_("Type a line number between 1 and %d"), lines);
     picker_message(t, generation, message);
     g_free(message);
   }
@@ -327,7 +327,7 @@ static void line_choose(App *t, const char *line)
 static void go_to_line(App *t)
 {
   if (current_editor(t))
-    picker_open(t, "Line number", line_query, line_choose);
+    picker_open(t, _("Line number"), line_query, line_choose);
 }
 
 /* Ctrl+Shift+V: a preview of the current Markdown (or SVG) file. */

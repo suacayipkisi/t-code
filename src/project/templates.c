@@ -4,6 +4,7 @@
  */
 #include "project/templates.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 
 #include <errno.h>
@@ -166,7 +167,7 @@ gboolean templates_save(const char *root, const char *name, const char *descript
   gboolean ok = FALSE;
 
   if (!*title) {
-    g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "The template needs a name");
+    g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, _("The template needs a name"));
     goto out;
   }
   if (strcmp(file, INFO_NAME) == 0 || strcmp(file, ".") == 0 || strcmp(file, G_DIR_SEPARATOR_S) == 0) {
@@ -177,7 +178,7 @@ gboolean templates_save(const char *root, const char *name, const char *descript
   dir = old ? g_strdup(old->dir) : new_folder(root, title);
   if (g_mkdir_with_parents(dir, 0755) != 0) {
     int code = errno;
-    g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(code), "Could not make %s: %s", dir, g_strerror(code));
+    g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(code), _("Could not make %s: %s"), dir, g_strerror(code));
     goto out;
   }
   path = g_build_filename(dir, file, NULL);
@@ -223,7 +224,7 @@ gboolean template_delete(const Template *tpl, GError **error)
   g_dir_close(dir);
   if (g_rmdir(tpl->dir) != 0) {
     int code = errno;
-    g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(code), "Could not remove %s: %s", tpl->dir,
+    g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(code), _("Could not remove %s: %s"), tpl->dir,
                 g_strerror(code));
     return FALSE;
   }

@@ -10,6 +10,7 @@
  */
 #include "editor/preview/state.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "window/statusbar.h"
@@ -96,7 +97,7 @@ static gboolean on_decide_policy(WebKitWebView *view G_GNUC_UNUSED, WebKitPolicy
     gtk_uri_launcher_launch(launcher, p->app->window, NULL, NULL, NULL);
     g_object_unref(launcher);
   } else if (!path) {
-    status_say(p->app, "Only web and mail links open from a preview");
+    status_say(p->app, _("Only web and mail links open from a preview"));
   }
   g_free(path);
   return TRUE;

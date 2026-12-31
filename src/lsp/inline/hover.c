@@ -5,6 +5,7 @@
  */
 #include "lsp/inline/hover.h"
 
+#include "application/i18n.h"
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
 #include "lsp/inline/corner.h"
@@ -91,7 +92,7 @@ static void on_fix_clicked(GtkButton *button, Fix *fix)
 static GtkWidget *fix_button(Job *job, const char *action)
 {
   JsonNode *node = json_from_string(action, NULL);
-  char *label = g_strdup_printf("Quick Fix: %s", json_string_at(node, "title"));
+  char *label = g_strdup_printf(_("Quick Fix: %s"), json_string_at(node, "title"));
   GtkWidget *button = gtk_button_new_with_label(label);
   Fix *fix = g_new0(Fix, 1);
 
@@ -403,7 +404,7 @@ static void on_key_hover_filled(GObject *source, GAsyncResult *result, gpointer 
   } else if (view) {
     App *t = g_object_get_data(G_OBJECT(popover), "t-code-app");
     hide_key_hover(view);
-    status_say(t, "Nothing to show here");
+    status_say(t, _("Nothing to show here"));
   }
   g_object_unref(popover);
 }

@@ -5,8 +5,10 @@
 
 #include "app.h"
 
+#include "application/i18n.h"
+
 /* What the bar over an editor says (the file's name). */
-#define RECOVERY_TEXT "Unsaved changes for %s recovered from previous session."
+#define RECOVERY_TEXT N_("Unsaved changes for %s recovered from previous session.")
 
 /* Schedules a snapshot of a modified editor tab, a moment from now. */
 void recovery_schedule_snapshot(Tab *tab);

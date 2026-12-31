@@ -5,6 +5,7 @@
 #include "project/trust.h"
 
 #include "app.h"
+#include "application/i18n.h"
 #include "lsp/client/client.h"
 #include "testing/testing.h"
 #include "window/statusbar.h"
@@ -20,13 +21,16 @@ static struct {
 
 static void update_label(void)
 {
-  GString *text = g_string_new("t-code did not run this folder's own programs (");
+  GString *what = g_string_new(NULL);
 
   for (guint i = 0; i < trust.what->len; i++)
-    g_string_append_printf(text, "%s%s", i ? ", " : "", (const char *)trust.what->pdata[i]);
-  g_string_append(text, "). Trust it only if you trust its authors.");
-  gtk_label_set_text(trust.label, text->str);
-  g_string_free(text, TRUE);
+    g_string_append_printf(what, "%s%s", i ? ", " : "", _((const char *)trust.what->pdata[i]));
+  char *text = g_strdup_printf(_("t-code did not run this folder's own programs (%s). Trust it only if you trust its "
+                                 "authors."),
+                               what->str);
+  gtk_label_set_text(trust.label, text);
+  g_free(text);
+  g_string_free(what, TRUE);
 }
 
 static void on_trust(GtkButton *button G_GNUC_UNUSED, gpointer data)
@@ -37,8 +41,8 @@ static void on_trust(GtkButton *button G_GNUC_UNUSED, gpointer data)
   if (!t->project.root)
     return;
   if (!trust_add(t->project.root, &error)) {
-    char *message = g_strdup_printf("Could not trust the folder: %s", error->message);
-    g_warning("%s", message);
+    char *message = g_strdup_printf(_("Could not trust the folder: %s"), error->message);
+    g_warning("could not trust the folder: %s", error->message);
     status_say(t, message);
     g_free(message);
     g_error_free(error);
@@ -79,8 +83,8 @@ GtkWidget *trust_bar_new(App *t)
   gtk_label_set_wrap(trust.label, TRUE);
   gtk_widget_set_hexpand(label, TRUE);
   gtk_box_append(GTK_BOX(trust.bar), label);
-  add_button("Trust Folder", G_CALLBACK(on_trust), t);
-  add_button("Not Now", G_CALLBACK(on_not_now), t);
+  add_button(_("Trust Folder"), G_CALLBACK(on_trust), t);
+  add_button(_("Not Now"), G_CALLBACK(on_not_now), t);
   gtk_widget_set_visible(trust.bar, FALSE);
   return trust.bar;
 }

@@ -8,6 +8,7 @@
  */
 #include "git/compare.h"
 
+#include "application/i18n.h"
 #include "editor/gutter/diffgutter.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
@@ -711,7 +712,7 @@ static void history_query(App *t, const char *text, guint generation)
     g_strfreev(f);
   }
   if (!shown)
-    picker_message(t, generation, history->len ? "No matching commits" : "This file has no commits yet");
+    picker_message(t, generation, history->len ? _("No matching commits") : _("This file has no commits yet"));
 }
 
 /* A commit was picked in File History: compare the file with it. */

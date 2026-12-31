@@ -5,6 +5,7 @@
  */
 #include "plugins/webview.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
 #include "window/statusbar.h"
@@ -116,7 +117,7 @@ static gboolean on_decide_policy(WebKitWebView *view G_GNUC_UNUSED, WebKitPolicy
     gtk_uri_launcher_launch(launcher, web->t->window, NULL, NULL, NULL);
     g_object_unref(launcher);
   } else if (!path) {
-    status_say(web->t, "Only web, mail and view: links open from a web view");
+    status_say(web->t, _("Only web, mail and view: links open from a web view"));
   }
   g_free(path);
   return TRUE;

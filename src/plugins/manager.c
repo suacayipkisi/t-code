@@ -115,9 +115,9 @@ const char *plugin_state_text(Plugin *p)
 static const char *source_text(PluginSource source)
 {
   switch (source) {
-    case PLUGIN_FROM_SYSTEM: return "the system (/usr/share/t-code/plugins)";
-    case PLUGIN_FROM_TCODE: return "t-code itself";
-    default: return "your plugins folder";
+    case PLUGIN_FROM_SYSTEM: return _("the system (/usr/share/t-code/plugins)");
+    case PLUGIN_FROM_TCODE: return _("t-code itself");
+    default: return _("your plugins folder");
   }
 }
 
@@ -135,7 +135,7 @@ static GtkWidget *label(const char *text, const char *css_class)
 /* A warning's text, opened with who publishes the plugin ("By someone. ..."). */
 static char *with_provider(const char *provider, const char *text)
 {
-  return *provider ? g_strdup_printf("By %s. %s", provider, text) : g_strdup(text);
+  return *provider ? g_strdup_printf(_("By %s. %s"), provider, text) : g_strdup(text);
 }
 
 /* "1.0.0 · by someone · linters" (or the state last), leaving out what is empty. */
@@ -143,8 +143,10 @@ static char *by_line(const char *version, const char *provider, const char *last
 {
   GString *line = g_string_new(version);
 
-  if (*provider)
-    g_string_append_printf(line, "%sby %s", line->len ? " · " : "", provider);
+  if (*provider) {
+    g_string_append(line, line->len ? " · " : "");
+    g_string_append_printf(line, _("by %s"), provider);
+  }
   if (*last)
     g_string_append_printf(line, "%s%s", line->len ? " · " : "", last);
   return g_string_free(line, FALSE);
@@ -154,7 +156,7 @@ static char *by_line(const char *version, const char *provider, const char *last
 static GtkWidget *add_card(GtkWidget *box, const char *title)
 {
   GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
-  char *upper = g_utf8_strup(title, -1);
+  char *upper = i18n_upper(title);
 
   gtk_box_append(GTK_BOX(box), label(upper, "section"));
   gtk_widget_add_css_class(card, "card");
@@ -219,7 +221,7 @@ static void show_output(Plugin *p)
 
   for (GList *l = p->output.head; l; l = l->next)
     g_string_append_printf(text, "%s\n", (char *)l->data);
-  gtk_text_buffer_set_text(buffer, text->len ? text->str : "(nothing printed yet: a quiet one)", -1);
+  gtk_text_buffer_set_text(buffer, text->len ? text->str : _("(nothing printed yet: a quiet one)"), -1);
   gtk_text_buffer_get_end_iter(buffer, &end);
   gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(manager->output), &end, 0, FALSE, 0, 0);
   g_string_free(text, TRUE);
@@ -255,7 +257,7 @@ static void show_state(Plugin *p)
   gtk_label_set_text(GTK_LABEL(manager->state), plugin_state_text(p));
   gtk_widget_set_css_classes(manager->state, *classes[1] ? classes : (const char *[]){ "pill", NULL });
   if (manager->start) {
-    gtk_button_set_label(GTK_BUTTON(manager->start), p->running ? "Stop" : "Start");
+    gtk_button_set_label(GTK_BUTTON(manager->start), p->running ? _("Stop") : _("Start"));
     gtk_widget_set_sensitive(manager->start, p->enabled);
   }
   manager->shown_state = p->state;
@@ -308,7 +310,7 @@ static void turn_on(App *t, const char *id, const char *extra G_GNUC_UNUSED)
     return;
   plugin_warned(p, REGISTRY_WARNED_ENABLE);
   plugin_set_enabled(t, p, TRUE);
-  status_say(t, "Plugin on: welcome aboard");
+  status_say(t, _("Plugin on: welcome aboard"));
   if (manager) {
     show_details();
     rebuild_list();
@@ -320,16 +322,16 @@ gboolean plugins_switch(App *t, Plugin *p, gboolean on, GtkWindow *parent)
   if (p->enabled == on)
     return TRUE;
   if (on && plugin_unreviewed(p) && !(p->record->warned & REGISTRY_WARNED_ENABLE)) {
-    char *title = g_strdup_printf("Second heads-up: %s is still not reviewed", p->name);
-    char *detail = with_provider(p->provider, "On, its commands and keys work and it may start with the project. It "
-                                              "runs with your rights. Turn it on?");
-    ask(t, parent, title, detail, "Keep It Off", "Turn On", turn_on, p->id, NULL);
+    char *title = g_strdup_printf(_("Second heads-up: %s is still not reviewed"), p->name);
+    char *detail = with_provider(p->provider, _("On, its commands and keys work and it may start with the project. It "
+                                                "runs with your rights. Turn it on?"));
+    ask(t, parent, title, detail, _("Keep It Off"), _("Turn On"), turn_on, p->id, NULL);
     g_free(detail);
     g_free(title);
     return FALSE;
   }
   plugin_set_enabled(t, p, on);
-  status_say(t, p->enabled ? "Plugin on: welcome back" : "Plugin off: it is taking a nap");
+  status_say(t, p->enabled ? _("Plugin on: welcome back") : _("Plugin off: it is taking a nap"));
   return TRUE;
 }
 
@@ -384,13 +386,13 @@ static void on_run_answer(GObject *dialog, GAsyncResult *result, gpointer data)
 void plugins_confirm_run(App *t, Plugin *p, const char *command_id)
 {
   GtkAlertDialog *dialog;
-  const char *buttons[] = { "Not Now", "Run It", NULL };
+  const char *buttons[] = { _("Not Now"), _("Run It"), NULL };
   Question *q;
 
   if (!asking)
     asking = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
   if (g_hash_table_contains(asking, p->id)) { /* one question at a time, never a silent key */
-    char *said = g_strdup_printf("%s waits for your answer: its question is open", p->name);
+    char *said = g_strdup_printf(_("%s waits for your answer: its question is open"), p->name);
     status_say(t, said);
     g_free(said);
     return;
@@ -400,9 +402,9 @@ void plugins_confirm_run(App *t, Plugin *p, const char *command_id)
   q->app = t;
   q->id = g_strdup(p->id);
   q->extra = g_strdup(command_id);
-  dialog = gtk_alert_dialog_new("Last heads-up before %s runs", p->name);
-  char *detail = with_provider(p->provider, "It is not reviewed yet and this is its first run. It runs with your "
-                                            "rights. After this t-code stops asking, until a new version comes.");
+  dialog = gtk_alert_dialog_new(_("Last heads-up before %s runs"), p->name);
+  char *detail = with_provider(p->provider, _("It is not reviewed yet and this is its first run. It runs with your "
+                                              "rights. After this t-code stops asking, until a new version comes."));
   gtk_alert_dialog_set_detail(dialog, detail);
   g_free(detail);
   gtk_alert_dialog_set_buttons(dialog, buttons);
@@ -428,7 +430,7 @@ static void on_start(GtkButton *button G_GNUC_UNUSED, gpointer data G_GNUC_UNUSE
   if (p->running)
     plugin_stop(p);
   else if (!plugin_start(manager->app, p))
-    status_say(manager->app, "That plugin would not start: its output may say why");
+    status_say(manager->app, _("That plugin would not start: its output may say why"));
   show_state(p);
 }
 
@@ -451,11 +453,11 @@ static void on_uninstall_answer(GObject *dialog, GAsyncResult *result, gpointer 
   if (p) {
     char *name = g_strdup(p->name);
     if (plugin_uninstall(manager->app, p, &error)) {
-      char *said = g_strdup_printf("%s is gone. It had a good run", name);
+      char *said = g_strdup_printf(_("%s is gone. It had a good run"), name);
       status_say(manager->app, said);
       g_free(said);
     } else {
-      GtkAlertDialog *failed = gtk_alert_dialog_new("Could not uninstall %s", name);
+      GtkAlertDialog *failed = gtk_alert_dialog_new(_("Could not uninstall %s"), name);
       gtk_alert_dialog_set_detail(failed, error->message);
       gtk_alert_dialog_show(failed, GTK_WINDOW(manager->window));
       g_object_unref(failed);
@@ -469,14 +471,14 @@ static void on_uninstall_answer(GObject *dialog, GAsyncResult *result, gpointer 
 static void on_uninstall(GtkButton *button G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
 {
   Plugin *p = picked();
-  const char *buttons[] = { "Keep It", "Uninstall", NULL };
+  const char *buttons[] = { _("Keep It"), _("Uninstall"), NULL };
   GtkAlertDialog *dialog;
   char *detail;
 
   if (!p)
     return;
-  dialog = gtk_alert_dialog_new("Uninstall %s?", p->name);
-  detail = g_strdup_printf("Its folder is deleted for good:\n%s", p->dir);
+  dialog = gtk_alert_dialog_new(_("Uninstall %s?"), p->name);
+  detail = g_strdup_printf(_("Its folder is deleted for good:\n%s"), p->dir);
   gtk_alert_dialog_set_detail(dialog, detail);
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
@@ -500,19 +502,15 @@ static void add_brings(GtkWidget *details, Plugin *p)
   gboolean any = FALSE;
   GHashTableIter iter;
   gpointer pattern, command;
-  GtkWidget *box = add_card(details, "Brings");
+  GtkWidget *box = add_card(details, _("Brings"));
 
   for (guint i = 0; p->servers && i < p->servers->len; i++) {
     PluginServer *s = g_ptr_array_index(p->servers, i);
     char *files = g_strjoinv(" ", s->extensions[0] ? s->extensions : s->languages);
     gboolean found = server_program_found(s->argv[0], p->dir);
-    char *line = g_strdup_printf("Language server %s, for %s%s%s", s->name, files, found ? "" : ": not found (",
-                                 found ? "" : s->argv[0]);
-    if (!found) {
-      char *closed = g_strconcat(line, " is not installed)", NULL);
-      g_free(line);
-      line = closed;
-    }
+    char *line = found ? g_strdup_printf(_("Language server %s, for %s"), s->name, files)
+                       : g_strdup_printf(_("Language server %s, for %s: not found (%s is not installed)"), s->name,
+                                         files, s->argv[0]);
     gtk_box_append(GTK_BOX(box), label(line, NULL));
     g_free(line);
     g_free(files);
@@ -520,19 +518,19 @@ static void add_brings(GtkWidget *details, Plugin *p)
   }
   g_hash_table_iter_init(&iter, p->run);
   while (g_hash_table_iter_next(&iter, &pattern, &command)) {
-    char *line = g_strdup_printf("Run (F5) on %s files: %s", (char *)pattern, (char *)command);
+    char *line = g_strdup_printf(_("Run (F5) on %s files: %s"), (char *)pattern, (char *)command);
     gtk_box_append(GTK_BOX(box), label(line, NULL));
     g_free(line);
     any = TRUE;
   }
   if (p->language_specs)
-    gtk_box_append(GTK_BOX(box), label("Language specs (read when t-code starts)", NULL));
+    gtk_box_append(GTK_BOX(box), label(_("Language specs (read when t-code starts)"), NULL));
   if (p->snippets)
-    gtk_box_append(GTK_BOX(box), label("Snippets (read when t-code starts)", NULL));
+    gtk_box_append(GTK_BOX(box), label(_("Snippets (read when t-code starts)"), NULL));
   if (p->styles)
-    gtk_box_append(GTK_BOX(box), label("Color themes (Preferences: Color Theme…)", NULL));
+    gtk_box_append(GTK_BOX(box), label(_("Color themes (Preferences: Color Theme…)"), NULL));
   if (!any && !p->language_specs && !p->snippets && !p->styles)
-    gtk_box_append(GTK_BOX(box), label("Nothing but its commands", "note"));
+    gtk_box_append(GTK_BOX(box), label(_("Nothing but its commands"), "note"));
 }
 
 /* Whether one of need's programs is there (dir: the plugin's folder, for a relative one). */
@@ -548,7 +546,7 @@ static void on_copy(GtkButton *button, gpointer data G_GNUC_UNUSED)
 {
   gdk_clipboard_set_text(gtk_widget_get_clipboard(GTK_WIDGET(button)),
                          g_object_get_data(G_OBJECT(button), "t-code-command"));
-  gtk_button_set_label(button, "Copied");
+  gtk_button_set_label(button, _("Copied"));
 }
 
 /* An install command the user copies (t-code runs nothing), with what system it is for when given. */
@@ -562,8 +560,8 @@ static void add_install_line(GtkWidget *box, const char *system, const char *com
   gtk_label_set_wrap_mode(GTK_LABEL(text), PANGO_WRAP_CHAR);
   gtk_widget_set_hexpand(text, TRUE);
   gtk_box_append(GTK_BOX(row), text);
-  copy = gtk_button_new_with_label("Copy");
-  gtk_widget_set_tooltip_text(copy, "Copy the command, to run it in a terminal");
+  copy = gtk_button_new_with_label(_("Copy"));
+  gtk_widget_set_tooltip_text(copy, _("Copy the command, to run it in a terminal"));
   gtk_widget_set_valign(copy, GTK_ALIGN_CENTER);
   g_object_set_data_full(G_OBJECT(copy), "t-code-command", g_strdup(command), g_free);
   g_signal_connect(copy, "clicked", G_CALLBACK(on_copy), NULL);
@@ -580,22 +578,22 @@ static void add_needs(GtkWidget *details, Plugin *p)
 
   if (!p->needs || !p->needs->len)
     return;
-  box = add_card(details, "Needs");
+  box = add_card(details, _("Needs"));
   gtk_box_set_spacing(GTK_BOX(box), 8);
   for (guint i = 0; i < p->needs->len; i++) {
     const PluginNeed *need = g_ptr_array_index(p->needs, i);
     gboolean found = need_found(need, p->dir);
     GtkWidget *item = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4), *head = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    char *names = g_strjoinv(" or ", need->programs), *why;
+    char *names = g_strjoinv(_(" or "), need->programs), *why;
     const char *command = found ? NULL : plugin_need_command(need, plugin_systems());
 
     gtk_box_append(GTK_BOX(head), label(names, "program"));
-    why = *need->why ? g_strdup_printf("%s%s", need->why, need->optional ? " (optional)" : "")
-                     : g_strdup(need->optional ? "optional" : "");
+    why = *need->why ? g_strdup_printf("%s%s", need->why, need->optional ? _(" (optional)") : "")
+                     : g_strdup(need->optional ? _("optional") : "");
     GtkWidget *what = label(why, "note");
     gtk_widget_set_hexpand(what, TRUE);
     gtk_box_append(GTK_BOX(head), what);
-    gtk_box_append(GTK_BOX(head), label(found ? "installed" : "not installed", found ? "found" : "missing"));
+    gtk_box_append(GTK_BOX(head), label(found ? _("installed") : _("not installed"), found ? "found" : "missing"));
     gtk_box_append(GTK_BOX(item), head);
     if (command)
       add_install_line(item, NULL, command);
@@ -611,7 +609,7 @@ static void add_needs(GtkWidget *details, Plugin *p)
 /* Each command with its keys at the right. */
 static void add_commands(GtkWidget *details, Plugin *p)
 {
-  GtkWidget *box = add_card(details, "Commands");
+  GtkWidget *box = add_card(details, _("Commands"));
 
   for (guint i = 0; i < p->commands->len; i++) {
     PluginCommand *cmd = g_ptr_array_index(p->commands, i);
@@ -623,7 +621,7 @@ static void add_commands(GtkWidget *details, Plugin *p)
     gtk_box_append(GTK_BOX(box), row);
   }
   if (!p->commands->len)
-    gtk_box_append(GTK_BOX(box), label("None", "note"));
+    gtk_box_append(GTK_BOX(box), label(_("None"), "note"));
 }
 
 static void add_permissions(GtkWidget *details, Plugin *p)
@@ -632,54 +630,54 @@ static void add_permissions(GtkWidget *details, Plugin *p)
     PluginPermissions bit;
     const char *text;
   } all[] = {
-    { PLUGIN_EDIT, "edit: changes the text in editors" },
-    { PLUGIN_TERMINAL, "terminal: opens terminal tabs and runs programs in them" },
-    { PLUGIN_NETWORK, "network: talks to the internet (declared only, not blocked at OS level)" },
-    { PLUGIN_START, "start: starts with the project" },
+    { PLUGIN_EDIT, N_("edit: changes the text in editors") },
+    { PLUGIN_TERMINAL, N_("terminal: opens terminal tabs and runs programs in them") },
+    { PLUGIN_NETWORK, N_("network: talks to the internet (declared only, not blocked at OS level)") },
+    { PLUGIN_START, N_("start: starts with the project") },
   };
 
-  GtkWidget *box = add_card(details, "Permissions");
+  GtkWidget *box = add_card(details, _("Permissions"));
 
   if (!p->api) {
-    gtk_box_append(GTK_BOX(box), label("Not checked: a plugin from before API versions", "note"));
+    gtk_box_append(GTK_BOX(box), label(_("Not checked: a plugin from before API versions"), "note"));
     return;
   }
   for (guint i = 0; i < G_N_ELEMENTS(all); i++)
     if (p->permissions & all[i].bit)
-      gtk_box_append(GTK_BOX(box), label(all[i].text, NULL));
+      gtk_box_append(GTK_BOX(box), label(_(all[i].text), NULL));
   if (!p->permissions)
-    gtk_box_append(GTK_BOX(box), label("None asked for", "note"));
+    gtk_box_append(GTK_BOX(box), label(_("None asked for"), "note"));
 }
 
 /* Id, provider, version, API, where it came from, folder and registry, as "name  value" lines. */
 static GtkWidget *facts(Plugin *p)
 {
   GtkWidget *grid = gtk_grid_new();
-  char *api = p->api ? tapi_name(p->api) : g_strdup("none (a plugin from before API versions)");
+  char *api = p->api ? tapi_name(p->api) : g_strdup(_("none (a plugin from before API versions)"));
   int row = 0;
 
   gtk_widget_add_css_class(grid, "card");
   gtk_grid_set_column_spacing(GTK_GRID(grid), 16);
   gtk_grid_set_row_spacing(GTK_GRID(grid), 3);
-  add_fact(grid, &row, "Id", p->id, TRUE);
-  add_fact(grid, &row, "Provider", *p->provider ? p->provider : "not given", FALSE);
-  add_fact(grid, &row, "Version", *p->version ? p->version : "not given", FALSE);
+  add_fact(grid, &row, _("Id"), p->id, TRUE);
+  add_fact(grid, &row, _("Provider"), *p->provider ? p->provider : _("not given"), FALSE);
+  add_fact(grid, &row, _("Version"), *p->version ? p->version : _("not given"), FALSE);
   add_fact(grid, &row, "API", api, FALSE);
-  add_fact(grid, &row, "From", source_text(p->source), FALSE);
-  add_fact(grid, &row, "Folder", p->dir, TRUE);
+  add_fact(grid, &row, _("From"), source_text(p->source), FALSE);
+  add_fact(grid, &row, _("Folder"), p->dir, TRUE);
   if (p->record) {
     char *short_commit = g_strndup(p->record->commit, 12);
     gboolean builtin = g_strcmp0(p->record->repository, REGISTRY_TCODE_REPOSITORY) == 0 && p->record->reviewed;
-    char *registry = g_strdup_printf("%s at %s",
-                                     builtin               ? "built-in (t-code's own)"
-                                     : p->record->reviewed ? "reviewed"
-                                                           : "not reviewed yet",
+    char *registry = g_strdup_printf(_("%s at %s"),
+                                     builtin               ? _("built-in (t-code's own)")
+                                     : p->record->reviewed ? _("reviewed")
+                                                           : _("not reviewed yet"),
                                      short_commit);
-    add_fact(grid, &row, "Registry", registry, FALSE);
+    add_fact(grid, &row, _("Registry"), registry, FALSE);
     g_free(registry);
     g_free(short_commit);
   } else if (p->source == PLUGIN_FROM_USER) {
-    add_fact(grid, &row, "Registry", "not from it: installed by hand", FALSE);
+    add_fact(grid, &row, _("Registry"), _("not from it: installed by hand"), FALSE);
   }
   g_free(api);
   return grid;
@@ -700,11 +698,12 @@ static void show_details(void)
   gtk_widget_set_margin_top(box, 18);
   gtk_widget_set_margin_bottom(box, 18);
   if (!p) {
-    GtkWidget *note = label(manager->app->plugins && manager->app->plugins->len
-                                ? "Pick a plugin on the left."
-                                : "No plugins yet. Find one on Browse, or put one in your plugins folder (Open Plugins "
-                                  "Folder in the ⋯ menu) and press Reload.",
-                            "note");
+    GtkWidget *note =
+        label(manager->app->plugins && manager->app->plugins->len
+                  ? _("Pick a plugin on the left.")
+                  : _("No plugins yet. Find one on Browse, or put one in your plugins folder (Open Plugins "
+                      "Folder in the ⋯ menu) and press Reload."),
+              "note");
     gtk_label_set_justify(GTK_LABEL(note), GTK_JUSTIFY_CENTER);
     gtk_label_set_xalign(GTK_LABEL(note), 0.5);
     gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
@@ -721,19 +720,19 @@ static void show_details(void)
   gtk_widget_set_valign(manager->state, GTK_ALIGN_CENTER);
   gtk_box_append(GTK_BOX(top), manager->state);
   if (p->starts) {
-    manager->start = button("Start", G_CALLBACK(on_start));
+    manager->start = button(_("Start"), G_CALLBACK(on_start));
     gtk_widget_set_valign(manager->start, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(top), manager->start);
   }
   toggle = gtk_switch_new();
   gtk_switch_set_active(GTK_SWITCH(toggle), p->enabled);
   gtk_widget_set_valign(toggle, GTK_ALIGN_CENTER);
-  gtk_widget_set_tooltip_text(toggle, "On / off: off, its commands, keys and servers go and it does not start");
+  gtk_widget_set_tooltip_text(toggle, _("On / off: off, its commands, keys and servers go and it does not start"));
   g_signal_connect(toggle, "notify::active", G_CALLBACK(on_enabled), NULL);
   gtk_box_append(GTK_BOX(top), toggle);
   gtk_box_append(GTK_BOX(box), top);
 
-  subtitle = by_line(p->version, p->provider, p->api ? "" : "no API version");
+  subtitle = by_line(p->version, p->provider, p->api ? "" : _("no API version"));
   if (*subtitle)
     gtk_box_append(GTK_BOX(box), label(subtitle, "subtitle"));
   g_free(subtitle);
@@ -748,7 +747,7 @@ static void show_details(void)
   add_permissions(box, p);
   add_brings(box, p);
 
-  add_disclosure(box, "Details", facts(p), &manager->facts_open);
+  add_disclosure(box, _("Details"), facts(p), &manager->facts_open);
 
   manager->output = gtk_text_view_new();
   gtk_text_view_set_editable(GTK_TEXT_VIEW(manager->output), FALSE);
@@ -760,13 +759,13 @@ static void show_details(void)
   gtk_widget_add_css_class(scroll, "card");
   if (p->starts && p->state == PLUGIN_FAILED)
     manager->output_open = TRUE; /* what went wrong is in there */
-  add_disclosure(box, "Output", scroll, &manager->output_open);
+  add_disclosure(box, _("Output"), scroll, &manager->output_open);
 
   actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_add_css_class(actions, "actions");
-  gtk_box_append(GTK_BOX(actions), button("Open Folder", G_CALLBACK(on_open_folder)));
+  gtk_box_append(GTK_BOX(actions), button(C_("plugin", "Open Folder"), G_CALLBACK(on_open_folder)));
   if (p->source == PLUGIN_FROM_USER) {
-    gone = button("Uninstall", G_CALLBACK(on_uninstall));
+    gone = button(_("Uninstall"), G_CALLBACK(on_uninstall));
     gtk_widget_add_css_class(gone, "destructive-action");
     gtk_box_append(GTK_BOX(actions), gone);
   }
@@ -903,12 +902,12 @@ static GtkWidget *more_menu(void)
   GtkWidget *more = gtk_menu_button_new(), *popover = gtk_popover_new(),
             *menu = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-  add_menu_item(menu, "Open Plugins Folder", G_CALLBACK(on_open_plugins_folder));
-  add_menu_item(menu, "Process Monitor", G_CALLBACK(on_processes));
+  add_menu_item(menu, _("Open Plugins Folder"), G_CALLBACK(on_open_plugins_folder));
+  add_menu_item(menu, _("Process Monitor"), G_CALLBACK(on_processes));
   gtk_popover_set_child(GTK_POPOVER(popover), menu);
   gtk_menu_button_set_popover(GTK_MENU_BUTTON(more), popover);
   gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(more), "tcode-more-symbolic");
-  gtk_widget_set_tooltip_text(more, "More");
+  gtk_widget_set_tooltip_text(more, _("More"));
   return more;
 }
 
@@ -968,7 +967,7 @@ static void on_installed(const char *error, gpointer data)
     char *said = g_strdup_printf("%s: %s", e->name, error);
     status_say(job->app, said);
     if (manager) {
-      GtkAlertDialog *failed = gtk_alert_dialog_new("Could not install %s", e->name);
+      GtkAlertDialog *failed = gtk_alert_dialog_new(_("Could not install %s"), e->name);
       gtk_alert_dialog_set_detail(failed, error);
       gtk_alert_dialog_show(failed, GTK_WINDOW(manager->window));
       g_object_unref(failed);
@@ -979,9 +978,9 @@ static void on_installed(const char *error, gpointer data)
                               .commit = e->commit,
                               .reviewed = e->reviewed,
                               .warned = e->reviewed ? 0 : REGISTRY_WARNED_INSTALL };
-    char *said = g_strdup_printf(e->reviewed ? "%s is in. Have fun"
-                                             : "%s is in, switched off for now: turn it on when "
-                                               "you are ready",
+    char *said = g_strdup_printf(e->reviewed ? _("%s is in. Have fun")
+                                             : _("%s is in, switched off for now: turn it on when "
+                                                 "you are ready"),
                                  e->name);
     registry_set_record(e->id, &record);
     if (!e->reviewed)
@@ -1009,7 +1008,7 @@ static void install(App *t, const char *id, const char *extra)
   job = g_new0(Job, 1);
   job->app = t;
   job->entry = entry_copy(e);
-  said = g_strdup_printf("Fetching %s…", e->name);
+  said = g_strdup_printf(_("Fetching %s…"), e->name);
   status_say(t, said);
   if (g_strcmp0(extra, "prebuilt") == 0)
     registry_install_prebuilt(job->entry, dir, on_installed, job);
@@ -1027,15 +1026,17 @@ static void on_install(GtkButton *b, gpointer data G_GNUC_UNUSED)
   if (!e)
     return;
   gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
-  gtk_button_set_label(b, "Installing…");
+  gtk_button_set_label(b, _("Installing…"));
   if (e->reviewed) {
     install(manager->app, e->id, mode);
   } else {
-    char *title = g_strdup_printf("Heads up: %s is not reviewed yet", e->name);
-    char *detail = with_provider(e->provider, "The registry's checks passed, but no maintainer has read this version "
-                                              "yet. It runs with your rights, like any program you start. It installs "
-                                              "switched off.");
-    ask(manager->app, GTK_WINDOW(manager->window), title, detail, "Cancel", "Install Anyway", install, e->id, mode);
+    char *title = g_strdup_printf(_("Heads up: %s is not reviewed yet"), e->name);
+    char *detail =
+        with_provider(e->provider, _("The registry's checks passed, but no maintainer has read this version "
+                                     "yet. It runs with your rights, like any program you start. It installs "
+                                     "switched off."));
+    ask(manager->app, GTK_WINDOW(manager->window), title, detail, _("Cancel"), _("Install Anyway"), install, e->id,
+        mode);
     g_free(detail);
     g_free(title);
     fill_browse(); /* Cancel leaves the button as it was */
@@ -1075,31 +1076,34 @@ static GtkWidget *entry_row(RegistryEntry *e)
   line = by_line(e->version, e->provider, categories);
   gtk_box_append(GTK_BOX(texts), label(line, "note"));
   g_free(line);
-  badge = label(e->builtin    ? "Built-in: t-code's own plugin"
-                : e->reviewed ? "Reviewed by a maintainer"
-                              : "Not reviewed yet: checks passed, no human has read it",
-                e->reviewed ? "reviewed" : "unreviewed");
+  badge = label(e->builtin    ? _("Built-in: t-code's own plugin")
+                : e->reviewed ? _("Reviewed by a maintainer")
+                              : _("Not reviewed yet: checks passed, no human has read it"),
+                e->reviewed ? _("reviewed") : "unreviewed");
   gtk_box_append(GTK_BOX(texts), badge);
   if (*e->description)
     gtk_box_append(GTK_BOX(texts), label(e->description, NULL));
-  line = g_strdup_printf("Asks for: %s", *asks ? asks : "nothing");
+  line = g_strdup_printf(_("Asks for: %s"), *asks ? asks : _("nothing"));
   gtk_box_append(GTK_BOX(texts), label(line, "note"));
   g_free(line);
   if (e->needs && e->needs->len) {
-    GString *needs = g_string_new("Needs: ");
+    GString *needs = g_string_new(NULL);
     for (guint i = 0; i < e->needs->len; i++) {
       const PluginNeed *need = g_ptr_array_index(e->needs, i);
-      char *names = g_strjoinv(" or ", need->programs);
-      g_string_append_printf(needs, "%s%s%s%s", i ? ", " : "", names, need->optional ? " (optional)" : "",
-                             need_found(need, "/") ? "" : " (not installed)");
+      char *names = g_strjoinv(_(" or "), need->programs);
+      g_string_append_printf(needs, "%s%s%s%s", i ? ", " : "", names, need->optional ? _(" (optional)") : "",
+                             need_found(need, "/") ? "" : _(" (not installed)"));
       g_free(names);
     }
-    gtk_box_append(GTK_BOX(texts), label(needs->str, "note"));
+    line = g_strdup_printf(_("Needs: %s"), needs->str);
+    gtk_box_append(GTK_BOX(texts), label(line, "note"));
+    g_free(line);
     g_string_free(needs, TRUE);
   }
   if (e->newer_api) { /* no Update to a commit this t-code cannot load */
-    line = g_strdup_printf("%s%s needs a newer t-code (plugin API %s)",
-                           *e->newer_version ? "Version " : "A newer version", e->newer_version, e->newer_api);
+    line = *e->newer_version
+               ? g_strdup_printf(_("Version %s needs a newer t-code (plugin API %s)"), e->newer_version, e->newer_api)
+               : g_strdup_printf(_("A newer version needs a newer t-code (plugin API %s)"), e->newer_api);
     gtk_box_append(GTK_BOX(texts), label(line, "note"));
     g_free(line);
   }
@@ -1111,20 +1115,20 @@ static GtkWidget *entry_row(RegistryEntry *e)
   gboolean is_update = p && p->record && strcmp(p->record->commit, e->commit) != 0;
 
   if (tapi_too_new(e->api))
-    action = gtk_button_new_with_label("Needs a newer t-code");
+    action = gtk_button_new_with_label(_("Needs a newer t-code"));
   else if (p && p->record && strcmp(p->record->commit, e->commit) == 0)
-    action = gtk_button_new_with_label("Installed");
+    action = gtk_button_new_with_label(_("Installed"));
   else if (has_prebuilt)
-    action = gtk_button_new_with_label(is_update ? "Update (Prebuilt)" : "Install (Prebuilt)");
+    action = gtk_button_new_with_label(is_update ? _("Update (Prebuilt)") : _("Install (Prebuilt)"));
   else if (is_update)
-    action = gtk_button_new_with_label("Update");
+    action = gtk_button_new_with_label(_("Update"));
   else if (p)
-    action = gtk_button_new_with_label("Already here");
+    action = gtk_button_new_with_label(_("Already here"));
   else
-    action = gtk_button_new_with_label("Install");
+    action = gtk_button_new_with_label(_("Install"));
   gtk_widget_set_sensitive(action, can_install);
   if (p && !p->record)
-    gtk_widget_set_tooltip_text(action, "A plugin with this id is installed by hand (or came with t-code)");
+    gtk_widget_set_tooltip_text(action, _("A plugin with this id is installed by hand (or came with t-code)"));
   g_object_set_data_full(G_OBJECT(action), "entry-id", g_strdup(e->id), g_free);
   if (has_prebuilt)
     g_object_set_data(G_OBJECT(action), "install-mode", (gpointer) "prebuilt");
@@ -1132,7 +1136,7 @@ static GtkWidget *entry_row(RegistryEntry *e)
   gtk_widget_set_valign(action, GTK_ALIGN_CENTER);
   if (has_prebuilt) {
     GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    GtkWidget *source = gtk_button_new_with_label("Build from Source");
+    GtkWidget *source = gtk_button_new_with_label(_("Build from Source"));
     gtk_widget_set_valign(buttons, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(source), "entry-id", g_strdup(e->id), g_free);
     g_signal_connect(source, "clicked", G_CALLBACK(on_install), NULL);
@@ -1164,9 +1168,9 @@ static void fill_browse(void)
   }
   if (manager->entries)
     gtk_label_set_text(GTK_LABEL(manager->browse_status),
-                       !manager->entries->len ? "The registry is empty for now. Be the first to publish one!"
+                       !manager->entries->len ? _("The registry is empty for now. Be the first to publish one!")
                        : shown                ? (manager->index_note ? manager->index_note : "")
-                                              : "Nothing matches that. Try fewer letters?");
+                                              : _("Nothing matches that. Try fewer letters?"));
 }
 
 /* A maintainer reviewed the commit someone has installed: its record says so, no more warnings. */
@@ -1209,7 +1213,7 @@ static void fetch(void)
   if (manager->fetching)
     return;
   manager->fetching = TRUE;
-  gtk_label_set_text(GTK_LABEL(manager->browse_status), "Asking the registry what is out there…");
+  gtk_label_set_text(GTK_LABEL(manager->browse_status), _("Asking the registry what is out there…"));
   registry_fetch(on_fetched, NULL);
 }
 
@@ -1230,7 +1234,7 @@ static GtkWidget *browse_page(void)
   GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8), *scroll = gtk_scrolled_window_new();
 
   manager->search = gtk_search_entry_new();
-  gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(manager->search), "Search the registry (name, category)");
+  gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(manager->search), _("Search the registry (name, category)"));
   g_signal_connect(manager->search, "search-changed", G_CALLBACK(on_search), NULL);
   manager->browse_status = label("", "note");
   manager->browse_list = gtk_list_box_new();
@@ -1274,7 +1278,7 @@ void show_plugins_window_at(App *t, const char *id, gboolean browse)
       rebuild_list();
       show_details();
     }
-    gtk_stack_set_visible_child_name(GTK_STACK(manager->stack), browse ? "browse" : "installed");
+    gtk_stack_set_visible_child_name(GTK_STACK(manager->stack), browse ? "browse" : _("installed"));
     gtk_window_present(GTK_WINDOW(manager->window));
     return;
   }
@@ -1282,7 +1286,7 @@ void show_plugins_window_at(App *t, const char *id, gboolean browse)
   manager = g_new0(Manager, 1);
   manager->app = t;
   manager->window = gtk_window_new();
-  gtk_window_set_title(GTK_WINDOW(manager->window), "Plugins");
+  gtk_window_set_title(GTK_WINDOW(manager->window), _("Plugins"));
   gtk_window_set_transient_for(GTK_WINDOW(manager->window), t->window);
   gtk_widget_add_css_class(manager->window, "tcode-dialog"); /* window/theme.c: its edge */
   gtk_window_set_default_size(GTK_WINDOW(manager->window), 860, 560);
@@ -1291,7 +1295,7 @@ void show_plugins_window_at(App *t, const char *id, gboolean browse)
   header = gtk_header_bar_new();
   gtk_header_bar_pack_start(GTK_HEADER_BAR(header),
                             icon_button("tcode-refresh-symbolic",
-                                        "Reload: look at the plugins folders and the registry again",
+                                        _("Reload: look at the plugins folders and the registry again"),
                                         G_CALLBACK(on_reload)));
   gtk_header_bar_pack_end(GTK_HEADER_BAR(header), more_menu());
   gtk_window_set_titlebar(GTK_WINDOW(manager->window), header);
@@ -1314,8 +1318,8 @@ void show_plugins_window_at(App *t, const char *id, gboolean browse)
   panes = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_box_append(GTK_BOX(panes), side);
   gtk_box_append(GTK_BOX(panes), scroll);
-  gtk_stack_add_titled(GTK_STACK(manager->stack), panes, "installed", "Installed");
-  gtk_stack_add_titled(GTK_STACK(manager->stack), browse_page(), "browse", "Browse");
+  gtk_stack_add_titled(GTK_STACK(manager->stack), panes, _("installed"), _("Installed"));
+  gtk_stack_add_titled(GTK_STACK(manager->stack), browse_page(), "browse", _("Browse"));
   g_signal_connect(manager->stack, "notify::visible-child", G_CALLBACK(on_page), NULL);
   gtk_window_set_child(GTK_WINDOW(manager->window), manager->stack);
 

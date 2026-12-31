@@ -7,6 +7,7 @@
  */
 #include "editor/gutter/breakpoints.h"
 
+#include "application/i18n.h"
 #include "debug/debugger.h"
 #include "debug/disassembly.h"
 #include "editor/editorview.h"
@@ -759,13 +760,13 @@ static void on_right_click(GtkGestureClick *click, int n G_GNUC_UNUSED, double x
   b->ask_line = line;
   b->ask = gtk_popover_new();
   box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
-  char *title = g_strdup_printf("Line %d: stop only when this is true", line + 1);
-  b->ask_condition = ask_entry(box, title, "e.g. i == 3", breakpoint_condition(b->tab, line));
+  char *title = g_strdup_printf(_("Line %d: stop only when this is true"), line + 1);
+  b->ask_condition = ask_entry(box, title, _("e.g. i == 3"), breakpoint_condition(b->tab, line));
   g_free(title);
-  b->ask_log = ask_entry(box, "Or print this instead of stopping (a logpoint)", "e.g. i = {i}, sum = {sum}",
+  b->ask_log = ask_entry(box, _("Or print this instead of stopping (a logpoint)"), _("e.g. i = {i}, sum = {sum}"),
                          breakpoint_log(b->tab, line));
-  hint = gtk_label_new("Enter sets them; {expression} prints its value. Both empty: it stops every time. Escape "
-                       "closes.");
+  hint = gtk_label_new(_("Enter sets them; {expression} prints its value. Both empty: it stops every time. Escape "
+                         "closes."));
   gtk_label_set_xalign(GTK_LABEL(hint), 0);
   gtk_label_set_wrap(GTK_LABEL(hint), TRUE);
   gtk_label_set_max_width_chars(GTK_LABEL(hint), 40);

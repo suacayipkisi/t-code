@@ -1350,7 +1350,7 @@ static void list_on_its_own(App *t)
   }
   if (sources)
     g_ptr_array_unref(sources);
-  testing.untrusted = runs && !trust_project(t, "its test listing");
+  testing.untrusted = runs && !trust_project(t, N_("its test listing"));
   if (testing.untrusted)
     rebuild();
   else

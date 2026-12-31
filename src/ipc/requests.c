@@ -15,6 +15,7 @@
  */
 #include "ipc/client.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "debug/debugger.h"
 #include "editor/editor.h"
@@ -972,14 +973,14 @@ static void pick_query(App *t, const char *query, guint generation)
     g_free(payload);
     shown++;
   }
-  picker_message(t, generation, shown ? NULL : "Nothing matches that");
+  picker_message(t, generation, shown ? NULL : _("Nothing matches that"));
 }
 
 static void ask_query(App *t, const char *query, guint generation)
 {
   if (*query)
     picker_add(t, generation, query, "Enter", query);
-  picker_message(t, generation, *query ? NULL : "Type away, then press Enter");
+  picker_message(t, generation, *query ? NULL : _("Type away, then press Enter"));
 }
 
 static void asked_choose(App *t G_GNUC_UNUSED, const char *payload)

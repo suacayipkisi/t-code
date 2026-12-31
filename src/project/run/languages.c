@@ -5,6 +5,7 @@
  */
 #include "project/run/runner.h"
 
+#include "application/i18n.h"
 #include "project/langenv.h"
 
 #include "lsp/json.h"
@@ -147,7 +148,7 @@ char *script_command(const Project *p, Goal goal)
   char *what;
 
   if (goal == GOAL_DEBUG) /* the debugger does not ask (project_can_debug) */
-    what = g_strdup("echo 't-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file'; false");
+    what = say_command(_("t-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file"), TRUE);
   else if (goal == GOAL_RUN) /* in a subshell: the shell stays in its own directory */
   {
     char *module = p->python ? python_module(p->python, p->file) : NULL,
@@ -159,10 +160,12 @@ char *script_command(const Project *p, Goal goal)
                          : g_strdup_printf("(cd %s && %s)", qdir, qfile);
     g_free(qmodule);
     g_free(module);
-  } else if (check)
-    what = g_strdup_printf("(cd %s && %s %s) && echo 't-code: no syntax errors'", qdir, check, qfile);
-  else
-    what = g_strdup("echo 't-code: nothing to build, Ctrl+F5 runs this file'");
+  } else if (check) {
+    char *good = say_command(_("t-code: no syntax errors"), FALSE);
+    what = g_strdup_printf("(cd %s && %s %s) && %s", qdir, check, qfile, good);
+    g_free(good);
+  } else
+    what = say_command(_("t-code: nothing to build, Ctrl+F5 runs this file"), FALSE);
   if (program && !venv && goal != GOAL_DEBUG)
     what = if_installed(program, what);
   g_free(path);
@@ -374,9 +377,9 @@ char *language_command(const Project *p, Goal goal)
         program = "node";
         cmd = g_strdup_printf("(cd %s && node %s)", qroot, qfile);
       } else if (goal == GOAL_TEST)
-        cmd = g_strdup("echo 't-code: no test script in package.json'; false");
+        cmd = say_command(_("t-code: no test script in package.json"), TRUE);
       else
-        cmd = g_strdup("echo 't-code: no build script in package.json'");
+        cmd = say_command(_("t-code: no build script in package.json"), FALSE);
       g_free(script);
       break;
     }
@@ -409,7 +412,7 @@ char *language_command(const Project *p, Goal goal)
   }
   if (goal == GOAL_DEBUG && p->kind != PROJECT_CARGO) {
     g_free(cmd);
-    cmd = g_strdup("echo 't-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file'; false");
+    cmd = say_command(_("t-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file"), TRUE);
   } else if (program) {
     cmd = if_installed(program, cmd);
   }

@@ -5,6 +5,7 @@
 #include "window/window.h"
 
 #include "application/application.h"
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "editor/editorview.h"
 #include "editor/preview/preview.h"
@@ -110,7 +111,7 @@ static void close_project_now(App *t, const char *arg G_GNUC_UNUSED)
 void close_project(App *t)
 {
   if (!t->project.files_only && !t->closing)
-    before_leaving(t, "Close the project?", "Close", close_project_now, NULL);
+    before_leaving(t, _("Close the project?"), _("Close"), close_project_now, NULL);
 }
 
 /* The window manager asks to close: TRUE keeps the window until before_leaving() has saved or
@@ -119,7 +120,7 @@ static gboolean on_close_request(GtkWindow *window G_GNUC_UNUSED, App *t)
 {
   if (t->closing)
     return FALSE;
-  before_leaving(t, "Close t-code?", "Close", close_window, NULL);
+  before_leaving(t, _("Close t-code?"), _("Close"), close_window, NULL);
   return TRUE;
 }
 

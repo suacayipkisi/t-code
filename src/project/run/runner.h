@@ -57,6 +57,9 @@ gboolean has_ext(const char *file, const char *const *exts);
 char *send_verb(const char *verb, const char *what);
 char *if_installed(const char *program, char *what);
 
+/* run.c: the shell command that prints text; fails: and then counts as a failed build or test. */
+char *say_command(const char *text, gboolean fails);
+
 /* languages.c: how file runs when it is a script (NULL: not one) and its interpreter's program
  * ("go" for "go run"; the caller frees it); a Python file's project root and its module name there
  * ("app.cli", NULL: it runs as a file); a file of another language

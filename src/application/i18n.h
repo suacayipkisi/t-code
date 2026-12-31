@@ -32,6 +32,10 @@ const char *i18n_text(const char *msgid);
 /* The translation of singular / plural for n (the catalog's Plural-Forms), else English's rule. */
 const char *i18n_plural(const char *singular, const char *plural, unsigned long n);
 
+/* text in capitals by the rules of the catalog's language, not the system's (free it): i is İ in Turkish, and I in
+ * English on a Turkish system too. */
+char *i18n_upper(const char *text);
+
 /* The English text a translation came from (a menu's icon is found by its English label), or translated itself
  * when it is no translation in the catalog. Slow (every entry): for menus, not for every row. */
 const char *i18n_original(const char *translated);

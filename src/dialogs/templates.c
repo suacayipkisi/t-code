@@ -3,6 +3,7 @@
  */
 #include "dialogs/templates.h"
 
+#include "application/i18n.h"
 #include "editor/tabs.h"
 #include "popups/picker.h"
 #include "window/statusbar.h"
@@ -39,7 +40,7 @@ static void on_save(SaveWindow *w)
   GError *error = NULL;
 
   if (templates_save(root, name, gtk_editable_get_text(GTK_EDITABLE(w->description)), w->file, w->text, -1, &error)) {
-    char *title = g_strstrip(g_strdup(name)), *said = g_strdup_printf("Template \"%s\" saved", title);
+    char *title = g_strstrip(g_strdup(name)), *said = g_strdup_printf(_("Template \"%s\" saved"), title);
     status_say(w->app, said);
     g_free(said);
     g_free(title);
@@ -72,7 +73,7 @@ void show_save_template(App *t, Tab *tab)
   if (!tab)
     tab = current_tab(t);
   if (!tab || tab->kind != TAB_EDITOR || !tab->buffer || !tab->path) {
-    status_say(t, "Open a file to save it as a template");
+    status_say(t, _("Open a file to save it as a template"));
     return;
   }
   if (save_window)
@@ -87,7 +88,7 @@ void show_save_template(App *t, Tab *tab)
   w->window = save_window = gtk_window_new();
   g_object_add_weak_pointer(G_OBJECT(save_window), (gpointer *)&save_window);
   g_object_set_data_full(G_OBJECT(w->window), "tcode-save-template", w, save_window_free);
-  gtk_window_set_title(GTK_WINDOW(w->window), "Save as Template");
+  gtk_window_set_title(GTK_WINDOW(w->window), _("Save as Template"));
   gtk_window_set_transient_for(GTK_WINDOW(w->window), t->window);
   gtk_widget_add_css_class(GTK_WIDGET(w->window), "tcode-dialog"); /* window/theme.c: its edge */
   gtk_window_set_modal(GTK_WINDOW(w->window), TRUE);
@@ -104,7 +105,7 @@ void show_save_template(App *t, Tab *tab)
   gtk_widget_set_margin_start(box, 18);
   gtk_widget_set_margin_end(box, 18);
 
-  char *text = g_strdup_printf("Save %s as a template", w->file);
+  char *text = g_strdup_printf(_("Save %s as a template"), w->file);
   GtkWidget *heading = gtk_label_new(text);
   g_free(text);
   gtk_label_set_xalign(GTK_LABEL(heading), 0);
@@ -114,19 +115,20 @@ void show_save_template(App *t, Tab *tab)
 
   const char *dot = strrchr(w->file, '.');
   char *stem = dot && dot != w->file ? g_strndup(w->file, dot - w->file) : g_strdup(w->file);
-  w->name = field(box, "_Name", gtk_entry_new());
+  w->name = field(box, _("_Name"), gtk_entry_new());
   gtk_editable_set_text(GTK_EDITABLE(w->name), stem);
   g_free(stem);
-  w->description = field(box, "_Description", gtk_entry_new());
-  gtk_entry_set_placeholder_text(GTK_ENTRY(w->description), "What it is for (optional)");
+  w->description = field(box, _("_Description"), gtk_entry_new());
+  gtk_entry_set_placeholder_text(GTK_ENTRY(w->description), _("What it is for (optional)"));
   g_signal_connect_swapped(w->name, "activate", G_CALLBACK(on_save), w);
   g_signal_connect_swapped(w->description, "activate", G_CALLBACK(on_save), w);
 
   dot = strrchr(w->file, '.');
-  text = dot && dot != w->file
-             ? g_strdup_printf("Offered when you make a new %s file. A template with the same name is replaced.", dot)
-             : g_strdup_printf("Offered when you make a new file named %s. A template with the same name is replaced.",
-                               w->file);
+  text =
+      dot && dot != w->file
+          ? g_strdup_printf(_("Offered when you make a new %s file. A template with the same name is replaced."), dot)
+          : g_strdup_printf(_("Offered when you make a new file named %s. A template with the same name is replaced."),
+                            w->file);
   GtkWidget *note = gtk_label_new(text);
   g_free(text);
   gtk_label_set_xalign(GTK_LABEL(note), 0);
@@ -143,7 +145,7 @@ void show_save_template(App *t, Tab *tab)
   gtk_box_append(GTK_BOX(box), w->error);
 
   GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  GtkWidget *cancel = gtk_button_new_with_label("Cancel"), *save = gtk_button_new_with_label("Save");
+  GtkWidget *cancel = gtk_button_new_with_label(_("Cancel")), *save = gtk_button_new_with_label(_("Save"));
   gtk_widget_set_halign(buttons, GTK_ALIGN_END);
   gtk_widget_set_margin_top(buttons, 10);
   gtk_widget_add_css_class(save, "suggested-action");
@@ -170,8 +172,8 @@ static void query_templates(App *t, const char *query, guint generation)
 {
   int shown = 0;
 
-  if (offer.empty_row && (!*query || fuzzy_score(query, "Empty File") >= 0)) {
-    picker_add(t, generation, "Empty File", NULL, EMPTY_PAYLOAD);
+  if (offer.empty_row && (!*query || fuzzy_score(query, _("Empty File")) >= 0)) {
+    picker_add(t, generation, _("Empty File"), NULL, EMPTY_PAYLOAD);
     shown++;
   }
   for (guint i = 0; i < offer.offered->len; i++) {
@@ -186,7 +188,7 @@ static void query_templates(App *t, const char *query, guint generation)
     shown++;
   }
   if (!shown)
-    picker_message(t, generation, "No matching template");
+    picker_message(t, generation, _("No matching template"));
 }
 
 static void on_template_chosen(App *t, const char *payload)
@@ -225,7 +227,7 @@ gboolean pick_template(App *t, const char *for_name, TemplatePicked then)
   offer.empty_row = for_name != NULL;
   offer.then = then;
   char *placeholder =
-      for_name ? g_strdup_printf("Start %s from a template", for_name) : g_strdup("New file from a template");
+      for_name ? g_strdup_printf(_("Start %s from a template"), for_name) : g_strdup(_("New file from a template"));
   picker_open(t, placeholder, query_templates, on_template_chosen);
   g_free(placeholder);
   return TRUE;
@@ -239,9 +241,9 @@ static void delete_picked(App *t, const Template *tpl)
   if (!tpl)
     return;
   if (template_delete(tpl, &error)) {
-    said = g_strdup_printf("Template \"%s\" deleted", tpl->name);
+    said = g_strdup_printf(_("Template \"%s\" deleted"), tpl->name);
   } else {
-    said = g_strdup_printf("Could not delete the template: %s", error->message);
+    said = g_strdup_printf(_("Could not delete the template: %s"), error->message);
     g_error_free(error);
   }
   status_say(t, said);
@@ -251,10 +253,10 @@ static void delete_picked(App *t, const Template *tpl)
 void pick_template_to_delete(App *t)
 {
   if (!gather(NULL)) {
-    status_say(t, "No templates yet: \"Template: Save File as Template…\" makes one");
+    status_say(t, _("No templates yet: \"Template: Save File as Template…\" makes one"));
     return;
   }
   offer.empty_row = FALSE;
   offer.then = delete_picked;
-  picker_open(t, "Delete which template?", query_templates, on_template_chosen);
+  picker_open(t, _("Delete which template?"), query_templates, on_template_chosen);
 }

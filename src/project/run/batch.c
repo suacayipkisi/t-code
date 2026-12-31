@@ -11,13 +11,15 @@
  */
 #include "project/run/runner.h"
 
+#include "application/i18n.h"
+
 #include <string.h>
 
 /* Windows' gcc (MinGW) has no sanitizers. */
 #define C_FLAGS "-std=c17 -Wall -Wextra -g"
 #define CXX_FLAGS "-std=c++20 -Wall -Wextra -g"
 
-#define DEBUGS_NOT "t-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file"
+#define DEBUGS_NOT N_("t-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file")
 
 GString *batch_begin(void)
 {
@@ -180,7 +182,7 @@ static char *need(GString *script, FindProgram find, const char *program)
   char *path = find(program);
 
   if (!path) {
-    char *text = g_strdup_printf("t-code: %s is not installed", program);
+    char *text = g_strdup_printf(_("t-code: %s is not installed"), program);
     fail(script, text);
     g_free(text);
     return NULL;
@@ -245,7 +247,7 @@ static void cmake_script(GString *script, const char *root, Goal goal, const cha
       step(script, "call %s --output-on-failure", ctest);
     } else if (goal != GOAL_BUILD) {
       find_exe(script, tcode, build);
-      run_exe(script, goal, tcode, "No executable in build/");
+      run_exe(script, goal, tcode, _("No executable in build/"));
     }
     g_free(qbuild);
     g_free(qroot);
@@ -275,7 +277,7 @@ static void meson_script(GString *script, const char *root, Goal goal, const cha
       step(script, "call %s test -C %s --print-errorlogs", meson, qbuild);
     else if (goal != GOAL_BUILD) {
       find_exe(script, tcode, build);
-      run_exe(script, goal, tcode, "No executable in Meson build/");
+      run_exe(script, goal, tcode, _("No executable in Meson build/"));
     }
     g_free(qbuild);
     g_free(qroot);
@@ -299,7 +301,7 @@ static void make_script(GString *script, const char *root, Goal goal, const char
       step(script, "call %s --no-print-directory -C %s", make, qroot);
     if (goal == GOAL_RUN) {
       g_string_append_printf(script, "call %s -C %s -n run >nul 2>&1\r\n", make, qroot);
-      char *none = batch_echo("Build OK (no 'run' target in Makefile)");
+      char *none = batch_echo(_("Build OK (no 'run' target in Makefile)"));
       g_string_append_printf(script, "if errorlevel 1 (%s& exit /b 0)\r\n", none);
       g_free(none);
       step(script, "call %s -s --no-print-directory -C %s run", make, qroot);
@@ -323,7 +325,7 @@ static void file_script(GString *script, const char *file, Goal goal, const char
   gboolean cxx = ext && (strcmp(ext, ".cpp") == 0 || strcmp(ext, ".cc") == 0 || strcmp(ext, ".cxx") == 0);
 
   if (goal == GOAL_TEST) {
-    fail(script, "t-code: no test runner detected for this file");
+    fail(script, _("t-code: no test runner detected for this file"));
     return;
   }
   char *compiler = need(script, find, rust ? "rustc" : cxx ? "g++" : "gcc");
@@ -376,13 +378,13 @@ static void script_script(GString *script, const Project *p, Goal goal, FindProg
   gboolean py = has_ext(p->file, python);
 
   if (goal == GOAL_DEBUG) {
-    fail(script, DEBUGS_NOT);
+    fail(script, _(DEBUGS_NOT));
     return;
   }
   if (goal == GOAL_TEST) {
     char *run = p->python ? interpreter(script, p, find, "python3") : NULL;
     if (!p->python)
-      fail(script, "t-code: no Python test project found");
+      fail(script, _("t-code: no Python test project found"));
     else if (run) {
       cd(script, p->python);
       step(script, "call %s -m pytest", run);
@@ -391,7 +393,7 @@ static void script_script(GString *script, const Project *p, Goal goal, FindProg
     return;
   }
   if (goal == GOAL_BUILD && !how->check) {
-    say(script, "t-code: nothing to build, Ctrl+F5 runs this file");
+    say(script, _("t-code: nothing to build, Ctrl+F5 runs this file"));
     return;
   }
   /* the program and the rest of its words ("go" and " run"; "luac" and " -p" to check a .lua); none: the
@@ -415,7 +417,7 @@ static void script_script(GString *script, const Project *p, Goal goal, FindProg
              qfile);
       else
         step(script, "call %s%s %s", run, words + n, qfile);
-      say(script, "t-code: no syntax errors");
+      say(script, _("t-code: no syntax errors"));
     } else {
       char *module = p->python ? python_module(p->python, p->file) : NULL;
       if (module) {
@@ -475,7 +477,7 @@ static void cargo_script(GString *script, const Project *p, Goal goal, const cha
                            "for /f \"delims=\" %%%%e in ('call %s build%s%s --message-format=json-render-diagnostics "
                            "^| %s --cargo-program') do set \"exe=%%%%e\"\r\n",
                            cargo, target, flags, qtcode);
-    run_exe(script, goal, tcode, "t-code: cargo built no program");
+    run_exe(script, goal, tcode, _("t-code: cargo built no program"));
     g_free(qtcode);
   } else
     step(script, "call %s %s%s%s", cargo,
@@ -498,7 +500,7 @@ static void language_script(GString *script, const Project *p, Goal goal, FindPr
                            *const tests[] = { "test", NULL };
 
   if (goal == GOAL_DEBUG) {
-    fail(script, DEBUGS_NOT);
+    fail(script, _(DEBUGS_NOT));
     return;
   }
   switch (p->kind) {
@@ -516,9 +518,9 @@ static void language_script(GString *script, const Project *p, Goal goal, FindPr
       const char *manager = node_manager(p->root);
       char *wanted = node_script(p->root, goal == GOAL_TEST ? tests : goal == GOAL_RUN ? starts : builds);
       if (!wanted && goal == GOAL_TEST)
-        fail(script, "t-code: no test script in package.json");
+        fail(script, _("t-code: no test script in package.json"));
       else if (!wanted && goal == GOAL_BUILD)
-        say(script, "t-code: no build script in package.json");
+        say(script, _("t-code: no build script in package.json"));
       else {
         char *program = need(script, find, wanted ? manager : "node");
         if (program) {
@@ -592,9 +594,9 @@ char *batch_command(const Project *p, Goal goal, const char *tcode, FindProgram 
     case PROJECT_GRADLE: language_script(script, p, goal, find); break;
     default:
       if (goal == GOAL_TEST)
-        fail(script, "t-code: no test runner detected for this project");
+        fail(script, _("t-code: no test runner detected for this project"));
       else
-        say(script, "t-code: nothing to build here (open a C file, or add a Makefile or CMakeLists.txt)");
+        say(script, _("t-code: nothing to build here (open a C file, or add a Makefile or CMakeLists.txt)"));
   }
   if (goal == GOAL_DEBUG && p->kind != PROJECT_NONE) { /* a failed build says so: the debugger stops waiting */
     gboolean alone = p->kind == PROJECT_FILE || p->kind == PROJECT_SCRIPT || p->kind == PROJECT_RUSTC;

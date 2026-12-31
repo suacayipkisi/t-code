@@ -6,6 +6,7 @@
  * over the panels' CSS, and the user's theme.css over everything.
  */
 #include "window/theme.h"
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "window/palette.h"
 #include "editor/editorview.h"
@@ -642,8 +643,8 @@ static void theme_query(App *t, const char *text, guint generation)
 {
   for (int i = 0; i < palette_count(); i++)
     if (!*text || fuzzy_score(text, palette_nth_name(i)) >= 0)
-      picker_add(t, generation, palette_nth_name(i), g_strcmp0(palette_nth_id(i), palette_id()) == 0 ? "current" : "",
-                 palette_nth_id(i));
+      picker_add(t, generation, palette_nth_name(i),
+                 g_strcmp0(palette_nth_id(i), palette_id()) == 0 ? _("current") : "", palette_nth_id(i));
 }
 
 static void theme_choose(App *t, const char *id)
@@ -668,6 +669,6 @@ static void theme_cancel(App *t)
 
 void color_theme_pick(App *t)
 {
-  picker_open(t, "Pick a color theme (the arrows show each one)", theme_query, theme_choose);
+  picker_open(t, _("Pick a color theme (the arrows show each one)"), theme_query, theme_choose);
   picker_set_preview(t, theme_preview, theme_cancel);
 }

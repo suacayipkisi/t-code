@@ -4,6 +4,7 @@
  */
 #include "lsp/symbols/navigate.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
 #include "editor/tabs.h"
@@ -223,9 +224,9 @@ static void on_contents(JsonNode *result, gpointer data)
   char *path = contents_path(c->uri, c->extension), *dir = g_path_get_dirname(path);
 
   if (!text || !*text) {
-    status_say(c->app, "The language server gave no text for this library's source");
+    status_say(c->app, _("The language server gave no text for this library's source"));
   } else if (g_mkdir_with_parents(dir, 0700) != 0 || !g_file_set_contents(path, text, -1, NULL)) {
-    status_say(c->app, "Could not save the library's source in ~/.cache/t-code/sources");
+    status_say(c->app, _("Could not save the library's source in ~/.cache/t-code/sources"));
   } else {
     lsp_uri_alias(path, c->uri);
     JsonNode *declared = json_int_at(c->start, "line", 0) == 0 && json_int_at(c->start, "character", 0) == 0
@@ -284,7 +285,7 @@ static void on_definition(JsonNode *result, gpointer data)
     if (open_contents(from, uri, start, asked->utf16))
       remember(from);
     else
-      status_say(asked->app, "This definition is in a library the editor cannot open");
+      status_say(asked->app, _("This definition is in a library the editor cannot open"));
   }
   g_free(path);
   asked_free(asked);
@@ -591,7 +592,7 @@ static void references_query(App *t, const char *text, guint generation)
     g_strfreev(f);
   }
   if (!shown)
-    picker_message(t, generation, references && references->len ? "No matching references" : "No references");
+    picker_message(t, generation, references && references->len ? _("No matching references") : _("No references"));
 }
 
 static void references_choose(App *t, const char *payload)
@@ -627,7 +628,9 @@ static void on_references(JsonNode *result, gpointer data)
   }
   if (from)
     remember(from);
-  title = g_strdup_printf("%u references: pick one to go to", references->len);
+  title = g_strdup_printf(
+      i18n_plural("%u reference: pick it to go to", "%u references: pick one to go to", references->len),
+      references->len);
   picker_open(asked->app, title, references_query, references_choose);
   g_free(title);
   g_hash_table_destroy(files);
@@ -762,7 +765,7 @@ static void symbols_query(App *t, const char *text, guint generation)
     g_strfreev(f);
   }
   if (!shown)
-    picker_message(t, generation, symbols && symbols->len ? "No matching symbols" : "No symbols in this file");
+    picker_message(t, generation, symbols && symbols->len ? _("No matching symbols") : _("No symbols in this file"));
 }
 
 static char *symbols_path; /* the file they are in */
@@ -789,7 +792,7 @@ static void on_symbols(JsonNode *result, gpointer data)
   if (tab) {
     g_set_str(&symbols_path, tab->path);
     remember(tab);
-    picker_open(asked->app, "Go to a symbol in this file", symbols_query, symbols_choose);
+    picker_open(asked->app, _("Go to a symbol in this file"), symbols_query, symbols_choose);
   }
   asked_free(asked);
 }
@@ -828,7 +831,7 @@ static void workspace_symbols_query(App *t, const char *text, guint generation)
   char *quoted, *params;
 
   if (!tab || !lsp_has(tab)) {
-    picker_message(t, generation, "Language server is not ready");
+    picker_message(t, generation, _("Language server is not ready"));
     return;
   }
   request = g_new0(SymbolRequest, 1);
@@ -838,7 +841,7 @@ static void workspace_symbols_query(App *t, const char *text, guint generation)
   quoted = json_quote(text);
   request->utf16 = lsp_utf16(tab);
   params = g_strdup_printf("{\"query\":%s}", quoted);
-  picker_message(t, generation, "Searching workspace symbols…");
+  picker_message(t, generation, _("Searching workspace symbols…"));
   lsp_request(tab, "workspace/symbol", params, NULL, on_workspace_symbols, request);
   g_free(params);
   g_free(quoted);
@@ -866,7 +869,7 @@ static void on_workspace_symbols(JsonNode *result, gpointer data)
   int shown = 0;
 
   if (!array) {
-    picker_message(request->app, request->generation, "Workspace symbol search failed");
+    picker_message(request->app, request->generation, _("Workspace symbol search failed"));
     symbol_request_free(request);
     return;
   }
@@ -917,7 +920,7 @@ void go_to_workspace_symbol(Tab *tab)
   if (!tab || !tab->view)
     return;
   g_set_str(&workspace_path, tab->path);
-  picker_open(tab->app, "Go to a workspace symbol", workspace_symbols_query, workspace_symbols_choose);
+  picker_open(tab->app, _("Go to a workspace symbol"), workspace_symbols_query, workspace_symbols_choose);
 }
 
 /* Quick fixes ------------------------------------------------------------------------------ */
@@ -947,7 +950,7 @@ static void actions_query(App *t, const char *text, guint generation)
     json_node_unref(action);
   }
   if (!shown)
-    picker_message(t, generation, actions && actions->len ? "No matching fixes" : "No quick fixes here");
+    picker_message(t, generation, actions && actions->len ? _("No matching fixes") : _("No quick fixes here"));
 }
 
 static gboolean actions_utf16;
@@ -1064,7 +1067,7 @@ static void on_actions(JsonNode *result, gpointer data)
   }
   g_set_str(&actions_path, asked->path);
   actions_utf16 = asked->utf16;
-  picker_open(asked->app, "Quick fix: pick one to apply", actions_query, actions_choose);
+  picker_open(asked->app, _("Quick fix: pick one to apply"), actions_query, actions_choose);
   asked_free(asked);
 }
 
@@ -1196,11 +1199,11 @@ static void on_renamed(JsonNode *result, gpointer data)
 static void rename_query(App *t, const char *text, guint generation)
 {
   if (*text && strcmp(text, old_name) != 0) {
-    char *label = g_strdup_printf("Rename %s to %s", old_name, text);
+    char *label = g_strdup_printf(_("Rename %s to %s"), old_name, text);
     picker_add(t, generation, label, "Enter", text);
     g_free(label);
   } else {
-    picker_message(t, generation, "Type the new name, then Enter");
+    picker_message(t, generation, _("Type the new name, then Enter"));
   }
 }
 
@@ -1249,7 +1252,7 @@ void rename_symbol(Tab *tab)
     return;
   g_set_str(&rename_path, tab->path);
   cursor_place(tab, &rename_line, &rename_column);
-  title = g_strdup_printf("New name for %s", old_name);
+  title = g_strdup_printf(_("New name for %s"), old_name);
   picker_open(tab->app, title, rename_query, rename_choose);
   g_free(title);
 }

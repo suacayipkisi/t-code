@@ -7,6 +7,7 @@
 #endif
 #include "plugins/plugins.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "application/processes.h"
 #include "editor/tabs.h"
@@ -825,7 +826,7 @@ void plugins_reload(App *t)
   refresh_shortcuts(t);
   lsp_reattach(t); /* their language servers may have come or gone */
   plugins_start_project(t);
-  status_say(t, "Plugins reloaded");
+  status_say(t, _("Plugins reloaded"));
 }
 
 typedef struct {
@@ -1074,7 +1075,7 @@ static void on_run_ended(GObject *source G_GNUC_UNUSED, GAsyncResult *result, gp
       g_warning("Plugin '%s' exited with status %d", run->name, g_subprocess_get_exit_status(run->proc));
     else if (waited)
       g_warning("Plugin '%s' was ended by signal %d", run->name, g_subprocess_get_term_sig(run->proc));
-    char *message = g_strdup_printf("Plugin %s failed", run->name);
+    char *message = g_strdup_printf(_("Plugin %s failed"), run->name);
     status_say(run->app, message);
     g_free(message);
   }
@@ -1142,7 +1143,7 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   g_object_unref(launcher);
   if (!proc) {
     g_warning("Plugin '%s' launch failed: %s", p->name, error->message);
-    char *message = g_strdup_printf("Plugin %s failed to launch", p->name);
+    char *message = g_strdup_printf(_("Plugin %s failed to launch"), p->name);
     status_say(t, message);
     g_free(message);
     g_error_free(error);
@@ -1336,7 +1337,8 @@ gboolean plugin_debug_test(App *t, PluginCommand *command, const char *file, con
   if (!p->enabled)
     return FALSE;
   if (ask_first(p)) { /* its first run is asked about from its own commands */
-    char *said = g_strdup_printf("%s has not run yet: run one of its commands first (it asks whether it may)", p->name);
+    char *said =
+        g_strdup_printf(_("%s has not run yet: run one of its commands first (it asks whether it may)"), p->name);
     status_say(t, said);
     g_free(said);
     return FALSE;
@@ -1354,7 +1356,7 @@ void plugin_run_command(App *t, const char *plugin_id, const char *command_id)
     return;
   }
   if (!p->enabled) {
-    status_say(t, "That plugin is switched off: turn it on in Plugins: Manage Plugins");
+    status_say(t, _("That plugin is switched off: turn it on in Plugins: Manage Plugins"));
     return;
   }
   if (ask_first(p)) {
@@ -1377,7 +1379,7 @@ static void on_folder_opened(GObject *launcher, GAsyncResult *result, gpointer d
 
   if (!gtk_file_launcher_launch_finish(GTK_FILE_LAUNCHER(launcher), result, &error) &&
       !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED)) {
-    char *said = g_strdup_printf("The file manager would not open that folder: %s", error->message);
+    char *said = g_strdup_printf(_("The file manager would not open that folder: %s"), error->message);
     status_say(data, said);
     g_free(said);
   }
@@ -1409,7 +1411,7 @@ void plugins_own_processes(GHashTable *owners)
   for (GList *l = runs; l; l = l->next) {
     PluginRun *run = l->data;
     if (!run->ended && run->app && run->pid > 0) {
-      char *label = g_strdup_printf("Plugin: %s", run->name);
+      char *label = g_strdup_printf(_("Plugin: %s"), run->name);
       procs_own(owners, run->pid, PROC_PLUGIN, label);
       g_free(label);
     }

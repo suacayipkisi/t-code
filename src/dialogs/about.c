@@ -40,7 +40,7 @@ static void show_system_info(SystemInfo *info)
 {
   GString *text = g_string_new(info->libraries);
 
-  g_string_append(text, "\nPrograms\n");
+  g_string_append_printf(text, "\n%s\n", _("Programs"));
   for (size_t i = 0; i < G_N_ELEMENTS(tools); i++)
     g_string_append_printf(text, "  %-8s %s\n", tools[i], info->answers[i] ? info->answers[i] : "…");
   gtk_about_dialog_set_system_information(info->dialog, text->str);
@@ -89,7 +89,7 @@ static void on_version(GObject *source, GAsyncResult *result, gpointer data)
     info->answers[query->tool] = g_strdup(*version ? version : line);
     g_free(line);
   } else {
-    info->answers[query->tool] = g_strdup("not found");
+    info->answers[query->tool] = g_strdup(_("not found"));
   }
   g_free(out);
   if (info->dialog)
@@ -106,7 +106,7 @@ static void ask_version(SystemInfo *info, size_t tool)
   Query *query;
 
   if (!process) {
-    info->answers[tool] = g_strdup("not found");
+    info->answers[tool] = g_strdup(_("not found"));
     return;
   }
   query = g_new(Query, 1);
@@ -121,9 +121,9 @@ static char *libraries(App *t)
 {
   /* clang-format off */
   return g_strdup_printf("t-code %s\n"
-                         "  styles        %s\n"
+                         "  %-12s  %s\n"
                          "\n"
-                         "Libraries\n"
+                         "%s\n"
                          "  GTK            %u.%u.%u\n"
                          "  GtkSourceView  %u.%u.%u\n"
                          "  VTE            %u.%u.%u\n"
@@ -133,7 +133,7 @@ static char *libraries(App *t)
 #else
                          "  C library      %s\n",
 #endif
-                         TCODE_VERSION, t->paths.styles,
+                         TCODE_VERSION, _("styles"), t->paths.styles, _("Libraries"),
                          gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version(),
                          gtk_source_get_major_version(), gtk_source_get_minor_version(), gtk_source_get_micro_version(),
                          vte_get_major_version(), vte_get_minor_version(), vte_get_micro_version(),
@@ -141,7 +141,7 @@ static char *libraries(App *t)
 #ifdef __GLIBC__
                          gnu_get_libc_version()
 #else
-                         "not glibc (musl)"
+                         _("not glibc (musl)")
 #endif
   );
   /* clang-format on */
@@ -186,12 +186,12 @@ static void add_telemetry_tab(GtkWidget *dialog)
     char *title = g_strdup(gtk_stack_page_get_title(gtk_stack_get_page(stack, sys)));
     g_object_ref(sys);
     gtk_stack_remove(stack, sys);
-    gtk_stack_add_titled(stack, box, "telemetry", "Telemetry");
-    gtk_stack_add_titled(stack, sys, "system", title ? title : "System");
+    gtk_stack_add_titled(stack, box, "telemetry", _("Telemetry"));
+    gtk_stack_add_titled(stack, sys, "system", title ? title : _("System"));
     g_object_unref(sys);
     g_free(title);
   } else {
-    gtk_stack_add_titled(stack, box, "telemetry", "Telemetry");
+    gtk_stack_add_titled(stack, box, "telemetry", _("Telemetry"));
   }
 }
 
@@ -224,8 +224,8 @@ void show_about(App *t)
                         "program-name", TCODE_DISPLAY_NAME,
                         "version", TCODE_VERSION,
                         "logo-icon-name", TCODE_APP_ID,
-                        "comments", "A lightweight C/C++ IDE:\n"
-                                    "a file manager, editor tabs and a shell, sharing language servers",
+                        "comments", _("A lightweight C/C++ IDE:\n"
+                                    "a file manager, editor tabs and a shell, sharing language servers"),
                         "website", "https://github.com/suacayipkisi/t-code",
                         "website-label", "github.com/suacayipkisi/t-code",
                         "copyright", "© 2026 suacayipkisi",
@@ -234,7 +234,7 @@ void show_about(App *t)
                         "authors", authors,
                         NULL);
   /* clang-format on */
-  gtk_about_dialog_add_credit_section(GTK_ABOUT_DIALOG(window), "Built on", (const char **)built_on);
+  gtk_about_dialog_add_credit_section(GTK_ABOUT_DIALOG(window), _("Built on"), (const char **)built_on);
   g_object_add_weak_pointer(G_OBJECT(window), (gpointer *)&window);
 
   info = g_atomic_rc_box_new0(SystemInfo);

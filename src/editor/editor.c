@@ -9,6 +9,7 @@
 #include "editor/editor.h"
 
 #include "app.h"
+#include "application/i18n.h"
 #include "editor/decor/breadcrumbs.h"
 #include "editor/gutter/breakpoints.h"
 #include "editor/text/detect.h"
@@ -39,7 +40,7 @@
 
 #define MAX_RECOVERED 10 /* tabs opened for unsaved changes found at start */
 #define RELOAD_MS 200    /* a burst of changes on disk is looked at once */
-#define CONFLICT_TEXT "%s changed on disk. Your changes are not saved."
+#define CONFLICT_TEXT N_("%s changed on disk. Your changes are not saved.")
 #define SNIFF_BYTES 65536 /* the start of a file, enough to tell its language and indentation */
 
 /* A message box over the tab's window ("Could not save main.c"). */
@@ -336,7 +337,7 @@ static void on_saved(GObject *source, GAsyncResult *result, gpointer data)
     } else if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_WRONG_ETAG)) { /* changed on disk meanwhile */
       show_conflict(tab);
     } else if (!v->save_failed) { /* autosave would say it every second */
-      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf("Could not save %s", name);
+      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf(_("Could not save %s"), name);
       v->save_failed = TRUE;
       show_error(tab, message, error->message);
       g_free(message);
@@ -461,10 +462,10 @@ static void start_save(Tab *tab, GArray *waiters)
   }
   if (!bytes) {
     if (!v->save_failed) { /* autosave would say it every second */
-      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf("Could not save %s", name);
+      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf(_("Could not save %s"), name);
       const GtkSourceEncoding *encoding = gtk_source_file_get_encoding(v->file);
-      char *detail = v->lossy ? g_strdup("It is not text t-code can write back as it was: it is open read-only.")
-                              : g_strdup_printf("Its encoding, %s, cannot hold every character in it.",
+      char *detail = v->lossy ? g_strdup(_("It is not text t-code can write back as it was: it is open read-only."))
+                              : g_strdup_printf(_("Its encoding, %s, cannot hold every character in it."),
                                                 encoding ? gtk_source_encoding_get_charset(encoding) : "?");
       v->save_failed = TRUE;
       show_error(tab, message, detail);
@@ -642,14 +643,14 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
     hide_conflict(tab); /* the file as it is on disk now */
     gtk_text_view_set_editable(GTK_TEXT_VIEW(tab->source), !v->readonly && !v->lossy);
     if (v->lossy) {
-      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf("%s is open read-only", name);
+      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf(_("%s is open read-only"), name);
       show_error(tab, message,
-                 fallback ? "It is not text in UTF-8 or a one-byte encoding: saving it would change its bytes."
-                          : "It is compressed: t-code would save it uncompressed.");
+                 fallback ? _("It is not text in UTF-8 or a one-byte encoding: saving it would change its bytes.")
+                          : _("It is compressed: t-code would save it uncompressed."));
       g_free(message);
       g_free(name);
     } else if (!ok && !g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND)) { /* not found: a new file */
-      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf("Could not open %s", name);
+      char *name = g_path_get_basename(tab->path), *message = g_strdup_printf(_("Could not open %s"), name);
       show_error(tab, message, error->message);
       g_free(message);
       g_free(name);
@@ -842,8 +843,8 @@ static void editor_moved(Tab *tab, const char *path)
   editor_view_show_problems(tab);
   g_set_str(&tab->path, path);
   recovery_moved(tab, old);
-  set_bar_text(v->conflict, CONFLICT_TEXT, path);
-  set_bar_text(v->recovery_bar, RECOVERY_TEXT, path);
+  set_bar_text(v->conflict, _(CONFLICT_TEXT), path);
+  set_bar_text(v->recovery_bar, _(RECOVERY_TEXT), path);
   if (v->monitor) {
     g_file_monitor_cancel(v->monitor);
     g_clear_object(&v->monitor);
@@ -1108,10 +1109,12 @@ void open_recovered(App *t)
   if (opened) {
     if (current)
       select_tab(current);
-    char *text = g_strdup_printf("%u more %s with unsaved changes from last time: see the bar in %s", opened,
-                                 opened == 1 ? "file" : "files", opened == 1 ? "its tab" : "their tabs");
+    char *text = g_strdup_printf(
+        i18n_plural("%u more file with unsaved changes from last time: see the bar in its tab",
+                    "%u more files with unsaved changes from last time: see the bar in their tabs", opened),
+        opened);
     status_say(t, text);
-    g_message("%s", text);
+    g_message("%u more %s with unsaved changes from last time", opened, opened == 1 ? "file" : "files");
     g_free(text);
   }
   g_ptr_array_unref(files);
@@ -1164,13 +1167,13 @@ void quit_editor(Tab *tab)
   }
 
   char *name = g_path_get_basename(tab->path);
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("Save the changes to %s?", name);
-  const char *buttons[] = { "Cancel", "Don't Save", "Save", NULL };
+  GtkAlertDialog *dialog = gtk_alert_dialog_new(_("Save the changes to %s?"), name);
+  const char *buttons[] = { _("Cancel"), _("Don't Save"), _("Save"), NULL };
   Closing *c = g_new0(Closing, 1);
 
   c->page = tab->page;
   g_object_add_weak_pointer(G_OBJECT(c->page), (gpointer *)&c->page);
-  gtk_alert_dialog_set_detail(dialog, "Your changes are lost if you don't save them.");
+  gtk_alert_dialog_set_detail(dialog, _("Your changes are lost if you don't save them."));
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
   gtk_alert_dialog_set_default_button(dialog, 2);

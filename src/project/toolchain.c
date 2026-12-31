@@ -5,6 +5,7 @@
  */
 #include "project/toolchain.h"
 
+#include "application/i18n.h"
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
 #include "popups/picker.h"
@@ -94,7 +95,7 @@ char *toolchain_server_python(App *t)
   char *python = toolchain_python(t, NULL);
 
   /* the venv was found, not chosen: its bin/python can be any program the folder holds */
-  if (python && g_strcmp0(python, picked) != 0 && !trust_project(t, "its Python environment"))
+  if (python && g_strcmp0(python, picked) != 0 && !trust_project(t, N_("its Python environment")))
     g_clear_pointer(&python, g_free);
   return python;
 }
@@ -113,7 +114,7 @@ static void python_query(App *t, const char *text, guint generation)
     g_free(name);
   }
   if (!interpreters->len)
-    picker_message(t, generation, "No Python found: make a venv (python3 -m venv .venv)");
+    picker_message(t, generation, _("No Python found: make a venv (python3 -m venv .venv)"));
   g_free(current);
 }
 
@@ -127,7 +128,7 @@ void toolchain_pick_python(App *t)
   if (interpreters)
     g_ptr_array_unref(interpreters);
   interpreters = langenv_interpreters(t->project.root);
-  picker_open(t, "Python interpreter for this project", python_query, python_choose);
+  picker_open(t, _("Python interpreter for this project"), python_query, python_choose);
 }
 
 /* Rust --------------------------------------------------------------------------------------- */
@@ -176,18 +177,18 @@ static void features_query(App *t, const char *text, guint generation)
   gboolean all = g_strcmp0(chosen, "all") == 0;
 
   if (!*text) {
-    picker_add(t, generation, !chosen ? "Default features ✓" : "Default features", "cargo's", ":default");
-    picker_add(t, generation, all ? "All features ✓" : "All features", "--all-features", ":all");
+    picker_add(t, generation, !chosen ? _("Default features ✓") : _("Default features"), _("cargo's"), ":default");
+    picker_add(t, generation, all ? _("All features ✓") : _("All features"), "--all-features", ":all");
   }
   for (int i = 0; features && features[i]; i++) {
     if (*text && fuzzy_score(text, features[i]) < 0)
       continue;
     char *label = g_strdup_printf("%s%s", features[i], !all && listed(chosen, features[i]) ? " ✓" : "");
-    picker_add(t, generation, label, "switch on or off", features[i]);
+    picker_add(t, generation, label, _("switch on or off"), features[i]);
     g_free(label);
   }
   if ((!features || !features[0]) && *text)
-    picker_message(t, generation, "Cargo.toml has no [features]");
+    picker_message(t, generation, _("Cargo.toml has no [features]"));
   g_free(chosen);
 }
 
@@ -227,7 +228,7 @@ void toolchain_pick_features(App *t)
 
   g_strfreev(features);
   features = langenv_cargo_features(path);
-  picker_open(t, "Cargo features for rust-analyzer, Build, Run and Test", features_query, features_choose);
+  picker_open(t, _("Cargo features for rust-analyzer, Build, Run and Test"), features_query, features_choose);
   g_free(path);
 }
 
@@ -238,7 +239,7 @@ static void target_query(App *t, const char *text, guint generation)
   char *chosen = toolchain_rust_target(t);
 
   if (!*text)
-    picker_add(t, generation, !chosen ? "Host ✓" : "Host", "this machine's", "");
+    picker_add(t, generation, !chosen ? _("Host ✓") : _("Host"), _("this machine's"), "");
   for (int i = 0; targets && targets[i]; i++) {
     if (!*targets[i] || (*text && fuzzy_score(text, targets[i]) < 0))
       continue;
@@ -247,7 +248,7 @@ static void target_query(App *t, const char *text, guint generation)
     g_free(label);
   }
   if (!targets)
-    picker_message(t, generation, "rustup is not installed: only the host target");
+    picker_message(t, generation, _("rustup is not installed: only the host target"));
   g_free(chosen);
 }
 
@@ -258,7 +259,7 @@ static void target_choose(App *t, const char *payload)
 
 static void open_target_picker(App *t)
 {
-  picker_open(t, "Rust target for rust-analyzer, Build, Run and Test", target_query, target_choose);
+  picker_open(t, _("Rust target for rust-analyzer, Build, Run and Test"), target_query, target_choose);
 }
 
 /* rustup answered (or could not): the targets it listed, in the picker. */

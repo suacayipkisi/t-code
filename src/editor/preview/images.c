@@ -6,6 +6,7 @@
  */
 #include "editor/preview/state.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "window/palette.h"
 
@@ -516,7 +517,7 @@ static void on_image_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUSED, 
   gboolean actual = !g_object_get_data(G_OBJECT(picture), "t-code-actual");
 
   g_object_set_data(G_OBJECT(picture), "t-code-actual", GINT_TO_POINTER(actual));
-  gtk_widget_set_tooltip_text(picture, actual ? "Click to fit the view" : "Click to show at its own size");
+  gtk_widget_set_tooltip_text(picture, actual ? _("Click to fit the view") : _("Click to show at its own size"));
   preview_size_picture(picture, preview_content_width(p));
 }
 
@@ -536,7 +537,7 @@ void preview_render_image(Preview *p)
                                  gdk_paintable_get_intrinsic_height(paintable), bytes, kind);
     g_signal_connect(click, "released", G_CALLBACK(on_image_click), p);
     gtk_widget_add_controller(picture, GTK_EVENT_CONTROLLER(click));
-    gtk_widget_set_tooltip_text(picture, "Click to show at its own size");
+    gtk_widget_set_tooltip_text(picture, _("Click to show at its own size"));
     preview_size_picture(picture, preview_content_width(p));
     gtk_text_buffer_get_end_iter(b, &end);
     gtk_text_view_add_child_at_anchor(p->view, picture, gtk_text_buffer_create_child_anchor(b, &end));
@@ -546,7 +547,7 @@ void preview_render_image(Preview *p)
     g_free(line);
     g_object_unref(paintable);
   } else {
-    char *line = g_strdup_printf("This image cannot be shown (%s, %s).", kind, bytes);
+    char *line = g_strdup_printf(_("This image cannot be shown (%s, %s)."), kind, bytes);
     gtk_text_buffer_get_end_iter(b, &end);
     gtk_text_buffer_insert_with_tags_by_name(b, &end, line, -1, "error", NULL);
     g_free(line);

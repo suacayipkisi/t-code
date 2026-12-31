@@ -3,6 +3,7 @@
  */
 #include "dialogs/lspinstall.h"
 
+#include "application/i18n.h"
 #include "lsp/client/client.h"
 #include "lsp/install.h"
 
@@ -13,7 +14,7 @@ static GtkWidget *window; /* the one open, or NULL */
 static void on_copy(GtkButton *button, gpointer data)
 {
   gdk_clipboard_set_text(gtk_widget_get_clipboard(GTK_WIDGET(button)), data);
-  gtk_button_set_label(button, "Copied");
+  gtk_button_set_label(button, _("Copied"));
 }
 
 static void on_try_again(App *t)
@@ -35,7 +36,7 @@ static GtkWidget *wrapped_label(const char *text)
 static GtkWidget *command_row(const char *command)
 {
   GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  GtkWidget *label = wrapped_label(command), *copy = gtk_button_new_with_label("Copy");
+  GtkWidget *label = wrapped_label(command), *copy = gtk_button_new_with_label(_("Copy"));
   char *text = g_strdup(command);
 
   gtk_label_set_selectable(GTK_LABEL(label), TRUE);
@@ -71,7 +72,7 @@ void show_lsp_install(App *t, const char *server)
     gtk_window_destroy(GTK_WINDOW(window));
   window = gtk_window_new();
   g_object_add_weak_pointer(G_OBJECT(window), (gpointer *)&window);
-  text = g_strdup_printf("Install %s", server);
+  text = g_strdup_printf(_("Install %s"), server);
   gtk_window_set_title(GTK_WINDOW(window), text);
   g_free(text);
   gtk_window_set_transient_for(GTK_WINDOW(window), t->window);
@@ -89,18 +90,18 @@ void show_lsp_install(App *t, const char *server)
   gtk_widget_set_margin_bottom(box, 18);
   gtk_widget_set_margin_start(box, 18);
   gtk_widget_set_margin_end(box, 18);
-  text = g_strdup_printf("%c%s is not installed", g_ascii_toupper(title[0]), title + 1);
+  text = g_strdup_printf(_("%c%s is not installed"), g_ascii_toupper(_(title)[0]), _(title) + 1);
   heading = wrapped_label(text);
   g_free(text);
   gtk_widget_add_css_class(heading, "heading");
   gtk_box_append(GTK_BOX(box), heading);
   gtk_box_append(GTK_BOX(box),
-                 wrapped_label("Without it this file has no completion, errors and warnings or go to definition. "
-                               "Install it with one of these commands in a terminal, then click Try Again."));
+                 wrapped_label(_("Without it this file has no completion, errors and warnings or go to definition. "
+                                 "Install it with one of these commands in a terminal, then click Try Again.")));
   for (int i = 0; commands[i]; i++)
     gtk_box_append(GTK_BOX(box), command_row(commands[i]));
   if (note) {
-    GtkWidget *label = wrapped_label(note);
+    GtkWidget *label = wrapped_label(_(note));
     gtk_widget_add_css_class(label, "dim-label");
     gtk_box_append(GTK_BOX(box), label);
   }
@@ -108,8 +109,8 @@ void show_lsp_install(App *t, const char *server)
   buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   gtk_widget_set_halign(buttons, GTK_ALIGN_END);
   gtk_widget_set_margin_top(buttons, 8);
-  close = gtk_button_new_with_label("Close");
-  again = gtk_button_new_with_label("Try Again");
+  close = gtk_button_new_with_label(_("Close"));
+  again = gtk_button_new_with_label(_("Try Again"));
   gtk_widget_add_css_class(again, "suggested-action");
   g_signal_connect_swapped(close, "clicked", G_CALLBACK(gtk_window_close), window);
   g_signal_connect_swapped(again, "clicked", G_CALLBACK(on_try_again), t);

@@ -4,6 +4,7 @@
  */
 #include "editor/preview/state.h"
 
+#include "application/i18n.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
 
@@ -639,7 +640,7 @@ static void on_copy_code(GtkButton *button, Preview *p)
   while (length > 0 && text[length - 1] == '\n')
     text[--length] = '\0';
   gdk_clipboard_set_text(gtk_widget_get_clipboard(GTK_WIDGET(button)), text);
-  status_say(p->app, "Copied the code block");
+  status_say(p->app, _("Copied the code block"));
   g_free(text);
 }
 
@@ -658,7 +659,7 @@ void preview_hover_code(Preview *p, double x, double y)
   }
   if (!p->copy_button) {
     p->copy_button = gtk_button_new_from_icon_name("tcode-copy-symbolic");
-    gtk_widget_set_tooltip_text(p->copy_button, "Copy");
+    gtk_widget_set_tooltip_text(p->copy_button, _("Copy"));
     gtk_widget_add_css_class(p->copy_button, "tcode-copy-code");
     gtk_widget_set_cursor_from_name(p->copy_button, "pointer");
     g_signal_connect(p->copy_button, "clicked", G_CALLBACK(on_copy_code), p);

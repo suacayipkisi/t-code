@@ -7,6 +7,7 @@
  */
 #include "editor/preview/state.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "window/palette.h"
@@ -66,8 +67,8 @@ static void on_browser_opened(GObject *launcher, GAsyncResult *result, gpointer 
 
   if (!gtk_file_launcher_launch_finish(GTK_FILE_LAUNCHER(launcher), result, &error) &&
       !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED)) {
-    char *said = g_strdup_printf("No browser opened the file: %s", error->message);
-    g_warning("%s", said);
+    char *said = g_strdup_printf(_("No browser opened the file: %s"), error->message);
+    g_warning("no browser opened the file: %s", error->message);
     status_say(data, said);
     g_free(said);
   }
@@ -273,7 +274,7 @@ void preview_follow(Preview *p, const char *url)
   } else if (path && g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
     open_file(p->app, path);
   } else if (!path && !preview_launchable(url)) {
-    status_say(p->app, "Only web and mail links open from a preview");
+    status_say(p->app, _("Only web and mail links open from a preview"));
   } else if (!path) {
     GtkUriLauncher *launcher = gtk_uri_launcher_new(url);
     gtk_uri_launcher_launch(launcher, p->app->window, NULL, NULL, NULL);

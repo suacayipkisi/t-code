@@ -1058,7 +1058,7 @@ void terminals_own_processes(App *t, GHashTable *owners)
   for (int i = 0; i < shell_count(t); i++) {
     Shell *shell = shell_of(shell_at(t, i));
     if (shell && shell->pid > 0) {
-      char *label = g_strdup_printf("Terminal: %s", gtk_label_get_text(shell->label));
+      char *label = g_strdup_printf(_("Terminal: %s"), gtk_label_get_text(shell->label));
       procs_own(owners, shell->pid, PROC_TERMINAL, label);
       g_free(label);
     }

@@ -21,8 +21,12 @@
 #include "debug/memory.h"
 #include "application/i18n.h"
 #include "application/processes.h"
+#include "dialogs/keybinds.h"
+#include "dialogs/lspinstall.h"
 #include "dialogs/problem.h"
+#include "dialogs/processes.h"
 #include "dialogs/settings.h"
+#include "dialogs/templates.h"
 #include "editor/gutter/breakpoints.h"
 #include "editor/gutter/diffgutter.h"
 #include "editor/dropzone.h"
@@ -3726,6 +3730,20 @@ static void test_run_tests(void)
   g_assert_nonnull(strstr(command, "no test script in package.json"));
   g_assert_nonnull(strstr(command, "; false"));
   g_free(command);
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) { /* its quotes reach the shell */
+    g_free(put(fake_bin, "npm", "#!/bin/sh\n", 0755)); /* it may not be installed */
+    path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", fake_bin, saved_path ? saved_path : "");
+    g_setenv("PATH", path_env, TRUE);
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    command = test_command_for(path);
+    i18n_load_file(NULL);
+    output = shell_output(command);
+    g_setenv("PATH", saved_path ? saved_path : "", TRUE);
+    g_free(path_env);
+    g_assert_cmpstr(output, ==, "t-code: package.json'da test script'i yok\n");
+    g_free(output);
+    g_free(command);
+  }
   g_free(path);
 
   g_free(put(go_root, "go.mod", "module example.test/demo\n\ngo 1.22\n", 0644));
@@ -8875,6 +8893,67 @@ static void test_plugins_window(void)
   g_assert_null(window_titled("Plugins"));
 }
 
+/* The windows in Turkish: each opens and has its texts in it (a format string taken wrong would warn or crash). */
+static void test_turkish_windows(void)
+{
+  char *path = put(app.project.root, "sablon.c", "int main(void) { return 0; }\n", 0644);
+
+  if (!g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) {
+    g_test_skip("msgfmt is not installed");
+    g_free(path);
+    return;
+  }
+  open_file(&app, path);
+  run_for(100);
+  Tab *tab = find_tab(&app, TAB_EDITOR, path);
+  g_assert_nonnull(tab);
+  i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+
+  show_plugins_window_at(&app, "word-count", FALSE);
+  run_for(50);
+  GtkWindow *shown = window_titled("Eklentiler");
+  g_assert_nonnull(shown);
+  g_assert_true(says(GTK_WIDGET(shown), "GETİRDİKLERİ"));
+  g_assert_true(says(GTK_WIDGET(shown), "eklenti klasörünüz"));
+  gtk_window_destroy(shown);
+
+  show_processes(&app);
+  run_for(100);
+  g_assert_nonnull(shown = window_titled("Süreç İzleyici"));
+  g_assert_true(says(GTK_WIDGET(shown), "Sahibine göre"));
+  g_assert_true(says(GTK_WIDGET(shown), "Süreçler"));
+  gtk_window_destroy(shown);
+
+  show_save_template(&app, tab);
+  run_for(50);
+  g_assert_nonnull(shown = window_titled("Şablon Olarak Kaydet"));
+  g_assert_true(says(GTK_WIDGET(shown), "sablon.c dosyasını şablon olarak kaydet"));
+  gtk_window_destroy(shown);
+
+  show_lsp_install(&app, "pylsp");
+  run_for(50);
+  g_assert_nonnull(shown = window_titled("pylsp Kurulumu"));
+  g_assert_true(says(GTK_WIDGET(shown), "Python dil sunucusu (pylsp) kurulu değil"));
+  gtk_window_destroy(shown);
+
+  show_keybinds(&app);
+  run_for(50);
+  g_assert_nonnull(shown = window_titled("Klavye Kısayolları"));
+  g_assert_true(says(GTK_WIDGET(shown), "Sekmeye geç"));
+  g_assert_true(says(GTK_WIDGET(shown), "Tıklama"));
+  g_assert_true(says(GTK_WIDGET(shown), "Ctrl+J")); /* a command's keys stay */
+  gtk_window_destroy(shown);
+
+  char *summary = project_summary(&app);
+  g_assert_null(strstr(summary, "Nothing"));
+  g_free(summary);
+  i18n_load_file(NULL);
+  remove_tab(tab);
+  run_for(50);
+  g_unlink(path);
+  g_free(path);
+}
+
 /* The Plugins panel (left dock, its own icon, "View: Toggle Plugins"): a row per plugin with its
  * switch; the switch turns Word Count off and on, a click on its row opens the Plugins window on it. */
 static void test_plugins_panel(void)
@@ -10176,6 +10255,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/language-setting", test_language_setting);
   g_test_add_func("/window/user-shortcuts", test_user_shortcuts);
   g_test_add_func("/window/plugins-window", test_plugins_window);
+  g_test_add_func("/window/turkish-windows", test_turkish_windows);
   g_test_add_func("/window/plugins-panel", test_plugins_panel);
   g_test_add_func("/window/plugins-run-question", test_plugins_run_question);
   g_test_add_func("/window/plugins-browse", test_plugins_browse);

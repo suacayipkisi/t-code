@@ -5,6 +5,7 @@
 #include "editor/tabs.h"
 
 #include "application/application.h"
+#include "application/i18n.h"
 #include "editor/gutter/diffgutter.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
@@ -305,10 +306,10 @@ void update_tab_label(Tab *tab)
     name = both;
   }
   char *text = tab->kind == TAB_VIEW                              ? g_strdup(name)
-               : tab->kind == TAB_PREVIEW && !is_image(tab->path) ? g_strdup_printf("Preview %s", name)
+               : tab->kind == TAB_PREVIEW && !is_image(tab->path) ? g_strdup_printf(_("Preview %s"), name)
                : tab->kind == TAB_PREVIEW ? g_strdup(name)
                                           : g_strdup_printf("%s%s%s", tab->modified ? "● " : "", name,
-                                                            tab->view && tab->view->deleted ? " (deleted)" : "");
+                                                            tab->view && tab->view->deleted ? _(" (deleted)") : "");
 
   gtk_label_set_text(tab->label, text);
   if (tab->icon) { /* the file's, in the color theme's light or dark set; none for a plugin's view */

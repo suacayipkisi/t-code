@@ -6,6 +6,7 @@
 #define _DEFAULT_SOURCE /* lstat() under -std=c23 */
 #include "plugins/registry.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "plugins/ed25519.h"
 #include "plugins/tapi.h"
@@ -929,7 +930,7 @@ static char *stale_index_note(const char *date)
   g_date_time_unref(now);
   g_date_time_unref(issued);
   if (age > (GTimeSpan)90 * G_TIME_SPAN_DAY)
-    return g_strdup_printf("Warning: the registry index is from %s (over 90 days old)", date);
+    return g_strdup_printf(_("Warning: the registry index is from %s (over 90 days old)"), date);
   return NULL;
 }
 
@@ -977,11 +978,11 @@ static void fetched(Fetch *f, const char *index, gsize length, const char *signa
     if (entries && g_stat(f->kept, &st) == 0) {
       GDateTime *when = g_date_time_new_from_unix_local(st.st_mtime);
       char *date = g_date_time_format(when, "%Y-%m-%d %H:%M");
-      message = g_strdup_printf("Showing the registry as of %s: %s", date, why ? why : failure);
+      message = g_strdup_printf(_("Showing the registry as of %s: %s"), date, why ? why : failure);
       g_free(date);
       g_date_time_unref(when);
     } else if (why) {
-      message = g_strdup_printf("Not trusting the registry: %s", why);
+      message = g_strdup_printf(_("Not trusting the registry: %s"), why);
     } else {
       message = g_strdup(failure);
     }
@@ -1015,7 +1016,7 @@ static void on_index(GObject *source, GAsyncResult *result, gpointer data)
   g_unlink(signature_path);
   g_rmdir(f->fetch);
   fetched(f, index && length ? index : NULL, length, signature,
-          "Could not reach the registry: offline, or GitHub is having a moment");
+          _("Could not reach the registry: offline, or GitHub is having a moment"));
   g_free(signature);
   g_free(index);
   g_free(signature_path);
@@ -1041,7 +1042,7 @@ void registry_fetch(RegistryFetched done, gpointer data)
     char *signature_file = g_strconcat(f->where, ".sig", NULL);
     gsize length = 0;
     char *index = read_text(f->where, &length), *signature = read_text(signature_file, NULL);
-    fetched(f, index, length, signature, "Could not read the registry's index file");
+    fetched(f, index, length, signature, _("Could not read the registry's index file"));
     g_free(signature);
     g_free(index);
     g_free(signature_file);
@@ -1052,7 +1053,7 @@ void registry_fetch(RegistryFetched done, gpointer data)
   f->fetch = g_build_filename(name, "registry-fetch-XXXXXX", NULL);
   g_free(name);
   if (!g_mkdtemp(f->fetch)) {
-    fetched(f, NULL, 0, NULL, "Could not reach the registry: no room in the cache folder");
+    fetched(f, NULL, 0, NULL, _("Could not reach the registry: no room in the cache folder"));
     return;
   }
   index_path = g_build_filename(f->fetch, "index.json", NULL);
@@ -1067,7 +1068,7 @@ void registry_fetch(RegistryFetched done, gpointer data)
   g_free(index_path);
   if (!process) {
     g_rmdir(f->fetch);
-    fetched(f, NULL, 0, NULL, "Could not reach the registry: curl is not installed");
+    fetched(f, NULL, 0, NULL, _("Could not reach the registry: curl is not installed"));
     return;
   }
   g_subprocess_wait_async(process, NULL, on_index, f);
@@ -1248,9 +1249,9 @@ static void put_in_place(Install *in, const char *plugin)
   remove_tree(old);
   g_mkdir_with_parents(in->plugins_dir, 0755);
   if (had && g_rename(target, old) != 0)
-    error = g_strdup_printf("Could not move the installed %s out of the way", in->entry.id);
+    error = g_strdup_printf(_("Could not move the installed %s out of the way"), in->entry.id);
   else if (!move_tree(plugin, target)) { /* the cache may be on another file system */
-    error = g_strdup_printf("Could not put %s into %s", in->entry.id, in->plugins_dir);
+    error = g_strdup_printf(_("Could not put %s into %s"), in->entry.id, in->plugins_dir);
     if (had)
       g_rename(old, target); /* the old one comes back */
   }
@@ -1283,23 +1284,23 @@ static void on_unpacked(GObject *source, GAsyncResult *result, gpointer data)
   GError *problem = NULL;
 
   if (!g_subprocess_wait_check_finish(G_SUBPROCESS(source), result, NULL))
-    error = g_strdup("The download is not a tar.gz archive tar can unpack");
+    error = g_strdup(_("The download is not a tar.gz archive tar can unpack"));
   else if (!(top = archive_top(unpacked)))
-    error = g_strdup("The archive does not hold one folder");
+    error = g_strdup(_("The archive does not hold one folder"));
   else {
     const char *subpath = in->prebuilt ? "" : in->entry.path;
     plugin = *subpath ? g_build_filename(top, subpath, NULL) : g_strdup(top);
     manifest = g_build_filename(plugin, "plugin.json", NULL);
     if (!real_folders(top, subpath))
-      error = g_strdup_printf("\"%s\" in that commit is a link, not a folder: not installed", subpath);
+      error = g_strdup_printf(_("\"%s\" in that commit is a link, not a folder: not installed"), subpath);
     else if (!g_file_test(manifest, G_FILE_TEST_IS_REGULAR))
-      error = g_strdup_printf("No plugin.json at \"%s\" in that archive", subpath);
+      error = g_strdup_printf(_("No plugin.json at \"%s\" in that archive"), subpath);
     else if (!in->prebuilt && !(hash = unpacked_hash(in, plugin, &problem)))
-      error = g_strdup_printf("The plugin's files cannot be checked: %s", problem->message);
+      error = g_strdup_printf(_("The plugin's files cannot be checked: %s"), problem->message);
     else if (!in->prebuilt && strcmp(hash, in->entry.tree) != 0)
-      error = g_strdup("The download does not match the registry's tree-sha256: not installed");
+      error = g_strdup(_("The download does not match the registry's tree-sha256: not installed"));
     else if (!same_id(plugin, in->entry.id))
-      error = g_strdup("Its plugin.json names another id than the registry: not installed");
+      error = g_strdup(_("Its plugin.json names another id than the registry: not installed"));
   }
   if (error)
     finish(in, error);
@@ -1355,13 +1356,13 @@ static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
   GError *problem = NULL;
 
   if (!g_subprocess_wait_check_finish(G_SUBPROCESS(source), result, NULL)) {
-    finish(in, "Could not download the plugin: offline, or that commit is gone");
+    finish(in, _("Could not download the plugin: offline, or that commit is gone"));
   } else if (in->prebuilt) {
     char *sum = archive_sha256(in->archive);
     gboolean match = sum && in->entry.binary_sha256 && strcmp(sum, in->entry.binary_sha256) == 0;
     g_free(sum);
     if (!match) {
-      finish(in, "Not installed: the prebuilt archive does not match the registry's sha256");
+      finish(in, _("Not installed: the prebuilt archive does not match the registry's sha256"));
       g_free(unpacked);
       return;
     }
@@ -1370,7 +1371,7 @@ static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
   scan_and_unpack:
     if (!(in->executables = registry_archive_scan(in->archive, subpath, &in->top, &problem))) {
       /* read before tar writes anything: a name outside the folder, a link to write through, ... */
-      char *said = g_strdup_printf("Not installed: %s", problem->message);
+      char *said = g_strdup_printf(_("Not installed: %s"), problem->message);
       finish(in, said);
       g_free(said);
     } else {
@@ -1388,7 +1389,7 @@ static void on_downloaded(GObject *source, GAsyncResult *result, gpointer data)
         g_subprocess_wait_check_async(tar, NULL, on_unpacked, in);
         g_object_unref(tar);
       } else {
-        finish(in, "Could not unpack the plugin: tar is not installed");
+        finish(in, _("Could not unpack the plugin: tar is not installed"));
       }
     }
   }
@@ -1415,7 +1416,7 @@ static void start_install(const RegistryEntry *entry, const char *plugins_dir, g
   in->data = data;
   if (prebuilt && (!entry->binary_url || !entry->binary_sha256)) {
     g_free(cache);
-    finish(in, "No prebuilt package is available for this platform");
+    finish(in, _("No prebuilt package is available for this platform"));
     return;
   }
   g_mkdir_with_parents(cache, 0700);
@@ -1423,7 +1424,7 @@ static void start_install(const RegistryEntry *entry, const char *plugins_dir, g
   g_free(cache);
   if (!g_mkdtemp(in->work)) {
     g_clear_pointer(&in->work, g_free);
-    finish(in, "Could not make a folder in the cache to unpack it");
+    finish(in, _("Could not make a folder in the cache to unpack it"));
     return;
   }
   in->archive = g_build_filename(in->work, "plugin.tar.gz", NULL);
@@ -1433,7 +1434,7 @@ static void start_install(const RegistryEntry *entry, const char *plugins_dir, g
                           ARCHIVE_BYTES, "-o", in->archive, "--url", url, NULL);
   g_free(url);
   if (!curl) {
-    finish(in, "Could not download the plugin: curl is not installed");
+    finish(in, _("Could not download the plugin: curl is not installed"));
     return;
   }
   g_subprocess_wait_check_async(curl, NULL, on_downloaded, in);

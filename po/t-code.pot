@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-31 09:37+0300\n"
+"POT-Creation-Date: 2026-12-31 16:30+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -373,9 +373,15 @@ msgid ""
 "stop at that line, right click there for a condition or a logpoint."
 msgstr ""
 
+#: src/debug/debugger.c:1738
+#, c-format
+msgid "Debugger: %s"
+msgstr ""
+
 #: src/debug/view/breakpoints.c:77 src/dialogs/settings.c:155
 #: src/files/actions.c:409 src/files/actions.c:412 src/files/actions.c:416
-#: src/files/actions.c:420 src/search/search.c:816 src/window/hints.c:27
+#: src/files/actions.c:420 src/project/project.c:283 src/project/project.c:286
+#: src/search/search.c:816 src/window/hints.c:27
 msgid "Open"
 msgstr ""
 
@@ -507,6 +513,26 @@ msgstr ""
 msgid "Remove this expression"
 msgstr ""
 
+#: src/dialogs/about.c:43
+msgid "Programs"
+msgstr ""
+
+#: src/dialogs/about.c:92 src/dialogs/about.c:109
+msgid "not found"
+msgstr ""
+
+#: src/dialogs/about.c:136
+msgid "Libraries"
+msgstr ""
+
+#: src/dialogs/about.c:136
+msgid "styles"
+msgstr ""
+
+#: src/dialogs/about.c:144
+msgid "not glibc (musl)"
+msgstr ""
+
 #: src/dialogs/about.c:176
 msgid ""
 "Telemetry? Never heard of such a thing. This app is just a tool. We do not "
@@ -515,9 +541,179 @@ msgid ""
 "contact GitHub, and they send nothing about you."
 msgstr ""
 
+#: src/dialogs/about.c:189 src/dialogs/about.c:194
+msgid "Telemetry"
+msgstr ""
+
+#: src/dialogs/about.c:190 src/dialogs/settings.c:298
+#: src/dialogs/settings.c:335
+msgid "System"
+msgstr ""
+
+#: src/dialogs/about.c:227
+msgid ""
+"A lightweight C/C++ IDE:\n"
+"a file manager, editor tabs and a shell, sharing language servers"
+msgstr ""
+
+#: src/dialogs/about.c:237
+msgid "Built on"
+msgstr ""
+
+#: src/dialogs/keybinds.c:15
+msgid "Click"
+msgstr ""
+
+#: src/dialogs/keybinds.c:15
+msgid "Switch to a tab"
+msgstr ""
+
+#: src/dialogs/keybinds.c:16
+msgid "Close a tab (a comparison closes with both sides)"
+msgstr ""
+
+#: src/dialogs/keybinds.c:16
+msgid "Middle click, ×"
+msgstr ""
+
+#: src/dialogs/keybinds.c:17
+msgid "Double click it, or edit the file"
+msgstr ""
+
+#: src/dialogs/keybinds.c:17
+msgid "Keep a temporary (italic) tab"
+msgstr ""
+
+#: src/dialogs/keybinds.c:18
+msgid "Drag it"
+msgstr ""
+
+#: src/dialogs/keybinds.c:18
+msgid "Move a tab to the other group"
+msgstr ""
+
+#: src/dialogs/keybinds.c:19
+msgid "Ctrl+Click in the shell"
+msgstr ""
+
+#: src/dialogs/keybinds.c:19
+msgid "Open a compiler message's file and line"
+msgstr ""
+
+#: src/dialogs/keybinds.c:23
+msgid "Click, Enter, l"
+msgstr ""
+
+#: src/dialogs/keybinds.c:23
+msgid ""
+"Open file (in a temporary tab: the next click replaces it) / open or close "
+"folder"
+msgstr ""
+
+#: src/dialogs/keybinds.c:24
+msgid "Double click / middle click"
+msgstr ""
+
+#: src/dialogs/keybinds.c:24
+msgid "Open file for good / to the side"
+msgstr ""
+
+#: src/dialogs/keybinds.c:25
+msgid "Open folder or go into it / close it or go to its parent"
+msgstr ""
+
+#: src/dialogs/keybinds.c:26 src/window/hints.c:22
+msgid "Move"
+msgstr ""
+
+#: src/dialogs/keybinds.c:27
+msgid "More (open to the side, preview, git, …)"
+msgstr ""
+
+#: src/dialogs/keybinds.c:27
+msgid "Right click"
+msgstr ""
+
+#: src/dialogs/keybinds.c:28
+msgid "New file (a/b.c makes folders, end with / for a folder)"
+msgstr ""
+
+#: src/dialogs/keybinds.c:29
+msgid "Rename / delete"
+msgstr ""
+
+#: src/dialogs/keybinds.c:30
+msgid "Cut / copy / paste files"
+msgstr ""
+
+#: src/dialogs/keybinds.c:31
+msgid "Drag a file onto it / onto the editors"
+msgstr ""
+
+#: src/dialogs/keybinds.c:31
+msgid "Move into a folder / open in an editor"
+msgstr ""
+
+#: src/dialogs/keybinds.c:32
+msgid "Hide / show dotfiles / read the tree again"
+msgstr ""
+
+#: src/dialogs/keybinds.c:38
+msgid "Undo / redo"
+msgstr ""
+
+#: src/dialogs/keybinds.c:39
+msgid "Copy / cut / paste"
+msgstr ""
+
+#: src/dialogs/keybinds.c:40
+msgid "Select all"
+msgstr ""
+
+#: src/dialogs/keybinds.c:41
+msgid "Indent / outdent the selected lines"
+msgstr ""
+
+#: src/dialogs/keybinds.c:42
+msgid "Word left / right, delete a word"
+msgstr ""
+
+#: src/dialogs/keybinds.c:43
+msgid "Start of the text, then of the line"
+msgstr ""
+
+#: src/dialogs/keybinds.c:44
+msgid "Start / end of the file"
+msgstr ""
+
+#: src/dialogs/keybinds.c:45
+msgid "Brackets and quotes close by themselves"
+msgstr ""
+
 #: src/dialogs/keybinds.c:92 src/dialogs/settings.c:962
 #: src/window/commands.c:516 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/dialogs/keybinds.c:105 src/window/titlebar.c:173
+msgid "Window"
+msgstr ""
+
+#: src/dialogs/keybinds.c:106
+msgid "Tabs and mouse"
+msgstr ""
+
+#: src/dialogs/keybinds.c:107 src/dialogs/settings.c:866 src/window/hints.c:63
+#: src/window/titlebar.c:153
+msgid "Files"
+msgstr ""
+
+#: src/dialogs/keybinds.c:108 src/dialogs/settings.c:720
+msgid "Editor"
+msgstr ""
+
+#: src/dialogs/keybinds.c:149
+msgid "Press keys…"
 msgstr ""
 
 #: src/dialogs/keybinds.c:157
@@ -557,6 +753,43 @@ msgstr ""
 
 #: src/dialogs/keybinds.c:299
 msgid "Back to the default keys"
+msgstr ""
+
+#: src/dialogs/lspinstall.c:17 src/plugins/manager.c:549
+msgid "Copied"
+msgstr ""
+
+#: src/dialogs/lspinstall.c:39 src/editor/preview/view.c:662
+#: src/files/actions.c:399 src/plugins/manager.c:563 src/window/terminal.c:101
+msgid "Copy"
+msgstr ""
+
+#: src/dialogs/lspinstall.c:75
+#, c-format
+msgid "Install %s"
+msgstr ""
+
+#: src/dialogs/lspinstall.c:93
+#, c-format
+msgid "%c%s is not installed"
+msgstr ""
+
+#: src/dialogs/lspinstall.c:99
+msgid ""
+"Without it this file has no completion, errors and warnings or go to "
+"definition. Install it with one of these commands in a terminal, then click "
+"Try Again."
+msgstr ""
+
+#: src/dialogs/lspinstall.c:112 src/editor/tabmenu.c:260
+#: src/files/opentabs.c:127 src/update/update.c:249 src/window/hints.c:27
+#: src/window/hints.c:30 src/window/hints.c:33 src/window/statusbar.c:370
+#: src/window/terminal.c:684 src/window/window.c:114 src/window/window.c:123
+msgid "Close"
+msgstr ""
+
+#: src/dialogs/lspinstall.c:113
+msgid "Try Again"
 msgstr ""
 
 #: src/dialogs/problem.c:50
@@ -607,16 +840,143 @@ msgid ""
 "Settings › C / C++."
 msgstr ""
 
+#: src/dialogs/processes.c:26
+msgid "Private"
+msgstr ""
+
+#: src/dialogs/processes.c:27
+msgid ""
+"Private bytes: the memory only this process has, what ending it gives back"
+msgstr ""
+
+#: src/dialogs/processes.c:28
+msgid "Working set"
+msgstr ""
+
+#: src/dialogs/processes.c:29
+msgid "Working set: every page it has in memory, shared ones counted in full"
+msgstr ""
+
+#: src/dialogs/processes.c:30
+msgid "working set"
+msgstr ""
+
+#: src/dialogs/processes.c:32
+msgid ""
+"Private is what ending a process gives back. The working set also counts the "
+"libraries several programs share (GTK, glib) in full for every process, so "
+"its sum is more than is really used. CPU is percent of one core."
+msgstr ""
+
+#: src/dialogs/processes.c:36
+msgid "Memory (PSS)"
+msgstr ""
+
+#: src/dialogs/processes.c:37
+msgid "PSS: its own memory plus its share of what it shares with others"
+msgstr ""
+
+#: src/dialogs/processes.c:38 src/dialogs/processes.c:40
+msgid "RSS"
+msgstr ""
+
+#: src/dialogs/processes.c:39
+msgid ""
+"RSS: every page it uses, shared ones counted in full (what most system "
+"monitors show)"
+msgstr ""
+
+#: src/dialogs/processes.c:42
+msgid ""
+"Memory (PSS) is about what ending a process gives back: a library that "
+"several programs share (GTK, glib) is split between them. RSS counts those "
+"shared pages in full for every process, so it is bigger and its sum is more "
+"than is really used; system monitors that add up RSS per app show that "
+"bigger number. CPU is percent of one core."
+msgstr ""
+
+#: src/dialogs/processes.c:173 src/dialogs/processes.c:269
+msgid "CPU"
+msgstr ""
+
+#: src/dialogs/processes.c:173 src/dialogs/processes.c:269
+msgid "Owner"
+msgstr ""
+
+#: src/dialogs/processes.c:173 src/dialogs/processes.c:509
+msgid "Processes"
+msgstr ""
+
+#: src/dialogs/processes.c:219
+#, c-format
+msgid "%u process"
+msgid_plural "%u processes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/dialogs/processes.c:221
+#, c-format
+msgid "%s · %s CPU · %s memory (%s %s)"
+msgstr ""
+
+#: src/dialogs/processes.c:246
+#, c-format
+msgid "Ended %s (%d)"
+msgstr ""
+
+#: src/dialogs/processes.c:247
+#, c-format
+msgid "%s (%d) is already gone"
+msgstr ""
+
+#: src/dialogs/processes.c:269
+msgid "PID"
+msgstr ""
+
+#: src/dialogs/processes.c:269
+msgid "Process"
+msgstr ""
+
+#: src/dialogs/processes.c:269
+msgid "Threads"
+msgstr ""
+
+#: src/dialogs/processes.c:298
+msgctxt "Process Monitor"
+msgid "End"
+msgstr ""
+
+#: src/dialogs/processes.c:299
+msgid "Ask it to quit (SIGTERM)"
+msgstr ""
+
+#: src/dialogs/processes.c:345
+#, c-format
+msgid ""
+"clangd's own data: %s (it says, $/memoryUsage); the rest is its code, caches "
+"and memory it freed but still holds"
+msgstr ""
+
+#: src/dialogs/processes.c:360
+#, c-format
+msgid "%s · clangd's own data %s"
+msgstr ""
+
+#: src/dialogs/processes.c:488 src/plugins/manager.c:906
+#: src/plugins/panel.c:234
+msgid "Process Monitor"
+msgstr ""
+
+#: src/dialogs/processes.c:507
+msgid "By owner"
+msgstr ""
+
 #: src/dialogs/settings.c:217 src/dialogs/settings.c:301
 msgid "Font"
 msgstr ""
 
 #: src/dialogs/settings.c:297
 msgid "Default"
-msgstr ""
-
-#: src/dialogs/settings.c:298 src/dialogs/settings.c:335
-msgid "System"
 msgstr ""
 
 #: src/dialogs/settings.c:304
@@ -728,10 +1088,6 @@ msgid ""
 "Run every project's own programs without asking: its venv's Python, its "
 "node_modules TypeScript, Rust build scripts, the test listing. Off: only in "
 "folders you trusted"
-msgstr ""
-
-#: src/dialogs/settings.c:720
-msgid "Editor"
 msgstr ""
 
 #: src/dialogs/settings.c:721
@@ -1181,10 +1537,6 @@ msgstr ""
 msgid "Panels"
 msgstr ""
 
-#: src/dialogs/settings.c:866 src/window/hints.c:63 src/window/titlebar.c:153
-msgid "Files"
-msgstr ""
-
 #: src/dialogs/settings.c:867
 msgid ""
 "Off: no git in the background either (no branch, file colors, diff marks or "
@@ -1230,8 +1582,8 @@ msgstr ""
 msgid "Run and Debug"
 msgstr ""
 
-#: src/dialogs/settings.c:870 src/window/docks/widgets.c:867
-#: src/window/titlebar.c:155
+#: src/dialogs/settings.c:870 src/plugins/manager.c:1289
+#: src/window/docks/widgets.c:867 src/window/titlebar.c:155
 msgid "Plugins"
 msgstr ""
 
@@ -1464,7 +1816,98 @@ msgstr ""
 msgid "Plugins folder"
 msgstr ""
 
-#: src/dialogs/welcome.c:77
+#: src/dialogs/templates.c:43
+#, c-format
+msgid "Template \"%s\" saved"
+msgstr ""
+
+#: src/dialogs/templates.c:76
+msgid "Open a file to save it as a template"
+msgstr ""
+
+#: src/dialogs/templates.c:91
+msgid "Save as Template"
+msgstr ""
+
+#: src/dialogs/templates.c:108
+#, c-format
+msgid "Save %s as a template"
+msgstr ""
+
+#: src/dialogs/templates.c:118
+msgid "_Name"
+msgstr ""
+
+#: src/dialogs/templates.c:121
+msgid "_Description"
+msgstr ""
+
+#: src/dialogs/templates.c:122
+msgid "What it is for (optional)"
+msgstr ""
+
+#: src/dialogs/templates.c:129
+#, c-format
+msgid ""
+"Offered when you make a new %s file. A template with the same name is "
+"replaced."
+msgstr ""
+
+#: src/dialogs/templates.c:130
+#, c-format
+msgid ""
+"Offered when you make a new file named %s. A template with the same name is "
+"replaced."
+msgstr ""
+
+#: src/dialogs/templates.c:148 src/editor/editor.c:1171 src/files/actions.c:243
+#: src/git/scm/staging.c:570 src/git/scm/stash.c:199 src/plugins/manager.c:1038
+#: src/project/project.c:94 src/project/project.c:159 src/search/search.c:698
+#: src/update/update.c:651 src/window/terminal.c:684
+msgid "Cancel"
+msgstr ""
+
+#: src/dialogs/templates.c:148 src/editor/editor.c:1171
+#: src/project/project.c:94 src/window/commands.c:373
+msgid "Save"
+msgstr ""
+
+#: src/dialogs/templates.c:175 src/dialogs/templates.c:176
+msgid "Empty File"
+msgstr ""
+
+#: src/dialogs/templates.c:191
+msgid "No matching template"
+msgstr ""
+
+#: src/dialogs/templates.c:230
+msgid "New file from a template"
+msgstr ""
+
+#: src/dialogs/templates.c:230
+#, c-format
+msgid "Start %s from a template"
+msgstr ""
+
+#: src/dialogs/templates.c:244
+#, c-format
+msgid "Template \"%s\" deleted"
+msgstr ""
+
+#: src/dialogs/templates.c:246
+#, c-format
+msgid "Could not delete the template: %s"
+msgstr ""
+
+#: src/dialogs/templates.c:256
+msgid "No templates yet: \"Template: Save File as Template…\" makes one"
+msgstr ""
+
+#: src/dialogs/templates.c:261
+msgid "Delete which template?"
+msgstr ""
+
+#: src/dialogs/welcome.c:77 src/project/project.c:310
 msgid "Open Folder"
 msgstr ""
 
@@ -1512,6 +1955,187 @@ msgstr ""
 msgid "Welcome to %s"
 msgstr ""
 
+#: src/editor/decor/blame.c:60
+#, c-format
+msgid "%d year ago"
+msgid_plural "%d years ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/decor/blame.c:62
+#, c-format
+msgid "%d month ago"
+msgid_plural "%d months ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/decor/blame.c:64
+#, c-format
+msgid "%d week ago"
+msgid_plural "%d weeks ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/decor/blame.c:66
+#, c-format
+msgid "%d day ago"
+msgid_plural "%d days ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/decor/blame.c:68
+#, c-format
+msgid "%d hour ago"
+msgid_plural "%d hours ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/decor/blame.c:70
+#, c-format
+msgid "%d minute ago"
+msgid_plural "%d minutes ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/decor/blame.c:72
+msgid "just now"
+msgstr ""
+
+#: src/editor/decor/blame.c:92
+msgid "Not committed yet"
+msgstr ""
+
+#: src/editor/decor/guides.c:251
+#, c-format
+msgid "⋯ %d unchanged line"
+msgid_plural "⋯ %d unchanged lines"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/editing/findbar.c:60
+msgid "No results"
+msgstr ""
+
+#: src/editor/editing/findbar.c:66
+#, c-format
+msgid "%d of %d"
+msgstr ""
+
+#: src/editor/editing/findbar.c:66
+#, c-format
+msgid "? of %d"
+msgstr ""
+
+#: src/editor/editing/findbar.c:275
+msgid "Toggle Replace (Ctrl+H)"
+msgstr ""
+
+#: src/editor/editing/findbar.c:278 src/window/commands.c:380
+msgid "Find"
+msgstr ""
+
+#: src/editor/editing/findbar.c:283 src/search/search.c:1071
+msgid "Match Case"
+msgstr ""
+
+#: src/editor/editing/findbar.c:284 src/search/search.c:1072
+msgid "Match Whole Word"
+msgstr ""
+
+#: src/editor/editing/findbar.c:285 src/search/search.c:1073
+msgid "Use Regular Expression"
+msgstr ""
+
+#: src/editor/editing/findbar.c:289
+msgid "Previous Match (Shift+Enter, Shift+F3)"
+msgstr ""
+
+#: src/editor/editing/findbar.c:291
+msgid "Next Match (Enter, F3)"
+msgstr ""
+
+#: src/editor/editing/findbar.c:293
+msgid "Close (Escape)"
+msgstr ""
+
+#: src/editor/editing/findbar.c:302 src/editor/editing/findbar.c:306
+#: src/search/search.c:698 src/search/search.c:1078 src/window/commands.c:381
+msgid "Replace"
+msgstr ""
+
+#: src/editor/editing/findbar.c:306
+msgid "Replace (Enter)"
+msgstr ""
+
+#: src/editor/editing/findbar.c:308
+msgid "All"
+msgstr ""
+
+#: src/editor/editing/findbar.c:308 src/search/search.c:1085
+msgid "Replace All"
+msgstr ""
+
+#: src/editor/editor.c:43
+#, c-format
+msgid "%s changed on disk. Your changes are not saved."
+msgstr ""
+
+#: src/editor/editor.c:340 src/editor/editor.c:465
+#, c-format
+msgid "Could not save %s"
+msgstr ""
+
+#: src/editor/editor.c:467
+msgid "It is not text t-code can write back as it was: it is open read-only."
+msgstr ""
+
+#: src/editor/editor.c:468
+#, c-format
+msgid "Its encoding, %s, cannot hold every character in it."
+msgstr ""
+
+#: src/editor/editor.c:646
+#, c-format
+msgid "%s is open read-only"
+msgstr ""
+
+#: src/editor/editor.c:648
+msgid ""
+"It is not text in UTF-8 or a one-byte encoding: saving it would change its "
+"bytes."
+msgstr ""
+
+#: src/editor/editor.c:649
+msgid "It is compressed: t-code would save it uncompressed."
+msgstr ""
+
+#: src/editor/editor.c:653
+#, c-format
+msgid "Could not open %s"
+msgstr ""
+
+#: src/editor/editor.c:1113
+#, c-format
+msgid ""
+"%u more file with unsaved changes from last time: see the bar in its tab"
+msgid_plural ""
+"%u more files with unsaved changes from last time: see the bar in their tabs"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/editor/editor.c:1170
+#, c-format
+msgid "Save the changes to %s?"
+msgstr ""
+
+#: src/editor/editor.c:1171 src/project/project.c:94
+msgid "Don't Save"
+msgstr ""
+
+#: src/editor/editor.c:1176
+msgid "Your changes are lost if you don't save them."
+msgstr ""
+
 #: src/editor/editorview.c:209
 msgid "the file's own indentation"
 msgstr ""
@@ -1520,10 +2144,69 @@ msgstr ""
 msgid "this project's choice"
 msgstr ""
 
-#: src/editor/tabmenu.c:260 src/files/opentabs.c:127 src/window/hints.c:27
-#: src/window/hints.c:30 src/window/hints.c:33 src/window/statusbar.c:370
-#: src/window/terminal.c:684
-msgid "Close"
+#: src/editor/groups.c:288
+msgid "Open a file from the file manager on the left, or press Ctrl+P"
+msgstr ""
+
+#: src/editor/gutter/breakpoints.c:763
+#, c-format
+msgid "Line %d: stop only when this is true"
+msgstr ""
+
+#: src/editor/gutter/breakpoints.c:764
+msgid "e.g. i == 3"
+msgstr ""
+
+#: src/editor/gutter/breakpoints.c:766
+msgid "Or print this instead of stopping (a logpoint)"
+msgstr ""
+
+#: src/editor/gutter/breakpoints.c:766
+msgid "e.g. i = {i}, sum = {sum}"
+msgstr ""
+
+#: src/editor/gutter/breakpoints.c:768
+msgid ""
+"Enter sets them; {expression} prints its value. Both empty: it stops every "
+"time. Escape closes."
+msgstr ""
+
+#: src/editor/preview/images.c:520
+msgid "Click to fit the view"
+msgstr ""
+
+#: src/editor/preview/images.c:520 src/editor/preview/images.c:540
+msgid "Click to show at its own size"
+msgstr ""
+
+#: src/editor/preview/images.c:550
+#, c-format
+msgid "This image cannot be shown (%s, %s)."
+msgstr ""
+
+#: src/editor/preview/preview.c:70
+#, c-format
+msgid "No browser opened the file: %s"
+msgstr ""
+
+#: src/editor/preview/preview.c:277 src/editor/preview/web.c:100
+msgid "Only web and mail links open from a preview"
+msgstr ""
+
+#: src/editor/preview/view.c:643
+msgid "Copied the code block"
+msgstr ""
+
+#: src/editor/recovery.c:284
+msgid "Unsaved changes restored from recovery journal"
+msgstr ""
+
+#: src/editor/recovery.c:378
+msgid "Restore"
+msgstr ""
+
+#: src/editor/recovery.c:379 src/git/scm/staging.c:570
+msgid "Discard"
 msgstr ""
 
 #: src/editor/tabmenu.c:261
@@ -1600,6 +2283,15 @@ msgstr ""
 msgid "Save as Template…"
 msgstr ""
 
+#: src/editor/tabs.c:309
+#, c-format
+msgid "Preview %s"
+msgstr ""
+
+#: src/editor/tabs.c:312
+msgid " (deleted)"
+msgstr ""
+
 #: src/files/actions.c:155
 #, c-format
 msgid "New file from \"%s\" in %s/"
@@ -1635,11 +2327,6 @@ msgstr ""
 msgid "Delete %s?"
 msgstr ""
 
-#: src/files/actions.c:243 src/git/scm/staging.c:570 src/git/scm/stash.c:199
-#: src/search/search.c:698 src/window/terminal.c:684
-msgid "Cancel"
-msgstr ""
-
 #: src/files/actions.c:243 src/files/actions.c:401 src/window/hints.c:24
 msgid "Delete"
 msgstr ""
@@ -1672,10 +2359,6 @@ msgstr ""
 
 #: src/files/actions.c:398
 msgid "Open in Terminal"
-msgstr ""
-
-#: src/files/actions.c:399 src/window/terminal.c:101
-msgid "Copy"
 msgstr ""
 
 #: src/files/actions.c:399
@@ -1735,6 +2418,14 @@ msgstr ""
 
 #: src/files/opentabs.c:230
 msgid "OPEN TABS"
+msgstr ""
+
+#: src/git/compare.c:715
+msgid "No matching commits"
+msgstr ""
+
+#: src/git/compare.c:715
+msgid "This file has no commits yet"
 msgstr ""
 
 #: src/git/scm/branches.c:38
@@ -2014,7 +2705,7 @@ msgstr ""
 msgid "✓ Commit All"
 msgstr ""
 
-#: src/git/scm/scm.c:269
+#: src/git/scm/scm.c:269 src/plugins/manager.c:1124
 msgid "Update"
 msgstr ""
 
@@ -2202,10 +2893,6 @@ msgstr ""
 msgid "Discard changes in %s?"
 msgstr ""
 
-#: src/git/scm/staging.c:570
-msgid "Discard"
-msgstr ""
-
 #: src/git/scm/staging.c:576
 msgid "The file is not in the repository; it goes to the trash."
 msgstr ""
@@ -2291,12 +2978,112 @@ msgstr ""
 msgid "Pick a stash to drop"
 msgstr ""
 
+#: src/ipc/requests.c:976
+msgid "Nothing matches that"
+msgstr ""
+
+#: src/ipc/requests.c:983
+msgid "Type away, then press Enter"
+msgstr ""
+
 #: src/lsp/client/client.c:495
 msgid "No C headers"
 msgstr ""
 
 #: src/lsp/client/client.c:518 src/window/statusbar.c:643
 msgid "No compile flags"
+msgstr ""
+
+#: src/lsp/client/server.c:631
+msgid "its TypeScript"
+msgstr ""
+
+#: src/lsp/client/server.c:932
+#, c-format
+msgid "Language server: %s"
+msgstr ""
+
+#: src/lsp/inline/hover.c:95
+#, c-format
+msgid "Quick Fix: %s"
+msgstr ""
+
+#: src/lsp/inline/hover.c:407
+msgid "Nothing to show here"
+msgstr ""
+
+#: src/lsp/install.c:18
+msgid "npm comes with Node.js: install that first if npm is missing."
+msgstr ""
+
+#: src/lsp/install.c:21
+msgid "the C/C++ language server (clangd)"
+msgstr ""
+
+#: src/lsp/install.c:23
+msgid "the Python language server (pylsp)"
+msgstr ""
+
+#: src/lsp/install.c:27
+msgid ""
+"pyflakes and pycodestyle give its errors and warnings; with python-lsp-ruff, "
+"ruff gives them and quick fixes (remove an unused import, ...)."
+msgstr ""
+
+#: src/lsp/install.c:29
+msgid "the Go language server (gopls)"
+msgstr ""
+
+#: src/lsp/install.c:31
+msgid ""
+"The newest gopls may need a newer Go than the distribution's: "
+"GOTOOLCHAIN=auto fetches it. t-code finds gopls in ~/go/bin even when it is "
+"not on PATH."
+msgstr ""
+
+#: src/lsp/install.c:33
+msgid "the Rust language server (rust-analyzer)"
+msgstr ""
+
+#: src/lsp/install.c:35
+msgid ""
+"the JavaScript and TypeScript language server (typescript-language-server)"
+msgstr ""
+
+#: src/lsp/install.c:38
+msgid ""
+"It needs TypeScript 6 (TypeScript 7 has no tsserver.js), installed by the "
+"same npm. npm warns that typescript-language-server 6 wants Node.js 22, but "
+"it runs on 20; on Node.js 18 install typescript-language-server@4. npm comes "
+"with Node.js: install that first if npm is missing."
+msgstr ""
+
+#: src/lsp/install.c:41
+msgid "the JSON language server"
+msgstr ""
+
+#: src/lsp/install.c:43
+msgid "the YAML language server (yaml-language-server)"
+msgstr ""
+
+#: src/lsp/install.c:45
+msgid "the CMake language server (neocmakelsp)"
+msgstr ""
+
+#: src/lsp/install.c:46
+msgid ""
+"cargo comes with Rust (rustup or the distribution's cargo package); t-code "
+"finds neocmakelsp in ~/.cargo/bin even when it is not on PATH."
+msgstr ""
+
+#: src/lsp/install.c:48
+msgid "the Markdown language server (marksman)"
+msgstr ""
+
+#: src/lsp/install.c:52
+msgid ""
+"The download is for x86_64 (marksman-linux-arm64 on ARM); ~/.local/bin must "
+"be on PATH."
 msgstr ""
 
 #: src/lsp/problems.c:203
@@ -2330,6 +3117,10 @@ msgstr[1] ""
 
 #: src/lsp/problems.c:346
 msgid "No problems have been detected in the workspace."
+msgstr ""
+
+#: src/lsp/servers.c:760
+msgid "Rust build scripts and proc macros"
 msgstr ""
 
 #: src/lsp/symbols/hierarchy.c:173 src/lsp/symbols/hierarchy.c:461
@@ -2407,6 +3198,87 @@ msgstr ""
 msgid "Show the function or type at the cursor once it rests"
 msgstr ""
 
+#: src/lsp/symbols/navigate.c:227
+msgid "The language server gave no text for this library's source"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:229
+msgid "Could not save the library's source in ~/.cache/t-code/sources"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:288
+msgid "This definition is in a library the editor cannot open"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:595
+msgid "No matching references"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:595
+msgid "No references"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:632
+#, c-format
+msgid "%u reference: pick it to go to"
+msgid_plural "%u references: pick one to go to"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lsp/symbols/navigate.c:768
+msgid "No matching symbols"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:768
+msgid "No symbols in this file"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:795
+msgid "Go to a symbol in this file"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:834
+msgid "Language server is not ready"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:844
+msgid "Searching workspace symbols…"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:872
+msgid "Workspace symbol search failed"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:923
+msgid "Go to a workspace symbol"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:953
+msgid "No matching fixes"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:953
+msgid "No quick fixes here"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:1070
+msgid "Quick fix: pick one to apply"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:1202
+#, c-format
+msgid "Rename %s to %s"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:1206
+msgid "Type the new name, then Enter"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:1255
+#, c-format
+msgid "New name for %s"
+msgstr ""
+
 #: src/lsp/symbols/outline.c:156 src/lsp/symbols/outline.c:342
 msgid "Open a file to see its symbols."
 msgstr ""
@@ -2453,6 +3325,458 @@ msgctxt "plugin"
 msgid "not started"
 msgstr ""
 
+#: src/plugins/manager.c:118
+msgid "the system (/usr/share/t-code/plugins)"
+msgstr ""
+
+#: src/plugins/manager.c:119
+msgid "t-code itself"
+msgstr ""
+
+#: src/plugins/manager.c:120
+msgid "your plugins folder"
+msgstr ""
+
+#: src/plugins/manager.c:138
+#, c-format
+msgid "By %s. %s"
+msgstr ""
+
+#: src/plugins/manager.c:148
+#, c-format
+msgid "by %s"
+msgstr ""
+
+#: src/plugins/manager.c:224
+msgid "(nothing printed yet: a quiet one)"
+msgstr ""
+
+#: src/plugins/manager.c:260 src/plugins/manager.c:723
+msgid "Start"
+msgstr ""
+
+#: src/plugins/manager.c:260 src/plugins/views.c:640 src/testing/testing.c:1470
+#: src/window/hints.c:42 src/window/hints.c:45
+msgid "Stop"
+msgstr ""
+
+#: src/plugins/manager.c:313
+msgid "Plugin on: welcome aboard"
+msgstr ""
+
+#: src/plugins/manager.c:325
+#, c-format
+msgid "Second heads-up: %s is still not reviewed"
+msgstr ""
+
+#: src/plugins/manager.c:326
+msgid ""
+"On, its commands and keys work and it may start with the project. It runs "
+"with your rights. Turn it on?"
+msgstr ""
+
+#: src/plugins/manager.c:328
+msgid "Keep It Off"
+msgstr ""
+
+#: src/plugins/manager.c:328
+msgid "Turn On"
+msgstr ""
+
+#: src/plugins/manager.c:334
+msgid "Plugin off: it is taking a nap"
+msgstr ""
+
+#: src/plugins/manager.c:334
+msgid "Plugin on: welcome back"
+msgstr ""
+
+#: src/plugins/manager.c:389 src/project/trustbar.c:87 src/update/update.c:730
+msgid "Not Now"
+msgstr ""
+
+#: src/plugins/manager.c:389
+msgid "Run It"
+msgstr ""
+
+#: src/plugins/manager.c:395
+#, c-format
+msgid "%s waits for your answer: its question is open"
+msgstr ""
+
+#: src/plugins/manager.c:405
+#, c-format
+msgid "Last heads-up before %s runs"
+msgstr ""
+
+#: src/plugins/manager.c:406
+msgid ""
+"It is not reviewed yet and this is its first run. It runs with your rights. "
+"After this t-code stops asking, until a new version comes."
+msgstr ""
+
+#: src/plugins/manager.c:433
+msgid "That plugin would not start: its output may say why"
+msgstr ""
+
+#: src/plugins/manager.c:456
+#, c-format
+msgid "%s is gone. It had a good run"
+msgstr ""
+
+#: src/plugins/manager.c:460
+#, c-format
+msgid "Could not uninstall %s"
+msgstr ""
+
+#: src/plugins/manager.c:474
+msgid "Keep It"
+msgstr ""
+
+#: src/plugins/manager.c:474 src/plugins/manager.c:768
+msgid "Uninstall"
+msgstr ""
+
+#: src/plugins/manager.c:480
+#, c-format
+msgid "Uninstall %s?"
+msgstr ""
+
+#: src/plugins/manager.c:481
+#, c-format
+msgid ""
+"Its folder is deleted for good:\n"
+"%s"
+msgstr ""
+
+#: src/plugins/manager.c:505
+msgid "Brings"
+msgstr ""
+
+#: src/plugins/manager.c:511
+#, c-format
+msgid "Language server %s, for %s"
+msgstr ""
+
+#: src/plugins/manager.c:512
+#, c-format
+msgid "Language server %s, for %s: not found (%s is not installed)"
+msgstr ""
+
+#: src/plugins/manager.c:521
+#, c-format
+msgid "Run (F5) on %s files: %s"
+msgstr ""
+
+#: src/plugins/manager.c:527
+msgid "Language specs (read when t-code starts)"
+msgstr ""
+
+#: src/plugins/manager.c:529
+msgid "Snippets (read when t-code starts)"
+msgstr ""
+
+#: src/plugins/manager.c:531
+msgid "Color themes (Preferences: Color Theme…)"
+msgstr ""
+
+#: src/plugins/manager.c:533
+msgid "Nothing but its commands"
+msgstr ""
+
+#: src/plugins/manager.c:564
+msgid "Copy the command, to run it in a terminal"
+msgstr ""
+
+#: src/plugins/manager.c:581
+msgid "Needs"
+msgstr ""
+
+#: src/plugins/manager.c:587 src/plugins/manager.c:1093
+msgid " or "
+msgstr ""
+
+#: src/plugins/manager.c:591 src/plugins/manager.c:1094
+msgid " (optional)"
+msgstr ""
+
+#: src/plugins/manager.c:592
+msgid "optional"
+msgstr ""
+
+#: src/plugins/manager.c:596 src/plugins/manager.c:1281
+#: src/plugins/manager.c:1321
+msgid "installed"
+msgstr ""
+
+#: src/plugins/manager.c:596
+msgid "not installed"
+msgstr ""
+
+#: src/plugins/manager.c:612 src/window/hints.c:64
+msgid "Commands"
+msgstr ""
+
+#: src/plugins/manager.c:624
+msgid "None"
+msgstr ""
+
+#: src/plugins/manager.c:633
+msgid "edit: changes the text in editors"
+msgstr ""
+
+#: src/plugins/manager.c:634
+msgid "terminal: opens terminal tabs and runs programs in them"
+msgstr ""
+
+#: src/plugins/manager.c:635
+msgid "network: talks to the internet (declared only, not blocked at OS level)"
+msgstr ""
+
+#: src/plugins/manager.c:636
+msgid "start: starts with the project"
+msgstr ""
+
+#: src/plugins/manager.c:639
+msgid "Permissions"
+msgstr ""
+
+#: src/plugins/manager.c:642
+msgid "Not checked: a plugin from before API versions"
+msgstr ""
+
+#: src/plugins/manager.c:649
+msgid "None asked for"
+msgstr ""
+
+#: src/plugins/manager.c:656
+msgid "none (a plugin from before API versions)"
+msgstr ""
+
+#: src/plugins/manager.c:662
+msgid "Id"
+msgstr ""
+
+#: src/plugins/manager.c:663
+msgid "Provider"
+msgstr ""
+
+#: src/plugins/manager.c:663 src/plugins/manager.c:664
+msgid "not given"
+msgstr ""
+
+#: src/plugins/manager.c:664
+msgid "Version"
+msgstr ""
+
+#: src/plugins/manager.c:666
+msgid "From"
+msgstr ""
+
+#: src/plugins/manager.c:667
+msgid "Folder"
+msgstr ""
+
+#: src/plugins/manager.c:671
+#, c-format
+msgid "%s at %s"
+msgstr ""
+
+#: src/plugins/manager.c:672
+msgid "built-in (t-code's own)"
+msgstr ""
+
+#: src/plugins/manager.c:673 src/plugins/manager.c:1082
+msgid "reviewed"
+msgstr ""
+
+#: src/plugins/manager.c:674
+msgid "not reviewed yet"
+msgstr ""
+
+#: src/plugins/manager.c:676 src/plugins/manager.c:680
+msgid "Registry"
+msgstr ""
+
+#: src/plugins/manager.c:680
+msgid "not from it: installed by hand"
+msgstr ""
+
+#: src/plugins/manager.c:703
+msgid "Pick a plugin on the left."
+msgstr ""
+
+#: src/plugins/manager.c:704
+msgid ""
+"No plugins yet. Find one on Browse, or put one in your plugins folder (Open "
+"Plugins Folder in the ⋯ menu) and press Reload."
+msgstr ""
+
+#: src/plugins/manager.c:730
+msgid "On / off: off, its commands, keys and servers go and it does not start"
+msgstr ""
+
+#: src/plugins/manager.c:735
+msgid "no API version"
+msgstr ""
+
+#: src/plugins/manager.c:750 src/window/hints.c:54 src/window/hints.c:59
+msgid "Details"
+msgstr ""
+
+#: src/plugins/manager.c:762
+msgid "Output"
+msgstr ""
+
+#: src/plugins/manager.c:766
+msgctxt "plugin"
+msgid "Open Folder"
+msgstr ""
+
+#: src/plugins/manager.c:905 src/plugins/panel.c:233 src/window/titlebar.c:239
+msgid "Open Plugins Folder"
+msgstr ""
+
+#: src/plugins/manager.c:910 src/plugins/panel.c:239
+msgid "More"
+msgstr ""
+
+#: src/plugins/manager.c:970
+#, c-format
+msgid "Could not install %s"
+msgstr ""
+
+#: src/plugins/manager.c:981
+#, c-format
+msgid "%s is in. Have fun"
+msgstr ""
+
+#: src/plugins/manager.c:982
+#, c-format
+msgid "%s is in, switched off for now: turn it on when you are ready"
+msgstr ""
+
+#: src/plugins/manager.c:1011
+#, c-format
+msgid "Fetching %s…"
+msgstr ""
+
+#: src/plugins/manager.c:1029
+msgid "Installing…"
+msgstr ""
+
+#: src/plugins/manager.c:1033
+#, c-format
+msgid "Heads up: %s is not reviewed yet"
+msgstr ""
+
+#: src/plugins/manager.c:1035
+msgid ""
+"The registry's checks passed, but no maintainer has read this version yet. "
+"It runs with your rights, like any program you start. It installs switched "
+"off."
+msgstr ""
+
+#: src/plugins/manager.c:1038
+msgid "Install Anyway"
+msgstr ""
+
+#: src/plugins/manager.c:1079
+msgid "Built-in: t-code's own plugin"
+msgstr ""
+
+#: src/plugins/manager.c:1080
+msgid "Reviewed by a maintainer"
+msgstr ""
+
+#: src/plugins/manager.c:1081
+msgid "Not reviewed yet: checks passed, no human has read it"
+msgstr ""
+
+#: src/plugins/manager.c:1086
+#, c-format
+msgid "Asks for: %s"
+msgstr ""
+
+#: src/plugins/manager.c:1086
+msgid "nothing"
+msgstr ""
+
+#: src/plugins/manager.c:1095
+msgid " (not installed)"
+msgstr ""
+
+#: src/plugins/manager.c:1098
+#, c-format
+msgid "Needs: %s"
+msgstr ""
+
+#: src/plugins/manager.c:1105
+#, c-format
+msgid "Version %s needs a newer t-code (plugin API %s)"
+msgstr ""
+
+#: src/plugins/manager.c:1106
+#, c-format
+msgid "A newer version needs a newer t-code (plugin API %s)"
+msgstr ""
+
+#: src/plugins/manager.c:1118
+msgid "Needs a newer t-code"
+msgstr ""
+
+#: src/plugins/manager.c:1120 src/plugins/manager.c:1321
+msgid "Installed"
+msgstr ""
+
+#: src/plugins/manager.c:1122
+msgid "Install (Prebuilt)"
+msgstr ""
+
+#: src/plugins/manager.c:1122
+msgid "Update (Prebuilt)"
+msgstr ""
+
+#: src/plugins/manager.c:1126
+msgid "Already here"
+msgstr ""
+
+#: src/plugins/manager.c:1128 src/update/update.c:732
+msgid "Install"
+msgstr ""
+
+#: src/plugins/manager.c:1131
+msgid "A plugin with this id is installed by hand (or came with t-code)"
+msgstr ""
+
+#: src/plugins/manager.c:1139
+msgid "Build from Source"
+msgstr ""
+
+#: src/plugins/manager.c:1171
+msgid "The registry is empty for now. Be the first to publish one!"
+msgstr ""
+
+#: src/plugins/manager.c:1173
+msgid "Nothing matches that. Try fewer letters?"
+msgstr ""
+
+#: src/plugins/manager.c:1216
+msgid "Asking the registry what is out there…"
+msgstr ""
+
+#: src/plugins/manager.c:1237
+msgid "Search the registry (name, category)"
+msgstr ""
+
+#: src/plugins/manager.c:1298
+msgid "Reload: look at the plugins folders and the registry again"
+msgstr ""
+
+#: src/plugins/manager.c:1322
+msgid "Browse"
+msgstr ""
+
 #: src/plugins/panel.c:97
 msgid "Off: click to turn it on"
 msgstr ""
@@ -2480,18 +3804,6 @@ msgstr ""
 msgid "Manage Plugins…"
 msgstr ""
 
-#: src/plugins/panel.c:233 src/window/titlebar.c:239
-msgid "Open Plugins Folder"
-msgstr ""
-
-#: src/plugins/panel.c:234
-msgid "Process Monitor"
-msgstr ""
-
-#: src/plugins/panel.c:239
-msgid "More"
-msgstr ""
-
 #: src/plugins/panel.c:243
 msgid "No plugins yet. Browse the registry, or put one in your plugins folder."
 msgstr ""
@@ -2499,6 +3811,178 @@ msgstr ""
 #: src/plugins/panel.c:258
 msgctxt "plugins panel"
 msgid "Browse the Registry…"
+msgstr ""
+
+#: src/plugins/plugins.c:829
+msgid "Plugins reloaded"
+msgstr ""
+
+#: src/plugins/plugins.c:1078
+#, c-format
+msgid "Plugin %s failed"
+msgstr ""
+
+#: src/plugins/plugins.c:1146
+#, c-format
+msgid "Plugin %s failed to launch"
+msgstr ""
+
+#: src/plugins/plugins.c:1341
+#, c-format
+msgid ""
+"%s has not run yet: run one of its commands first (it asks whether it may)"
+msgstr ""
+
+#: src/plugins/plugins.c:1359
+msgid "That plugin is switched off: turn it on in Plugins: Manage Plugins"
+msgstr ""
+
+#: src/plugins/plugins.c:1382
+#, c-format
+msgid "The file manager would not open that folder: %s"
+msgstr ""
+
+#: src/plugins/plugins.c:1414 src/window/statusbar.c:579
+#, c-format
+msgid "Plugin: %s"
+msgstr ""
+
+#: src/plugins/registry.c:933
+#, c-format
+msgid "Warning: the registry index is from %s (over 90 days old)"
+msgstr ""
+
+#: src/plugins/registry.c:981
+#, c-format
+msgid "Showing the registry as of %s: %s"
+msgstr ""
+
+#: src/plugins/registry.c:985
+#, c-format
+msgid "Not trusting the registry: %s"
+msgstr ""
+
+#: src/plugins/registry.c:1019
+msgid "Could not reach the registry: offline, or GitHub is having a moment"
+msgstr ""
+
+#: src/plugins/registry.c:1045
+msgid "Could not read the registry's index file"
+msgstr ""
+
+#: src/plugins/registry.c:1056
+msgid "Could not reach the registry: no room in the cache folder"
+msgstr ""
+
+#: src/plugins/registry.c:1071
+msgid "Could not reach the registry: curl is not installed"
+msgstr ""
+
+#: src/plugins/registry.c:1252
+#, c-format
+msgid "Could not move the installed %s out of the way"
+msgstr ""
+
+#: src/plugins/registry.c:1254
+#, c-format
+msgid "Could not put %s into %s"
+msgstr ""
+
+#: src/plugins/registry.c:1287
+msgid "The download is not a tar.gz archive tar can unpack"
+msgstr ""
+
+#: src/plugins/registry.c:1289
+msgid "The archive does not hold one folder"
+msgstr ""
+
+#: src/plugins/registry.c:1295
+#, c-format
+msgid "\"%s\" in that commit is a link, not a folder: not installed"
+msgstr ""
+
+#: src/plugins/registry.c:1297
+#, c-format
+msgid "No plugin.json at \"%s\" in that archive"
+msgstr ""
+
+#: src/plugins/registry.c:1299
+#, c-format
+msgid "The plugin's files cannot be checked: %s"
+msgstr ""
+
+#: src/plugins/registry.c:1301
+msgid "The download does not match the registry's tree-sha256: not installed"
+msgstr ""
+
+#: src/plugins/registry.c:1303
+msgid "Its plugin.json names another id than the registry: not installed"
+msgstr ""
+
+#: src/plugins/registry.c:1359
+msgid "Could not download the plugin: offline, or that commit is gone"
+msgstr ""
+
+#: src/plugins/registry.c:1365
+msgid ""
+"Not installed: the prebuilt archive does not match the registry's sha256"
+msgstr ""
+
+#: src/plugins/registry.c:1374
+#, c-format
+msgid "Not installed: %s"
+msgstr ""
+
+#: src/plugins/registry.c:1392
+msgid "Could not unpack the plugin: tar is not installed"
+msgstr ""
+
+#: src/plugins/registry.c:1419
+msgid "No prebuilt package is available for this platform"
+msgstr ""
+
+#: src/plugins/registry.c:1427
+msgid "Could not make a folder in the cache to unpack it"
+msgstr ""
+
+#: src/plugins/registry.c:1437
+msgid "Could not download the plugin: curl is not installed"
+msgstr ""
+
+#: src/plugins/views.c:443
+msgid "Remove"
+msgstr ""
+
+#: src/plugins/views.c:485
+msgid "Attach Files"
+msgstr ""
+
+#: src/plugins/views.c:485
+msgid "Attach Pictures"
+msgstr ""
+
+#: src/plugins/views.c:494
+msgid "Pictures"
+msgstr ""
+
+#: src/plugins/views.c:706
+msgid "Mode"
+msgstr ""
+
+#: src/plugins/views.c:721
+msgid "Attach Pictures (or paste one, or drop it here)"
+msgstr ""
+
+#: src/plugins/views.c:723
+msgid "Attach Files (or drop them here)"
+msgstr ""
+
+#: src/plugins/views.c:731
+msgid "Send (Enter; Shift+Enter: a new line)"
+msgstr ""
+
+#: src/plugins/webview.c:120
+msgid "Only web, mail and view: links open from a web view"
 msgstr ""
 
 #: src/popups/picker.c:57
@@ -2515,6 +3999,221 @@ msgstr ""
 
 #: src/popups/quickopen.c:265
 msgid "Go to file by name (# for commands)"
+msgstr ""
+
+#: src/project/project.c:66
+msgid "Some files could not be saved"
+msgstr ""
+
+#: src/project/project.c:96
+msgid "Some files have changes that are not saved yet."
+msgstr ""
+
+#: src/project/project.c:160
+#, c-format
+msgid "Still running in the terminal, and will be ended: %s"
+msgstr ""
+
+#: src/project/project.c:283 src/project/project.c:286
+msgid "Open another folder?"
+msgstr ""
+
+#: src/project/run/batch.c:22 src/project/run/languages.c:151
+#: src/project/run/languages.c:415
+msgid "t-code: F5 debugs C, C++, Rust, Python and Go; Ctrl+F5 runs this file"
+msgstr ""
+
+#: src/project/run/batch.c:185 src/project/run/run.c:137
+#, c-format
+msgid "t-code: %s is not installed"
+msgstr ""
+
+#: src/project/run/batch.c:250 src/project/run/run.c:182
+msgid "No executable in build/"
+msgstr ""
+
+#: src/project/run/batch.c:280 src/project/run/run.c:224
+msgid "No executable in Meson build/"
+msgstr ""
+
+#: src/project/run/batch.c:304 src/project/run/run.c:258
+msgid "Build OK (no 'run' target in Makefile)"
+msgstr ""
+
+#: src/project/run/batch.c:328 src/project/run/run.c:462
+#: src/project/run/run.c:479
+msgid "t-code: no test runner detected for this file"
+msgstr ""
+
+#: src/project/run/batch.c:387 src/project/run/run.c:474
+msgid "t-code: no Python test project found"
+msgstr ""
+
+#: src/project/run/batch.c:396 src/project/run/languages.c:168
+msgid "t-code: nothing to build, Ctrl+F5 runs this file"
+msgstr ""
+
+#: src/project/run/batch.c:420 src/project/run/languages.c:164
+msgid "t-code: no syntax errors"
+msgstr ""
+
+#: src/project/run/batch.c:480
+msgid "t-code: cargo built no program"
+msgstr ""
+
+#: src/project/run/batch.c:521 src/project/run/languages.c:380
+msgid "t-code: no test script in package.json"
+msgstr ""
+
+#: src/project/run/batch.c:523 src/project/run/languages.c:382
+msgid "t-code: no build script in package.json"
+msgstr ""
+
+#: src/project/run/batch.c:597 src/project/run/run.c:490
+msgid "t-code: no test runner detected for this project"
+msgstr ""
+
+#: src/project/run/batch.c:599 src/project/run/run.c:491
+msgid ""
+"t-code: nothing to build here (open a C file, or add a Makefile or "
+"CMakeLists.txt)"
+msgstr ""
+
+#: src/project/run/run.c:169
+msgid "No CTest tests configured"
+msgstr ""
+
+#: src/project/run/run.c:317
+#, c-format
+msgid "Task: %s"
+msgstr ""
+
+#: src/project/run/run.c:331 src/window/statusbar.c:650
+msgid "Run"
+msgstr ""
+
+#: src/project/run/run.c:336
+msgid "Nothing to build"
+msgstr ""
+
+#: src/project/run/tasks.c:186 src/project/run/tasks.c:187
+#: src/project/run/tasks.c:258
+msgid "t-code: could not read .t-code/tasks.json"
+msgstr ""
+
+#: src/project/run/tasks.c:197 src/project/run/tasks.c:270
+msgid "Build OK (no build command configured in tasks.json)"
+msgstr ""
+
+#: src/project/run/tasks.c:201 src/project/run/tasks.c:267
+msgid "t-code: no test command configured in tasks.json"
+msgstr ""
+
+#: src/project/run/tasks.c:219 src/project/run/tasks.c:269
+msgid "t-code: no run command configured in tasks.json"
+msgstr ""
+
+#: src/project/run/tasks.c:235 src/project/run/tasks.c:268
+msgid "t-code: no debug target configured in tasks.json"
+msgstr ""
+
+#: src/project/templates.c:170
+msgid "The template needs a name"
+msgstr ""
+
+#: src/project/templates.c:181
+#, c-format
+msgid "Could not make %s: %s"
+msgstr ""
+
+#: src/project/templates.c:227
+#, c-format
+msgid "Could not remove %s: %s"
+msgstr ""
+
+#: src/project/toolchain.c:98
+msgid "its Python environment"
+msgstr ""
+
+#: src/project/toolchain.c:117
+msgid "No Python found: make a venv (python3 -m venv .venv)"
+msgstr ""
+
+#: src/project/toolchain.c:131
+msgid "Python interpreter for this project"
+msgstr ""
+
+#: src/project/toolchain.c:180
+msgid "Default features"
+msgstr ""
+
+#: src/project/toolchain.c:180
+msgid "Default features ✓"
+msgstr ""
+
+#: src/project/toolchain.c:180
+msgid "cargo's"
+msgstr ""
+
+#: src/project/toolchain.c:181
+msgid "All features"
+msgstr ""
+
+#: src/project/toolchain.c:181
+msgid "All features ✓"
+msgstr ""
+
+#: src/project/toolchain.c:187
+msgid "switch on or off"
+msgstr ""
+
+#: src/project/toolchain.c:191
+msgid "Cargo.toml has no [features]"
+msgstr ""
+
+#: src/project/toolchain.c:231
+msgid "Cargo features for rust-analyzer, Build, Run and Test"
+msgstr ""
+
+#: src/project/toolchain.c:242
+msgid "Host"
+msgstr ""
+
+#: src/project/toolchain.c:242
+msgid "Host ✓"
+msgstr ""
+
+#: src/project/toolchain.c:242
+msgid "this machine's"
+msgstr ""
+
+#: src/project/toolchain.c:251
+msgid "rustup is not installed: only the host target"
+msgstr ""
+
+#: src/project/toolchain.c:262
+msgid "Rust target for rust-analyzer, Build, Run and Test"
+msgstr ""
+
+#: src/project/trustbar.c:28
+#, c-format
+msgid ""
+"t-code did not run this folder's own programs (%s). Trust it only if you "
+"trust its authors."
+msgstr ""
+
+#: src/project/trustbar.c:44
+#, c-format
+msgid "Could not trust the folder: %s"
+msgstr ""
+
+#: src/project/trustbar.c:86
+msgid "Trust Folder"
+msgstr ""
+
+#: src/project/userfiles.c:71
+#, c-format
+msgid "settings.ini not applied: %s"
 msgstr ""
 
 #: src/search/search.c:183
@@ -2576,10 +4275,6 @@ msgstr ""
 msgid "Replacing…"
 msgstr ""
 
-#: src/search/search.c:698 src/search/search.c:1078 src/window/commands.c:381
-msgid "Replace"
-msgstr ""
-
 #: src/search/search.c:707
 #, c-format
 msgid "Replace %s %s with “%s”?"
@@ -2606,25 +4301,9 @@ msgctxt "placeholder"
 msgid "Search"
 msgstr ""
 
-#: src/search/search.c:1071
-msgid "Match Case"
-msgstr ""
-
-#: src/search/search.c:1072
-msgid "Match Whole Word"
-msgstr ""
-
-#: src/search/search.c:1073
-msgid "Use Regular Expression"
-msgstr ""
-
 #: src/search/search.c:1082
 msgctxt "replace"
 msgid "All"
-msgstr ""
-
-#: src/search/search.c:1085
-msgid "Replace All"
 msgstr ""
 
 #: src/search/search.c:1097
@@ -2760,6 +4439,10 @@ msgstr ""
 msgid "Could not find where %s is defined."
 msgstr ""
 
+#: src/testing/testing.c:1353
+msgid "its test listing"
+msgstr ""
+
 #: src/testing/testing.c:1468
 msgid "Run All Tests"
 msgstr ""
@@ -2768,16 +4451,196 @@ msgstr ""
 msgid "Run Failed Tests"
 msgstr ""
 
-#: src/testing/testing.c:1470 src/window/hints.c:42 src/window/hints.c:45
-msgid "Stop"
-msgstr ""
-
 #: src/testing/testing.c:1471
 msgid "Refresh Tests"
 msgstr ""
 
-#: src/window/commands.c:373
-msgid "Save"
+#: src/update/update.c:135
+msgid "Could not check for updates: no answer from GitHub (offline?)."
+msgstr ""
+
+#: src/update/update.c:139
+#, c-format
+msgid "You have t-code %s, newer than the latest release (%s)."
+msgstr ""
+
+#: src/update/update.c:141
+#, c-format
+msgid "You have the latest release, t-code %s."
+msgstr ""
+
+#: src/update/update.c:261
+#, c-format
+msgid ""
+"t-code %s is installed. Restart t-code to use it (unsaved changes ask first)."
+msgstr ""
+
+#: src/update/update.c:268 src/update/update.c:289
+msgid "Later"
+msgstr ""
+
+#: src/update/update.c:269
+msgid "Restart t-code"
+msgstr ""
+
+#: src/update/update.c:278
+#, c-format
+msgid ""
+"The installer of t-code %s is downloaded and checked. Restart t-code to "
+"install it: t-code closes (unsaved changes ask first), the installer runs "
+"and t-code starts again."
+msgstr ""
+
+#: src/update/update.c:290
+msgid "Restart and Install"
+msgstr ""
+
+#: src/update/update.c:361 src/update/update.c:605
+msgid ""
+"Could not download the release's checksums: install it from the release page."
+msgstr ""
+
+#: src/update/update.c:390
+#, c-format
+msgid "%.1f of %.1f MB"
+msgstr ""
+
+#: src/update/update.c:421
+msgid "The download does not match the signed checksum: nothing was installed."
+msgstr ""
+
+#: src/update/update.c:443
+msgid "Installing was cancelled (no permission from pkexec): nothing changed."
+msgstr ""
+
+#: src/update/update.c:450
+msgid "Installing failed; the package manager said:"
+msgstr ""
+
+#: src/update/update.c:497
+#, c-format
+msgid "Runs: %s"
+msgstr ""
+
+#: src/update/update.c:499
+msgid "Installing: pkexec asks for your password."
+msgstr ""
+
+#: src/update/update.c:524
+msgid ""
+"The download failed (offline, or GitHub did not answer): nothing was "
+"installed."
+msgstr ""
+
+#: src/update/update.c:529
+msgid "Checking the download and putting it in place."
+msgstr ""
+
+#: src/update/update.c:530
+msgid "Checking the download."
+msgstr ""
+
+#: src/update/update.c:570
+#, c-format
+msgid "Downloading %s."
+msgstr ""
+
+#: src/update/update.c:587
+msgid ""
+"The release's signature does not match t-code's release key: nothing was "
+"downloaded. Install it from the release page."
+msgstr ""
+
+#: src/update/update.c:590
+msgid ""
+"The signed checksums do not list this release's file: install it from the "
+"release page."
+msgstr ""
+
+#: src/update/update.c:652
+msgid "Checking the release's signature."
+msgstr ""
+
+#: src/update/update.c:672
+msgid "Update t-code"
+msgstr ""
+
+#: src/update/update.c:682
+#, c-format
+msgid "<b>t-code %s is out</b>"
+msgstr ""
+
+#: src/update/update.c:690
+#, c-format
+msgid ""
+"You have t-code %s. %s has it now: it comes with the system's updates (%s)."
+msgstr ""
+
+#: src/update/update.c:693
+#, c-format
+msgid ""
+"You have t-code %s. %s brings it with the system's updates once it has it "
+"(%s)."
+msgstr ""
+
+#: src/update/update.c:698
+#, c-format
+msgid ""
+"You have t-code %s. Install downloads it, checks its signature and puts it "
+"in place of %s."
+msgstr ""
+
+#: src/update/update.c:702
+#, c-format
+msgid ""
+"You have t-code %s. Install downloads the installer and checks its "
+"signature; on Restart t-code closes, the installer runs and t-code starts "
+"again."
+msgstr ""
+
+#: src/update/update.c:706
+#, c-format
+msgid ""
+"You have t-code %s. Install downloads the package, checks its signature and "
+"installs it through pkexec, which asks for your password."
+msgstr ""
+
+#: src/update/update.c:710
+#, c-format
+msgid "You have t-code %s. Open the release page to download it."
+msgstr ""
+
+#: src/update/update.c:727
+msgid "Open the Release"
+msgstr ""
+
+#: src/update/update.c:773
+#, c-format
+msgid ""
+"t-code %s is out, but %s does not have it yet. Once it does, t-code tells "
+"you."
+msgstr ""
+
+#: src/update/update.c:958
+msgid "Could not check for updates: neither curl nor wget is installed."
+msgstr ""
+
+#: src/window/commands.c:147
+msgid "The log file could not be written"
+msgstr ""
+
+#: src/window/commands.c:305
+#, c-format
+msgid "Go to line %ld"
+msgstr ""
+
+#: src/window/commands.c:310
+#, c-format
+msgid "Type a line number between 1 and %d"
+msgstr ""
+
+#: src/window/commands.c:330
+msgid "Line number"
 msgstr ""
 
 #: src/window/commands.c:374
@@ -2802,10 +4665,6 @@ msgstr ""
 
 #: src/window/commands.c:379
 msgid "Go to Line…"
-msgstr ""
-
-#: src/window/commands.c:380
-msgid "Find"
 msgstr ""
 
 #: src/window/commands.c:382
@@ -3459,10 +5318,6 @@ msgid "Hierarchy (Shift+Alt+H)"
 msgstr ""
 
 #: src/window/hints.c:22
-msgid "Move"
-msgstr ""
-
-#: src/window/hints.c:22
 msgid "Open / Close Folder"
 msgstr ""
 
@@ -3546,10 +5401,6 @@ msgstr ""
 msgid "Move Up"
 msgstr ""
 
-#: src/window/hints.c:54 src/window/hints.c:59
-msgid "Details"
-msgstr ""
-
 #: src/window/hints.c:54
 msgid "Quick Fix"
 msgstr ""
@@ -3568,10 +5419,6 @@ msgstr ""
 
 #: src/window/hints.c:63
 msgid "Go to File"
-msgstr ""
-
-#: src/window/hints.c:64
-msgid "Commands"
 msgstr ""
 
 #: src/window/statusbar.c:124
@@ -3631,7 +5478,7 @@ msgstr ""
 msgid "Automatic: .editorconfig, .clang-format or the file's own"
 msgstr ""
 
-#: src/window/statusbar.c:211
+#: src/window/statusbar.c:211 src/window/theme.c:647
 msgid "current"
 msgstr ""
 
@@ -3704,11 +5551,6 @@ msgstr ""
 msgid "Keybinds Button"
 msgstr ""
 
-#: src/window/statusbar.c:579
-#, c-format
-msgid "Plugin: %s"
-msgstr ""
-
 #: src/window/statusbar.c:586 src/window/titlebar.c:49
 msgid "Status Bar"
 msgstr ""
@@ -3723,10 +5565,6 @@ msgstr ""
 
 #: src/window/statusbar.c:649
 msgid "Build (Ctrl+Shift+B)"
-msgstr ""
-
-#: src/window/statusbar.c:650
-msgid "Run"
 msgstr ""
 
 #: src/window/statusbar.c:651
@@ -3804,6 +5642,15 @@ msgstr ""
 msgid "New Terminal (Ctrl+Shift+`)"
 msgstr ""
 
+#: src/window/terminal.c:1061
+#, c-format
+msgid "Terminal: %s"
+msgstr ""
+
+#: src/window/theme.c:672
+msgid "Pick a color theme (the arrows show each one)"
+msgstr ""
+
 #: src/window/titlebar.c:48
 msgid "Menu Bar"
 msgstr ""
@@ -3814,10 +5661,6 @@ msgstr ""
 
 #: src/window/titlebar.c:52
 msgid "Search Bar"
-msgstr ""
-
-#: src/window/titlebar.c:173
-msgid "Window"
 msgstr ""
 
 #: src/window/titlebar.c:181
@@ -3904,4 +5747,12 @@ msgstr ""
 
 #: src/window/titlebar.c:551
 msgid "Toggle Left Sidebar (Ctrl+B)"
+msgstr ""
+
+#: src/window/window.c:114
+msgid "Close the project?"
+msgstr ""
+
+#: src/window/window.c:123
+msgid "Close t-code?"
 msgstr ""

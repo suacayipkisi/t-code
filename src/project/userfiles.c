@@ -4,6 +4,7 @@
  */
 #include "project/userfiles.h"
 
+#include "application/i18n.h"
 #include "dialogs/settings.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
@@ -67,7 +68,7 @@ static void reload_settings(App *t)
   char *problem = session_settings_problem();
 
   if (problem) { /* a typo while editing it: the settings stay, nothing goes back to its default */
-    char *message = g_strdup_printf("settings.ini not applied: %s", problem);
+    char *message = g_strdup_printf(_("settings.ini not applied: %s"), problem);
     status_say(t, message);
     g_free(message);
     g_free(problem);

@@ -7,6 +7,7 @@
 #define _DEFAULT_SOURCE
 #include "dialogs/processes.h"
 
+#include "application/i18n.h"
 #include "application/processes.h"
 #include "debug/debugger.h"
 #include "lsp/client/client.h"
@@ -22,26 +23,26 @@
 /* The two memory columns: on Linux PSS and RSS; on Windows a process's private bytes and its working set
  * (application/processes.c), named as Windows' own monitors name them. */
 #ifdef G_OS_WIN32
-#define MEMORY "Private"
-#define MEMORY_TIP "Private bytes: the memory only this process has, what ending it gives back"
-#define RESIDENT "Working set"
-#define RESIDENT_TIP "Working set: every page it has in memory, shared ones counted in full"
-#define RESIDENT_WORDS "working set" /* in the summary line */
+#define MEMORY N_("Private")
+#define MEMORY_TIP N_("Private bytes: the memory only this process has, what ending it gives back")
+#define RESIDENT N_("Working set")
+#define RESIDENT_TIP N_("Working set: every page it has in memory, shared ones counted in full")
+#define RESIDENT_WORDS N_("working set") /* in the summary line */
 #define MEMORY_NOTE                                                                                                    \
-  "Private is what ending a process gives back. The working set also counts the libraries several "                    \
-  "programs share (GTK, glib) in full for every process, so its sum is more than is really used. CPU is "              \
-  "percent of one core."
+  N_("Private is what ending a process gives back. The working set also counts the libraries several "                 \
+     "programs share (GTK, glib) in full for every process, so its sum is more than is really used. CPU is "           \
+     "percent of one core.")
 #else
-#define MEMORY "Memory (PSS)"
-#define MEMORY_TIP "PSS: its own memory plus its share of what it shares with others"
-#define RESIDENT "RSS"
-#define RESIDENT_TIP "RSS: every page it uses, shared ones counted in full (what most system monitors show)"
-#define RESIDENT_WORDS "RSS"
+#define MEMORY N_("Memory (PSS)")
+#define MEMORY_TIP N_("PSS: its own memory plus its share of what it shares with others")
+#define RESIDENT N_("RSS")
+#define RESIDENT_TIP N_("RSS: every page it uses, shared ones counted in full (what most system monitors show)")
+#define RESIDENT_WORDS N_("RSS")
 #define MEMORY_NOTE                                                                                                    \
-  "Memory (PSS) is about what ending a process gives back: a library that several programs share (GTK, "               \
-  "glib) is split between them. RSS counts those shared pages in full for every process, so it is bigger "             \
-  "and its sum is more than is really used; system monitors that add up RSS per app show that bigger "                 \
-  "number. CPU is percent of one core."
+  N_("Memory (PSS) is about what ending a process gives back: a library that several programs share (GTK, "            \
+     "glib) is split between them. RSS counts those shared pages in full for every process, so it is bigger "          \
+     "and its sum is more than is really used; system monitors that add up RSS per app show that bigger "              \
+     "number. CPU is percent of one core.")
 #endif
 
 #define REFRESH_MS 2000
@@ -116,11 +117,11 @@ static void clear_grid(GtkWidget *grid)
 static void head_row(GtkWidget *grid, const char *const *names, int count, int numbers)
 {
   for (int i = 0; i < count; i++) {
-    GtkWidget *head = cell(names[i], "head", i > 0 && i <= numbers);
+    GtkWidget *head = cell(_(names[i]), "head", i > 0 && i <= numbers);
     if (strcmp(names[i], MEMORY) == 0)
-      gtk_widget_set_tooltip_text(head, MEMORY_TIP);
+      gtk_widget_set_tooltip_text(head, _(MEMORY_TIP));
     else if (strcmp(names[i], RESIDENT) == 0)
-      gtk_widget_set_tooltip_text(head, RESIDENT_TIP);
+      gtk_widget_set_tooltip_text(head, _(RESIDENT_TIP));
     gtk_grid_attach(GTK_GRID(grid), head, i, 0, 1, 1);
   }
 }
@@ -169,7 +170,7 @@ static int by_memory(gconstpointer a, gconstpointer b)
 /* The owners' totals, the biggest first, and everything's in the summary line. */
 static void show_totals(GPtrArray *procs)
 {
-  static const char *const names[] = { "Owner", "Processes", "CPU", MEMORY, RESIDENT };
+  static const char *const names[] = { N_("Owner"), N_("Processes"), N_("CPU"), MEMORY, RESIDENT };
   GArray *totals = g_array_new(FALSE, TRUE, sizeof(Total));
   double cpu = 0;
   guint64 memory = 0, rss = 0;
@@ -215,10 +216,12 @@ static void show_totals(GPtrArray *procs)
   }
 
   char *total = procs_format_memory(memory), *resident = procs_format_memory(rss), *usage = cpu_text(cpu);
+  char *count = g_strdup_printf(i18n_plural("%u process", "%u processes", procs->len), procs->len);
   char *summary =
-      g_strdup_printf("%u processes · %s CPU · %s memory (%s " RESIDENT_WORDS ")", procs->len, usage, total, resident);
+      g_strdup_printf(_("%s · %s CPU · %s memory (%s %s)"), count, usage, total, resident, _(RESIDENT_WORDS));
   gtk_label_set_text(GTK_LABEL(monitor->summary), summary);
   g_free(summary);
+  g_free(count);
   g_free(usage);
   g_free(total);
   g_free(resident);
@@ -240,8 +243,8 @@ static void on_end(GtkButton *button, gpointer data G_GNUC_UNUSED)
     return;
   row = &g_array_index(monitor->rows, Row, index);
   sent = (row->kind == PROC_PLUGIN && plugins_end_process(row->pid)) || procs_signal(row->pid, row->start, SIGTERM);
-  message = sent ? g_strdup_printf("Ended %s (%d)", row->name, row->pid)
-                 : g_strdup_printf("%s (%d) is already gone", row->name, row->pid);
+  message = sent ? g_strdup_printf(_("Ended %s (%d)"), row->name, row->pid)
+                 : g_strdup_printf(_("%s (%d) is already gone"), row->name, row->pid);
   status_say(monitor->app, message);
   g_free(message);
   gtk_widget_set_sensitive(GTK_WIDGET(button), FALSE);
@@ -262,7 +265,9 @@ static char *shape_of(GPtrArray *procs)
 
 static void build_grid(GPtrArray *procs)
 {
-  static const char *const names[] = { "Process", "PID", "CPU", MEMORY, RESIDENT, "Threads", "Owner" };
+  static const char *const names[] = {
+    N_("Process"), N_("PID"), N_("CPU"), MEMORY, RESIDENT, N_("Threads"), N_("Owner")
+  };
   int self = getpid();
 
   clear_grid(monitor->grid);
@@ -290,8 +295,8 @@ static void build_grid(GPtrArray *procs)
     gtk_grid_attach(GTK_GRID(monitor->grid), row.threads, 5, y, 1, 1);
     gtk_grid_attach(GTK_GRID(monitor->grid), cell(p->owner->label, "note", FALSE), 6, y, 1, 1);
     if (p->pid != self) {
-      GtkWidget *end = gtk_button_new_with_label("End");
-      gtk_widget_set_tooltip_text(end, "Ask it to quit (SIGTERM)");
+      GtkWidget *end = gtk_button_new_with_label(C_("Process Monitor", "End"));
+      gtk_widget_set_tooltip_text(end, _("Ask it to quit (SIGTERM)"));
       gtk_widget_add_css_class(end, "flat");
       g_object_set_data(G_OBJECT(end), "row", GINT_TO_POINTER((int)i));
       g_signal_connect(end, "clicked", G_CALLBACK(on_end), NULL);
@@ -336,10 +341,11 @@ static void show_look(GPtrArray *procs, GHashTable *owners)
     guint64 own = row->kind == PROC_SERVER ? lsp_own_memory(monitor->app, p->pid) : 0;
     own_total += own;
     if (own) {
-      char *mb = procs_format_memory(own), *tip = g_strdup_printf("clangd's own data: %s (it says, $/memoryUsage); the "
-                                                                  "rest is its code, caches and memory it freed but "
-                                                                  "still holds",
-                                                                  mb);
+      char *mb = procs_format_memory(own),
+           *tip = g_strdup_printf(_("clangd's own data: %s (it says, $/memoryUsage); the "
+                                    "rest is its code, caches and memory it freed but "
+                                    "still holds"),
+                                  mb);
       gtk_widget_set_tooltip_text(row->memory, tip);
       g_free(tip);
       g_free(mb);
@@ -351,7 +357,7 @@ static void show_look(GPtrArray *procs, GHashTable *owners)
   show_totals(procs);
   if (own_total) { /* what clangd says it uses, next to what the system says it holds */
     char *mb = procs_format_memory(own_total);
-    char *text = g_strdup_printf("%s · clangd's own data %s", gtk_label_get_text(GTK_LABEL(monitor->summary)), mb);
+    char *text = g_strdup_printf(_("%s · clangd's own data %s"), gtk_label_get_text(GTK_LABEL(monitor->summary)), mb);
     gtk_label_set_text(GTK_LABEL(monitor->summary), text);
     g_free(text);
     g_free(mb);
@@ -479,7 +485,7 @@ void show_processes(App *t)
   monitor->rows = g_array_new(FALSE, TRUE, sizeof(Row));
   g_array_set_clear_func(monitor->rows, row_clear);
   monitor->window = gtk_window_new();
-  gtk_window_set_title(GTK_WINDOW(monitor->window), "Process Monitor");
+  gtk_window_set_title(GTK_WINDOW(monitor->window), _("Process Monitor"));
   gtk_window_set_transient_for(GTK_WINDOW(monitor->window), t->window);
   gtk_widget_add_css_class(monitor->window, "tcode-dialog"); /* window/theme.c: its edge */
   gtk_window_set_default_size(GTK_WINDOW(monitor->window), 820, 600);
@@ -491,16 +497,16 @@ void show_processes(App *t)
   gtk_widget_set_margin_top(box, 12);
   gtk_widget_set_margin_bottom(box, 12);
   monitor->summary = cell("", "summary", FALSE);
-  note = cell(MEMORY_NOTE, "note", FALSE);
+  note = cell(_(MEMORY_NOTE), "note", FALSE);
   gtk_label_set_wrap(GTK_LABEL(note), TRUE);
   gtk_label_set_ellipsize(GTK_LABEL(note), PANGO_ELLIPSIZE_NONE);
   monitor->owners = table();
   monitor->grid = table();
   gtk_box_append(GTK_BOX(box), monitor->summary);
   gtk_box_append(GTK_BOX(box), note);
-  gtk_box_append(GTK_BOX(box), cell("By owner", "section", FALSE));
+  gtk_box_append(GTK_BOX(box), cell(_("By owner"), "section", FALSE));
   gtk_box_append(GTK_BOX(box), monitor->owners);
-  gtk_box_append(GTK_BOX(box), cell("Processes", "section", FALSE));
+  gtk_box_append(GTK_BOX(box), cell(_("Processes"), "section", FALSE));
   gtk_box_append(GTK_BOX(box), monitor->grid);
   scroll = gtk_scrolled_window_new();
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);

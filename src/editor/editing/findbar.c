@@ -4,6 +4,7 @@
  */
 #include "editor/editing/findbar.h"
 
+#include "application/i18n.h"
 #include "editor/gutter/diffgutter.h"
 #include "window/palette.h"
 
@@ -56,13 +57,13 @@ static void update_count(FindBar *f)
     return;
   }
   if (total == 0) {
-    gtk_label_set_text(f->count, "No results");
+    gtk_label_set_text(f->count, _("No results"));
     gtk_widget_add_css_class(GTK_WIDGET(f->count), "none");
     return;
   }
   gtk_text_buffer_get_selection_bounds(buffer, &start, &end);
   int position = gtk_source_search_context_get_occurrence_position(f->context, &start, &end);
-  text = position > 0 ? g_strdup_printf("%d of %d", position, total) : g_strdup_printf("? of %d", total);
+  text = position > 0 ? g_strdup_printf(_("%d of %d"), position, total) : g_strdup_printf(_("? of %d"), total);
   gtk_label_set_text(f->count, text);
   g_free(text);
 }
@@ -271,25 +272,25 @@ static FindBar *findbar_new(Tab *tab)
   gtk_widget_set_valign(f->bar, GTK_ALIGN_START);
   gtk_widget_set_margin_end(f->bar, 18); /* clear of the scrollbar */
 
-  f->expand = bar_button(row, FALSE, "tcode-chevron-right-symbolic", NULL, "Toggle Replace (Ctrl+H)");
+  f->expand = bar_button(row, FALSE, "tcode-chevron-right-symbolic", NULL, _("Toggle Replace (Ctrl+H)"));
   g_signal_connect_swapped(f->expand, "clicked", G_CALLBACK(on_expand), f);
   f->find = GTK_ENTRY(gtk_entry_new());
-  gtk_entry_set_placeholder_text(f->find, "Find");
+  gtk_entry_set_placeholder_text(f->find, _("Find"));
   gtk_editable_set_width_chars(GTK_EDITABLE(f->find), 26);
   g_signal_connect(f->find, "changed", G_CALLBACK(on_find_changed), f);
   g_signal_connect_swapped(f->find, "activate", G_CALLBACK(on_next), f);
   gtk_box_append(GTK_BOX(row), GTK_WIDGET(f->find));
-  option(f, row, "Aa", "Match Case", "case-sensitive");
-  option(f, row, "ab", "Match Whole Word", "at-word-boundaries");
-  option(f, row, ".*", "Use Regular Expression", "regex-enabled");
+  option(f, row, "Aa", _("Match Case"), "case-sensitive");
+  option(f, row, "ab", _("Match Whole Word"), "at-word-boundaries");
+  option(f, row, ".*", _("Use Regular Expression"), "regex-enabled");
   f->count = GTK_LABEL(gtk_label_new(NULL));
   gtk_widget_add_css_class(GTK_WIDGET(f->count), "count");
   gtk_box_append(GTK_BOX(row), GTK_WIDGET(f->count));
-  button = bar_button(row, FALSE, "tcode-arrow-up-symbolic", NULL, "Previous Match (Shift+Enter, Shift+F3)");
+  button = bar_button(row, FALSE, "tcode-arrow-up-symbolic", NULL, _("Previous Match (Shift+Enter, Shift+F3)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_previous), f);
-  button = bar_button(row, FALSE, "tcode-arrow-down-symbolic", NULL, "Next Match (Enter, F3)");
+  button = bar_button(row, FALSE, "tcode-arrow-down-symbolic", NULL, _("Next Match (Enter, F3)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_next), f);
-  button = bar_button(row, FALSE, "tcode-close-symbolic", NULL, "Close (Escape)");
+  button = bar_button(row, FALSE, "tcode-close-symbolic", NULL, _("Close (Escape)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(hide), f);
   gtk_box_append(GTK_BOX(f->bar), row);
 
@@ -298,13 +299,13 @@ static FindBar *findbar_new(Tab *tab)
   gtk_widget_set_size_request(spacer, 28, -1); /* under the expand button */
   gtk_box_append(GTK_BOX(f->replace_row), spacer);
   f->replace = GTK_ENTRY(gtk_entry_new());
-  gtk_entry_set_placeholder_text(f->replace, "Replace");
+  gtk_entry_set_placeholder_text(f->replace, _("Replace"));
   gtk_editable_set_width_chars(GTK_EDITABLE(f->replace), 26);
   g_signal_connect_swapped(f->replace, "activate", G_CALLBACK(on_replace), f);
   gtk_box_append(GTK_BOX(f->replace_row), GTK_WIDGET(f->replace));
-  button = bar_button(f->replace_row, FALSE, NULL, "Replace", "Replace (Enter)");
+  button = bar_button(f->replace_row, FALSE, NULL, _("Replace"), _("Replace (Enter)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_replace), f);
-  button = bar_button(f->replace_row, FALSE, NULL, "All", "Replace All");
+  button = bar_button(f->replace_row, FALSE, NULL, _("All"), _("Replace All"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_replace_all), f);
   gtk_widget_set_visible(f->replace_row, FALSE);
   gtk_box_append(GTK_BOX(f->bar), f->replace_row);

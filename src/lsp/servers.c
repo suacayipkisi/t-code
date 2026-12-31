@@ -6,6 +6,7 @@
  */
 #include "lsp/servers.h"
 
+#include "application/i18n.h"
 #include "lsp/json.h"
 #include "plugins/plugins.h"
 #include "project/langenv.h"
@@ -756,7 +757,7 @@ char *server_options(ServerKind kind, App *t)
   if (kind != SERVER_RUST)
     return NULL;
   char *features = toolchain_rust_features(t), *target = toolchain_rust_target(t);
-  char *options = langenv_rust_options(features, target, trust_project(t, "Rust build scripts and proc macros"));
+  char *options = langenv_rust_options(features, target, trust_project(t, N_("Rust build scripts and proc macros")));
 
   g_free(target);
   g_free(features);

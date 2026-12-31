@@ -6,6 +6,7 @@
  */
 #include "plugins/views.h"
 
+#include "application/i18n.h"
 #include "editor/preview/preview.h"
 #include "plugins/webview.h"
 #include "editor/tabs.h"
@@ -439,7 +440,7 @@ static void attach_file(View *view, const char *path)
   gtk_label_set_max_width_chars(GTK_LABEL(label), 24);
   gtk_box_append(GTK_BOX(chip), label);
   gtk_button_set_has_frame(GTK_BUTTON(remove), FALSE);
-  gtk_widget_set_tooltip_text(remove, "Remove");
+  gtk_widget_set_tooltip_text(remove, _("Remove"));
   g_object_set_data_full(G_OBJECT(remove), "t-code-path", g_strdup(path), g_free);
   g_signal_connect(remove, "clicked", G_CALLBACK(on_chip_remove), view);
   gtk_box_append(GTK_BOX(chip), remove);
@@ -481,7 +482,7 @@ static void pick_files(View *view, gboolean pictures)
 {
   GtkFileDialog *dialog = gtk_file_dialog_new();
 
-  gtk_file_dialog_set_title(dialog, pictures ? "Attach Pictures" : "Attach Files");
+  gtk_file_dialog_set_title(dialog, pictures ? _("Attach Pictures") : _("Attach Files"));
   if (view->t->project.root) {
     GFile *folder = g_file_new_for_path(view->t->project.root);
     gtk_file_dialog_set_initial_folder(dialog, folder);
@@ -490,7 +491,7 @@ static void pick_files(View *view, gboolean pictures)
   if (pictures) {
     GtkFileFilter *filter = gtk_file_filter_new();
     GListStore *filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
-    gtk_file_filter_set_name(filter, "Pictures");
+    gtk_file_filter_set_name(filter, _("Pictures"));
     for (guint i = 0; i < G_N_ELEMENTS(picture_types); i++)
       gtk_file_filter_add_mime_type(filter, picture_types[i]);
     g_list_store_append(filters, filter);
@@ -636,7 +637,7 @@ static void add_input(View *view, const ViewOptions *options)
   gtk_label_set_ellipsize(view->busy_text, PANGO_ELLIPSIZE_END);
   gtk_widget_set_hexpand(GTK_WIDGET(view->busy_text), TRUE);
   stop = gtk_button_new_from_icon_name("tcode-stop-symbolic");
-  gtk_widget_set_tooltip_text(stop, "Stop");
+  gtk_widget_set_tooltip_text(stop, _("Stop"));
   gtk_button_set_has_frame(GTK_BUTTON(stop), FALSE);
   g_signal_connect(stop, "clicked", G_CALLBACK(on_stop), view);
   gtk_box_append(GTK_BOX(view->busy), GTK_WIDGET(view->busy_text));
@@ -701,7 +702,8 @@ static void add_input(View *view, const ViewOptions *options)
     gtk_flow_box_append(GTK_FLOW_BOX(menus), GTK_WIDGET(menu));
   }
   if (options->modes && options->modes[0]) {
-    view->modes = string_menu(options->modes, options->mode, "Mode", NULL, options->mode_icons, options->mode_details);
+    view->modes =
+        string_menu(options->modes, options->mode, _("Mode"), NULL, options->mode_icons, options->mode_details);
     gtk_flow_box_append(GTK_FLOW_BOX(menus), GTK_WIDGET(view->modes));
   }
   if (options->attach) {
@@ -716,9 +718,9 @@ static void add_input(View *view, const ViewOptions *options)
     gtk_widget_set_visible(view->chips, FALSE);
     gtk_box_prepend(GTK_BOX(box), view->chips);
     gtk_box_append(GTK_BOX(row),
-                   attach_button("tcode-image-symbolic", "Attach Pictures (or paste one, or drop it here)",
+                   attach_button("tcode-image-symbolic", _("Attach Pictures (or paste one, or drop it here)"),
                                  G_CALLBACK(on_attach_pictures), view));
-    gtk_box_append(GTK_BOX(row), attach_button("tcode-attach-symbolic", "Attach Files (or drop them here)",
+    gtk_box_append(GTK_BOX(row), attach_button("tcode-attach-symbolic", _("Attach Files (or drop them here)"),
                                                G_CALLBACK(on_attach_files), view));
     gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drop), GTK_PHASE_CAPTURE);
     g_signal_connect(drop, "drop", G_CALLBACK(on_drop), view);
@@ -726,7 +728,7 @@ static void add_input(View *view, const ViewOptions *options)
     g_signal_connect(view->input, "paste-clipboard", G_CALLBACK(on_paste), view);
   }
   send = gtk_button_new_from_icon_name("tcode-arrow-up-symbolic");
-  gtk_widget_set_tooltip_text(send, "Send (Enter; Shift+Enter: a new line)");
+  gtk_widget_set_tooltip_text(send, _("Send (Enter; Shift+Enter: a new line)"));
   gtk_widget_set_valign(send, GTK_ALIGN_END);
   g_signal_connect_swapped(send, "clicked", G_CALLBACK(send_input), view);
   gtk_box_append(GTK_BOX(row), send);

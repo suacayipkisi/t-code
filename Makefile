@@ -238,7 +238,7 @@ build/test-cli: tests/test_cli.c src/application/cli.c src/application/applicati
 
 # Build / Run / Test on Windows without sh: the cmd scripts, and the programs a build made (text only).
 BATCH_SRC := src/project/run/batch.c src/project/run/tasks.c src/project/run/languages.c src/project/run/programs.c \
-             src/project/langenv.c src/lsp/json.c
+             src/project/langenv.c src/lsp/json.c src/application/i18n.c
 build/test-batch: tests/test_batch.c tests/util.h $(BATCH_SRC) src/project/run/runner.h src/project/run/programs.h $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_batch.c $(BATCH_SRC) $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) \
 	  $(WIN32_TEST_LIBS)
@@ -313,16 +313,16 @@ build/test-welcome: tests/test_welcome.c tests/util.h tests/widgets.h src/dialog
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_welcome.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 build/test-plugins: tests/test_plugins.c tests/util.h src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/plugins/plugins.c src/plugins/plugins.h src/lsp/servers.c src/lsp/servers.h $(wildcard tests/plugins/*/plugin.json) $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/application/i18n.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
-UPDATE_SRC := src/update/update.c src/update/install.c src/plugins/ed25519.c
+UPDATE_SRC := src/update/update.c src/update/install.c src/plugins/ed25519.c src/application/i18n.c
 build/test-update: tests/test_update.c tests/util.h tests/ed25519_sign.h $(UPDATE_SRC) src/update/update.h src/update/install.h $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_update.c $(UPDATE_SRC) \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-templates: tests/test_templates.c tests/util.h src/project/templates.c src/project/templates.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) $(WIN32_CFLAGS) -o $@ tests/test_templates.c \
-	  src/project/templates.c $(WIN32_TEST) $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
+	  src/project/templates.c src/application/i18n.c $(WIN32_TEST) $(shell pkg-config --libs glib-2.0) $(WIN32_TEST_LIBS)
 
 # Translations (GLib-only): .mo files made by msgfmt, read back.
 build/test-i18n: tests/test_i18n.c src/application/i18n.c src/application/i18n.h | build
@@ -347,10 +347,11 @@ build/test-errtail: tests/test_errtail.c tests/util.h src/application/errtail.c 
 
 build/test-registry: tests/test_registry.c tests/util.h tests/ed25519_sign.h src/plugins/registry.c src/plugins/registry.h src/plugins/tapi.c src/plugins/tapi.h src/plugins/ed25519.c src/plugins/ed25519.h | build
 	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0 gio-2.0) -o $@ tests/test_registry.c \
-	  src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs json-glib-1.0 gio-2.0)
+	  src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/application/i18n.c \
+	  $(shell pkg-config --libs json-glib-1.0 gio-2.0)
 
 build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c src/editor/recovery.h $(APP_HDR) | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_recovery.c src/editor/recovery.c \
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_recovery.c src/editor/recovery.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 
@@ -442,7 +443,7 @@ test-asan: | build
 	  tests/test_processes.c src/application/processes.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-processes
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-templates \
-	  tests/test_templates.c src/project/templates.c $(shell pkg-config --libs glib-2.0)
+	  tests/test_templates.c src/project/templates.c src/application/i18n.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-templates
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags gio-2.0) -o build/asan/test-searchmatch \
 	  tests/test_searchmatch.c src/search/searchmatch.c $(shell pkg-config --libs gio-2.0)
@@ -488,16 +489,17 @@ test-asan: | build
 	  tests/test_debug.c $(DAP_SRC) $(shell pkg-config --libs json-glib-1.0 gio-unix-2.0)
 	$(ASAN_ENV) build/asan/test-debug
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o build/asan/test-plugins \
-	  tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)
+	  tests/test_plugins.c src/files/fileops.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/application/i18n.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)
 	$(ASAN_ENV) build/asan/test-plugins
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o build/asan/test-update \
 	  tests/test_update.c $(UPDATE_SRC) $(shell pkg-config --libs $(PKGS) 2>/dev/null)
 	$(ASAN_ENV) build/asan/test-update
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o build/asan/test-recovery \
-	  tests/test_recovery.c src/editor/recovery.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)
+	  tests/test_recovery.c src/editor/recovery.c src/application/i18n.c $(shell pkg-config --libs $(PKGS) 2>/dev/null)
 	$(ASAN_ENV) build/asan/test-recovery
 	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags json-glib-1.0 gio-2.0) -o build/asan/test-registry \
-	  tests/test_registry.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c $(shell pkg-config --libs json-glib-1.0 gio-2.0)
+	  tests/test_registry.c src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/application/i18n.c \
+	  $(shell pkg-config --libs json-glib-1.0 gio-2.0)
 	$(ASAN_ENV) build/asan/test-registry
 
 # The tests that show widgets (on Broadway or the display), under AddressSanitizer and UBSan too: use after

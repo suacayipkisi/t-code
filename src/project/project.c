@@ -6,6 +6,7 @@
  */
 #include "project/project.h"
 
+#include "application/i18n.h"
 #include "application/shellenv.h"
 
 #include "debug/debugger.h"
@@ -62,7 +63,7 @@ static void on_saved_all(App *t, gpointer data)
 
   saving = FALSE;
   if (any_unsaved(t))
-    status_say(t, "Some files could not be saved");
+    status_say(t, _("Some files could not be saved"));
   else if (!t->closing)
     c->then(t, c->arg);
   confirm_free(c);
@@ -90,9 +91,9 @@ static void on_confirm_answer(GObject *dialog, GAsyncResult *result, gpointer da
 static void ask(Confirm *c)
 {
   GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", c->question);
-  const char *buttons[] = { "Cancel", "Don't Save", "Save", NULL };
+  const char *buttons[] = { _("Cancel"), _("Don't Save"), _("Save"), NULL };
 
-  gtk_alert_dialog_set_detail(dialog, "Some files have changes that are not saved yet.");
+  gtk_alert_dialog_set_detail(dialog, _("Some files have changes that are not saved yet."));
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
   gtk_alert_dialog_set_default_button(dialog, 2);
@@ -155,8 +156,8 @@ void before_leaving(App *t, const char *question, const char *button, ConfirmedF
     return;
   }
   GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", question);
-  const char *buttons[] = { "Cancel", button, NULL };
-  char *detail = g_strdup_printf("Still running in the terminal, and will be ended: %s", running);
+  const char *buttons[] = { _("Cancel"), button, NULL };
+  char *detail = g_strdup_printf(_("Still running in the terminal, and will be ended: %s"), running);
   Confirm *c = g_new0(Confirm, 1);
   c->app = t;
   c->question = g_strdup(question);
@@ -279,10 +280,10 @@ void open_project(App *t, const char *root)
 #ifdef G_OS_WIN32
   /* "C:\\dir" (a plugin's, --send's) and an 8.3 name are the project "C:/dir", as in build_window */
   char *own = win32_long_path(root);
-  before_leaving(t, "Open another folder?", "Open", switch_project, own);
+  before_leaving(t, _("Open another folder?"), _("Open"), switch_project, own);
   g_free(own);
 #else
-  before_leaving(t, "Open another folder?", "Open", switch_project, root);
+  before_leaving(t, _("Open another folder?"), _("Open"), switch_project, root);
 #endif
 }
 
@@ -306,7 +307,7 @@ void choose_folder(App *t)
   GtkFileDialog *dialog = gtk_file_dialog_new();
   GFile *start = g_file_new_for_path(t->project.root);
 
-  gtk_file_dialog_set_title(dialog, "Open Folder");
+  gtk_file_dialog_set_title(dialog, _("Open Folder"));
   gtk_file_dialog_set_initial_folder(dialog, start);
   gtk_file_dialog_select_folder(dialog, t->window, NULL, on_folder_chosen, t);
   g_object_unref(start);

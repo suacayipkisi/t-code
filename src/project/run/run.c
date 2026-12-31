@@ -21,6 +21,7 @@
  */
 #include "project/run/run.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
@@ -133,10 +134,20 @@ char *send_verb(const char *verb, const char *what)
 /* what (taken), run only when program is installed. */
 char *if_installed(const char *program, char *what)
 {
-  char *cmd = g_strdup_printf("if command -v %s >/dev/null 2>&1; then %s; else echo 't-code: %s is not installed'; fi",
-                              program, what, program);
+  char *text = g_strdup_printf(_("t-code: %s is not installed"), program), *say = say_command(text, FALSE);
+  char *cmd = g_strdup_printf("if command -v %s >/dev/null 2>&1; then %s; else %s; fi", program, what, say);
 
+  g_free(say);
+  g_free(text);
   g_free(what);
+  return cmd;
+}
+
+char *say_command(const char *text, gboolean fails)
+{
+  char *quoted = g_shell_quote(text), *cmd = g_strdup_printf("echo %s%s", quoted, fails ? "; false" : "");
+
+  g_free(quoted);
   return cmd;
 }
 
@@ -155,10 +166,12 @@ static char *cmake_command(const char *root, Goal goal)
                       src, build, ninja ? "-G Ninja " : "", build);
 
   if (goal == GOAL_TEST) {
+    char *none = say_command(_("No CTest tests configured"), TRUE);
     char *test = g_strdup_printf("%s && (cd %s && if ctest -N | grep -Eq 'Total Tests: [1-9][0-9]*';"
                                  " then ctest --output-on-failure;"
-                                 " else echo 'No CTest tests configured'; false; fi)",
-                                 cmd, build);
+                                 " else %s; fi)",
+                                 cmd, build, none);
+    g_free(none);
     g_free(cmd);
     cmd = if_installed("ctest", test);
   } else if (goal != GOAL_BUILD) {
@@ -166,6 +179,7 @@ static char *cmake_command(const char *root, Goal goal)
     /* The executable named after the project (CMAKE_PROJECT_NAME) anywhere under build/
          * (targets may sit in build/bin, build/src); else the newest one that is not a test, else
          * the newest one. CMake's own checks and shared libraries are left out. */
+    char *none = say_command(_("No executable in build/"), FALSE);
     char *with_run = g_strdup_printf("%s && exe=$(cd %s && {"
                                      " find . -type f -executable -not -path '*/CMakeFiles/*'"
                                      " -name \"$(sed -n 's/^CMAKE_PROJECT_NAME:STATIC=//p' CMakeCache.txt)\";"
@@ -174,8 +188,9 @@ static char *cmake_command(const char *root, Goal goal)
                                      " find . -type f -executable -not -path '*/CMakeFiles/*' -not -name '*.so*'"
                                      " -printf '%%T@ %%p\\n' | sort -nr | cut -d' ' -f2-; } | head -1)"
                                      " && if [ -n \"$exe\" ]; then exe=%s/${exe#./} && %s;"
-                                     " else echo 'No executable in build/'; fi",
-                                     cmd, build, build, debug ? debug : "echo \"▶ $exe\" && \"$exe\"");
+                                     " else %s; fi",
+                                     cmd, build, build, debug ? debug : "echo \"▶ $exe\" && \"$exe\"", none);
+    g_free(none);
     g_free(debug);
     g_free(cmd);
     cmd = with_run;
@@ -206,6 +221,7 @@ static char *meson_command(const char *root, Goal goal)
     cmd = g_strdup(setup);
   else {
     char *debug = goal == GOAL_DEBUG ? send_verb("_debug", "\"$exe\"") : NULL;
+    char *none = say_command(_("No executable in Meson build/"), TRUE);
     cmd = g_strdup_printf("%s && exe=$(cd %s && {"
                           " find . -type f -executable -not -path '*/meson-private/*'"
                           " -not -path '*/meson-info/*' -not -name '*.so*'"
@@ -214,8 +230,9 @@ static char *meson_command(const char *root, Goal goal)
                           " -not -path '*/meson-info/*' -not -name '*.so*'"
                           " -printf '%%T@ %%p\\n' | sort -nr | cut -d' ' -f2-; } | head -1)"
                           " && if [ -n \"$exe\" ]; then exe=%s/${exe#./} && %s;"
-                          " else echo 'No executable in Meson build/'; false; fi",
-                          setup, build, build, debug ? debug : "echo \"▶ $exe\" && \"$exe\"");
+                          " else %s; fi",
+                          setup, build, build, debug ? debug : "echo \"▶ $exe\" && \"$exe\"", none);
+    g_free(none);
     g_free(debug);
   }
   char *available = if_installed("meson", cmd);
@@ -237,12 +254,14 @@ static char *make_command(const char *root, Goal goal)
     cmd = g_strdup_printf("make --no-print-directory -C %s && %s", dir, debug);
   else if (goal == GOAL_TEST)
     cmd = g_strdup_printf("make --no-print-directory -C %s test", dir);
-  else if (goal == GOAL_RUN)
+  else if (goal == GOAL_RUN) {
+    char *none = say_command(_("Build OK (no 'run' target in Makefile)"), FALSE);
     cmd = g_strdup_printf("make --no-print-directory -C %s"
                           " && if make -C %s -n run >/dev/null 2>&1; then make -s --no-print-directory -C %s run;"
-                          " else echo \"Build OK (no 'run' target in Makefile)\"; fi",
-                          dir, dir, dir);
-  else
+                          " else %s; fi",
+                          dir, dir, dir, none);
+    g_free(none);
+  } else
     cmd = g_strdup_printf("make --no-print-directory -C %s", dir);
   g_free(debug);
   g_free(dir);
@@ -295,7 +314,7 @@ char *project_summary(App *t)
   char *text;
 
   switch (p.kind) {
-    case PROJECT_TASKS: text = g_strdup_printf("Task: %s", p.task_name ? p.task_name : name); break;
+    case PROJECT_TASKS: text = g_strdup_printf(_("Task: %s"), p.task_name ? p.task_name : name); break;
     case PROJECT_CMAKE: text = g_strdup_printf("CMake: %s", name); break;
     case PROJECT_MESON: text = g_strdup_printf("Meson: %s", name); break;
     case PROJECT_MAKE: text = g_strdup_printf("Make: %s", name); break;
@@ -309,12 +328,12 @@ char *project_summary(App *t)
     case PROJECT_SCRIPT: {
       char *program = p.interpreter   ? langenv_interpreter_name(p.interpreter)
                       : p.script->run ? script_program(p.script)
-                                      : g_strdup("Run");
+                                      : g_strdup(_("Run"));
       text = g_strdup_printf("%s: %s", program, name);
       g_free(program);
       break;
     }
-    default: text = g_strdup("Nothing to build"); break;
+    default: text = g_strdup(_("Nothing to build")); break;
   }
   g_free(name);
   project_clear(&p);
@@ -440,7 +459,7 @@ static char *goal_command(App *t, Goal goal, char **cwd)
     case PROJECT_MESON: command = meson_command(p.root, goal); break;
     case PROJECT_MAKE: command = make_command(p.root, goal); break;
     case PROJECT_FILE:
-      command = goal == GOAL_TEST ? g_strdup("echo 't-code: no test runner detected for this file'; false")
+      command = goal == GOAL_TEST ? say_command(_("t-code: no test runner detected for this file"), TRUE)
                                   : file_command(p.root, goal);
       break;
     case PROJECT_SCRIPT:
@@ -452,12 +471,12 @@ static char *goal_command(App *t, Goal goal, char **cwd)
         g_free(qpython);
         g_free(qroot);
       } else if (goal == GOAL_TEST)
-        command = g_strdup("echo 't-code: no Python test project found'; false");
+        command = say_command(_("t-code: no Python test project found"), TRUE);
       else
         command = script_command(&p, goal);
       break;
     case PROJECT_RUSTC:
-      command = goal == GOAL_TEST ? g_strdup("echo 't-code: no test runner detected for this file'; false")
+      command = goal == GOAL_TEST ? say_command(_("t-code: no test runner detected for this file"), TRUE)
                                   : rustc_command(p.root, goal);
       break;
     case PROJECT_CARGO:
@@ -468,8 +487,9 @@ static char *goal_command(App *t, Goal goal, char **cwd)
     default:
       command =
           goal == GOAL_TEST
-              ? g_strdup("echo 't-code: no test runner detected for this project'; false")
-              : g_strdup("echo 't-code: nothing to build here (open a C file, or add a Makefile or CMakeLists.txt)'");
+              ? say_command(_("t-code: no test runner detected for this project"), TRUE)
+              : say_command(_("t-code: nothing to build here (open a C file, or add a Makefile or CMakeLists.txt)"),
+                            FALSE);
   }
   gboolean alone = p.kind == PROJECT_FILE || p.kind == PROJECT_SCRIPT || p.kind == PROJECT_RUSTC; /* root: the file */
   if (cwd) /* where Run starts it too */

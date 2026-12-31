@@ -37,6 +37,11 @@ char *if_installed(const char *program G_GNUC_UNUSED, char *what)
   return what;
 }
 
+char *say_command(const char *text, gboolean fails)
+{
+  return g_strdup_printf("echo '%s'%s", text, fails ? "; false" : "");
+}
+
 static const char *const *missing; /* the programs find() does not find */
 
 /* Every program is in C:/bin, but the missing ones. */

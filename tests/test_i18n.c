@@ -169,6 +169,9 @@ static void test_english(void)
   g_assert_cmpstr(_("Save"), ==, "Save");
   g_assert_cmpstr(i18n_language_name("tr"), ==, "Türkçe");
   g_assert_cmpstr(i18n_language_name("xx"), ==, "xx");
+  char *upper = i18n_upper("Permissions");
+  g_assert_cmpstr(upper, ==, "PERMISSIONS");
+  g_free(upper);
 }
 
 int main(int argc, char **argv)

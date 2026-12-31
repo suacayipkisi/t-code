@@ -215,6 +215,17 @@ const char *i18n_plural(const char *singular, const char *plural, unsigned long 
   return text < data + size && *text ? text : (n == 1 ? singular : plural);
 }
 
+char *i18n_upper(const char *text)
+{
+  gboolean dotted = strcmp(i18n_language(), "tr") == 0 || strcmp(i18n_language(), "az") == 0;
+  GString *capitals = g_string_new(text);
+
+  g_string_replace(capitals, "i", dotted ? "İ" : "I", 0);
+  char *upper = g_utf8_strup(capitals->str, -1);
+  g_string_free(capitals, TRUE);
+  return upper;
+}
+
 const char *i18n_original(const char *translated)
 {
   for (guint32 i = 0; catalog && translated && i < count; i++) {
