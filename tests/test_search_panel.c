@@ -68,17 +68,14 @@ static GtkToggleButton *option(const char *tooltip)
   return GTK_TOGGLE_BUTTON(find_widget(panel, GTK_TYPE_TOGGLE_BUTTON, tooltip, NULL));
 }
 
-/* Runs the main loop until the summary is final (not empty, not "Searching…") or 10s pass. */
+/* Runs the main loop until the search asked for (also by typing) has ended, or 10s pass. */
 static void wait_for_results(void)
 {
   gint64 until = g_get_monotonic_time() + 10 * G_USEC_PER_SEC;
 
-  /* The debounce first: a search starts once typing pauses. */
-  for (gint64 pause = g_get_monotonic_time() + 400 * 1000; g_get_monotonic_time() < pause;)
+  while (search_busy() && g_get_monotonic_time() < until)
     g_main_context_iteration(NULL, FALSE);
-  while (g_get_monotonic_time() < until && (!*summary() || strcmp(summary(), "Searching…") == 0))
-    g_main_context_iteration(NULL, FALSE);
-  g_assert_cmpint(g_get_monotonic_time(), <, until);
+  g_assert_false(search_busy());
 }
 
 /* Types the text and presses Enter. */

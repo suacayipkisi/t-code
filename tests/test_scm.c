@@ -1554,6 +1554,16 @@ static void test_choice(void)
   g_free(top);
 }
 
+/* Commits and the divider are where the panel wants them: laid out, not only asked for. */
+static gboolean commits_placed(gconstpointer data G_GNUC_UNUSED)
+{
+  int height = gtk_widget_get_height(scm.commits_box);
+
+  if (!scm_commits_shown())
+    return height > 0 && height < 60;
+  return scm.split_placed && !scm.split_idle && height >= 60 && ABS(height - scm_commits_height()) <= 2;
+}
+
 /* Shown in a window, Commits gets room for several commits below the divider (not only its header);
  * folded, it is a header at the bottom; opened again, it has its height back. */
 static void test_commits_height(void)
@@ -1568,29 +1578,29 @@ static void test_commits_height(void)
   gtk_window_set_default_size(GTK_WINDOW(window), 320, 700);
   gtk_window_set_child(GTK_WINDOW(window), GTK_WIDGET(app.dock.scm_stack));
   gtk_window_present(GTK_WINDOW(window));
-  run_for(500);
+  run_until(commits_placed, NULL);
   scroll = gtk_widget_get_ancestor(GTK_WIDGET(scm.commits_list), GTK_TYPE_SCROLLED_WINDOW);
   height = gtk_widget_get_height(scroll);
   g_assert_cmpint(height, >=, 150);
   scm_show_commits(FALSE);
-  run_for(200);
+  run_until(commits_placed, NULL);
   g_assert_cmpint(gtk_widget_get_height(scm.commits_box), <, 60);
   scm_show_commits(TRUE);
-  run_for(200);
+  run_until(commits_placed, NULL);
   g_assert_cmpint(gtk_widget_get_height(scroll), ==, height);
   /* A height from the session moves the divider (a share of the panel: xvfb-run's screen is 480 px
    * high); folded, the height stays what it was. */
   g_object_get(scm.split, "max-position", &max, NULL);
   wanted = max * 2 / 3; /* more than the first place's half, less than the three quarters allowed */
   scm_set_commits_height(wanted);
-  run_for(200);
+  run_until(commits_placed, NULL);
   g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - wanted), <=, 2);
   g_assert_cmpint(ABS(scm_commits_height() - wanted), <=, 2);
   scm_show_commits(FALSE);
-  run_for(200);
+  run_until(commits_placed, NULL);
   g_assert_cmpint(ABS(scm_commits_height() - wanted), <=, 2);
   scm_show_commits(TRUE);
-  run_for(200);
+  run_until(commits_placed, NULL);
   g_assert_cmpint(ABS(gtk_widget_get_height(scm.commits_box) - wanted), <=, 2);
   gtk_window_set_child(GTK_WINDOW(window), NULL); /* the stack stays the app's */
   gtk_window_destroy(GTK_WINDOW(window));

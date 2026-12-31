@@ -23,3 +23,6 @@ void search_replace_run(void);
 /* For tests: how many headings (headings) or result lines there are, only the unfolded ones when
  * visible_only. */
 int search_count_rows(gboolean headings, gboolean visible_only);
+
+/* For tests: a search runs, or starts once typing pauses. The summary counts the results so far then. */
+gboolean search_busy(void);

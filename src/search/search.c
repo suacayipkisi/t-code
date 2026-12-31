@@ -1005,6 +1005,11 @@ static void on_search_panel_destroyed(GtkWidget *panel G_GNUC_UNUSED, gpointer d
   search.last = NULL;
 }
 
+gboolean search_busy(void)
+{
+  return search.debounce_id != 0 || search.run != NULL;
+}
+
 int search_count_rows(gboolean headings, gboolean visible_only)
 {
   int n = 0;
