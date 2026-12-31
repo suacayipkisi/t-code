@@ -18,6 +18,7 @@
 #define _XOPEN_SOURCE 700 /* ptsname() under -std=c23 */
 #include "debug/debugger.h"
 
+#include "application/i18n.h"
 #include "application/processes.h"
 #include "debug/adapters.h"
 #include "debug/dap.h"
@@ -53,8 +54,8 @@
 #define STACK_LEVELS 50 /* frames asked for to find one with a file */
 #define PROGRAM_DEPTH 4 /* folders deep a Makefile's programs are looked for */
 #define MAX_PROGRAMS 200
-#define EVALUATE_GDB "Evaluate while paused: a[i], sum / n, *p   (-exec runs a gdb command)"
-#define EVALUATE "Evaluate while paused: a[i], sum / n, len(items)"
+#define EVALUATE_GDB N_("Evaluate while paused: a[i], sum / n, *p   (-exec runs a gdb command)")
+#define EVALUATE N_("Evaluate while paused: a[i], sum / n, len(items)")
 
 typedef enum {
   STARTING, /* gdb starts, the program is not running yet */
@@ -189,7 +190,7 @@ static void update_ui(App *t, const char *status)
   if (!ui.start)
     return;
   gtk_widget_set_sensitive(ui.start, !s || moves);
-  gtk_widget_set_tooltip_text(ui.start, stopped ? "Continue (F5)" : "Start Debugging (F5)");
+  gtk_widget_set_tooltip_text(ui.start, stopped ? _("Continue (F5)") : _("Start Debugging (F5)"));
   gtk_widget_set_sensitive(ui.pause, s && s->state == RUNNING);
   gtk_widget_set_sensitive(ui.over, moves);
   gtk_widget_set_sensitive(ui.into, moves);
@@ -240,7 +241,7 @@ static void finish(Debugger *s)
     disassembly_ended(t);
     memory_ended(t);
   }
-  update_ui(t, "Not debugging");
+  update_ui(t, _("Not debugging"));
   if (again && !t->closing) {
     if (how)
       how(t);
@@ -274,8 +275,8 @@ static void end_session(Debugger *s)
   gboolean attached = s->attached;
   s->state = ENDING;
   breakpoints_show_stop(s->app, NULL, 0);
-  say(s->app, FALSE, attached ? "Detached: the process goes on." : "Stopped.");
-  update_ui(s->app, "Stopping…");
+  say_text(s->app, FALSE, attached ? _("Detached: the process goes on.") : _("Stopped."));
+  update_ui(s->app, _("Stopping…"));
   /* a process attached to goes on without the debugger */
   dap_request(s->dap, "disconnect", attached ? "{\"terminateDebuggee\":false}" : "{\"terminateDebuggee\":true}",
               on_disconnected, s);
@@ -361,7 +362,7 @@ static void on_breakpoints_set(gpointer data, JsonNode *body, const char *error 
     }
     if (g_strcmp0(reason, "failed") == 0 && message) { /* a condition gdb cannot read */
       char *name = g_path_get_basename(a->path);
-      say(a->app, TRUE, "The breakpoint at %s:%d does not work: %s", name, g_array_index(a->lines, int, i), message);
+      say(a->app, TRUE, _("The breakpoint at %s:%d does not work: %s"), name, g_array_index(a->lines, int, i), message);
       g_free(name);
     }
   }
@@ -418,39 +419,39 @@ void debug_breakpoints_changed(App *t, const char *path)
 static const char *pause_reason(const char *reason)
 {
   if (g_strcmp0(reason, "breakpoint") == 0)
-    return "Paused on breakpoint";
+    return _("Paused on breakpoint");
   if (g_strcmp0(reason, "step") == 0)
-    return "Paused after a step";
+    return _("Paused after a step");
   if (g_strcmp0(reason, "pause") == 0)
-    return "Paused";
+    return _("Paused");
   if (g_strcmp0(reason, "signal") == 0 || g_strcmp0(reason, "exception") == 0)
-    return "Paused on a crash";
-  return "Paused";
+    return _("Paused on a crash");
+  return _("Paused");
 }
 
 /* What a crash was, in plain words: an ASan report, or the signal (signo, 0: unknown). */
 static const char *crash_meaning(gboolean sanitizer, int signo)
 {
   if (sanitizer)
-    return "a memory error: reading or writing outside an array, or memory already freed (the report above says "
-           "which)";
+    return _("a memory error: reading or writing outside an array, or memory already freed (the report above says "
+             "which)");
   switch (signo) {
-    case 11: return "a bad pointer (segmentation fault): NULL, freed, or pointing outside the program's memory";
-    case 8: return "an arithmetic error, like a division by zero";
-    case 6: return "abort(): a failed assert(), or the C library found its memory broken";
-    case 7: return "a bad memory access (bus error)";
+    case 11: return _("a bad pointer (segmentation fault): NULL, freed, or pointing outside the program's memory");
+    case 8: return _("an arithmetic error, like a division by zero");
+    case 6: return _("abort(): a failed assert(), or the C library found its memory broken");
+    case 7: return _("a bad memory access (bus error)");
     case 4:
-    case 5: return "a trap: the compiler's checks caught undefined behavior";
-    default: return "a signal from the system";
+    case 5: return _("a trap: the compiler's checks caught undefined behavior");
+    default: return _("a signal from the system");
   }
 }
 
 /* What the status calls a crash: an exception in Python (and a plugin's language: Java), a panic in Go. */
 static const char *crash_word(Debugger *s)
 {
-  return s->kind == ADAPTER_DEBUGPY || s->kind == ADAPTER_PLUGIN ? "Exception"
-         : s->kind == ADAPTER_DELVE                              ? "Panic"
-                                                                 : "Crashed";
+  return s->kind == ADAPTER_DEBUGPY || s->kind == ADAPTER_PLUGIN ? _("Exception")
+         : s->kind == ADAPTER_DELVE                              ? _("Panic")
+                                                                 : _("Crashed");
 }
 
 /* Whether the debugger offers the exception filter id ("uncaught": java-debug's, debugpy's). */
@@ -480,7 +481,7 @@ static void crash_free(gpointer data)
 
 static void say_crash(App *t, const char *where, gboolean sanitizer, int signo)
 {
-  say_later(t, TRUE, "■ The program crashed at %s: %s.", where, crash_meaning(sanitizer, signo));
+  say_later(t, TRUE, _("■ The program crashed at %s: %s."), where, crash_meaning(sanitizer, signo));
 }
 
 /* An exception's name and message came (exceptionInfo: debugpy, Delve). */
@@ -489,7 +490,7 @@ static void on_exception(gpointer data, JsonNode *body, const char *error G_GNUC
   Crash *c = data;
   const char *id = json_string_at(body, "exceptionId"), *description = json_string_at(body, "description");
 
-  say_later(c->app, TRUE, "■ %s%s%s at %s.", id ? id : "An exception", description ? ": " : "",
+  say_later(c->app, TRUE, _("■ %s%s%s at %s."), id ? id : _("An exception"), description ? ": " : "",
             description ? description : "", c->where);
 }
 
@@ -539,7 +540,7 @@ static void on_stack(gpointer data, JsonNode *body, const char *error)
 #endif
     char *name = g_path_get_basename(path);
     char *status = g_strdup_printf("%s: %s:%d", crash ? crash_word(s) : pause_reason(s->reason), name, line);
-    where = g_strdup_printf("%s:%d (in %s)", name, line, function ? function : "?");
+    where = g_strdup_printf(_("%s:%d (in %s)"), name, line, function ? function : "?");
     breakpoints_show_stop(t, path, line);
     if (!disassembly_shown(t)) /* stepping by instruction there: it stays in front */
       open_file_at(t, path, line, 1);
@@ -550,8 +551,8 @@ static void on_stack(gpointer data, JsonNode *body, const char *error)
     g_free(own);
 #endif
   } else {
-    where = g_strdup_printf("%s (no source)", top ? top : "?");
-    char *status = g_strdup_printf("%s in %s", crash ? crash_word(s) : pause_reason(s->reason), where);
+    where = g_strdup_printf(_("%s (no source)"), top ? top : "?");
+    char *status = g_strdup_printf(_("%s in %s"), crash ? crash_word(s) : pause_reason(s->reason), where);
     if (error)
       say_text(t, TRUE, error);
     update_ui(t, status);
@@ -609,7 +610,7 @@ static void on_event(gpointer owner, const char *event, JsonNode *body)
 
   if (!event) { /* gdb went */
     if (s->state != ENDING)
-      say(t, TRUE, "%s ended unexpectedly", session_name(s));
+      say(t, TRUE, _("%s ended unexpectedly"), session_name(s));
     finish(s);
   } else if (strcmp(event, "initialized") == 0) {
     GHashTableIter iter;
@@ -632,20 +633,21 @@ static void on_event(gpointer owner, const char *event, JsonNode *body)
     s->state = RUNNING;
     breakpoints_show_stop(t, NULL, 0);
     debug_view_running(t);
-    update_ui(t, "Running");
+    update_ui(t, _("Running"));
   } else if (strcmp(event, "process") == 0 && s->state == STARTING) {
     s->state = RUNNING;
     debug_view_running(t);
-    update_ui(t, "Running");
+    update_ui(t, _("Running"));
   } else if (strcmp(event, "exited") == 0 && s->state != ENDING && !s->exited) { /* Stop says so itself */
     s->exited = TRUE;
     if (s->crashed) /* gdb says 0 */
-      say_later(t, FALSE, "The program ended: the %s killed it.",
-                s->kind == ADAPTER_DEBUGPY || s->kind == ADAPTER_PLUGIN ? "exception"
-                : s->kind == ADAPTER_DELVE                              ? "panic"
-                                                                        : "crash");
+      say_later(t, FALSE, "%s",
+                s->kind == ADAPTER_DEBUGPY || s->kind == ADAPTER_PLUGIN
+                    ? _("The program ended: the exception killed it.")
+                : s->kind == ADAPTER_DELVE ? _("The program ended: the panic killed it.")
+                                           : _("The program ended: the crash killed it."));
     else
-      say_later(t, FALSE, "The program exited with code %d.", (int)json_int_at(body, "exitCode", 0));
+      say_later(t, FALSE, _("The program exited with code %d."), (int)json_int_at(body, "exitCode", 0));
   } else if (strcmp(event, "terminated") == 0) {
     finish(s);
   } else if (strcmp(event, "output") == 0) {
@@ -706,20 +708,20 @@ static void on_launched(gpointer data, JsonNode *body G_GNUC_UNUSED, const char 
   if (s->attached && g_file_test("/proc/sys/kernel/yama/ptrace_scope", G_FILE_TEST_EXISTS)) {
     char *scope = NULL;
     g_file_get_contents("/proc/sys/kernel/yama/ptrace_scope", &scope, NULL, NULL);
-    say(s->app, TRUE, "Could not attach: %s", error);
+    say(s->app, TRUE, _("Could not attach: %s"), error);
     if (scope && atoi(scope) > 0) /* only a program's own children may be debugged */
       say(s->app, TRUE,
-          "The system lets a debugger attach only to the programs it started itself (ptrace_scope %d). For this "
-          "session: sudo sysctl kernel.yama.ptrace_scope=0",
+          _("The system lets a debugger attach only to the programs it started itself (ptrace_scope %d). For this "
+            "session: sudo sysctl kernel.yama.ptrace_scope=0"),
           atoi(scope));
     g_free(scope);
   } else if (s->examining && strstr(error, "'pid' or 'target'")) { /* gdb's attach without coreFile */
     say(s->app, TRUE,
-        "This gdb cannot open core dumps: its DAP has no coreFile yet (Fedora's and RHEL's gdb have "
-        "it, and newer gdb releases will). %s",
+        _("This gdb cannot open core dumps: its DAP has no coreFile yet (Fedora's and RHEL's gdb have "
+          "it, and newer gdb releases will). %s"),
         error);
   } else {
-    say(s->app, TRUE, "Could not start the program: %s", error);
+    say(s->app, TRUE, _("Could not start the program: %s"), error);
   }
   end_session(s);
 }
@@ -864,15 +866,15 @@ static Debugger *begin_session(App *t, const Where *where, const char *request, 
     vte_terminal_reset(t->debug.term, TRUE, TRUE);
   show_sidebar_page(t, "run");
   if (!s->dap) {
-    say(t, TRUE, "Could not start %s: %s", session_name(s), error->message);
+    say(t, TRUE, _("Could not start %s: %s"), session_name(s), error->message);
     g_hash_table_destroy(s->sent);
     g_free(s->name);
     g_clear_pointer(&s, g_free);
-    update_ui(t, "Not debugging");
+    update_ui(t, _("Not debugging"));
   } else {
     t->debug.session = s;
     if (ui.evaluate)
-      gtk_entry_set_placeholder_text(GTK_ENTRY(ui.evaluate), kind == ADAPTER_GDB ? EVALUATE_GDB : EVALUATE);
+      gtk_entry_set_placeholder_text(GTK_ENTRY(ui.evaluate), kind == ADAPTER_GDB ? _(EVALUATE_GDB) : _(EVALUATE));
     s->attached = strcmp(request, "attach") == 0 && strstr(arguments, "\"coreFile\"") == NULL;
     s->examining = strstr(arguments, "\"coreFile") != NULL;
     if (kind == ADAPTER_GDB)
@@ -880,7 +882,7 @@ static Debugger *begin_session(App *t, const Where *where, const char *request, 
     else
       say(t, FALSE, "%s   (%s)", shown, session_name(s));
     dap_request(s->dap, request, arguments, on_launched, s); /* answered once configurationDone went */
-    update_ui(t, "Starting…");
+    update_ui(t, _("Starting…"));
   }
   g_clear_error(&error);
   g_strfreev(env);
@@ -900,7 +902,7 @@ static Debugger *start_session(App *t, AdapterKind kind, const char *python, con
   if (!argv) {
     say_text(t, TRUE, missing);
     g_free(missing);
-    update_ui(t, "Not debugging");
+    update_ui(t, _("Not debugging"));
     return NULL;
   }
   s = begin_session(t, &(Where){ .kind = kind, .id = adapter_id(kind), .argv = argv }, request, arguments, cwd, shown,
@@ -1064,8 +1066,8 @@ static void program_query(App *t, const char *text, guint generation)
   }
   if (!shown) {
     char *message = ui.programs && ui.programs->len
-                        ? g_strdup("No matching programs")
-                        : g_strdup_printf("No programs in %s: build it first (Ctrl+Shift+B)", ui.pick_in);
+                        ? g_strdup(_("No matching programs"))
+                        : g_strdup_printf(_("No programs in %s: build it first (Ctrl+Shift+B)"), ui.pick_in);
     picker_message(t, generation, message);
     g_free(message);
   }
@@ -1092,7 +1094,7 @@ static void program_choose(App *t, const char *path)
 /* Lists the programs in dir in the picker. */
 static void pick_program(App *t, const char *dir)
 {
-  const char *title = ui.core ? "Which program crashed into this core dump?" : "Which program does F5 debug?";
+  const char *title = ui.core ? _("Which program crashed into this core dump?") : _("Which program does F5 debug?");
 
   g_set_str(&ui.pick_in, dir);
   if (ui.programs)
@@ -1146,7 +1148,7 @@ static gboolean busy(App *t)
   if (!t->debug.session)
     return FALSE;
   show_sidebar_page(t, "debug");
-  say(t, TRUE, "A debugging session goes on: stop it first (Shift+F5).");
+  say_text(t, TRUE, _("A debugging session goes on: stop it first (Shift+F5)."));
   return TRUE;
 }
 
@@ -1175,7 +1177,7 @@ static void attach_query(App *t, const char *text, guint generation)
     g_free(label);
   }
   if (!shown)
-    picker_message(t, generation, "No matching processes");
+    picker_message(t, generation, _("No matching processes"));
 }
 
 static void attach_choose(App *t, const char *payload)
@@ -1192,7 +1194,7 @@ static void attach_choose(App *t, const char *payload)
   AdapterKind kind = adapter_for_process(pid, t->settings.lldb ? "lldb" : "gdb");
   char *link = g_strdup_printf("/proc/%d/cwd", pid), *cwd = g_file_read_link(link, NULL);
   char *args = adapter_attach(kind, pid, kind == ADAPTER_DEBUGPY ? NULL : chosen->exe, &request);
-  char *shown = g_strdup_printf("▶ attached to %s (%d)", chosen->name, pid);
+  char *shown = g_strdup_printf(_("▶ attached to %s (%d)"), chosen->name, pid);
 
   start_session(t, kind, NULL, request, args, cwd ? cwd : t->project.root, shown, NULL);
   g_free(shown);
@@ -1208,7 +1210,7 @@ void debug_attach(App *t)
   if (ui.listed)
     g_ptr_array_unref(ui.listed);
   ui.listed = adapter_attachable(getpid());
-  picker_open(t, "Attach the debugger to which running process?", attach_query, attach_choose);
+  picker_open(t, _("Attach the debugger to which running process?"), attach_query, attach_choose);
 }
 
 /* Core dumps ------------------------------------------------------------------------------------ */
@@ -1222,14 +1224,15 @@ static void open_core(App *t, const char *core, const char *program, gboolean ta
   AdapterKind kind = native(t);
   const char *request;
   char *args = adapter_core(kind, program, core, &request), *cwd = g_path_get_dirname(program);
-  char *name = g_path_get_basename(program), *shown = g_strdup_printf("▶ the core dump of %s", name);
+  char *name = g_path_get_basename(program), *shown = g_strdup_printf(_("▶ the core dump of %s"), name);
   Debugger *s;
 
   if (busy(t) || !args) {
     if (taken)
       g_unlink(core);
   } else if ((s = start_session(t, kind, NULL, request, args, cwd, shown, NULL))) {
-    say(t, FALSE, "Nothing runs: the stack and the variables are as they were when it crashed. Shift+F5 closes it.");
+    say_text(t, FALSE,
+             _("Nothing runs: the stack and the variables are as they were when it crashed. Shift+F5 closes it."));
     if (taken)
       s->core = g_strdup(core);
     s->signo = signo;
@@ -1246,19 +1249,19 @@ static void open_core(App *t, const char *core, const char *program, gboolean ta
 static const char *signal_name(int signal)
 {
   switch (signal) {
-    case 4: return "illegal instruction";
-    case 5: return "trap";
-    case 6: return "abort";
-    case 7: return "bus error";
-    case 8: return "arithmetic error";
-    case 11: return "segmentation fault";
-    default: return "signal";
+    case 4: return _("illegal instruction");
+    case 5: return _("trap");
+    case 6: return _("abort");
+    case 7: return _("bus error");
+    case 8: return _("arithmetic error");
+    case 11: return _("segmentation fault");
+    default: return _("signal");
   }
 }
 
 static void core_query(App *t, const char *text, guint generation)
 {
-  picker_add(t, generation, "Open a core file…", "a file named core, core.<pid>, ...", CORE_FILE_PAYLOAD);
+  picker_add(t, generation, _("Open a core file…"), _("a file named core, core.<pid>, ..."), CORE_FILE_PAYLOAD);
   for (guint i = 0; ui.listed && i < ui.listed->len; i++) {
     CoreDump *c = g_ptr_array_index(ui.listed, i);
     GDateTime *when = g_date_time_new_from_unix_local_usec(c->time);
@@ -1300,7 +1303,7 @@ static void on_core_taken(GObject *source, GAsyncResult *result, gpointer data)
     open_core(k->app, k->core, k->exe, TRUE, k->signo);
   else if (!k->app->closing) {
     show_sidebar_page(k->app, "debug");
-    say(k->app, TRUE, "coredumpctl could not give the core dump of %s.", k->exe);
+    say(k->app, TRUE, _("coredumpctl could not give the core dump of %s."), k->exe);
     g_unlink(k->core);
   }
   taken_free(k);
@@ -1323,7 +1326,7 @@ static void core_choose(App *t, const char *payload)
 {
   if (strcmp(payload, CORE_FILE_PAYLOAD) == 0) {
     GtkFileDialog *dialog = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(dialog, "Open a Core Dump");
+    gtk_file_dialog_set_title(dialog, _("Open a Core Dump"));
     gtk_file_dialog_open(dialog, GTK_WINDOW(t->window), NULL, on_core_file, t);
     g_object_unref(dialog);
     return;
@@ -1343,11 +1346,11 @@ static void core_choose(App *t, const char *payload)
     Taken *k = g_new0(Taken, 1);
     *k = (Taken){ t, g_strdup(core), g_strdup(c->exe), c->signal };
     show_sidebar_page(t, "debug");
-    update_ui(t, "Reading the core dump…");
+    update_ui(t, _("Reading the core dump…"));
     g_subprocess_wait_check_async(process, NULL, on_core_taken, k);
     g_object_unref(process);
   } else {
-    say(t, TRUE, "Could not run coredumpctl: %s", error->message);
+    say(t, TRUE, _("Could not run coredumpctl: %s"), error->message);
     g_error_free(error);
   }
   g_free(output);
@@ -1374,7 +1377,7 @@ static void on_cores_listed(GObject *source G_GNUC_UNUSED, GAsyncResult *result,
     if (ui.listed)
       g_ptr_array_unref(ui.listed);
     ui.listed = g_steal_pointer(&list);
-    picker_open(l->t, "Open which core dump? (the crashes systemd-coredump kept)", core_query, core_choose);
+    picker_open(l->t, _("Open which core dump? (the crashes systemd-coredump kept)"), core_query, core_choose);
   }
   if (list)
     g_ptr_array_unref(list);
@@ -1422,7 +1425,7 @@ static void go(App *t, const char *command)
   s->state = RUNNING;
   breakpoints_show_stop(t, NULL, 0);
   debug_view_running(t);
-  update_ui(t, "Running");
+  update_ui(t, _("Running"));
   args = g_strdup_printf("{\"threadId\":%" G_GINT64_FORMAT "%s}", s->thread,
                          instruction ? ",\"granularity\":\"instruction\"" : "");
   dap_request(s->dap, command, args, NULL, NULL);
@@ -1503,14 +1506,14 @@ void debug_start_or_continue(App *t)
     show_sidebar_page(t, "debug");
     if (t->debug.term)
       vte_terminal_reset(t->debug.term, TRUE, TRUE);
-    say(t, FALSE, "%s prepares the program for debugging…", command->plugin->name);
+    say(t, FALSE, _("%s prepares the program for debugging…"), command->plugin->name);
     save_all(t, debug_plugin_saved, g_strconcat(command->plugin->id, "\n", command->id, NULL));
     return;
   }
   plan = project_debug_plan(t);
   if (plan.way == DEBUG_CANNOT) {
     show_sidebar_page(t, "debug");
-    say(t, TRUE, "F5 debugs C, C++, Rust, Python and Go: Ctrl+F5 runs this file.");
+    say_text(t, TRUE, _("F5 debugs C, C++, Rust, Python and Go: Ctrl+F5 runs this file."));
   } else if (plan.way == DEBUG_PYTHON || plan.way == DEBUG_GO) {
     g_clear_pointer(&ui.cwd, g_free);
     save_all(t, start_saved, NULL);
@@ -1522,7 +1525,7 @@ void debug_start_or_continue(App *t)
     } else {
       g_free(ui.cwd);
       ui.cwd = build_for_debug(t);
-      update_ui(t, "Building… (Terminal)");
+      update_ui(t, _("Building… (Terminal)"));
     }
     g_strfreev(argv);
     g_free(missing);
@@ -1571,7 +1574,7 @@ void debug_build_failed(App *t)
   if (!ui.cwd || t->debug.session)
     return;
   g_clear_pointer(&ui.cwd, g_free);
-  update_ui(t, "The build failed: its errors are in the Terminal");
+  update_ui(t, _("The build failed: its errors are in the Terminal"));
 }
 
 /* The evaluate line ---------------------------------------------------------------------------- */
@@ -1600,7 +1603,8 @@ static void on_evaluate(GtkEntry *entry, App *t)
     return;
   say(t, FALSE, "› %s", text);
   if (!debug_dap(t) || (frame < 0 && !command)) {
-    say(t, TRUE, "Pause the program first (a breakpoint, or Pause): an expression is evaluated where it is paused.");
+    say_text(t, TRUE,
+             _("Pause the program first (a breakpoint, or Pause): an expression is evaluated where it is paused."));
     return;
   }
   quoted = json_quote(command ? text + 6 : text);
@@ -1670,29 +1674,30 @@ GtkWidget *debug_panel(App *t)
   GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
 
   gtk_widget_add_css_class(bar, "tcode-debug-bar");
-  ui.start = tool_button(t, bar, "tcode-run-symbolic", "Start Debugging (F5)", debug_start_or_continue);
-  ui.pause = tool_button(t, bar, "tcode-pause-symbolic", "Pause (F6)", debug_pause);
-  ui.over = tool_button(t, bar, "tcode-step-over-symbolic", "Step Over: the next line (F10)", debug_step_over);
-  ui.into = tool_button(t, bar, "tcode-step-into-symbolic", "Step Into: into the function called here (F11)",
+  ui.start = tool_button(t, bar, "tcode-run-symbolic", _("Start Debugging (F5)"), debug_start_or_continue);
+  ui.pause = tool_button(t, bar, "tcode-pause-symbolic", _("Pause (F6)"), debug_pause);
+  ui.over = tool_button(t, bar, "tcode-step-over-symbolic", _("Step Over: the next line (F10)"), debug_step_over);
+  ui.into = tool_button(t, bar, "tcode-step-into-symbolic", _("Step Into: into the function called here (F11)"),
                         debug_step_into);
-  ui.out = tool_button(t, bar, "tcode-step-out-symbolic", "Step Out: back to the caller (Shift+F11)", debug_step_out);
-  ui.restart = tool_button(t, bar, "tcode-refresh-symbolic", "Restart (Ctrl+Shift+F5)", debug_restart);
-  ui.stop = tool_button(t, bar, "tcode-stop-symbolic", "Stop (Shift+F5)", debug_stop);
+  ui.out =
+      tool_button(t, bar, "tcode-step-out-symbolic", _("Step Out: back to the caller (Shift+F11)"), debug_step_out);
+  ui.restart = tool_button(t, bar, "tcode-refresh-symbolic", _("Restart (Ctrl+Shift+F5)"), debug_restart);
+  ui.stop = tool_button(t, bar, "tcode-stop-symbolic", _("Stop (Shift+F5)"), debug_stop);
   ui.assembly = gtk_button_new_with_label("ASM");
-  gtk_widget_set_tooltip_text(ui.assembly, "Open Disassembly View: the paused function's machine instructions; while "
-                                           "it is in front, F10 / F11 step one instruction");
+  gtk_widget_set_tooltip_text(ui.assembly, _("Open Disassembly View: the paused function's machine instructions; while "
+                                             "it is in front, F10 / F11 step one instruction"));
   gtk_widget_add_css_class(ui.assembly, "flat");
   gtk_widget_set_focus_on_click(ui.assembly, FALSE);
   g_signal_connect_swapped(ui.assembly, "clicked", G_CALLBACK(disassembly_open), t);
   gtk_box_append(GTK_BOX(bar), ui.assembly);
   ui.memory = gtk_button_new_with_label("MEM");
-  gtk_widget_set_tooltip_text(ui.memory, "Open Memory View: the bytes a pointer, an array or a variable points to, "
-                                         "read again at each pause");
+  gtk_widget_set_tooltip_text(ui.memory, _("Open Memory View: the bytes a pointer, an array or a variable points to, "
+                                           "read again at each pause"));
   gtk_widget_add_css_class(ui.memory, "flat");
   gtk_widget_set_focus_on_click(ui.memory, FALSE);
   g_signal_connect_swapped(ui.memory, "clicked", G_CALLBACK(memory_open), t);
   gtk_box_append(GTK_BOX(bar), ui.memory);
-  ui.status = gtk_label_new("Not debugging");
+  ui.status = gtk_label_new(_("Not debugging"));
   gtk_label_set_xalign(GTK_LABEL(ui.status), 0);
   gtk_label_set_ellipsize(GTK_LABEL(ui.status), PANGO_ELLIPSIZE_END);
   gtk_widget_set_hexpand(ui.status, TRUE);
@@ -1713,14 +1718,14 @@ GtkWidget *debug_panel(App *t)
   open_pty(t);
   gtk_box_append(GTK_BOX(box), GTK_WIDGET(t->debug.term));
   ui.evaluate = gtk_entry_new();
-  gtk_entry_set_placeholder_text(GTK_ENTRY(ui.evaluate), EVALUATE_GDB);
+  gtk_entry_set_placeholder_text(GTK_ENTRY(ui.evaluate), _(EVALUATE_GDB));
   gtk_widget_add_css_class(ui.evaluate, "tcode-debug-evaluate");
   g_signal_connect(ui.evaluate, "activate", G_CALLBACK(on_evaluate), t);
   gtk_box_append(GTK_BOX(box), ui.evaluate);
-  say(t, FALSE,
-      "F5 builds the project and runs it here under the debugger (C, C++, Rust; Python with debugpy, Go with "
-      "Delve); click left of a line number (or F9) to stop at that line, right click there for a condition or a "
-      "logpoint.");
+  say_text(t, FALSE,
+           _("F5 builds the project and runs it here under the debugger (C, C++, Rust; Python with debugpy, Go with "
+             "Delve); click left of a line number (or F9) to stop at that line, right click there for a condition or a "
+             "logpoint."));
   t->debug.panel = box;
   g_signal_connect(box, "destroy", G_CALLBACK(on_panel_destroyed), t);
   update_ui(t, NULL);

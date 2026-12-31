@@ -3,6 +3,7 @@
  */
 #include "lsp/symbols/hierarchy.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
@@ -169,12 +170,12 @@ static void hier_restart(void)
     g_list_store_append(hier.roots, call);
     g_object_unref(call);
   }
-  gtk_button_set_label(GTK_BUTTON(hier.up), hier.types ? "Supertypes" : "Callers");
-  gtk_button_set_label(GTK_BUTTON(hier.down), hier.types ? "Subtypes" : "Callees");
+  gtk_button_set_label(GTK_BUTTON(hier.up), hier.types ? _("Supertypes") : _("Callers"));
+  gtk_button_set_label(GTK_BUTTON(hier.down), hier.types ? _("Subtypes") : _("Callees"));
   label_shrinks(GTK_WIDGET(hier.up)); /* set_label takes it back */
   label_shrinks(GTK_WIDGET(hier.down));
-  title = name ? g_strdup_printf(hier.types ? (hier.going_up ? "Supertypes of %s" : "Subtypes of %s")
-                                            : (hier.going_up ? "Callers of %s" : "Calls from %s"),
+  title = name ? g_strdup_printf(hier.types ? (hier.going_up ? _("Supertypes of %s") : _("Subtypes of %s"))
+                                            : (hier.going_up ? _("Callers of %s") : _("Calls from %s")),
                                  name)
                : NULL;
   gtk_label_set_text(hier.title, title ? title : "");
@@ -242,7 +243,7 @@ static void hier_on_prepared(JsonNode *result, gpointer data)
     hier.items = result ? json_node_copy(result) : NULL;
     hier.types = p->types;
     if (!result || !JSON_NODE_HOLDS_ARRAY(result) || json_array_get_length(json_node_get_array(result)) == 0)
-      hier_note(p->types ? "No type at the cursor." : "No function at the cursor.");
+      hier_note(p->types ? _("No type at the cursor.") : _("No function at the cursor."));
     else
       hier_note(NULL);
     hier_restart();
@@ -284,13 +285,13 @@ void hierarchy_show(Tab *tab, gboolean types)
     hier.following++;
     g_list_store_remove_all(hier.roots);
     gtk_label_set_text(hier.title, "");
-    hier_note(types ? "The language server has no type hierarchy for this file."
-                    : "The language server has no call hierarchy for this file.");
+    hier_note(types ? _("The language server has no type hierarchy for this file.")
+                    : _("The language server has no call hierarchy for this file."));
     return;
   }
   g_set_str(&hier.origin, tab->path);
   hier.generation++;
-  hier_note(types ? "Looking for the type…" : "Looking for the function…");
+  hier_note(types ? _("Looking for the type…") : _("Looking for the function…"));
   hier_prepare(tab, types, FALSE);
 }
 
@@ -407,8 +408,8 @@ static const char *const hierarchy_css = ".tcode-hierarchy { background: var(--t
                                          ".tcode-hierarchy .directions button { min-height: 0; padding: 1px 8px; }";
 
 static const char *const hier_default_note =
-    "Shift+Alt+H on a function shows its callers and callees, \"Show Type Hierarchy\" a type's "
-    "supertypes and subtypes; with Follow on, the panel shows the function at the cursor by itself.";
+    N_("Shift+Alt+H on a function shows its callers and callees, \"Show Type Hierarchy\" a type's "
+       "supertypes and subtypes; with Follow on, the panel shows the function at the cursor by itself.");
 
 void hierarchy_reset(void)
 {
@@ -425,7 +426,7 @@ void hierarchy_reset(void)
   if (hier.title)
     gtk_label_set_text(hier.title, "");
   if (hier.note)
-    hier_note(hier_default_note);
+    hier_note(_(hier_default_note));
 }
 
 /* The panel went (its window closed): answers still on their way find no tree to change. */
@@ -457,17 +458,17 @@ GtkWidget *hierarchy_panel(App *t)
 
   gtk_widget_add_css_class(directions_row, "directions");
   gtk_widget_add_css_class(directions, "linked");
-  hier.up = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label("Callers"));
-  hier.down = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label("Callees"));
+  hier.up = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label(_("Callers")));
+  hier.down = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label(_("Callees")));
   gtk_toggle_button_set_group(hier.down, hier.up);
   gtk_toggle_button_set_active(hier.up, TRUE);
   g_signal_connect(hier.up, "toggled", G_CALLBACK(hier_on_direction), NULL);
   g_signal_connect(hier.down, "toggled", G_CALLBACK(hier_on_direction), NULL);
   gtk_box_append(GTK_BOX(directions), GTK_WIDGET(hier.up));
   gtk_box_append(GTK_BOX(directions), GTK_WIDGET(hier.down));
-  hier.follow = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label("Follow"));
+  hier.follow = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label(_("Follow")));
   gtk_widget_add_css_class(GTK_WIDGET(hier.follow), "follow");
-  gtk_widget_set_tooltip_text(GTK_WIDGET(hier.follow), "Show the function or type at the cursor once it rests");
+  gtk_widget_set_tooltip_text(GTK_WIDGET(hier.follow), _("Show the function or type at the cursor once it rests"));
   gtk_toggle_button_set_active(hier.follow, TRUE);
   gtk_box_append(GTK_BOX(directions_row), GTK_WIDGET(directions));
   gtk_box_append(GTK_BOX(directions_row), GTK_WIDGET(hier.follow));
@@ -481,7 +482,7 @@ GtkWidget *hierarchy_panel(App *t)
   gtk_label_set_wrap(hier.note, TRUE);
   gtk_label_set_xalign(hier.note, 0);
   gtk_box_append(GTK_BOX(panel), GTK_WIDGET(hier.note));
-  hier_note(hier_default_note);
+  hier_note(_(hier_default_note));
 
   hier.roots = g_list_store_new(TCODE_TYPE_CALL);
   hier.tree =

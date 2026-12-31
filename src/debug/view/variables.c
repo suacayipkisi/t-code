@@ -5,6 +5,7 @@
  */
 #include "debug/view/state.h"
 
+#include "application/i18n.h"
 #include "debug/dap.h"
 #include "debug/debugger.h"
 #include "debug/view/debugview.h"
@@ -188,15 +189,15 @@ static void on_scopes(gpointer data, JsonNode *body, const char *error)
   if (a->generation != view.generation || !dap)
     return;
   if (error || n == 0)
-    var_show_note("No variables here (no debugging information for this function).");
+    var_show_note(_("No variables here (no debugging information for this function)."));
   for (int pass = 0; pass < 3; pass++) /* arguments, locals, registers */
     for (guint i = 0; i < n; i++) {
       JsonNode *scope = json_array_get_element(json_node_get_array(scopes), i);
       const char *hint = scope_kind(scope);
       if (pass == 2 && g_strcmp0(hint, "registers") == 0) { /* last and closed: for the Disassembly View */
         TcodeVar *registers = g_object_new(TCODE_TYPE_VAR, NULL);
-        registers->name = g_strdup("Registers");
-        registers->value = g_strdup("the CPU's: rip, rsp, rax, …");
+        registers->name = g_strdup(_("Registers"));
+        registers->value = g_strdup(_("the CPU's: rip, rsp, rax, …"));
         registers->missing = TRUE;
         registers->key = g_strdup_printf("%s/Registers", a->prefix);
         registers->reference = json_int_at(scope, "variablesReference", 0);
@@ -299,13 +300,13 @@ static void on_var_menu(GtkWidget *expander, double x, double y, gpointer watch)
   m->value = g_strdup(var->value);
   m->watch = watch != NULL;
   m->top = gtk_tree_list_row_get_depth(row) == 0;
-  items[n++] = (MenuItem){ "Copy Value", copy_value };
-  items[n++] = (MenuItem){ "Copy Name", copy_name };
-  items[n++] = (MenuItem){ "Copy Name = Value", copy_both };
+  items[n++] = (MenuItem){ _("Copy Value"), copy_value };
+  items[n++] = (MenuItem){ _("Copy Name"), copy_name };
+  items[n++] = (MenuItem){ _("Copy Name = Value"), copy_both };
   if (m->top && *m->name) {
     items[n++] = (MenuItem){ NULL, NULL };
-    items[n++] =
-        m->watch ? (MenuItem){ "Remove Expression", remove_from_watch } : (MenuItem){ "Add to Watch", add_to_watch };
+    items[n++] = m->watch ? (MenuItem){ _("Remove Expression"), remove_from_watch }
+                          : (MenuItem){ _("Add to Watch"), add_to_watch };
   }
   context_menu(expander, x, y, items, n, m, (GDestroyNotify)var_menu_free);
 }
@@ -330,7 +331,7 @@ void var_setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListItem 
     GtkWidget *remove = gtk_button_new_from_icon_name("tcode-close-symbolic");
     gtk_widget_add_css_class(remove, "flat");
     gtk_widget_add_css_class(remove, "remove");
-    gtk_widget_set_tooltip_text(remove, "Remove this expression");
+    gtk_widget_set_tooltip_text(remove, _("Remove this expression"));
     g_signal_connect(remove, "clicked", G_CALLBACK(on_remove_watch), NULL);
     gtk_box_append(GTK_BOX(box), remove);
   }

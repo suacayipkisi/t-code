@@ -7,6 +7,7 @@
 #include "window/terminal.h"
 
 #include "application/children.h"
+#include "application/i18n.h"
 #include "application/processes.h"
 #include "editor/editor.h"
 #include "editor/editorview.h"
@@ -97,10 +98,10 @@ static void add_terminal_menu(VteTerminal *term)
 
   g_action_map_add_action_entries(G_ACTION_MAP(group), entries, G_N_ELEMENTS(entries), term);
   gtk_widget_insert_action_group(GTK_WIDGET(term), "term", G_ACTION_GROUP(group));
-  g_menu_append(edit, "Copy", "term.copy");
-  g_menu_append(edit, "Paste", "term.paste");
-  g_menu_append(rest, "Select All", "term.select-all");
-  g_menu_append(rest, "Clear", "term.clear");
+  g_menu_append(edit, _("Copy"), "term.copy");
+  g_menu_append(edit, _("Paste"), "term.paste");
+  g_menu_append(rest, _("Select All"), "term.select-all");
+  g_menu_append(rest, _("Clear"), "term.clear");
   g_menu_append_section(menu, NULL, G_MENU_MODEL(edit));
   g_menu_append_section(menu, NULL, G_MENU_MODEL(rest));
   vte_terminal_set_context_menu_model(term, G_MENU_MODEL(menu));
@@ -396,7 +397,7 @@ static void add_location_links(App *t, VteTerminal *term);
 static char *next_name(App *t)
 {
   for (int number = 2;; number++) {
-    char *name = g_strdup_printf("Terminal %d", number);
+    char *name = g_strdup_printf(_("Terminal %d"), number);
     gboolean used = FALSE;
 
     for (int i = 0; i < shell_count(t) && !used; i++)
@@ -448,7 +449,7 @@ static VteTerminal *add_tab(App *t, const char *name, const char *dir, gboolean 
   gtk_box_append(GTK_BOX(tab), GTK_WIDGET(shell->label));
   if (!first) {
     GtkWidget *close = gtk_button_new_from_icon_name("tcode-close-symbolic");
-    gtk_widget_set_tooltip_text(close, "Close Terminal");
+    gtk_widget_set_tooltip_text(close, _("Close Terminal"));
     gtk_button_set_has_frame(GTK_BUTTON(close), FALSE);
     gtk_widget_set_focusable(close, FALSE);
     g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), term);
@@ -614,7 +615,7 @@ static char *program_name(int pid)
   g_file_get_contents(path, &name, NULL, NULL);
   g_free(path);
 #endif
-  return name && *g_strstrip(name) ? name : (g_free(name), g_strdup("A program"));
+  return name && *g_strstrip(name) ? name : (g_free(name), g_strdup(_("A program")));
 }
 
 struct ShellRun {
@@ -679,9 +680,9 @@ static void ask_close_shell(App *t, VteTerminal *term)
     close_shell(t, term);
     return;
   }
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("Close the terminal?");
-  const char *buttons[] = { "Cancel", "Close", NULL };
-  char *detail = g_strdup_printf("%s is still running in it and will be ended.", name);
+  GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", _("Close the terminal?"));
+  const char *buttons[] = { _("Cancel"), _("Close"), NULL };
+  char *detail = g_strdup_printf(_("%s is still running in it and will be ended."), name);
   GWeakRef *asked = g_new0(GWeakRef, 1);
   g_weak_ref_init(asked, term);
   gtk_alert_dialog_set_detail(dialog, detail);
@@ -698,9 +699,9 @@ static void ask_close_shell(App *t, VteTerminal *term)
 static void show_shell_busy(App *t, int group)
 {
   char *name = program_name(group);
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("The terminal is busy");
-  char *detail = g_strdup_printf("%s is still running in the terminal and did not stop on Ctrl+C. "
-                                 "Close it, then try again.",
+  GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", _("The terminal is busy"));
+  char *detail = g_strdup_printf(_("%s is still running in the terminal and did not stop on Ctrl+C. "
+                                   "Close it, then try again."),
                                  name);
   gtk_alert_dialog_set_detail(dialog, detail);
   gtk_alert_dialog_show(dialog, t->window);
@@ -746,7 +747,7 @@ static void run_in(App *t, VteTerminal *term, const char *command)
    * line instead of being part of it */
   for (const unsigned char *c = (const unsigned char *)command; *c; c++) {
     if (*c < 0x20 || *c == 0x7f) {
-      status_say(t, "A name with a control character in it is not typed into the terminal");
+      status_say(t, _("A name with a control character in it is not typed into the terminal"));
       return;
     }
   }
@@ -928,7 +929,7 @@ void create_shell_pane(App *t)
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), GTK_WIDGET(t->shell.strip_tabs));
   gtk_widget_set_hexpand(scroll, FALSE);
   gtk_box_append(GTK_BOX(t->shell.strip), scroll);
-  gtk_widget_set_tooltip_text(add, "New Terminal (Ctrl+Shift+`)");
+  gtk_widget_set_tooltip_text(add, _("New Terminal (Ctrl+Shift+`)"));
   gtk_widget_set_focus_on_click(add, FALSE);
   gtk_widget_set_valign(add, GTK_ALIGN_CENTER);
   g_signal_connect_swapped(add, "clicked", G_CALLBACK(on_add_clicked), t);
@@ -940,7 +941,7 @@ void create_shell_pane(App *t)
   g_object_set_data(G_OBJECT(t->shell.panel), "t-code-dock-extra", t->shell.strip);
 
   gtk_box_append(GTK_BOX(t->shell.panel), panes_new(t));
-  t->shell.term = add_shell(t, "Terminal", NULL, TRUE);
+  t->shell.term = add_shell(t, _("Terminal"), NULL, TRUE);
 
   ui.rename = GTK_POPOVER(gtk_popover_new());
   ui.entry = GTK_ENTRY(gtk_entry_new());

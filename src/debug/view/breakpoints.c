@@ -4,6 +4,7 @@
  */
 #include "debug/view/state.h"
 
+#include "application/i18n.h"
 #include "debug/view/debugview.h"
 #include "editor/editor.h"
 #include "editor/gutter/breakpoints.h"
@@ -72,11 +73,11 @@ static void remove_every(gpointer data G_GNUC_UNUSED)
 
 void bplist_on_menu(GtkWidget *list, double x, double y, gpointer data G_GNUC_UNUSED)
 {
-  static const MenuItem items[] = {
-    { "Open", open_place },
+  const MenuItem items[] = {
+    { _("Open"), open_place },
     { NULL, NULL },
-    { "Remove Breakpoint", remove_place },
-    { "Remove All Breakpoints", remove_every },
+    { _("Remove Breakpoint"), remove_place },
+    { _("Remove All Breakpoints"), remove_every },
   };
   GtkListBoxRow *row = gtk_list_box_get_row_at_y(GTK_LIST_BOX(list), (int)y);
   const char *path = row ? g_object_get_data(G_OBJECT(row), "path") : NULL;
@@ -117,11 +118,13 @@ void debug_view_breakpoints_changed(App *t)
     GtkWidget *remove = gtk_button_new_from_icon_name("tcode-close-symbolic");
 
     if (l->b->condition || l->b->log) {
-      char *text = g_strdup_printf("%s%s%s%s%s", l->b->condition ? "when " : "", l->b->condition ? l->b->condition : "",
-                                   l->b->condition && l->b->log ? ", " : "", l->b->log ? "log: " : "",
-                                   l->b->log ? l->b->log : "");
+      char *when = l->b->condition ? g_strdup_printf(_("when %s"), l->b->condition) : NULL;
+      char *log = l->b->log ? g_strdup_printf(_("log: %s"), l->b->log) : NULL;
+      char *text = when && log ? g_strdup_printf("%s, %s", when, log) : g_strdup(when ? when : log);
       gtk_label_set_text(GTK_LABEL(condition), text);
       g_free(text);
+      g_free(log);
+      g_free(when);
     }
     gtk_widget_add_css_class(condition, "condition");
     gtk_label_set_xalign(GTK_LABEL(condition), 0);
@@ -129,7 +132,7 @@ void debug_view_breakpoints_changed(App *t)
     gtk_widget_set_hexpand(condition, TRUE);
     gtk_widget_add_css_class(remove, "flat");
     gtk_widget_add_css_class(remove, "remove");
-    gtk_widget_set_tooltip_text(remove, "Remove this breakpoint");
+    gtk_widget_set_tooltip_text(remove, _("Remove this breakpoint"));
     g_object_set_data_full(G_OBJECT(remove), "path", g_strdup(l->path), g_free);
     g_object_set_data(G_OBJECT(remove), "line", GINT_TO_POINTER(l->b->line));
     g_signal_connect(remove, "clicked", G_CALLBACK(on_remove_breakpoint), NULL);
@@ -147,7 +150,7 @@ void debug_view_breakpoints_changed(App *t)
     g_free(name);
   }
   if (all->len == 0) {
-    GtkWidget *row = gtk_list_box_row_new(), *label = gtk_label_new("None: click left of a line number to add one.");
+    GtkWidget *row = gtk_list_box_row_new(), *label = gtk_label_new(_("None: click left of a line number to add one."));
     gtk_label_set_xalign(GTK_LABEL(label), 0);
     gtk_label_set_wrap(GTK_LABEL(label), TRUE);
     gtk_widget_add_css_class(label, "condition");

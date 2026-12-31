@@ -8,6 +8,7 @@
  * dropped. variables.c, watch.c, stack.c and breakpoints.c have the sections (state.h).
  */
 #include "debug/view/debugview.h"
+#include "application/i18n.h"
 #include "debug/view/state.h"
 
 #include "popups/contextmenu.h"
@@ -68,8 +69,8 @@ void debug_view_running(App *t G_GNUC_UNUSED)
   if (!view.root)
     return;
   forget_pause();
-  var_show_note("Running… The variables show here when the program pauses: at a breakpoint, after a step, or with "
-                "Pause (F6).");
+  var_show_note(_("Running… The variables show here when the program pauses: at a breakpoint, after a step, or with "
+                  "Pause (F6)."));
 }
 
 void debug_view_ended(App *t G_GNUC_UNUSED)
@@ -79,8 +80,9 @@ void debug_view_ended(App *t G_GNUC_UNUSED)
   g_hash_table_remove_all(view.last); /* a value changed against the last run's is not shown changed */
   g_hash_table_remove_all(view.now);
   forget_pause();
-  var_show_note("Not debugging.\n\nClick left of a line number (or F9) to put a breakpoint there, then F5: the program "
-                "pauses at that line, and its variables show here.");
+  var_show_note(
+      _("Not debugging.\n\nClick left of a line number (or F9) to put a breakpoint there, then F5: the program "
+        "pauses at that line, and its variables show here."));
 }
 
 /* store's rows as "name = value" lines, "*" after a changed one. */
@@ -192,33 +194,33 @@ GtkWidget *debug_view(App *t)
   gtk_widget_set_valign(view.note, GTK_ALIGN_START);
   gtk_widget_set_vexpand(view.note, TRUE);
   gtk_widget_add_css_class(view.note, "note");
-  gtk_box_append(GTK_BOX(top), heading("VARIABLES", NULL, NULL, NULL));
+  gtk_box_append(GTK_BOX(top), heading(_("VARIABLES"), NULL, NULL, NULL));
   gtk_box_append(GTK_BOX(top), view.note);
   gtk_box_append(GTK_BOX(top), view.variables);
 
   /* Watch, Call Stack, Breakpoints */
   view.watch_entry = gtk_entry_new();
-  gtk_entry_set_placeholder_text(GTK_ENTRY(view.watch_entry), "An expression: a[i], sum / n, *p");
+  gtk_entry_set_placeholder_text(GTK_ENTRY(view.watch_entry), _("An expression: a[i], sum / n, *p"));
   gtk_widget_set_visible(view.watch_entry, FALSE);
   g_signal_connect(view.watch_entry, "activate", G_CALLBACK(watch_on_entry), NULL);
   g_signal_connect(keys, "key-pressed", G_CALLBACK(watch_on_entry_key), view.watch_entry);
   gtk_widget_add_controller(view.watch_entry, keys);
   gtk_box_append(GTK_BOX(rest),
-                 heading("WATCH", "tcode-add-symbolic", "Add an expression to watch", G_CALLBACK(watch_on_add)));
+                 heading(_("WATCH"), "tcode-add-symbolic", _("Add an expression to watch"), G_CALLBACK(watch_on_add)));
   gtk_box_append(GTK_BOX(rest), view.watch_entry);
   gtk_box_append(GTK_BOX(rest), var_list(view.watch, TRUE));
 
   view.stack = GTK_LIST_BOX(gtk_list_box_new());
   g_signal_connect(view.stack, "row-activated", G_CALLBACK(stack_on_frame_activated), NULL);
   context_menu_attach(GTK_WIDGET(view.stack), stack_on_menu, NULL);
-  gtk_box_append(GTK_BOX(rest), heading("CALL STACK", NULL, NULL, NULL));
+  gtk_box_append(GTK_BOX(rest), heading(_("CALL STACK"), NULL, NULL, NULL));
   gtk_box_append(GTK_BOX(rest), GTK_WIDGET(view.stack));
 
   view.breakpoints = GTK_LIST_BOX(gtk_list_box_new());
   gtk_list_box_set_selection_mode(view.breakpoints, GTK_SELECTION_NONE);
   g_signal_connect(view.breakpoints, "row-activated", G_CALLBACK(bplist_on_activated), NULL);
   context_menu_attach(GTK_WIDGET(view.breakpoints), bplist_on_menu, NULL);
-  gtk_box_append(GTK_BOX(rest), heading("BREAKPOINTS", "tcode-delete-symbolic", "Remove all breakpoints",
+  gtk_box_append(GTK_BOX(rest), heading(_("BREAKPOINTS"), "tcode-delete-symbolic", _("Remove all breakpoints"),
                                         G_CALLBACK(bplist_on_remove_all)));
   gtk_box_append(GTK_BOX(rest), GTK_WIDGET(view.breakpoints));
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(rest_scroll), rest);

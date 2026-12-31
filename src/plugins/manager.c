@@ -7,6 +7,7 @@
  */
 #include "plugins/manager.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 #include "dialogs/processes.h"
 #include "lsp/client/client.h"
@@ -100,14 +101,14 @@ static Plugin *picked(void)
 const char *plugin_state_text(Plugin *p)
 {
   if (!p->enabled)
-    return "off";
+    return C_("plugin", "off");
   if (!p->starts)
-    return "on";
+    return C_("plugin", "on");
   switch (p->state) {
-    case PLUGIN_RUNNING: return "running";
-    case PLUGIN_STOPPED: return "stopped";
-    case PLUGIN_FAILED: return "failed";
-    default: return "not started";
+    case PLUGIN_RUNNING: return C_("plugin", "running");
+    case PLUGIN_STOPPED: return C_("plugin", "stopped");
+    case PLUGIN_FAILED: return C_("plugin", "failed");
+    default: return C_("plugin", "not started");
   }
 }
 

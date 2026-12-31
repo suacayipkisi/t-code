@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-31 09:27+0300\n"
+"POT-Creation-Date: 2026-12-31 09:37+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,495 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/debug/debugger.c:57
+msgid "Evaluate while paused: a[i], sum / n, *p   (-exec runs a gdb command)"
+msgstr ""
+
+#: src/debug/debugger.c:58
+msgid "Evaluate while paused: a[i], sum / n, len(items)"
+msgstr ""
+
+#: src/debug/debugger.c:193
+msgid "Continue (F5)"
+msgstr ""
+
+#: src/debug/debugger.c:193 src/debug/debugger.c:1677
+msgid "Start Debugging (F5)"
+msgstr ""
+
+#: src/debug/debugger.c:244 src/debug/debugger.c:873 src/debug/debugger.c:905
+#: src/debug/debugger.c:1700
+msgid "Not debugging"
+msgstr ""
+
+#: src/debug/debugger.c:278
+msgid "Detached: the process goes on."
+msgstr ""
+
+#: src/debug/debugger.c:278
+msgid "Stopped."
+msgstr ""
+
+#: src/debug/debugger.c:279
+msgid "Stopping…"
+msgstr ""
+
+#: src/debug/debugger.c:365
+#, c-format
+msgid "The breakpoint at %s:%d does not work: %s"
+msgstr ""
+
+#: src/debug/debugger.c:422
+msgid "Paused on breakpoint"
+msgstr ""
+
+#: src/debug/debugger.c:424
+msgid "Paused after a step"
+msgstr ""
+
+#: src/debug/debugger.c:426 src/debug/debugger.c:429
+msgid "Paused"
+msgstr ""
+
+#: src/debug/debugger.c:428
+msgid "Paused on a crash"
+msgstr ""
+
+#: src/debug/debugger.c:436
+msgid ""
+"a memory error: reading or writing outside an array, or memory already freed "
+"(the report above says which)"
+msgstr ""
+
+#: src/debug/debugger.c:439
+msgid ""
+"a bad pointer (segmentation fault): NULL, freed, or pointing outside the "
+"program's memory"
+msgstr ""
+
+#: src/debug/debugger.c:440
+msgid "an arithmetic error, like a division by zero"
+msgstr ""
+
+#: src/debug/debugger.c:441
+msgid "abort(): a failed assert(), or the C library found its memory broken"
+msgstr ""
+
+#: src/debug/debugger.c:442
+msgid "a bad memory access (bus error)"
+msgstr ""
+
+#: src/debug/debugger.c:444
+msgid "a trap: the compiler's checks caught undefined behavior"
+msgstr ""
+
+#: src/debug/debugger.c:445
+msgid "a signal from the system"
+msgstr ""
+
+#: src/debug/debugger.c:452
+msgid "Exception"
+msgstr ""
+
+#: src/debug/debugger.c:453
+msgid "Panic"
+msgstr ""
+
+#: src/debug/debugger.c:454
+msgid "Crashed"
+msgstr ""
+
+#: src/debug/debugger.c:484
+#, c-format
+msgid "■ The program crashed at %s: %s."
+msgstr ""
+
+#: src/debug/debugger.c:493
+msgid "An exception"
+msgstr ""
+
+#: src/debug/debugger.c:493
+#, c-format
+msgid "■ %s%s%s at %s."
+msgstr ""
+
+#: src/debug/debugger.c:543
+#, c-format
+msgid "%s:%d (in %s)"
+msgstr ""
+
+#: src/debug/debugger.c:554
+#, c-format
+msgid "%s (no source)"
+msgstr ""
+
+#: src/debug/debugger.c:555
+#, c-format
+msgid "%s in %s"
+msgstr ""
+
+#: src/debug/debugger.c:613
+#, c-format
+msgid "%s ended unexpectedly"
+msgstr ""
+
+#: src/debug/debugger.c:636 src/debug/debugger.c:640 src/debug/debugger.c:1428
+msgid "Running"
+msgstr ""
+
+#: src/debug/debugger.c:646
+msgid "The program ended: the exception killed it."
+msgstr ""
+
+#: src/debug/debugger.c:647
+msgid "The program ended: the panic killed it."
+msgstr ""
+
+#: src/debug/debugger.c:648
+msgid "The program ended: the crash killed it."
+msgstr ""
+
+#: src/debug/debugger.c:650
+#, c-format
+msgid "The program exited with code %d."
+msgstr ""
+
+#: src/debug/debugger.c:711
+#, c-format
+msgid "Could not attach: %s"
+msgstr ""
+
+#: src/debug/debugger.c:714
+#, c-format
+msgid ""
+"The system lets a debugger attach only to the programs it started itself "
+"(ptrace_scope %d). For this session: sudo sysctl kernel.yama.ptrace_scope=0"
+msgstr ""
+
+#: src/debug/debugger.c:720
+#, c-format
+msgid ""
+"This gdb cannot open core dumps: its DAP has no coreFile yet (Fedora's and "
+"RHEL's gdb have it, and newer gdb releases will). %s"
+msgstr ""
+
+#: src/debug/debugger.c:724
+#, c-format
+msgid "Could not start the program: %s"
+msgstr ""
+
+#: src/debug/debugger.c:869
+#, c-format
+msgid "Could not start %s: %s"
+msgstr ""
+
+#: src/debug/debugger.c:885
+msgid "Starting…"
+msgstr ""
+
+#: src/debug/debugger.c:1069
+msgid "No matching programs"
+msgstr ""
+
+#: src/debug/debugger.c:1070
+#, c-format
+msgid "No programs in %s: build it first (Ctrl+Shift+B)"
+msgstr ""
+
+#: src/debug/debugger.c:1097
+msgid "Which program crashed into this core dump?"
+msgstr ""
+
+#: src/debug/debugger.c:1097
+msgid "Which program does F5 debug?"
+msgstr ""
+
+#: src/debug/debugger.c:1151
+msgid "A debugging session goes on: stop it first (Shift+F5)."
+msgstr ""
+
+#: src/debug/debugger.c:1180
+msgid "No matching processes"
+msgstr ""
+
+#: src/debug/debugger.c:1197
+#, c-format
+msgid "▶ attached to %s (%d)"
+msgstr ""
+
+#: src/debug/debugger.c:1213
+msgid "Attach the debugger to which running process?"
+msgstr ""
+
+#: src/debug/debugger.c:1227
+#, c-format
+msgid "▶ the core dump of %s"
+msgstr ""
+
+#: src/debug/debugger.c:1235
+msgid ""
+"Nothing runs: the stack and the variables are as they were when it crashed. "
+"Shift+F5 closes it."
+msgstr ""
+
+#: src/debug/debugger.c:1252
+msgid "illegal instruction"
+msgstr ""
+
+#: src/debug/debugger.c:1253
+msgid "trap"
+msgstr ""
+
+#: src/debug/debugger.c:1254
+msgid "abort"
+msgstr ""
+
+#: src/debug/debugger.c:1255
+msgid "bus error"
+msgstr ""
+
+#: src/debug/debugger.c:1256
+msgid "arithmetic error"
+msgstr ""
+
+#: src/debug/debugger.c:1257
+msgid "segmentation fault"
+msgstr ""
+
+#: src/debug/debugger.c:1258
+msgid "signal"
+msgstr ""
+
+#: src/debug/debugger.c:1264
+msgid "Open a core file…"
+msgstr ""
+
+#: src/debug/debugger.c:1264
+msgid "a file named core, core.<pid>, ..."
+msgstr ""
+
+#: src/debug/debugger.c:1306
+#, c-format
+msgid "coredumpctl could not give the core dump of %s."
+msgstr ""
+
+#: src/debug/debugger.c:1329
+msgid "Open a Core Dump"
+msgstr ""
+
+#: src/debug/debugger.c:1349
+msgid "Reading the core dump…"
+msgstr ""
+
+#: src/debug/debugger.c:1353
+#, c-format
+msgid "Could not run coredumpctl: %s"
+msgstr ""
+
+#: src/debug/debugger.c:1380
+msgid "Open which core dump? (the crashes systemd-coredump kept)"
+msgstr ""
+
+#: src/debug/debugger.c:1509
+#, c-format
+msgid "%s prepares the program for debugging…"
+msgstr ""
+
+#: src/debug/debugger.c:1516
+msgid "F5 debugs C, C++, Rust, Python and Go: Ctrl+F5 runs this file."
+msgstr ""
+
+#: src/debug/debugger.c:1528
+msgid "Building… (Terminal)"
+msgstr ""
+
+#: src/debug/debugger.c:1577
+msgid "The build failed: its errors are in the Terminal"
+msgstr ""
+
+#: src/debug/debugger.c:1607
+msgid ""
+"Pause the program first (a breakpoint, or Pause): an expression is evaluated "
+"where it is paused."
+msgstr ""
+
+#: src/debug/debugger.c:1678
+msgid "Pause (F6)"
+msgstr ""
+
+#: src/debug/debugger.c:1679
+msgid "Step Over: the next line (F10)"
+msgstr ""
+
+#: src/debug/debugger.c:1680
+msgid "Step Into: into the function called here (F11)"
+msgstr ""
+
+#: src/debug/debugger.c:1683
+msgid "Step Out: back to the caller (Shift+F11)"
+msgstr ""
+
+#: src/debug/debugger.c:1684
+msgid "Restart (Ctrl+Shift+F5)"
+msgstr ""
+
+#: src/debug/debugger.c:1685
+msgid "Stop (Shift+F5)"
+msgstr ""
+
+#: src/debug/debugger.c:1687
+msgid ""
+"Open Disassembly View: the paused function's machine instructions; while it "
+"is in front, F10 / F11 step one instruction"
+msgstr ""
+
+#: src/debug/debugger.c:1694
+msgid ""
+"Open Memory View: the bytes a pointer, an array or a variable points to, "
+"read again at each pause"
+msgstr ""
+
+#: src/debug/debugger.c:1726
+msgid ""
+"F5 builds the project and runs it here under the debugger (C, C++, Rust; "
+"Python with debugpy, Go with Delve); click left of a line number (or F9) to "
+"stop at that line, right click there for a condition or a logpoint."
+msgstr ""
+
+#: src/debug/view/breakpoints.c:77 src/dialogs/settings.c:155
+#: src/files/actions.c:409 src/files/actions.c:412 src/files/actions.c:416
+#: src/files/actions.c:420 src/search/search.c:816 src/window/hints.c:27
+msgid "Open"
+msgstr ""
+
+#: src/debug/view/breakpoints.c:79
+msgid "Remove Breakpoint"
+msgstr ""
+
+#: src/debug/view/breakpoints.c:80
+msgid "Remove All Breakpoints"
+msgstr ""
+
+#: src/debug/view/breakpoints.c:121
+#, c-format
+msgid "when %s"
+msgstr ""
+
+#: src/debug/view/breakpoints.c:122
+#, c-format
+msgid "log: %s"
+msgstr ""
+
+#: src/debug/view/breakpoints.c:135
+msgid "Remove this breakpoint"
+msgstr ""
+
+#: src/debug/view/breakpoints.c:153
+msgid "None: click left of a line number to add one."
+msgstr ""
+
+#: src/debug/view/debugview.c:72
+msgid ""
+"Running… The variables show here when the program pauses: at a breakpoint, "
+"after a step, or with Pause (F6)."
+msgstr ""
+
+#: src/debug/view/debugview.c:84
+msgid ""
+"Not debugging.\n"
+"\n"
+"Click left of a line number (or F9) to put a breakpoint there, then F5: the "
+"program pauses at that line, and its variables show here."
+msgstr ""
+
+#: src/debug/view/debugview.c:197
+msgid "VARIABLES"
+msgstr ""
+
+#: src/debug/view/debugview.c:203
+msgid "An expression: a[i], sum / n, *p"
+msgstr ""
+
+#: src/debug/view/debugview.c:209
+msgid "Add an expression to watch"
+msgstr ""
+
+#: src/debug/view/debugview.c:209
+msgid "WATCH"
+msgstr ""
+
+#: src/debug/view/debugview.c:216
+msgid "CALL STACK"
+msgstr ""
+
+#: src/debug/view/debugview.c:223
+msgid "BREAKPOINTS"
+msgstr ""
+
+#: src/debug/view/debugview.c:223
+msgid "Remove all breakpoints"
+msgstr ""
+
+#: src/debug/view/stack.c:59
+#, c-format
+msgid "%u frame in libraries"
+msgid_plural "%u frames in libraries"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/debug/view/stack.c:60
+msgid "show"
+msgstr ""
+
+#: src/debug/view/stack.c:61
+msgid ""
+"Functions of the C library or of ASan, without source: click to list them"
+msgstr ""
+
+#: src/debug/view/stack.c:77
+msgid "No source: a library without debugging information"
+msgstr ""
+
+#: src/debug/view/stack.c:128
+msgid "Copy Call Stack"
+msgstr ""
+
+#: src/debug/view/variables.c:192
+msgid "No variables here (no debugging information for this function)."
+msgstr ""
+
+#: src/debug/view/variables.c:199
+msgid "Registers"
+msgstr ""
+
+#: src/debug/view/variables.c:200
+msgid "the CPU's: rip, rsp, rax, …"
+msgstr ""
+
+#: src/debug/view/variables.c:303
+msgid "Copy Value"
+msgstr ""
+
+#: src/debug/view/variables.c:304
+msgid "Copy Name"
+msgstr ""
+
+#: src/debug/view/variables.c:305
+msgid "Copy Name = Value"
+msgstr ""
+
+#: src/debug/view/variables.c:308
+msgid "Remove Expression"
+msgstr ""
+
+#: src/debug/view/variables.c:309
+msgid "Add to Watch"
+msgstr ""
+
+#: src/debug/view/variables.c:334
+msgid "Remove this expression"
+msgstr ""
 
 #: src/dialogs/about.c:176
 msgid ""
@@ -116,12 +605,6 @@ msgid ""
 "runs clangd as it comes: every core, its own caches. It uses more memory and "
 "CPU. You can go back to t-code's defaults at any time, here or in "
 "Settings › C / C++."
-msgstr ""
-
-#: src/dialogs/settings.c:155 src/files/actions.c:409 src/files/actions.c:412
-#: src/files/actions.c:416 src/files/actions.c:420 src/search/search.c:816
-#: src/window/hints.c:27
-msgid "Open"
 msgstr ""
 
 #: src/dialogs/settings.c:217 src/dialogs/settings.c:301
@@ -725,7 +1208,8 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: src/dialogs/settings.c:868 src/window/titlebar.c:153
+#: src/dialogs/settings.c:868 src/window/terminal.c:944
+#: src/window/titlebar.c:153
 msgid "Terminal"
 msgstr ""
 
@@ -1038,6 +1522,7 @@ msgstr ""
 
 #: src/editor/tabmenu.c:260 src/files/opentabs.c:127 src/window/hints.c:27
 #: src/window/hints.c:30 src/window/hints.c:33 src/window/statusbar.c:370
+#: src/window/terminal.c:684
 msgid "Close"
 msgstr ""
 
@@ -1151,7 +1636,7 @@ msgid "Delete %s?"
 msgstr ""
 
 #: src/files/actions.c:243 src/git/scm/staging.c:570 src/git/scm/stash.c:199
-#: src/search/search.c:698
+#: src/search/search.c:698 src/window/terminal.c:684
 msgid "Cancel"
 msgstr ""
 
@@ -1189,7 +1674,7 @@ msgstr ""
 msgid "Open in Terminal"
 msgstr ""
 
-#: src/files/actions.c:399
+#: src/files/actions.c:399 src/window/terminal.c:101
 msgid "Copy"
 msgstr ""
 
@@ -1197,7 +1682,7 @@ msgstr ""
 msgid "Cut"
 msgstr ""
 
-#: src/files/actions.c:399 src/files/actions.c:402
+#: src/files/actions.c:399 src/files/actions.c:402 src/window/terminal.c:102
 msgid "Paste"
 msgstr ""
 
@@ -1847,6 +2332,175 @@ msgstr[1] ""
 msgid "No problems have been detected in the workspace."
 msgstr ""
 
+#: src/lsp/symbols/hierarchy.c:173 src/lsp/symbols/hierarchy.c:461
+msgid "Callers"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:173
+msgid "Supertypes"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:174 src/lsp/symbols/hierarchy.c:462
+msgid "Callees"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:174
+msgid "Subtypes"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:177
+#, c-format
+msgid "Subtypes of %s"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:177
+#, c-format
+msgid "Supertypes of %s"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:178
+#, c-format
+msgid "Callers of %s"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:178
+#, c-format
+msgid "Calls from %s"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:246
+msgid "No function at the cursor."
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:246
+msgid "No type at the cursor."
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:288
+msgid "The language server has no type hierarchy for this file."
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:289
+msgid "The language server has no call hierarchy for this file."
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:294
+msgid "Looking for the function…"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:294
+msgid "Looking for the type…"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:411
+msgid ""
+"Shift+Alt+H on a function shows its callers and callees, \"Show Type "
+"Hierarchy\" a type's supertypes and subtypes; with Follow on, the panel "
+"shows the function at the cursor by itself."
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:469
+msgid "Follow"
+msgstr ""
+
+#: src/lsp/symbols/hierarchy.c:471
+msgid "Show the function or type at the cursor once it rests"
+msgstr ""
+
+#: src/lsp/symbols/outline.c:156 src/lsp/symbols/outline.c:342
+msgid "Open a file to see its symbols."
+msgstr ""
+
+#: src/lsp/symbols/outline.c:158
+msgid "No language server for this file."
+msgstr ""
+
+#: src/lsp/symbols/outline.c:158
+msgid "Waiting for the language server…"
+msgstr ""
+
+#: src/lsp/symbols/outline.c:160
+msgid "No symbols in this file."
+msgstr ""
+
+#: src/plugins/manager.c:104
+msgctxt "plugin"
+msgid "off"
+msgstr ""
+
+#: src/plugins/manager.c:106
+msgctxt "plugin"
+msgid "on"
+msgstr ""
+
+#: src/plugins/manager.c:108
+msgctxt "plugin"
+msgid "running"
+msgstr ""
+
+#: src/plugins/manager.c:109
+msgctxt "plugin"
+msgid "stopped"
+msgstr ""
+
+#: src/plugins/manager.c:110
+msgctxt "plugin"
+msgid "failed"
+msgstr ""
+
+#: src/plugins/manager.c:111
+msgctxt "plugin"
+msgid "not started"
+msgstr ""
+
+#: src/plugins/panel.c:97
+msgid "Off: click to turn it on"
+msgstr ""
+
+#: src/plugins/panel.c:97
+msgid "On: click to turn it off"
+msgstr ""
+
+#: src/plugins/panel.c:124
+#, c-format
+msgid "%u plugin · %u on"
+msgid_plural "%u plugins · %u on"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/plugins/panel.c:124
+msgid "No plugins"
+msgstr ""
+
+#: src/plugins/panel.c:231 src/window/titlebar.c:238
+msgid "Reload Installed Plugins"
+msgstr ""
+
+#: src/plugins/panel.c:232 src/window/titlebar.c:235
+msgid "Manage Plugins…"
+msgstr ""
+
+#: src/plugins/panel.c:233 src/window/titlebar.c:239
+msgid "Open Plugins Folder"
+msgstr ""
+
+#: src/plugins/panel.c:234
+msgid "Process Monitor"
+msgstr ""
+
+#: src/plugins/panel.c:239
+msgid "More"
+msgstr ""
+
+#: src/plugins/panel.c:243
+msgid "No plugins yet. Browse the registry, or put one in your plugins folder."
+msgstr ""
+
+#: src/plugins/panel.c:258
+msgctxt "plugins panel"
+msgid "Browse the Registry…"
+msgstr ""
+
 #: src/popups/picker.c:57
 msgid "Search files, # for commands"
 msgstr ""
@@ -2003,6 +2657,123 @@ msgstr ""
 
 #: src/search/search.c:1131
 msgid "Clear Search Results"
+msgstr ""
+
+#: src/testing/testing.c:165
+msgid "Select a test for its output."
+msgstr ""
+
+#: src/testing/testing.c:172
+msgid "Running…"
+msgstr ""
+
+#: src/testing/testing.c:173
+msgid "Passed (no output)."
+msgstr ""
+
+#: src/testing/testing.c:174
+msgid "Failed (no output)."
+msgstr ""
+
+#: src/testing/testing.c:175
+msgid "Skipped."
+msgstr ""
+
+#: src/testing/testing.c:176
+msgid "Not run yet: ▶ runs it."
+msgstr ""
+
+#: src/testing/testing.c:336
+msgid "Debug Test"
+msgstr ""
+
+#: src/testing/testing.c:382
+msgid "Run Test"
+msgstr ""
+
+#: src/testing/testing.c:382
+msgid "Run Tests"
+msgstr ""
+
+#: src/testing/testing.c:409
+#, c-format
+msgid "Listing %s tests…"
+msgstr ""
+
+#: src/testing/testing.c:411
+#, c-format
+msgid "Running %s…"
+msgstr ""
+
+#: src/testing/testing.c:415
+#, c-format
+msgid "%u test"
+msgid_plural "%u tests"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/testing/testing.c:417
+#, c-format
+msgid "✓ %u  ✗ %u  - %u  of %u"
+msgstr ""
+
+#: src/testing/testing.c:419
+#, c-format
+msgid "%u passed, %u failed, %u skipped, %u not run"
+msgstr ""
+
+#: src/testing/testing.c:499
+msgid ""
+"Listing the tests runs the project's code (pytest, cargo, go test): they are "
+"listed once the folder is trusted, or now with Refresh."
+msgstr ""
+
+#: src/testing/testing.c:502
+msgid ""
+"No tests found. The panel looks for CTest (a CMake build folder), pytest, go "
+"test, cargo test and JUnit (Maven, Gradle) in the project folder."
+msgstr ""
+
+#: src/testing/testing.c:504
+msgid "No tests listed."
+msgstr ""
+
+#: src/testing/testing.c:733
+msgid "could not list the tests (select for the output)"
+msgstr ""
+
+#: src/testing/testing.c:1056
+#, c-format
+msgid ""
+"The build for debugging failed:\n"
+"\n"
+"%s"
+msgstr ""
+
+#: src/testing/testing.c:1058
+#, c-format
+msgid "%s is not a program gdb can debug."
+msgstr ""
+
+#: src/testing/testing.c:1221
+#, c-format
+msgid "Could not find where %s is defined."
+msgstr ""
+
+#: src/testing/testing.c:1468
+msgid "Run All Tests"
+msgstr ""
+
+#: src/testing/testing.c:1469
+msgid "Run Failed Tests"
+msgstr ""
+
+#: src/testing/testing.c:1470 src/window/hints.c:42 src/window/hints.c:45
+msgid "Stop"
+msgstr ""
+
+#: src/testing/testing.c:1471
+msgid "Refresh Tests"
 msgstr ""
 
 #: src/window/commands.c:373
@@ -2751,10 +3522,6 @@ msgstr ""
 msgid "Breakpoint"
 msgstr ""
 
-#: src/window/hints.c:42 src/window/hints.c:45
-msgid "Stop"
-msgstr ""
-
 #: src/window/hints.c:45
 msgid "Pause"
 msgstr ""
@@ -2988,6 +3755,55 @@ msgstr ""
 msgid "Keybinds"
 msgstr ""
 
+#: src/window/terminal.c:103
+msgid "Select All"
+msgstr ""
+
+#: src/window/terminal.c:104
+msgid "Clear"
+msgstr ""
+
+#: src/window/terminal.c:400
+#, c-format
+msgid "Terminal %d"
+msgstr ""
+
+#: src/window/terminal.c:452
+msgid "Close Terminal"
+msgstr ""
+
+#: src/window/terminal.c:618
+msgid "A program"
+msgstr ""
+
+#: src/window/terminal.c:683
+msgid "Close the terminal?"
+msgstr ""
+
+#: src/window/terminal.c:685
+#, c-format
+msgid "%s is still running in it and will be ended."
+msgstr ""
+
+#: src/window/terminal.c:702
+msgid "The terminal is busy"
+msgstr ""
+
+#: src/window/terminal.c:703
+#, c-format
+msgid ""
+"%s is still running in the terminal and did not stop on Ctrl+C. Close it, "
+"then try again."
+msgstr ""
+
+#: src/window/terminal.c:750
+msgid "A name with a control character in it is not typed into the terminal"
+msgstr ""
+
+#: src/window/terminal.c:932
+msgid "New Terminal (Ctrl+Shift+`)"
+msgstr ""
+
 #: src/window/titlebar.c:48
 msgid "Menu Bar"
 msgstr ""
@@ -3062,24 +3878,12 @@ msgstr ""
 msgid "Open Editor Colors"
 msgstr ""
 
-#: src/window/titlebar.c:235
-msgid "Manage Plugins…"
-msgstr ""
-
 #: src/window/titlebar.c:236
 msgid "Browse the Registry…"
 msgstr ""
 
 #: src/window/titlebar.c:237
 msgid "Plugins Panel"
-msgstr ""
-
-#: src/window/titlebar.c:238
-msgid "Reload Installed Plugins"
-msgstr ""
-
-#: src/window/titlebar.c:239
-msgid "Open Plugins Folder"
 msgstr ""
 
 #: src/window/titlebar.c:252

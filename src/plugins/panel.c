@@ -6,6 +6,7 @@
  */
 #include "plugins/manager.h"
 
+#include "application/i18n.h"
 #include "dialogs/processes.h"
 #include "window/palette.h"
 #include "window/theme.h"
@@ -93,7 +94,7 @@ static GtkWidget *row_of(Plugin *p)
 
   gtk_switch_set_active(GTK_SWITCH(toggle), p->enabled);
   gtk_widget_set_valign(toggle, GTK_ALIGN_CENTER);
-  gtk_widget_set_tooltip_text(toggle, p->enabled ? "On: click to turn it off" : "Off: click to turn it on");
+  gtk_widget_set_tooltip_text(toggle, p->enabled ? _("On: click to turn it off") : _("Off: click to turn it on"));
   g_object_set_data_full(G_OBJECT(toggle), "plugin-id", g_strdup(p->id), g_free);
   g_signal_connect(toggle, "notify::active", G_CALLBACK(on_switched), NULL);
   gtk_box_append(GTK_BOX(box), toggle);
@@ -119,7 +120,8 @@ static void rebuild(void)
     gtk_list_box_append(GTK_LIST_BOX(panel.list), row_of(p));
     on += p->enabled;
   }
-  summary = n ? g_strdup_printf("%u plugin%s · %u on", n, n == 1 ? "" : "s", on) : g_strdup("No plugins");
+  summary =
+      n ? g_strdup_printf(i18n_plural("%u plugin · %u on", "%u plugins · %u on", n), n, on) : g_strdup(_("No plugins"));
   gtk_label_set_text(GTK_LABEL(panel.summary), summary);
   gtk_widget_set_visible(panel.empty, n == 0);
   g_free(summary);
@@ -226,19 +228,19 @@ GtkWidget *plugins_panel(App *t)
   gtk_widget_set_hexpand(panel.summary, TRUE);
   gtk_box_append(GTK_BOX(header), panel.summary);
   gtk_box_append(GTK_BOX(header),
-                 header_button("tcode-refresh-symbolic", "Reload Installed Plugins", G_CALLBACK(on_reload)));
-  add_menu_item(menu, "Manage Plugins…", G_CALLBACK(on_manage));
-  add_menu_item(menu, "Open Plugins Folder", G_CALLBACK(on_folder));
-  add_menu_item(menu, "Process Monitor", G_CALLBACK(on_processes));
+                 header_button("tcode-refresh-symbolic", _("Reload Installed Plugins"), G_CALLBACK(on_reload)));
+  add_menu_item(menu, _("Manage Plugins…"), G_CALLBACK(on_manage));
+  add_menu_item(menu, _("Open Plugins Folder"), G_CALLBACK(on_folder));
+  add_menu_item(menu, _("Process Monitor"), G_CALLBACK(on_processes));
   gtk_popover_set_child(GTK_POPOVER(popover), menu);
   gtk_menu_button_set_popover(GTK_MENU_BUTTON(more), popover);
   gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(more), "tcode-more-symbolic");
   gtk_menu_button_set_has_frame(GTK_MENU_BUTTON(more), FALSE);
-  gtk_widget_set_tooltip_text(more, "More");
+  gtk_widget_set_tooltip_text(more, _("More"));
   gtk_box_append(GTK_BOX(header), more);
   gtk_box_append(GTK_BOX(box), header);
 
-  panel.empty = gtk_label_new("No plugins yet. Browse the registry, or put one in your plugins folder.");
+  panel.empty = gtk_label_new(_("No plugins yet. Browse the registry, or put one in your plugins folder."));
   gtk_label_set_wrap(GTK_LABEL(panel.empty), TRUE);
   gtk_label_set_xalign(GTK_LABEL(panel.empty), 0);
   gtk_widget_add_css_class(panel.empty, "note");
@@ -253,7 +255,7 @@ GtkWidget *plugins_panel(App *t)
   gtk_widget_set_vexpand(scroll, TRUE);
   gtk_box_append(GTK_BOX(box), scroll);
 
-  browse = gtk_button_new_with_label("Browse the Registry…");
+  browse = gtk_button_new_with_label(C_("plugins panel", "Browse the Registry…"));
   gtk_widget_add_css_class(browse, "browse");
   label_shrinks(browse);
   g_signal_connect(browse, "clicked", G_CALLBACK(on_browse), NULL);

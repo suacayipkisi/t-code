@@ -9988,6 +9988,13 @@ static void test_debugging_conditions(void)
 
   breakpoint_toggle(tab, 5);                  /* off */
   breakpoint_set_condition(tab, 6, "i == 3"); /* line 7, while paused */
+  g_assert_true(says(GTK_WIDGET(panel_dock(&app, "run")->stack), "when i == 3"));
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) { /* the row in Turkish */
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    debug_view_breakpoints_changed(&app);
+    i18n_load_file(NULL);
+    g_assert_true(says(GTK_WIDGET(panel_dock(&app, "run")->stack), "koşul: i == 3"));
+  }
   debug_start_or_continue(&app);
   wait_stop(7);
   wait_variable("i = 3\n");

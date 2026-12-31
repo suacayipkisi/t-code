@@ -4,6 +4,7 @@
  */
 #include "debug/view/state.h"
 
+#include "application/i18n.h"
 #include "debug/disassembly.h"
 #include "debug/view/debugview.h"
 #include "editor/editor.h"
@@ -55,9 +56,9 @@ void stack_fill(void)
            !has_source(json_array_get_element(json_node_get_array(view.frames), i + run)))
       run++;
     if (run > 1) {
-      char *text = g_strdup_printf("%u frames in libraries", run);
-      row = stack_row(text, "show", -1);
-      gtk_widget_set_tooltip_text(row, "Functions of the C library or of ASan, without source: click to list them");
+      char *text = g_strdup_printf(i18n_plural("%u frame in libraries", "%u frames in libraries", run), run);
+      row = stack_row(text, _("show"), -1);
+      gtk_widget_set_tooltip_text(row, _("Functions of the C library or of ASan, without source: click to list them"));
       gtk_widget_add_css_class(row, "no-source");
       gtk_list_box_append(view.stack, row);
       g_free(text);
@@ -73,7 +74,7 @@ void stack_fill(void)
       g_free(file);
     } else {
       row = stack_row(function ? function : "?", "", (int)i);
-      gtk_widget_set_tooltip_text(row, "No source: a library without debugging information");
+      gtk_widget_set_tooltip_text(row, _("No source: a library without debugging information"));
       gtk_widget_add_css_class(row, "no-source");
       gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), FALSE);
     }
@@ -124,7 +125,7 @@ static void copy_stack(gpointer data G_GNUC_UNUSED)
 
 void stack_on_menu(GtkWidget *list, double x, double y, gpointer data G_GNUC_UNUSED)
 {
-  static const MenuItem items[] = { { "Copy Call Stack", copy_stack } };
+  const MenuItem items[] = { { _("Copy Call Stack"), copy_stack } };
 
   if (gtk_widget_get_first_child(list))
     context_menu(list, x, y, items, G_N_ELEMENTS(items), NULL, NULL);

@@ -4,6 +4,7 @@
 #define _DEFAULT_SOURCE /* kill(), setpgid() */
 #include "testing/testing.h"
 
+#include "application/i18n.h"
 #include "testing/state.h"
 
 #include "debug/debugger.h"
@@ -161,18 +162,18 @@ gboolean testing_busy(void)
 static char *output_of(const char *key)
 {
   if (!key)
-    return g_strdup(testing.tests && testing.tests->len ? "Select a test for its output." : "");
+    return g_strdup(testing.tests && testing.tests->len ? _("Select a test for its output.") : "");
   if (key[0] == 't') {
     TestCase *test = find_test(key);
     if (!test)
       return g_strdup("");
     if (test->output && *test->output)
       return g_strdup(test->output);
-    return g_strdup(test->state == TEST_RUNNING   ? "Running…"
-                    : test->state == TEST_PASSED  ? "Passed (no output)."
-                    : test->state == TEST_FAILED  ? "Failed (no output)."
-                    : test->state == TEST_SKIPPED ? "Skipped."
-                                                  : "Not run yet: ▶ runs it.");
+    return g_strdup(test->state == TEST_RUNNING   ? _("Running…")
+                    : test->state == TEST_PASSED  ? _("Passed (no output).")
+                    : test->state == TEST_FAILED  ? _("Failed (no output).")
+                    : test->state == TEST_SKIPPED ? _("Skipped.")
+                                                  : _("Not run yet: ▶ runs it."));
   }
   int kind = atoi(key + 1);
   if (kind < 0 || kind >= TEST_KINDS)
@@ -332,7 +333,7 @@ static void setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIt
   gtk_widget_set_hexpand(label, TRUE);
   gtk_widget_add_css_class(extra, "dim");
   gtk_label_set_ellipsize(GTK_LABEL(extra), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_tooltip_text(debug, "Debug Test");
+  gtk_widget_set_tooltip_text(debug, _("Debug Test"));
   GtkWidget *buttons[] = { debug, run };
   for (int i = 0; i < 2; i++) {
     gtk_widget_add_css_class(buttons[i], "run");
@@ -378,7 +379,7 @@ static void bind_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIte
   gtk_label_set_text(GTK_LABEL(extra), row->dim ? row->dim : "");
   gtk_widget_set_visible(debug, row->debugs);
   gtk_widget_set_visible(run, row->runs);
-  gtk_widget_set_tooltip_text(run, row->key[0] == 't' ? "Run Test" : "Run Tests");
+  gtk_widget_set_tooltip_text(run, row->key[0] == 't' ? _("Run Test") : _("Run Tests"));
   gtk_widget_set_sensitive(debug, !busy);
   gtk_widget_set_sensitive(run, !busy);
   g_object_set_data_full(G_OBJECT(debug), "key", g_strdup(row->key), g_free);
@@ -405,18 +406,18 @@ static void update_summary(void)
   for (guint i = 0; i < total; i++)
     counts[((TestCase *)testing.tests->pdata[i])->state]++;
   if (testing.job && testing.job->listing)
-    text = g_strdup_printf("Listing %s tests…", test_kind_name(testing.job->kind));
+    text = g_strdup_printf(_("Listing %s tests…"), test_kind_name(testing.job->kind));
   else if (testing.job)
-    text = g_strdup_printf("Running %s…", test_kind_name(testing.job->kind));
+    text = g_strdup_printf(_("Running %s…"), test_kind_name(testing.job->kind));
   else if (!total)
     text = g_strdup("");
   else if (counts[TEST_PASSED] + counts[TEST_FAILED] + counts[TEST_SKIPPED] == 0)
-    text = g_strdup_printf("%u tests", total);
+    text = g_strdup_printf(i18n_plural("%u test", "%u tests", total), total);
   else {
-    text = g_strdup_printf("✓ %u  ✗ %u  - %u  of %u", counts[TEST_PASSED], counts[TEST_FAILED], counts[TEST_SKIPPED],
+    text = g_strdup_printf(_("✓ %u  ✗ %u  - %u  of %u"), counts[TEST_PASSED], counts[TEST_FAILED], counts[TEST_SKIPPED],
                            total);
-    tooltip = g_strdup_printf("%u passed, %u failed, %u skipped, %u not run", counts[TEST_PASSED], counts[TEST_FAILED],
-                              counts[TEST_SKIPPED], counts[TEST_UNKNOWN] + counts[TEST_RUNNING]);
+    tooltip = g_strdup_printf(_("%u passed, %u failed, %u skipped, %u not run"), counts[TEST_PASSED],
+                              counts[TEST_FAILED], counts[TEST_SKIPPED], counts[TEST_UNKNOWN] + counts[TEST_RUNNING]);
   }
   gtk_label_set_text(testing.summary, text);
   gtk_widget_set_tooltip_text(GTK_WIDGET(testing.summary), tooltip);
@@ -494,13 +495,13 @@ static void rebuild(void)
   for (int kind = 0; kind < TEST_KINDS; kind++)
     errors |= testing.errors[kind] != NULL;
   gboolean untrusted = testing.untrusted && !testing.listed;
-  gtk_label_set_text(testing.note,
-                     untrusted ? "Listing the tests runs the project's code (pytest, cargo, go test): they are listed "
-                                 "once the folder is trusted, or now with Refresh."
-                     : testing.sources && !testing.sources->len
-                         ? "No tests found. The panel looks for CTest (a CMake build folder), pytest, "
-                           "go test, cargo test and JUnit (Maven, Gradle) in the project folder."
-                         : "No tests listed.");
+  gtk_label_set_text(
+      testing.note, untrusted ? _("Listing the tests runs the project's code (pytest, cargo, go test): they are listed "
+                                  "once the folder is trusted, or now with Refresh.")
+                    : testing.sources && !testing.sources->len
+                        ? _("No tests found. The panel looks for CTest (a CMake build folder), pytest, "
+                            "go test, cargo test and JUnit (Maven, Gradle) in the project folder.")
+                        : _("No tests listed."));
   gtk_widget_set_visible(GTK_WIDGET(testing.note), (empty && !errors) || untrusted);
   update_summary();
   update_buttons();
@@ -729,7 +730,7 @@ static void job_finished(Job *job, const char *out, gboolean ok, gboolean stoppe
     GPtrArray *listed = test_parse_list(job->kind, out);
     g_clear_pointer(&testing.errors[job->kind], g_free);
     if (!listed->len && !ok && !stopped)
-      testing.errors[job->kind] = g_strdup("could not list the tests (select for the output)");
+      testing.errors[job->kind] = g_strdup(_("could not list the tests (select for the output)"));
     if (job->kind == TEST_CTEST && !stopped && list_gtest_cases(listed, 0)) {
       g_ptr_array_unref(listed); /* the GoogleTest listings hold it */
       return;
@@ -1052,9 +1053,9 @@ static void debug_built(Job *job, const char *out, gboolean ok, gboolean stopped
   if (stopped || !test || !test->command)
     return;
   if (!ok)
-    why = g_strdup_printf("The build for debugging failed:\n\n%s", out);
+    why = g_strdup_printf(_("The build for debugging failed:\n\n%s"), out);
   else if (!test_is_program(test->command[0]))
-    why = g_strdup_printf("%s is not a program gdb can debug.", test->command[0]);
+    why = g_strdup_printf(_("%s is not a program gdb can debug."), test->command[0]);
   if (why) {
     g_free(test->output);
     test->output = why;
@@ -1217,7 +1218,7 @@ static void on_found(GObject *object G_GNUC_UNUSED, GAsyncResult *result, gpoint
   if (finding->path) {
     open_file_at(testing.app, finding->path, finding->line, 0);
   } else {
-    char *note = g_strdup_printf("Could not find where %s is defined.", finding->test->name);
+    char *note = g_strdup_printf(_("Could not find where %s is defined."), finding->test->name);
     gtk_label_set_text(testing.note, note);
     gtk_widget_set_visible(GTK_WIDGET(testing.note), TRUE);
     g_free(note);
@@ -1464,10 +1465,10 @@ GtkWidget *testing_panel(App *t)
   gtk_label_set_ellipsize(testing.summary, PANGO_ELLIPSIZE_END);
   gtk_widget_set_hexpand(GTK_WIDGET(testing.summary), TRUE);
   gtk_box_append(GTK_BOX(header), GTK_WIDGET(testing.summary));
-  testing.run_all = header_button("tcode-run-symbolic", "Run All Tests", G_CALLBACK(on_run_all), t);
-  testing.run_failed = header_button("tcode-redo-symbolic", "Run Failed Tests", G_CALLBACK(on_run_failed), t);
-  testing.stop = header_button("tcode-stop-symbolic", "Stop", G_CALLBACK(on_stop), t);
-  testing.refresh = header_button("tcode-refresh-symbolic", "Refresh Tests", G_CALLBACK(on_refresh), t);
+  testing.run_all = header_button("tcode-run-symbolic", _("Run All Tests"), G_CALLBACK(on_run_all), t);
+  testing.run_failed = header_button("tcode-redo-symbolic", _("Run Failed Tests"), G_CALLBACK(on_run_failed), t);
+  testing.stop = header_button("tcode-stop-symbolic", _("Stop"), G_CALLBACK(on_stop), t);
+  testing.refresh = header_button("tcode-refresh-symbolic", _("Refresh Tests"), G_CALLBACK(on_refresh), t);
   gtk_box_append(GTK_BOX(header), testing.run_all);
   gtk_box_append(GTK_BOX(header), testing.run_failed);
   gtk_box_append(GTK_BOX(header), testing.stop);

@@ -4,6 +4,7 @@
  */
 #include "lsp/symbols/outline.h"
 
+#include "application/i18n.h"
 #include "editor/editorview.h"
 #include "editor/tabs.h"
 #include "lsp/client/client.h"
@@ -152,11 +153,11 @@ void outline_fill(App *t, Tab *tab, GPtrArray *roots)
   }
   g_set_str(&outline.path, tab ? tab->path : NULL);
   if (!tab)
-    set_note("Open a file to see its symbols.");
+    set_note(_("Open a file to see its symbols."));
   else if (!roots)
-    set_note(lsp_has(tab) ? "Waiting for the language server…" : "No language server for this file.");
+    set_note(lsp_has(tab) ? _("Waiting for the language server…") : _("No language server for this file."));
   else
-    set_note(roots->len == 0 ? "No symbols in this file." : NULL);
+    set_note(roots->len == 0 ? _("No symbols in this file.") : NULL);
   if (tab)
     flatten(syms, depths, roots, 0);
   update_rows(syms, depths);
@@ -338,6 +339,6 @@ GtkWidget *outline_panel(App *t)
   gtk_widget_set_vexpand(scroll, TRUE);
   gtk_box_append(GTK_BOX(panel), scroll);
   g_signal_connect(panel, "destroy", G_CALLBACK(on_panel_destroyed), NULL);
-  set_note("Open a file to see its symbols.");
+  set_note(_("Open a file to see its symbols."));
   return panel;
 }
