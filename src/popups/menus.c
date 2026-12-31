@@ -132,7 +132,10 @@ static void full_height(GtkWidget *popover)
   gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scrolled), MIN(natural, MAX(area.height - 96, 200)));
 }
 
-static gboolean on_show(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n G_GNUC_UNUSED, const GValue *values,
+/* A menu is realized (the first time) before GTK measures it, so that its width has room for the icons: added
+ * once it shows, they pushed the longest labels out at the right. A menu shown again is realized already: its
+ * new items get theirs from "show". */
+static gboolean on_menu(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n G_GNUC_UNUSED, const GValue *values,
                         gpointer data G_GNUC_UNUSED)
 {
   GObject *widget = g_value_get_object(&values[0]);
@@ -153,5 +156,6 @@ void menus_init(void)
   done = TRUE;
   g_type_class_unref(g_type_class_ref(GTK_TYPE_WIDGET));
   g_type_ensure(GTK_TYPE_POPOVER_MENU);
-  g_signal_add_emission_hook(g_signal_lookup("show", GTK_TYPE_WIDGET), 0, on_show, NULL, NULL);
+  g_signal_add_emission_hook(g_signal_lookup("show", GTK_TYPE_WIDGET), 0, on_menu, NULL, NULL);
+  g_signal_add_emission_hook(g_signal_lookup("realize", GTK_TYPE_WIDGET), 0, on_menu, NULL, NULL);
 }

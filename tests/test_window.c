@@ -7434,13 +7434,13 @@ static void test_thin_layout(void)
   app.settings.compact = TRUE;
   apply_theme(&app);
 
-  /* a right-click menu: the known item's icon shows beside its label, the other lines up; all its height */
+  /* a right-click menu: the known item's icon shows beside its label, the other lines up; all its size */
   g_assert_cmpstr(menu_icon_for("Copy Relative Path"), ==, "tcode-copy-symbolic");
   g_assert_cmpstr(menu_icon_for("Close"), ==, "tcode-close-symbolic");
   g_assert_null(menu_icon_for("Something Else"));
   g_assert_null(menu_icon_for(""));
   static const MenuItem items[] = {
-    { "Copy Path", nothing },
+    { "Copy Relative Path", nothing }, /* the widest: its icon needs room too */
     { "Something Else", nothing },
     { NULL, NULL },
     { "Open File", nothing },
@@ -7469,6 +7469,10 @@ static void test_thin_layout(void)
   g_test_message("menu: list %d of %d px", gtk_widget_get_height(scrolled), natural);
   g_assert_cmpint(gtk_scrolled_window_get_min_content_height(GTK_SCROLLED_WINDOW(scrolled)), >, 0);
   g_assert_cmpint(gtk_widget_get_height(scrolled), >=, natural);
+  gtk_widget_measure(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(scrolled)), GTK_ORIENTATION_HORIZONTAL, -1, NULL,
+                     &natural, NULL, NULL);
+  g_test_message("menu: list %d of %d px wide", gtk_widget_get_width(scrolled), natural);
+  g_assert_cmpint(gtk_widget_get_width(scrolled), >=, natural); /* no label cut at the right */
   gtk_popover_popdown(GTK_POPOVER(popover));
   run_for(50);
 
