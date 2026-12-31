@@ -6,6 +6,7 @@
  */
 #include "lsp/inline/completion.h"
 
+#include "application/i18n.h"
 #include "lsp/client/client.h"
 #include "lsp/symbols/edits.h"
 #include "lsp/inline/corner.h"
@@ -665,7 +666,7 @@ void completion_use_words(Tab *tab)
 
   if (g_object_get_data(G_OBJECT(completion), "t-code-words"))
     return;
-  words = gtk_source_completion_words_new("Words");
+  words = gtk_source_completion_words_new(_("Words"));
   gtk_source_completion_words_register(words, GTK_TEXT_BUFFER(tab->buffer));
   gtk_source_completion_add_provider(completion, GTK_SOURCE_COMPLETION_PROVIDER(words));
   g_object_set_data_full(G_OBJECT(completion), "t-code-words", words, g_object_unref);

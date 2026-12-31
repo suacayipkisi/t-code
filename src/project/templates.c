@@ -171,7 +171,7 @@ gboolean templates_save(const char *root, const char *name, const char *descript
     goto out;
   }
   if (strcmp(file, INFO_NAME) == 0 || strcmp(file, ".") == 0 || strcmp(file, G_DIR_SEPARATOR_S) == 0) {
-    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "A file named \"%s\" cannot be a template", file);
+    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, _("A file named \"%s\" cannot be a template"), file);
     goto out;
   }
   old = find_named(root, title);

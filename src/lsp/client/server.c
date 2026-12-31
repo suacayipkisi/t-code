@@ -192,8 +192,8 @@ static void on_crash_report(const char *text, gpointer data)
   if (c->last && !l->stopping) { /* not started again: the status bar says so until a restart */
     char *line = err_tail_last_line(text);
     g_free(l->failure);
-    l->failure = g_strdup_printf("%s %d times%s%s", c->was_ready ? "stopped by itself" : "exited at start", c->run,
-                                 *line ? ": " : "", line);
+    l->failure = g_strdup_printf(c->was_ready ? _("stopped by itself %d times%s%s") : _("exited at start %d times%s%s"),
+                                 c->run, *line ? ": " : "", line);
     l->failed_running = c->was_ready;
     g_free(line);
     status_progress_changed(l->app);
@@ -340,7 +340,7 @@ static void progress(Lsp *l, JsonNode *message)
       p->title = g_strdup(json_string_at(message, "params.value.title"));
       g_hash_table_insert(l->progress, g_strdup(key), p);
     }
-    GString *text = g_string_new(p->title ? p->title : "Working");
+    GString *text = g_string_new(p->title ? p->title : _("Working"));
     if (percentage && JSON_NODE_HOLDS_VALUE(percentage))
       g_string_append_printf(text, " %d%%", (int)json_node_get_int(percentage));
     if (detail && *detail)
@@ -423,7 +423,7 @@ static void dispatch(Lsp *l, JsonNode *message)
               why && *why ? why : "unknown");
       if (!l->ready) { /* initialize failed: on_initialized stops it */
         g_free(l->failure);
-        l->failure = g_strdup(why && *why ? why : "initialize failed");
+        l->failure = g_strdup(why && *why ? why : N_("initialize failed"));
       }
     }
     if (p)
@@ -605,9 +605,10 @@ static gboolean on_init_timeout(gpointer data)
 
   l->init_timeout_id = 0;
   g_free(l->failure);
-  l->failure = g_strdup_printf("no answer to initialize in %u s", init_timeout_ms / 1000);
+  l->failure = g_strdup_printf(_("no answer to initialize in %u s"), init_timeout_ms / 1000);
   l->failed_running = FALSE;
-  g_warning("%s did not start: %s%s%s", server_name(l->kind), l->failure, *err ? "; its last output:\n" : "", err);
+  g_warning("%s did not start: no answer to initialize in %u s%s%s", server_name(l->kind), init_timeout_ms / 1000,
+            *err ? "; its last output:\n" : "", err);
   g_free(err);
   lsp_server_stop(l); /* the status bar shows the failure */
   return G_SOURCE_REMOVE;
@@ -807,7 +808,7 @@ void lsp_server_start(Lsp *l)
   char *uri, *quoted, *params, *options;
 
   if (refused) { /* nothing but the project's own TypeScript */
-    g_set_str(&l->failure, "no TypeScript of its own (npm install -g typescript), and the folder is not trusted");
+    g_set_str(&l->failure, N_("no TypeScript of its own (npm install -g typescript), and the folder is not trusted"));
     g_warning("%s did not start: %s", server_name(l->kind), l->failure);
     return;
   }

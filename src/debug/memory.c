@@ -6,6 +6,7 @@
  */
 #include "debug/memory.h"
 
+#include "application/i18n.h"
 #include "debug/dap.h"
 #include "debug/debugger.h"
 #include "debug/view/debugview.h"
@@ -46,9 +47,10 @@ char *memory_dump_text(const char *expression, guint64 address, const guchar *by
   GString *text = g_string_new("");
   int listed = 0;
 
-  g_string_append_printf(text,
-                         "%s at 0x%" G_GINT64_MODIFIER "x: %" G_GSIZE_FORMAT " bytes, read again at each pause\n\n",
-                         expression, address, count);
+  char at_address[24];
+  g_snprintf(at_address, sizeof at_address, "0x%" G_GINT64_MODIFIER "x", address);
+  g_string_append_printf(text, _("%s at %s: %d bytes, read again at each pause"), expression, at_address, (int)count);
+  g_string_append(text, "\n\n");
   for (gsize at = 0; at < count; at += PER_LINE) {
     g_string_append_printf(text, "0x%012" G_GINT64_MODIFIER "x  ", address + at);
     for (gsize i = at; i < at + PER_LINE; i++) {
@@ -68,7 +70,7 @@ char *memory_dump_text(const char *expression, guint64 address, const guchar *by
     if (changed[i] == bytes[i])
       continue;
     if (listed == 0)
-      g_string_append(text, "\nChanged since the last pause:\n");
+      g_string_append_printf(text, "\n%s\n", _("Changed since the last pause:"));
     if (++listed > MAX_CHANGES) {
       g_string_append(text, "  ...\n");
       break;
@@ -117,9 +119,11 @@ static void on_memory(gpointer data, JsonNode *body, const char *error)
   if (encoded)
     bytes = g_base64_decode(encoded, &count);
   if (error || !bytes || count == 0) {
-    text = g_strdup_printf("%s at 0x%" G_GINT64_MODIFIER "x: this memory cannot be read (%s).\n\nIt is not the "
-                           "program's: a NULL or wild pointer, or memory already given back.\n",
-                           mem.expression, mem.address, error ? error : "no bytes");
+    char address[24];
+    g_snprintf(address, sizeof address, "0x%" G_GINT64_MODIFIER "x", mem.address);
+    text = g_strdup_printf(_("%s at %s: this memory cannot be read (%s).\n\nIt is not the "
+                             "program's: a NULL or wild pointer, or memory already given back.\n"),
+                           mem.expression, address, error ? error : _("no bytes"));
     g_clear_pointer(&mem.last, g_bytes_unref);
   } else {
     gsize last_size = 0;
@@ -174,8 +178,8 @@ static void on_evaluated(gpointer data, JsonNode *body, const char *error)
     return;
   }
   if (!address) {
-    char *text = g_strdup_printf("%s: no address (%s).\n\nName a pointer (p), an array (arr), a variable (n) or an "
-                                 "address (0x7ffd1230).\n",
+    char *text = g_strdup_printf(_("%s: no address (%s).\n\nName a pointer (p), an array (arr), a variable (n) or an "
+                                   "address (0x7ffd1230).\n"),
                                  mem.expression,
                                  error    ? error
                                  : result ? result
@@ -214,7 +218,7 @@ static void evaluate(App *t, const char *expression, gboolean open, gboolean add
 void memory_show(App *t, const char *expression)
 {
   if (!debug_dap(t) || debug_view_frame_id() < 0) {
-    debug_say(t, "Pause the program first: the Memory View shows the paused program's memory.");
+    debug_say(t, _("Pause the program first: the Memory View shows the paused program's memory."));
     return;
   }
   g_set_str(&mem.expression, expression);
@@ -225,11 +229,11 @@ void memory_show(App *t, const char *expression)
 static void expression_query(App *t, const char *text, guint generation)
 {
   if (!*text) {
-    picker_message(t, generation, "Type a pointer (p), an array (arr), a variable (n) or an address (0x7ffd1230)");
+    picker_message(t, generation, _("Type a pointer (p), an array (arr), a variable (n) or an address (0x7ffd1230)"));
     return;
   }
-  char *label = g_strdup_printf("Show the memory at %s", text);
-  picker_add(t, generation, label, "256 bytes, as hex and as characters", text);
+  char *label = g_strdup_printf(_("Show the memory at %s"), text);
+  picker_add(t, generation, label, _("256 bytes, as hex and as characters"), text);
   g_free(label);
 }
 
@@ -247,10 +251,10 @@ void memory_open(App *t)
     return;
   }
   if (!debug_dap(t) || debug_view_frame_id() < 0) {
-    debug_say(t, "Pause the program first: the Memory View shows the paused program's memory.");
+    debug_say(t, _("Pause the program first: the Memory View shows the paused program's memory."));
     return;
   }
-  picker_open(t, "Show the memory at… (a pointer, an array, a variable, an address)", expression_query,
+  picker_open(t, _("Show the memory at… (a pointer, an array, a variable, an address)"), expression_query,
               expression_choose);
 }
 

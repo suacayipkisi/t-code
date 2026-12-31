@@ -4,6 +4,7 @@
  * a temporary folder, src/files/gitmarks.c (git status -> colors) and src/files/icons.c.
  */
 #define _DEFAULT_SOURCE /* symlink, mkfifo under -std=c23 */
+#include "application/i18n.h"
 #include "files/fileops.h"
 #include "files/folder.h"
 #include "files/gitmarks.h"
@@ -139,6 +140,13 @@ static void test_rename(void)
   g_assert_false(files_rename(path, "x/y.c", &dest, &error));
   g_assert_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL);
   g_clear_error(&error);
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) { /* the reasons in Turkish */
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    g_assert_false(files_rename(path, "b.c", &dest, &error));
+    g_assert_cmpstr(error->message, ==, "b.c zaten var");
+    g_clear_error(&error);
+    i18n_load_file(NULL);
+  }
   g_assert_true(files_rename(path, "c.c", &dest, NULL));
   g_assert_true(g_str_has_suffix(dest, "/c.c"));
   g_assert_false(exists("a.c"));

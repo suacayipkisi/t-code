@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-31 16:30+0300\n"
+"POT-Creation-Date: 2026-12-31 17:28+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,35 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/debug/adapters.c:24
+msgid ""
+"gdb is not installed: install the package \"gdb\" (dnf, apt, pacman, xbps-"
+"install) to debug."
+msgstr ""
+
+#: src/debug/adapters.c:26
+msgid ""
+"lldb-dap is not installed: install the package \"lldb\" (dnf, pacman; apt: "
+"\"lldb\" or \"lldb-<version>\") to debug with it."
+msgstr ""
+
+#: src/debug/adapters.c:29
+#, c-format
+msgid ""
+"debugpy is not installed for %s: run \"%s -m pip install debugpy\" (or "
+"install \"python3-debugpy\") to debug Python."
+msgstr ""
+
+#: src/debug/adapters.c:32
+msgid ""
+"Delve is not installed: run \"go install github.com/go-delve/delve/cmd/"
+"dlv@latest\" (or install \"delve\") to debug Go."
+msgstr ""
+
+#: src/debug/adapters.c:34
+msgid "The plugin's debugger did not start."
+msgstr ""
 
 #: src/debug/debugger.c:57
 msgid "Evaluate while paused: a[i], sum / n, *p   (-exec runs a gdb command)"
@@ -376,6 +405,75 @@ msgstr ""
 #: src/debug/debugger.c:1738
 #, c-format
 msgid "Debugger: %s"
+msgstr ""
+
+#: src/debug/disassembly.c:132
+#, c-format
+msgid "No disassembly: %s"
+msgstr ""
+
+#: src/debug/disassembly.c:132
+msgid "gdb gave none"
+msgstr ""
+
+#: src/debug/disassembly.c:165
+msgid ""
+"Pause the program first: the Disassembly View shows the paused function's "
+"instructions."
+msgstr ""
+
+#: src/debug/memory.c:52
+#, c-format
+msgid "%s at %s: %d bytes, read again at each pause"
+msgstr ""
+
+#: src/debug/memory.c:73
+msgid "Changed since the last pause:"
+msgstr ""
+
+#: src/debug/memory.c:124
+#, c-format
+msgid ""
+"%s at %s: this memory cannot be read (%s).\n"
+"\n"
+"It is not the program's: a NULL or wild pointer, or memory already given "
+"back.\n"
+msgstr ""
+
+#: src/debug/memory.c:126
+msgid "no bytes"
+msgstr ""
+
+#: src/debug/memory.c:181
+#, c-format
+msgid ""
+"%s: no address (%s).\n"
+"\n"
+"Name a pointer (p), an array (arr), a variable (n) or an address "
+"(0x7ffd1230).\n"
+msgstr ""
+
+#: src/debug/memory.c:221 src/debug/memory.c:254
+msgid ""
+"Pause the program first: the Memory View shows the paused program's memory."
+msgstr ""
+
+#: src/debug/memory.c:232
+msgid ""
+"Type a pointer (p), an array (arr), a variable (n) or an address (0x7ffd1230)"
+msgstr ""
+
+#: src/debug/memory.c:235
+#, c-format
+msgid "Show the memory at %s"
+msgstr ""
+
+#: src/debug/memory.c:236
+msgid "256 bytes, as hex and as characters"
+msgstr ""
+
+#: src/debug/memory.c:257
+msgid "Show the memory at… (a pointer, an array, a variable, an address)"
 msgstr ""
 
 #: src/debug/view/breakpoints.c:77 src/dialogs/settings.c:155
@@ -1780,6 +1878,11 @@ msgid ""
 "exits. Not gopls or rust-analyzer. 0: never. t-code: 150"
 msgstr ""
 
+#: src/dialogs/settings.c:956
+#, c-format
+msgid "%s. Off: a plugin's server for these files takes over, if one has any"
+msgstr ""
+
 #: src/dialogs/settings.c:965
 msgid "Edit by Hand"
 msgstr ""
@@ -2005,6 +2108,18 @@ msgstr ""
 msgid "Not committed yet"
 msgstr ""
 
+#: src/editor/decor/conflicts.c:131
+msgid "Accept Both Changes"
+msgstr ""
+
+#: src/editor/decor/conflicts.c:131
+msgid "Accept Current Change"
+msgstr ""
+
+#: src/editor/decor/conflicts.c:131
+msgid "Accept Incoming Change"
+msgstr ""
+
 #: src/editor/decor/guides.c:251
 #, c-format
 msgid "⋯ %d unchanged line"
@@ -2078,6 +2193,18 @@ msgstr ""
 #: src/editor/editor.c:43
 #, c-format
 msgid "%s changed on disk. Your changes are not saved."
+msgstr ""
+
+#: src/editor/editor.c:150
+msgid "Compare"
+msgstr ""
+
+#: src/editor/editor.c:151
+msgid "Reload"
+msgstr ""
+
+#: src/editor/editor.c:152
+msgid "Overwrite"
 msgstr ""
 
 #: src/editor/editor.c:340 src/editor/editor.c:465
@@ -2184,6 +2311,26 @@ msgstr ""
 msgid "This image cannot be shown (%s, %s)."
 msgstr ""
 
+#: src/editor/preview/markdown.c:488
+msgid "Mermaid diagram"
+msgstr ""
+
+#: src/editor/preview/markdown.c:489
+msgid "GeoJSON map"
+msgstr ""
+
+#: src/editor/preview/markdown.c:490
+msgid "TopoJSON map"
+msgstr ""
+
+#: src/editor/preview/markdown.c:491
+msgid "STL 3D model"
+msgstr ""
+
+#: src/editor/preview/markdown.c:499
+msgid " (install mermaid-cli, mmdc, to see it drawn)"
+msgstr ""
+
 #: src/editor/preview/preview.c:70
 #, c-format
 msgid "No browser opened the file: %s"
@@ -2191,6 +2338,11 @@ msgstr ""
 
 #: src/editor/preview/preview.c:277 src/editor/preview/web.c:100
 msgid "Only web and mail links open from a preview"
+msgstr ""
+
+#: src/editor/preview/preview.c:617 src/editor/preview/web.c:111
+#: src/editor/tabmenu.c:273
+msgid "Open as Text"
 msgstr ""
 
 #: src/editor/preview/view.c:643
@@ -2231,10 +2383,6 @@ msgstr ""
 
 #: src/editor/tabmenu.c:271 src/files/actions.c:414
 msgid "Open Preview in New Tab"
-msgstr ""
-
-#: src/editor/tabmenu.c:273
-msgid "Open as Text"
 msgstr ""
 
 #: src/editor/tabmenu.c:276 src/files/actions.c:423
@@ -2402,6 +2550,61 @@ msgstr ""
 msgid "Dotfiles shown"
 msgstr ""
 
+#: src/files/fileops.c:110 src/files/fileops.c:115
+#, c-format
+msgid "cannot create %s: %s"
+msgstr ""
+
+#: src/files/fileops.c:130
+msgid "a name cannot have \"/\" in it"
+msgstr ""
+
+#: src/files/fileops.c:134
+#, c-format
+msgid "%s already exists"
+msgstr ""
+
+#: src/files/fileops.c:136
+#, c-format
+msgid "cannot rename %s: %s"
+msgstr ""
+
+#: src/files/fileops.c:150 src/files/fileops.c:164 src/files/fileops.c:166
+#, c-format
+msgid "cannot delete %s: %s"
+msgstr ""
+
+#: src/files/fileops.c:177 src/files/fileops.c:181 src/files/fileops.c:187
+#: src/files/fileops.c:204 src/files/fileops.c:217 src/files/fileops.c:222
+#: src/files/fileops.c:225 src/files/fileops.c:237
+#, c-format
+msgid "cannot copy %s: %s"
+msgstr ""
+
+#: src/files/fileops.c:229
+#, c-format
+msgid "cannot copy %s: not a file or a folder"
+msgstr ""
+
+#: src/files/fileops.c:267
+#, c-format
+msgid "%s is gone"
+msgstr ""
+
+#: src/files/fileops.c:271
+msgid "cannot put a folder inside itself"
+msgstr ""
+
+#: src/files/fileops.c:277
+#, c-format
+msgid "cannot move %s: %s"
+msgstr ""
+
+#: src/files/fileops.c:281
+#, c-format
+msgid "copied, but cannot remove %s"
+msgstr ""
+
 #: src/files/opentabs.c:149
 #, c-format
 msgid "GROUP %d"
@@ -2420,12 +2623,64 @@ msgstr ""
 msgid "OPEN TABS"
 msgstr ""
 
+#: src/git/compare.c:380 src/git/compare.c:605 src/git/compare.c:652
+msgid "Nothing to compare"
+msgstr ""
+
+#: src/git/compare.c:380 src/git/compare.c:513
+msgid "The file is no longer on disk."
+msgstr ""
+
+#: src/git/compare.c:388
+msgctxt "version"
+msgid "Working"
+msgstr ""
+
+#: src/git/compare.c:432 src/git/compare.c:734
+msgid "No history"
+msgstr ""
+
+#: src/git/compare.c:432 src/git/compare.c:734
+msgid "This file is not in a repository with commits."
+msgstr ""
+
+#: src/git/compare.c:441
+#, c-format
+msgid "%s is not in commit %s (it may be new)."
+msgstr ""
+
+#: src/git/compare.c:442 src/git/compare.c:490 src/git/compare.c:513
+msgid "Nothing to compare with"
+msgstr ""
+
+#: src/git/compare.c:490
+msgid "This file is not staged."
+msgstr ""
+
+#: src/git/compare.c:518
+msgctxt "version"
+msgid "Disk"
+msgstr ""
+
+#: src/git/compare.c:605 src/git/scm/scm.c:273
+msgid "This folder is not in a repository."
+msgstr ""
+
+#: src/git/compare.c:652
+msgid "The repository has no such version of this file."
+msgstr ""
+
 #: src/git/compare.c:715
 msgid "No matching commits"
 msgstr ""
 
 #: src/git/compare.c:715
 msgid "This file has no commits yet"
+msgstr ""
+
+#: src/git/compare.c:748
+#, c-format
+msgid "History of %s: pick a commit to compare with"
 msgstr ""
 
 #: src/git/scm/branches.c:38
@@ -2709,10 +2964,6 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
-#: src/git/scm/scm.c:273
-msgid "This folder is not in a repository."
-msgstr ""
-
 #: src/git/scm/scm.c:410
 msgid "Could not create the repository"
 msgstr ""
@@ -2986,21 +3237,131 @@ msgstr ""
 msgid "Type away, then press Enter"
 msgstr ""
 
-#: src/lsp/client/client.c:495
+#: src/ipc/requests.c:1049
+msgid "Pick one"
+msgstr ""
+
+#: src/lsp/client/client.c:417
+#, c-format
+msgid "%s: starting"
+msgstr ""
+
+#: src/lsp/client/client.c:419
+#, c-format
+msgid "%s: did not start"
+msgstr ""
+
+#: src/lsp/client/client.c:419
+#, c-format
+msgid "%s: stopped"
+msgstr ""
+
+#: src/lsp/client/client.c:439
+msgid ""
+"\n"
+"\n"
+"It needs TypeScript 6 (TypeScript 7 has no tsserver.js): npm install -g "
+"typescript@6, or npm install -D typescript@6 in the project."
+msgstr ""
+
+#: src/lsp/client/client.c:442
+#, c-format
+msgid "%s did not start: %s"
+msgstr ""
+
+#: src/lsp/client/client.c:442
+#, c-format
+msgid "%s stopped: %s"
+msgstr ""
+
+#: src/lsp/client/client.c:445
+msgid ""
+"The log (~/.local/state/t-code/t-code.log) has more; Restart Language "
+"Servers (command palette) tries again."
+msgstr ""
+
+#: src/lsp/client/client.c:512
 msgid "No C headers"
 msgstr ""
 
-#: src/lsp/client/client.c:518 src/window/statusbar.c:643
+#: src/lsp/client/client.c:513
+#, c-format
+msgid ""
+"clangd cannot find the headers %s includes: the C library's headers (stdio.h "
+"and the others) are not installed. They come with the compiler:\n"
+"%s\n"
+"Then run \"Restart Language Servers\"."
+msgstr ""
+
+#: src/lsp/client/client.c:526 src/window/statusbar.c:643
 msgid "No compile flags"
 msgstr ""
 
-#: src/lsp/client/server.c:631
+#: src/lsp/client/client.c:530
+#, c-format
+msgid ""
+"clangd cannot find the headers %s includes, as it has no compile flags for "
+"it.\n"
+"\n"
+"clangd does not read \"%s\": rename it to %s, then run \"Restart Language "
+"Servers\"."
+msgstr ""
+
+#: src/lsp/client/client.c:537
+#, c-format
+msgid ""
+"clangd cannot find the headers %s includes, as it has no compile flags for "
+"it.\n"
+"\n"
+"clangd reads them from compile_commands.json, build/compile_commands.json or "
+"compile_flags.txt in the file's folder or above it:\n"
+"  • make: bear -- make (writes compile_commands.json)\n"
+"  • CMake: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON\n"
+"  • or compile_flags.txt with one flag per line (-I/usr/include/glib-2.0)\n"
+"\n"
+"Then run \"Restart Language Servers\"."
+msgstr ""
+
+#: src/lsp/client/server.c:195
+#, c-format
+msgid "exited at start %d times%s%s"
+msgstr ""
+
+#: src/lsp/client/server.c:195
+#, c-format
+msgid "stopped by itself %d times%s%s"
+msgstr ""
+
+#: src/lsp/client/server.c:343
+msgid "Working"
+msgstr ""
+
+#: src/lsp/client/server.c:426
+msgid "initialize failed"
+msgstr ""
+
+#: src/lsp/client/server.c:608
+#, c-format
+msgid "no answer to initialize in %u s"
+msgstr ""
+
+#: src/lsp/client/server.c:632
 msgid "its TypeScript"
 msgstr ""
 
-#: src/lsp/client/server.c:932
+#: src/lsp/client/server.c:811
+msgid ""
+"no TypeScript of its own (npm install -g typescript), and the folder is not "
+"trusted"
+msgstr ""
+
+#: src/lsp/client/server.c:933
 #, c-format
 msgid "Language server: %s"
+msgstr ""
+
+#: src/lsp/inline/completion.c:669
+msgid "Words"
 msgstr ""
 
 #: src/lsp/inline/hover.c:95
@@ -3119,6 +3480,10 @@ msgstr[1] ""
 msgid "No problems have been detected in the workspace."
 msgstr ""
 
+#: src/lsp/servers.c:47
+msgid "TypeScript and JavaScript"
+msgstr ""
+
 #: src/lsp/servers.c:760
 msgid "Rust build scripts and proc macros"
 msgstr ""
@@ -3225,6 +3590,12 @@ msgid_plural "%u references: pick one to go to"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/lsp/symbols/navigate.c:741
+#, c-format
+msgctxt "symbol"
+msgid "%s in %s"
+msgstr ""
+
 #: src/lsp/symbols/navigate.c:768
 msgid "No matching symbols"
 msgstr ""
@@ -3247,6 +3618,14 @@ msgstr ""
 
 #: src/lsp/symbols/navigate.c:872
 msgid "Workspace symbol search failed"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:914
+msgid "No matching workspace symbols"
+msgstr ""
+
+#: src/lsp/symbols/navigate.c:914
+msgid "No workspace symbols found"
 msgstr ""
 
 #: src/lsp/symbols/navigate.c:923
@@ -3813,6 +4192,13 @@ msgctxt "plugins panel"
 msgid "Browse the Registry…"
 msgstr ""
 
+#: src/plugins/plugins.c:749
+#, c-format
+msgid ""
+"%s came with the system or with t-code, not from your plugins folder: "
+"nothing to uninstall here"
+msgstr ""
+
 #: src/plugins/plugins.c:829
 msgid "Plugins reloaded"
 msgstr ""
@@ -3820,6 +4206,11 @@ msgstr ""
 #: src/plugins/plugins.c:1078
 #, c-format
 msgid "Plugin %s failed"
+msgstr ""
+
+#: src/plugins/plugins.c:1129
+#, c-format
+msgid "%s: the program on its #! line is not installed"
 msgstr ""
 
 #: src/plugins/plugins.c:1146
@@ -3847,105 +4238,170 @@ msgstr ""
 msgid "Plugin: %s"
 msgstr ""
 
-#: src/plugins/registry.c:933
+#: src/plugins/registry.c:524
+msgid "that is not a plugin index (no \"plugins\" list)"
+msgstr ""
+
+#: src/plugins/registry.c:561 src/plugins/registry.c:601
+#, c-format
+msgid "cannot read %s"
+msgstr ""
+
+#: src/plugins/registry.c:569 src/plugins/registry.c:786
+#, c-format
+msgid "%s is a link or a special file: plugins hold plain files only"
+msgstr ""
+
+#: src/plugins/registry.c:739
+msgid "the archive is broken"
+msgstr ""
+
+#: src/plugins/registry.c:747 src/plugins/registry.c:804
+msgid "the archive ends early"
+msgstr ""
+
+#: src/plugins/registry.c:775
+#, c-format
+msgid "the archive names a file outside it (%s)"
+msgstr ""
+
+#: src/plugins/registry.c:778
+msgid "the archive does not hold one folder"
+msgstr ""
+
+#: src/plugins/registry.c:781
+#, c-format
+msgid "\"%s\" in that commit is a link, not a folder"
+msgstr ""
+
+#: src/plugins/registry.c:812
+#, c-format
+msgid "No plugin.json at \"%s\" in that commit"
+msgstr ""
+
+#: src/plugins/registry.c:812
+msgid "the archive is empty"
+msgstr ""
+
+#: src/plugins/registry.c:871
+msgid "the index came without its signature (index.json.sig)"
+msgstr ""
+
+#: src/plugins/registry.c:875
+msgid ""
+"the index's signature does not match: it was changed on the way, or not "
+"signed again yet"
+msgstr ""
+
+#: src/plugins/registry.c:880
+#, c-format
+msgid "the index is broken: %s"
+msgstr ""
+
+#: src/plugins/registry.c:934
 #, c-format
 msgid "Warning: the registry index is from %s (over 90 days old)"
 msgstr ""
 
-#: src/plugins/registry.c:981
+#: src/plugins/registry.c:951
+#, c-format
+msgid "index serial %lld is older than the last seen %lld"
+msgstr ""
+
+#: src/plugins/registry.c:982
 #, c-format
 msgid "Showing the registry as of %s: %s"
 msgstr ""
 
-#: src/plugins/registry.c:985
+#: src/plugins/registry.c:986
 #, c-format
 msgid "Not trusting the registry: %s"
 msgstr ""
 
-#: src/plugins/registry.c:1019
+#: src/plugins/registry.c:1020
 msgid "Could not reach the registry: offline, or GitHub is having a moment"
 msgstr ""
 
-#: src/plugins/registry.c:1045
+#: src/plugins/registry.c:1046
 msgid "Could not read the registry's index file"
 msgstr ""
 
-#: src/plugins/registry.c:1056
+#: src/plugins/registry.c:1057
 msgid "Could not reach the registry: no room in the cache folder"
 msgstr ""
 
-#: src/plugins/registry.c:1071
+#: src/plugins/registry.c:1072
 msgid "Could not reach the registry: curl is not installed"
 msgstr ""
 
-#: src/plugins/registry.c:1252
+#: src/plugins/registry.c:1253
 #, c-format
 msgid "Could not move the installed %s out of the way"
 msgstr ""
 
-#: src/plugins/registry.c:1254
+#: src/plugins/registry.c:1255
 #, c-format
 msgid "Could not put %s into %s"
 msgstr ""
 
-#: src/plugins/registry.c:1287
+#: src/plugins/registry.c:1288
 msgid "The download is not a tar.gz archive tar can unpack"
 msgstr ""
 
-#: src/plugins/registry.c:1289
+#: src/plugins/registry.c:1290
 msgid "The archive does not hold one folder"
 msgstr ""
 
-#: src/plugins/registry.c:1295
+#: src/plugins/registry.c:1296
 #, c-format
 msgid "\"%s\" in that commit is a link, not a folder: not installed"
 msgstr ""
 
-#: src/plugins/registry.c:1297
+#: src/plugins/registry.c:1298
 #, c-format
 msgid "No plugin.json at \"%s\" in that archive"
 msgstr ""
 
-#: src/plugins/registry.c:1299
+#: src/plugins/registry.c:1300
 #, c-format
 msgid "The plugin's files cannot be checked: %s"
 msgstr ""
 
-#: src/plugins/registry.c:1301
+#: src/plugins/registry.c:1302
 msgid "The download does not match the registry's tree-sha256: not installed"
 msgstr ""
 
-#: src/plugins/registry.c:1303
+#: src/plugins/registry.c:1304
 msgid "Its plugin.json names another id than the registry: not installed"
 msgstr ""
 
-#: src/plugins/registry.c:1359
+#: src/plugins/registry.c:1360
 msgid "Could not download the plugin: offline, or that commit is gone"
 msgstr ""
 
-#: src/plugins/registry.c:1365
+#: src/plugins/registry.c:1366
 msgid ""
 "Not installed: the prebuilt archive does not match the registry's sha256"
 msgstr ""
 
-#: src/plugins/registry.c:1374
+#: src/plugins/registry.c:1375
 #, c-format
 msgid "Not installed: %s"
 msgstr ""
 
-#: src/plugins/registry.c:1392
+#: src/plugins/registry.c:1393
 msgid "Could not unpack the plugin: tar is not installed"
 msgstr ""
 
-#: src/plugins/registry.c:1419
+#: src/plugins/registry.c:1420
 msgid "No prebuilt package is available for this platform"
 msgstr ""
 
-#: src/plugins/registry.c:1427
+#: src/plugins/registry.c:1428
 msgid "Could not make a folder in the cache to unpack it"
 msgstr ""
 
-#: src/plugins/registry.c:1437
+#: src/plugins/registry.c:1438
 msgid "Could not download the plugin: curl is not installed"
 msgstr ""
 
@@ -4012,6 +4468,10 @@ msgstr ""
 #: src/project/project.c:160
 #, c-format
 msgid "Still running in the terminal, and will be ended: %s"
+msgstr ""
+
+#: src/project/project.c:219
+msgid "No recent folders"
 msgstr ""
 
 #: src/project/project.c:283 src/project/project.c:286
@@ -4121,6 +4581,11 @@ msgstr ""
 msgid "The template needs a name"
 msgstr ""
 
+#: src/project/templates.c:174
+#, c-format
+msgid "A file named \"%s\" cannot be a template"
+msgstr ""
+
 #: src/project/templates.c:181
 #, c-format
 msgid "Could not make %s: %s"
@@ -4193,6 +4658,10 @@ msgstr ""
 
 #: src/project/toolchain.c:262
 msgid "Rust target for rust-analyzer, Build, Run and Test"
+msgstr ""
+
+#: src/project/trust.c:76
+msgid "a folder name with a line break cannot be trusted"
 msgstr ""
 
 #: src/project/trustbar.c:28
@@ -4338,6 +4807,64 @@ msgstr ""
 msgid "Clear Search Results"
 msgstr ""
 
+#: src/testing/frameworks.c:181
+msgid "Build the project first (Ctrl+Shift+B), then refresh"
+msgstr ""
+
+#: src/testing/marks.c:219 src/testing/testing.c:382
+msgid "Run Test"
+msgstr ""
+
+#: src/testing/marks.c:219 src/testing/testing.c:382
+msgid "Run Tests"
+msgstr ""
+
+#: src/testing/marks.c:221 src/testing/testing.c:336
+msgid "Debug Test"
+msgstr ""
+
+#: src/testing/marks.c:222
+msgid "Show in Testing"
+msgstr ""
+
+#: src/testing/marks.c:240
+msgid "running"
+msgstr ""
+
+#: src/testing/marks.c:241
+msgid "passed"
+msgstr ""
+
+#: src/testing/marks.c:242
+msgid "failed"
+msgstr ""
+
+#: src/testing/marks.c:243
+msgid "skipped"
+msgstr ""
+
+#: src/testing/marks.c:244
+msgid "not run"
+msgstr ""
+
+#: src/testing/marks.c:257
+#, c-format
+msgid ""
+"Run %s (%s)\n"
+"Right click: more"
+msgstr ""
+
+#: src/testing/marks.c:260
+#, c-format
+msgid ""
+"Run %u test (%s)\n"
+"Right click: more"
+msgid_plural ""
+"Run %u tests (%s)\n"
+"Right click: more"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/testing/testing.c:165
 msgid "Select a test for its output."
 msgstr ""
@@ -4360,18 +4887,6 @@ msgstr ""
 
 #: src/testing/testing.c:176
 msgid "Not run yet: ▶ runs it."
-msgstr ""
-
-#: src/testing/testing.c:336
-msgid "Debug Test"
-msgstr ""
-
-#: src/testing/testing.c:382
-msgid "Run Test"
-msgstr ""
-
-#: src/testing/testing.c:382
-msgid "Run Tests"
 msgstr ""
 
 #: src/testing/testing.c:409
@@ -4453,6 +4968,10 @@ msgstr ""
 
 #: src/testing/testing.c:1471
 msgid "Refresh Tests"
+msgstr ""
+
+#: src/update/install.c:172
+msgid "your pacman repositories"
 msgstr ""
 
 #: src/update/update.c:135

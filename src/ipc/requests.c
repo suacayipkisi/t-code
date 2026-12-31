@@ -1046,7 +1046,7 @@ static gboolean do_pick(Client *c, const char *arg)
     g_ptr_array_add(labels, g_strdup(label ? label : ""));
     g_ptr_array_add(details, g_strdup(plain ? NULL : json_string_at(item, "detail")));
   }
-  later = start_asking(c, json_string_at(root, "title") ? json_string_at(root, "title") : "Pick one", FALSE, labels,
+  later = start_asking(c, json_string_at(root, "title") ? json_string_at(root, "title") : _("Pick one"), FALSE, labels,
                        details);
   json_node_unref(root);
   return later;

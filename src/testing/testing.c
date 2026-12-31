@@ -929,7 +929,7 @@ void testing_refresh(App *t)
   for (guint i = 0; i < testing.sources->len; i++) {
     TestSource *source = testing.sources->pdata[i];
     if (source->hint)
-      testing.errors[source->kind] = g_strdup(source->hint);
+      testing.errors[source->kind] = g_strdup(_(source->hint));
     else
       g_queue_push_tail(&testing.waiting, job_new(source, TRUE, NULL));
   }

@@ -520,7 +520,8 @@ GPtrArray *registry_parse(const char *json, GError **error)
   plugins = root && JSON_NODE_HOLDS_OBJECT(root) ? json_object_get_member(json_node_get_object(root), "plugins") : NULL;
   list = plugins && JSON_NODE_HOLDS_ARRAY(plugins) ? json_node_get_array(plugins) : NULL;
   if (!list) {
-    g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "that is not a plugin index (no \"plugins\" list)");
+    g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
+                        _("that is not a plugin index (no \"plugins\" list)"));
   } else {
     entries = g_ptr_array_new_with_free_func((GDestroyNotify)registry_entry_free);
     for (guint i = 0; i < json_array_get_length(list); i++) {
@@ -557,7 +558,7 @@ static gboolean list_files(const char *top, const char *relative, GPtrArray *fil
     char *inside = relative ? g_strconcat(relative, "/", name, NULL) : g_strdup(name);
     GStatBuf info;
     if (g_lstat(path, &info) != 0) {
-      g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "cannot read %s", inside);
+      g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, _("cannot read %s"), inside);
       good = FALSE;
     } else if (S_ISDIR(info.st_mode)) {
       good = list_files(top, inside, files, error);
@@ -565,7 +566,7 @@ static gboolean list_files(const char *top, const char *relative, GPtrArray *fil
       g_ptr_array_add(files, g_steal_pointer(&inside));
     } else {
       g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
-                  "%s is a link or a special file: plugins hold plain files only", inside);
+                  _("%s is a link or a special file: plugins hold plain files only"), inside);
       good = FALSE;
     }
     g_free(inside);
@@ -597,7 +598,7 @@ static char *tree_hash(const char *dir, GHashTable *executables, const char *ins
     gsize length = 0;
     GStatBuf info;
     if ((good = g_file_get_contents(path, &contents, &length, error)) && g_stat(path, &info) != 0) {
-      g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errno), "cannot read %s", inside);
+      g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errno), _("cannot read %s"), inside);
       good = FALSE;
     }
     if (good) {
@@ -735,7 +736,7 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
     char type = header[156];
     gsize padded = (gsize)((size + 511) / 512 * 512);
     if (size > 100000000) { /* more than the download may be */
-      g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive is broken");
+      g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, _("the archive is broken"));
       good = FALSE;
       break;
     }
@@ -743,7 +744,7 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
       char *data = g_malloc(padded + 1);
       good = g_input_stream_read_all(in, data, padded, &got, NULL, error);
       if (good && got != padded) { /* cut short: the installer shows why */
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive ends early");
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, _("the archive ends early"));
         good = FALSE;
       }
       data[size] = '\0';
@@ -771,18 +772,18 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
       gboolean plain = type == '0' || type == '\0' || type == '5';
       Place place = path ? place_of(below, path) : PLACE_INSIDE;
       if (!safe_name(name)) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive names a file outside it (%s)", name);
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, _("the archive names a file outside it (%s)"), name);
         good = FALSE;
       } else if (first && strcmp(first, its_top) != 0) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive does not hold one folder");
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, _("the archive does not hold one folder"));
         good = FALSE;
       } else if (place == PLACE_ON_THE_WAY && type != '5') {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE, "\"%s\" in that commit is a link, not a folder",
+        g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE, _("\"%s\" in that commit is a link, not a folder"),
                     below);
         good = FALSE;
       } else if (place == PLACE_INSIDE && !plain) {
         g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
-                    "%s is a link or a special file: plugins hold plain files only", name);
+                    _("%s is a link or a special file: plugins hold plain files only"), name);
         good = FALSE;
       }
       if (!first)
@@ -800,7 +801,7 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
       gsize want = MIN(left, sizeof skip);
       good = g_input_stream_read_all(in, skip, want, &got, NULL, error);
       if (good && got != want) {
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "the archive ends early");
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, _("the archive ends early"));
         good = FALSE;
       }
       left -= got;
@@ -808,7 +809,7 @@ GHashTable *registry_archive_scan(const char *archive, const char *path, char **
   }
   if (good && (!first || !found)) {
     g_set_error(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
-                first ? "No plugin.json at \"%s\" in that commit" : "the archive is empty", path ? path : "");
+                first ? _("No plugin.json at \"%s\" in that commit") : _("the archive is empty"), path ? path : "");
     good = FALSE;
   }
   g_free(next_name);
@@ -867,16 +868,16 @@ static GPtrArray *checked(const char *index, gsize length, const char *signature
   GPtrArray *entries;
 
   if (!signature) {
-    *why = g_strdup("the index came without its signature (index.json.sig)");
+    *why = g_strdup(_("the index came without its signature (index.json.sig)"));
     return NULL;
   }
   if (!registry_signed(index, length, signature, key && *key ? key : REGISTRY_PUBLIC_KEY)) {
-    *why = g_strdup("the index's signature does not match: it was changed on the way, or not signed again yet");
+    *why = g_strdup(_("the index's signature does not match: it was changed on the way, or not signed again yet"));
     return NULL;
   }
   entries = registry_parse(index, &error);
   if (!entries) {
-    *why = g_strdup_printf("the index is broken: %s", error->message);
+    *why = g_strdup_printf(_("the index is broken: %s"), error->message);
     g_error_free(error);
   }
   return entries;
@@ -947,8 +948,8 @@ static void fetched(Fetch *f, const char *index, gsize length, const char *signa
     char *date = NULL;
     registry_index_meta(index, &incoming, &date);
     if (seen > 0 && incoming < seen) {
-      why = g_strdup_printf("index serial %" G_GINT64_FORMAT " is older than the last seen %" G_GINT64_FORMAT, incoming,
-                            seen);
+      why = g_strdup_printf(_("index serial %lld is older than the last seen %lld"), (long long)incoming,
+                            (long long)seen);
       g_clear_pointer(&entries, g_ptr_array_unref);
     } else {
       char *dir = g_path_get_dirname(f->kept);

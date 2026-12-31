@@ -6,6 +6,7 @@
 #define _DEFAULT_SOURCE /* getuid() */
 #include "debug/adapters.h"
 
+#include "application/i18n.h"
 #include "lsp/json.h"
 
 #include <glib/gstdio.h>
@@ -20,17 +21,17 @@ static const struct {
   const char *install;
 } adapters[] = {
   [ADAPTER_GDB]     = { "gdb", "gdb",
-                        "gdb is not installed: install the package \"gdb\" (dnf, apt, pacman, xbps-install) to debug." },
+                        N_("gdb is not installed: install the package \"gdb\" (dnf, apt, pacman, xbps-install) to debug.") },
   [ADAPTER_LLDB]    = { "lldb-dap", "lldb-dap",
-                        "lldb-dap is not installed: install the package \"lldb\" (dnf, pacman; apt: \"lldb\" or "
-                        "\"lldb-<version>\") to debug with it." },
+                        N_("lldb-dap is not installed: install the package \"lldb\" (dnf, pacman; apt: \"lldb\" or "
+                        "\"lldb-<version>\") to debug with it.") },
   [ADAPTER_DEBUGPY] = { "debugpy", "debugpy",
-                        "debugpy is not installed for %s: run \"%s -m pip install debugpy\" (or install "
-                        "\"python3-debugpy\") to debug Python." },
+                        N_("debugpy is not installed for %s: run \"%s -m pip install debugpy\" (or install "
+                        "\"python3-debugpy\") to debug Python.") },
   [ADAPTER_DELVE]   = { "Delve", "go",
-                        "Delve is not installed: run \"go install github.com/go-delve/delve/cmd/dlv@latest\" (or install "
-                        "\"delve\") to debug Go." },
-  [ADAPTER_PLUGIN]  = { "debugger", "plugin", "The plugin's debugger did not start." },
+                        N_("Delve is not installed: run \"go install github.com/go-delve/delve/cmd/dlv@latest\" (or install "
+                        "\"delve\") to debug Go.") },
+  [ADAPTER_PLUGIN]  = { "debugger", "plugin", N_("The plugin's debugger did not start.") },
 };
 /* clang-format on */
 
@@ -218,8 +219,8 @@ char **adapter_argv(AdapterKind kind, const char *tty, const char *python, char 
   }
   result = program ? g_strv_builder_end(argv) : NULL;
   if (!program && missing)
-    *missing = kind == ADAPTER_DEBUGPY ? g_strdup_printf(adapters[kind].install, python, python)
-                                       : g_strdup(adapters[kind].install);
+    *missing = kind == ADAPTER_DEBUGPY ? g_strdup_printf(_(adapters[kind].install), python, python)
+                                       : g_strdup(_(adapters[kind].install));
   g_strv_builder_unref(argv);
   g_free(program);
   return result;

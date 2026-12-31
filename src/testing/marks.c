@@ -2,6 +2,7 @@
  * ▶ in the editors' gutter on the lines defining tests (see testing.h).
  */
 #include "editor/editorview.h"
+#include "application/i18n.h"
 #include "testing/state.h"
 #include "window/palette.h"
 #include "window/window.h"
@@ -215,10 +216,10 @@ static void on_right_click(GtkGestureClick *gesture G_GNUC_UNUSED, int presses G
     return;
   close_menu(m);
   box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  menu_item(m, box, mark->ids->len > 1 ? "Run Tests" : "Run Test", "run", line, !testing_busy());
+  menu_item(m, box, mark->ids->len > 1 ? _("Run Tests") : _("Run Test"), "run", line, !testing_busy());
   if (mark->debuggable)
-    menu_item(m, box, "Debug Test", "debug", line, !testing_busy());
-  menu_item(m, box, "Show in Testing", "show", line, TRUE);
+    menu_item(m, box, _("Debug Test"), "debug", line, !testing_busy());
+  menu_item(m, box, _("Show in Testing"), "show", line, TRUE);
   m->menu = gtk_popover_new();
   gtk_widget_add_css_class(m->menu, "menu");
   gtk_popover_set_child(GTK_POPOVER(m->menu), box);
@@ -236,11 +237,11 @@ static void on_right_click(GtkGestureClick *gesture G_GNUC_UNUSED, int presses G
 static const char *state_word(TestState state)
 {
   switch (state) {
-    case TEST_RUNNING: return "running";
-    case TEST_PASSED: return "passed";
-    case TEST_FAILED: return "failed";
-    case TEST_SKIPPED: return "skipped";
-    default: return "not run";
+    case TEST_RUNNING: return _("running");
+    case TEST_PASSED: return _("passed");
+    case TEST_FAILED: return _("failed");
+    case TEST_SKIPPED: return _("skipped");
+    default: return _("not run");
   }
 }
 
@@ -253,9 +254,11 @@ static gboolean on_query_tooltip(GtkWidget *widget G_GNUC_UNUSED, int x G_GNUC_U
   if (!mark)
     return FALSE;
   if (mark->ids->len == 1)
-    text = g_strdup_printf("Run %s (%s)\nRight click: more", (char *)mark->ids->pdata[0], state_word(mark->state));
+    text = g_strdup_printf(_("Run %s (%s)\nRight click: more"), (char *)mark->ids->pdata[0], state_word(mark->state));
   else
-    text = g_strdup_printf("Run %u tests (%s)\nRight click: more", mark->ids->len, state_word(mark->state));
+    text = g_strdup_printf(
+        i18n_plural("Run %u test (%s)\nRight click: more", "Run %u tests (%s)\nRight click: more", mark->ids->len),
+        mark->ids->len, state_word(mark->state));
   gtk_tooltip_set_text(tooltip, text);
   g_free(text);
   return TRUE;

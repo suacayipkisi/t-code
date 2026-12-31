@@ -29,6 +29,7 @@
 #define TEST_TMP_URI "file:///tmp"
 #endif
 
+#include "application/i18n.h"
 #include "editor_page.h"
 #include "util.h"
 #include "widgets.h"
@@ -210,6 +211,19 @@ static void test_initialize_error(void)
   g_assert_nonnull(strstr(failure, "Restart Language Servers"));
   g_free(failure);
   g_free(progress);
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo",
+                  G_FILE_TEST_EXISTS)) { /* in Turkish, the server's words as they are */
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    progress = lsp_progress(&app);
+    failure = lsp_failure(&app);
+    g_assert_nonnull(strstr(progress, ": başlamadı"));
+    g_assert_nonnull(strstr(failure, " başlamadı: "));
+    g_assert_nonnull(strstr(failure, "Could not find a valid TypeScript installation."));
+    g_assert_nonnull(strstr(failure, "Dil Sunucularını Yeniden Başlat"));
+    g_free(failure);
+    g_free(progress);
+    i18n_load_file(NULL);
+  }
 
   Tab *other = new_tab(TEST_TMP "/t-code-test/fails2.c", "int b;\n"); /* another file does not start it again */
   lsp_open(other);
@@ -2006,6 +2020,14 @@ static void test_flags_hint(void)
   g_assert_cmpstr(problem, ==, "No compile flags");
   g_assert_nonnull(strstr(hint, "\"compile-flags.txt\": rename it to compile_flags.txt"));
   g_free(hint);
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) {
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    hint = lsp_flags_hint(&app, &problem);
+    g_assert_cmpstr(problem, ==, "No compile flags"); /* a key: the status bar translates it */
+    g_assert_nonnull(strstr(hint, "\"compile-flags.txt\" dosyasını okumaz: adını compile_flags.txt yapın"));
+    g_free(hint);
+    i18n_load_file(NULL);
+  }
 
   put(root, "compile_flags.txt", "-Iinclude\n");
   g_assert_null(lsp_flags_hint(&app, &problem));

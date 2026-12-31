@@ -746,7 +746,7 @@ gboolean plugin_uninstall(App *t, Plugin *p, GError **error)
 
   if (p->source != PLUGIN_FROM_USER) {
     g_set_error(error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED,
-                "%s came with the system or with t-code, not from your plugins folder: nothing to uninstall here",
+                _("%s came with the system or with t-code, not from your plugins folder: nothing to uninstall here"),
                 p->name);
     return FALSE;
   }
@@ -1126,7 +1126,7 @@ static PluginRun *launch_with(App *t, Plugin *p, const char *command_id, gboolea
   /* Windows runs no "#!" line: the program it names runs the script */
   char **interpreter = win32_is_script(p->executable) ? win32_script_argv(p->executable) : NULL;
   if (win32_is_script(p->executable) && !interpreter)
-    g_set_error(&error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT, "%s: the program on its #! line is not installed",
+    g_set_error(&error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT, _("%s: the program on its #! line is not installed"),
                 p->executable);
   for (int i = 0; interpreter && interpreter[i]; i++)
     g_ptr_array_add(argv, interpreter[i]);

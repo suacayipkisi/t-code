@@ -216,7 +216,7 @@ void rebuild_recent_menu(App *t)
     shown++;
   }
   if (!shown)
-    g_menu_append(t->recent_menu, "No recent folders", "win.none");
+    g_menu_append(t->recent_menu, _("No recent folders"), "win.none");
   g_strfreev(recent);
 }
 

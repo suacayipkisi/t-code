@@ -3,6 +3,8 @@
  */
 #include "testing/frameworks.h"
 
+#include "application/i18n.h"
+
 #include <glib/gstdio.h>
 #include <gio/gio.h>
 #include <json-glib/json-glib.h>
@@ -176,7 +178,7 @@ GPtrArray *test_sources(const char *root)
   if (build)
     add_source(sources, TEST_CTEST, build, NULL);
   else if (exists_in(root, "CMakeLists.txt"))
-    add_source(sources, TEST_CTEST, NULL, "Build the project first (Ctrl+Shift+B), then refresh");
+    add_source(sources, TEST_CTEST, NULL, N_("Build the project first (Ctrl+Shift+B), then refresh"));
   g_free(build);
   if (pytest_project(root))
     add_source(sources, TEST_PYTEST, root, NULL);

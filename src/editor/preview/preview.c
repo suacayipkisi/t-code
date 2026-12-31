@@ -614,7 +614,7 @@ static void open_tab(App *t, const char *path, gboolean new_tab)
   if (!is_image(path)) { /* Markdown or SVG: its right-click menu also opens it as text */
     preview_open_text_action(p, GTK_WIDGET(p->view));
     GMenu *menu = g_menu_new();
-    g_menu_append(menu, "Open as Text", "preview.open-text");
+    g_menu_append(menu, _("Open as Text"), "preview.open-text");
     gtk_text_view_set_extra_menu(p->view, G_MENU_MODEL(menu));
     g_object_unref(menu);
   }

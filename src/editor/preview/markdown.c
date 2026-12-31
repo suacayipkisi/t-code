@@ -7,6 +7,7 @@
  */
 #include "editor/preview/state.h"
 
+#include "application/i18n.h"
 #include "editor/editorview.h"
 
 #include <md4c.h>
@@ -484,18 +485,18 @@ static void append_code(Render *r, const char *text, const char *lang)
 static void code_caption(Render *r)
 {
   static const char *const kinds[][2] = {
-    { "mermaid", "Mermaid diagram" },
-    { "geojson", "GeoJSON map" },
-    { "topojson", "TopoJSON map" },
-    { "stl", "STL 3D model" },
+    { "mermaid", N_("Mermaid diagram") },
+    { "geojson", N_("GeoJSON map") },
+    { "topojson", N_("TopoJSON map") },
+    { "stl", N_("STL 3D model") },
   };
 
   for (gsize i = 0; r->lang && i < G_N_ELEMENTS(kinds); i++)
     if (g_ascii_strcasecmp(r->lang, kinds[i][0]) == 0) {
       int start = preview_end_offset(r);
-      preview_append(r, kinds[i][1], -1);
+      preview_append(r, _(kinds[i][1]), -1);
       if (i == 0 && !preview_can_draw_mermaid())
-        preview_append(r, " (install mermaid-cli, mmdc, to see it drawn)", -1);
+        preview_append(r, _(" (install mermaid-cli, mmdc, to see it drawn)"), -1);
       preview_append(r, "\n", 1);
       preview_tag(r, "caption", NULL, start);
     }

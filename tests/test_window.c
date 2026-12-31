@@ -773,9 +773,15 @@ static void test_save_conflict(void)
   g_usleep(10 * 1000);                                                     /* another mtime */
   g_assert_true(g_file_set_contents(path, "theirs\n", -1, NULL));          /* another program */
   gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(tab->buffer), "x", -1); /* unsaved */
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS))
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
   save_editor(tab);
   run_until(in_conflict, tab);
   g_assert_true(editor_in_conflict(tab));
+  char *asks = g_strdup_printf(_("%s changed on disk. Your changes are not saved."), "conflict.txt");
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(gtk_widget_get_first_child(tab->view->conflict))), ==, asks);
+  g_free(asks);
+  i18n_load_file(NULL);
   g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
   g_assert_cmpstr(text, ==, "theirs\n"); /* not written over */
   g_free(text);
@@ -3497,6 +3503,16 @@ static void test_memory_dump(void)
   text = memory_dump_text("p", 0x1000, now, sizeof now, NULL);
   g_assert_null(strstr(text, "Changed"));
   g_free(text);
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo",
+                  G_FILE_TEST_EXISTS)) { /* in Turkish, the bytes as they are */
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    text = memory_dump_text("p", 0x1000, now, sizeof now, before);
+    g_assert_true(g_str_has_prefix(text, "p, adres 0x1000: 10 bayt, her duraklamada yeniden okunur\n\n"
+                                         "0x000000001000  68 69 00 00  06 00 00 00  hi......\n"));
+    g_assert_nonnull(strstr(text, "\nSon duraklamadan beri değişenler:\n  0x000000001004  05 -> 06\n"));
+    g_free(text);
+    i18n_load_file(NULL);
+  }
 
   /* the address a value names: a pointer's, never a struct member's */
   g_assert_cmpuint(memory_value_address("0x7ffd1230"), ==, 0x7ffd1230);
@@ -3731,7 +3747,7 @@ static void test_run_tests(void)
   g_assert_nonnull(strstr(command, "; false"));
   g_free(command);
   if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) { /* its quotes reach the shell */
-    g_free(put(fake_bin, "npm", "#!/bin/sh\n", 0755)); /* it may not be installed */
+    g_free(put(fake_bin, "npm", "#!/bin/sh\n", 0755));                            /* it may not be installed */
     path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", fake_bin, saved_path ? saved_path : "");
     g_setenv("PATH", path_env, TRUE);
     i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");

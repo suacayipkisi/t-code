@@ -3,6 +3,7 @@
  */
 #include "editor/decor/conflicts.h"
 
+#include "application/i18n.h"
 #include "editor/editorview.h"
 #include "window/palette.h"
 
@@ -125,9 +126,11 @@ static GtkWidget *actions_for(Conflicts *c, guint index)
 
   palette_add_css(".tcode-conflict-actions { font-size: 0.85em; color: var(--tc-fg-dim); }"
                   ".tcode-conflict-actions link { color: var(--tc-link); }");
-  gtk_label_set_markup(GTK_LABEL(label), "<a href=\"current\">Accept Current Change</a> | "
-                                         "<a href=\"incoming\">Accept Incoming Change</a> | "
-                                         "<a href=\"both\">Accept Both Changes</a>");
+  char *links =
+      g_markup_printf_escaped("<a href=\"current\">%s</a> | <a href=\"incoming\">%s</a> | <a href=\"both\">%s</a>",
+                              _("Accept Current Change"), _("Accept Incoming Change"), _("Accept Both Changes"));
+  gtk_label_set_markup(GTK_LABEL(label), links);
+  g_free(links);
   gtk_widget_add_css_class(label, "tcode-conflict-actions");
   gtk_widget_set_cursor_from_name(label, "default");
   g_signal_connect(label, "activate-link", G_CALLBACK(on_accept), c);

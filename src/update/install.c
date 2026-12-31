@@ -4,6 +4,7 @@
  */
 #include "update/install.h"
 
+#include "application/i18n.h"
 #include "plugins/ed25519.h"
 
 #include <errno.h>
@@ -168,7 +169,7 @@ static void pacman_origin(Install *install)
 
   if (sync) {
     install->kind = INSTALL_REPOSITORY;
-    install->repository = g_strdup("your pacman repositories");
+    install->repository = g_strdup(_("your pacman repositories"));
     install->upgrade = g_strdup("sudo pacman -Syu");
   } else
     install->kind = INSTALL_PACMAN;

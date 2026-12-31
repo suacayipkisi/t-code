@@ -4,6 +4,7 @@
 #define _DEFAULT_SOURCE /* realpath on musl */
 #include "project/trust.h"
 
+#include "application/i18n.h"
 #include "application/identity.h"
 
 #include <errno.h>
@@ -71,7 +72,8 @@ gboolean trust_add(const char *folder, GError **error)
   dir = g_path_get_dirname(path);
   real = real_folder(folder);
   if (strchr(real, '\n')) { /* one folder per line */
-    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "a folder name with a line break cannot be trusted");
+    g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                        _("a folder name with a line break cannot be trusted"));
     ok = FALSE;
   } else if (g_mkdir_with_parents(dir, 0700) != 0) {
     int saved = errno;

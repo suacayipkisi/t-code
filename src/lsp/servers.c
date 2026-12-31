@@ -44,7 +44,7 @@ static const struct {
   [SERVER_PYTHON] = { "pylsp", "Python" },
   [SERVER_GO] = { "gopls", "Go" },
   [SERVER_RUST] = { "rust-analyzer", "Rust" },
-  [SERVER_TYPESCRIPT] = { "typescript-language-server", "TypeScript and JavaScript" },
+  [SERVER_TYPESCRIPT] = { "typescript-language-server", N_("TypeScript and JavaScript") },
   [SERVER_JSON] = { "vscode-json-language-server", "JSON" },
   [SERVER_YAML] = { "yaml-language-server", "YAML" },
   [SERVER_MARKDOWN] = { "marksman", "Markdown" },

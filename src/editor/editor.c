@@ -139,7 +139,7 @@ static void show_conflict(Tab *tab)
 
   if (!v->conflict) {
     char *name = g_path_get_basename(tab->path);
-    char *text = g_strdup_printf(CONFLICT_TEXT, name);
+    char *text = g_strdup_printf(_(CONFLICT_TEXT), name);
     GtkWidget *label = gtk_label_new(text);
     v->conflict = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_add_css_class(v->conflict, "tcode-conflict");
@@ -147,9 +147,9 @@ static void show_conflict(Tab *tab)
     gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
     gtk_widget_set_hexpand(label, TRUE);
     gtk_box_append(GTK_BOX(v->conflict), label);
-    add_button(v->conflict, "Compare", G_CALLBACK(on_compare), tab);
-    add_button(v->conflict, "Reload", G_CALLBACK(on_reload), tab);
-    add_button(v->conflict, "Overwrite", G_CALLBACK(on_overwrite), tab);
+    add_button(v->conflict, _("Compare"), G_CALLBACK(on_compare), tab);
+    add_button(v->conflict, _("Reload"), G_CALLBACK(on_reload), tab);
+    add_button(v->conflict, _("Overwrite"), G_CALLBACK(on_overwrite), tab);
     gtk_box_prepend(GTK_BOX(v->column), v->conflict);
     g_free(text);
     g_free(name);

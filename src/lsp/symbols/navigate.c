@@ -738,7 +738,7 @@ static void add_symbols(Tab *tab, JsonArray *array, const char *inside)
       continue;
     lsp_iter_at(tab, at, &iter);
     const char *kind = kind_name(json_int_at(symbol, "kind", 0));
-    char *what = inside ? g_strdup_printf("%s in %s", kind, inside) : g_strdup(kind);
+    char *what = inside ? g_strdup_printf(C_("symbol", "%s in %s"), kind, inside) : g_strdup(kind);
     g_ptr_array_add(symbols, g_strdup_printf("%d\x1f%d\x1f%s\x1f%s", gtk_text_iter_get_line(&iter) + 1,
                                              gtk_text_iter_get_line_offset(&iter) + 1, name, what));
     g_free(what);
@@ -911,7 +911,7 @@ static void on_workspace_symbols(JsonNode *result, gpointer data)
   }
   if (!shown)
     picker_message(request->app, request->generation,
-                   json_array_get_length(array) ? "No matching workspace symbols" : "No workspace symbols found");
+                   json_array_get_length(array) ? _("No matching workspace symbols") : _("No workspace symbols found"));
   symbol_request_free(request);
 }
 

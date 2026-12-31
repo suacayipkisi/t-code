@@ -204,7 +204,7 @@ build/test-langenv: tests/test_langenv.c tests/util.h src/project/langenv.c src/
 	  src/project/langenv.c $(WIN32_TEST) $(shell pkg-config --libs json-glib-1.0) $(WIN32_TEST_LIBS)
 
 build/test-trust: tests/test_trust.c tests/util.h src/project/trust.c src/project/trust.h | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_trust.c src/project/trust.c \
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_trust.c src/project/trust.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 build/test-detect: tests/test_detect.c tests/util.h src/editor/text/detect.c src/editor/text/detect.h src/editor/text/indentconf.c \
@@ -249,7 +249,7 @@ build/test-helpers: tests/test_helpers.c tests/util.h src/testing/helpers.c src/
 	  $(shell pkg-config --libs glib-2.0)
 
 # The debugger's protocol client against gdb (skipped without one).
-DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c
+DAP_SRC := src/debug/dap.c src/debug/adapters.c src/lsp/channel.c src/lsp/json.c src/application/errtail.c src/application/i18n.c
 build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src/debug/adapters.h src/lsp/channel.h src/lsp/json.h | build
 	$(CC) $(CFLAGS) $(WIN32_CFLAGS) -Isrc $(shell pkg-config --cflags $(CLI_PKGS)) -o $@ tests/test_debug.c $(DAP_SRC) \
 	  $(WIN32_TEST) $(if $(WIN32),src/platform/win32-socket.c) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
@@ -288,7 +288,7 @@ build/test-gitpatch: tests/test_gitpatch.c tests/util.h src/git/patch.c src/git/
 
 FILES_GIO := src/files/fileops.c src/files/folder.c src/files/gitmarks.c src/files/icons.c
 build/test-fileops: tests/test_fileops.c tests/util.h $(FILES_GIO) $(FILES_GIO:.c=.h) | build
-	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_fileops.c $(FILES_GIO) \
+	$(CC) $(CFLAGS) -Isrc $(shell pkg-config --cflags gio-2.0) $(WIN32_CFLAGS) -o $@ tests/test_fileops.c $(FILES_GIO) src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 # The Files panel; tests/test_files.c includes src/files/files.c, rows.c and actions.c for their static functions.
@@ -456,7 +456,7 @@ test-asan: | build
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-gitpatch \
 	  tests/test_gitpatch.c src/git/patch.c $(shell pkg-config --libs glib-2.0)
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags gio-2.0) -o build/asan/test-fileops \
-	  tests/test_fileops.c $(FILES_GIO) $(shell pkg-config --libs gio-2.0)
+	  tests/test_fileops.c $(FILES_GIO) src/application/i18n.c $(shell pkg-config --libs gio-2.0)
 	$(ASAN_ENV) build/asan/test-detect
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags json-glib-1.0) -o build/asan/test-langenv \
 	  tests/test_langenv.c src/project/langenv.c $(shell pkg-config --libs json-glib-1.0)
@@ -468,7 +468,7 @@ test-asan: | build
 	  tests/test_helpers.c src/testing/helpers.c $(shell pkg-config --libs glib-2.0)
 	$(ASAN_ENV) build/asan/test-helpers
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags gio-2.0) -o build/asan/test-trust \
-	  tests/test_trust.c src/project/trust.c $(shell pkg-config --libs gio-2.0)
+	  tests/test_trust.c src/project/trust.c src/application/i18n.c $(shell pkg-config --libs gio-2.0)
 	$(ASAN_ENV) build/asan/test-trust
 	$(CC) $(ASAN_FLAGS) $(shell pkg-config --cflags glib-2.0) -o build/asan/test-lspinstall \
 	  tests/test_lspinstall.c src/lsp/install.c $(shell pkg-config --libs glib-2.0)
@@ -554,7 +554,7 @@ FUZZ_TARGETS := ed25519 sums version patch linediff searchmatch detect archive r
 # each target's t-code sources (fuzz_src), the other files it reads (fuzz_dep) and its pkg-config packages
 fuzz_src_ed25519     := src/plugins/ed25519.c
 fuzz_dep_ed25519     := tests/ed25519_sign.h
-fuzz_src_sums        := src/update/install.c src/plugins/ed25519.c
+fuzz_src_sums        := src/update/install.c src/plugins/ed25519.c src/application/i18n.c
 fuzz_pkg_sums        := gio-2.0 json-glib-1.0
 fuzz_src_version     := $(fuzz_src_sums)
 fuzz_pkg_version     := $(fuzz_pkg_sums)
@@ -562,7 +562,7 @@ fuzz_src_patch       := src/git/patch.c
 fuzz_src_linediff    := src/git/linediff.c
 fuzz_src_searchmatch := src/search/searchmatch.c
 fuzz_src_detect      := src/editor/text/detect.c src/editor/text/indentconf.c src/editor/text/blocks.c
-fuzz_src_archive     := src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c
+fuzz_src_archive     := src/plugins/registry.c src/plugins/tapi.c src/plugins/ed25519.c src/application/i18n.c
 fuzz_pkg_archive     := gio-2.0 json-glib-1.0
 fuzz_src_registry    := $(fuzz_src_archive)
 fuzz_pkg_registry    := $(fuzz_pkg_archive)

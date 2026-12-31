@@ -414,9 +414,9 @@ static char *progress_text(Lsp *l)
   if (p)
     text = g_strdup_printf("%s: %s", name, p->text);
   else if (l->ch && !l->ready)
-    text = g_strdup_printf("%s: starting", name);
+    text = g_strdup_printf(_("%s: starting"), name);
   else if (l->failure && !l->ch)
-    text = g_strdup_printf("%s: %s", name, l->failed_running ? "stopped" : "did not start");
+    text = g_strdup_printf(l->failed_running ? _("%s: stopped") : _("%s: did not start"), name);
   g_free(name);
   return text;
 }
@@ -436,12 +436,16 @@ char *lsp_failure(App *t)
     return NULL;
   const char *hint =
       l->kind == SERVER_TYPESCRIPT && strstr(l->failure, "TypeScript")
-          ? "\n\nIt needs TypeScript 6 (TypeScript 7 has no tsserver.js): npm install -g typescript@6, or "
-            "npm install -D typescript@6 in the project."
+          ? _("\n\nIt needs TypeScript 6 (TypeScript 7 has no tsserver.js): npm install -g typescript@6, or "
+              "npm install -D typescript@6 in the project.")
           : "";
-  return g_strdup_printf("%s %s: %s%s\n\nThe log (~/.local/state/t-code/t-code.log) has more; Restart "
-                         "Language Servers (command palette) tries again.",
-                         server_name(l->kind), l->failed_running ? "stopped" : "did not start", l->failure, hint);
+  char *what = g_strdup_printf(l->failed_running ? _("%s stopped: %s") : _("%s did not start: %s"),
+                               server_name(l->kind), _(l->failure));
+  char *text = g_strdup_printf("%s%s\n\n%s", what, hint,
+                               _("The log (~/.local/state/t-code/t-code.log) has more; Restart Language Servers "
+                                 "(command palette) tries again."));
+  g_free(what);
+  return text;
 }
 
 char *lsp_progress(App *t)
@@ -466,6 +470,19 @@ void lsp_restart_clangd(App *t)
   }
   update_status(t);
 }
+
+/* How to install a compiler, whose packages bring the C library's headers. */
+#ifdef G_OS_WIN32
+#define COMPILER_PACKAGES                                                                                              \
+  "  • MSYS2: pacman -S mingw-w64-ucrt-x86_64-gcc\n"                                                                   \
+  "  • Visual Studio Build Tools: \"Desktop development with C++\"\n"
+#else
+#define COMPILER_PACKAGES                                                                                              \
+  "  • Fedora: sudo dnf install gcc gcc-c++ make\n"                                                                    \
+  "  • Debian / Ubuntu: sudo apt install build-essential\n"                                                            \
+  "  • Arch Linux: sudo pacman -S --needed base-devel\n"                                                               \
+  "  • Void Linux: sudo xbps-install base-devel\n"
+#endif
 
 /* Whether tab is C++ (its system headers are the C++ library's too). */
 static gboolean is_cxx(Tab *tab)
@@ -493,19 +510,10 @@ char *lsp_flags_hint(App *t, const char **problem)
     name = g_path_get_basename(path);
     if (!compile_db_system_headers(sysroot, is_cxx(tab))) {
       *problem = N_("No C headers");
-      hint = g_strdup_printf("clangd cannot find the headers %s includes: the C library's headers (stdio.h and the "
-                             "others) are not installed. They come with the compiler:\n"
-#ifdef G_OS_WIN32
-                             "  • MSYS2: pacman -S mingw-w64-ucrt-x86_64-gcc\n"
-                             "  • or Visual Studio Build Tools, with \"Desktop development with C++\"\n\n"
-#else
-                             "  • Fedora: sudo dnf install gcc gcc-c++ make\n"
-                             "  • Debian / Ubuntu: sudo apt install build-essential\n"
-                             "  • Arch Linux: sudo pacman -S --needed base-devel\n"
-                             "  • Void Linux: sudo xbps-install base-devel\n\n"
-#endif
-                             "Then run \"Restart Language Servers\".",
-                             name);
+      hint = g_strdup_printf(_("clangd cannot find the headers %s includes: the C library's headers (stdio.h and the "
+                               "others) are not installed. They come with the compiler:\n%s\n"
+                               "Then run \"Restart Language Servers\"."),
+                             name, COMPILER_PACKAGES);
       g_free(name);
       return hint;
     }
@@ -519,20 +527,20 @@ char *lsp_flags_hint(App *t, const char **problem)
     misnamed = compile_db_misnamed(path, t->project.root);
     if (misnamed) {
       char *found = g_path_get_basename(misnamed);
-      hint = g_strdup_printf("clangd cannot find the headers %s includes, as it has no compile flags for it.\n\n"
-                             "clangd does not read \"%s\": rename it to %s, then run "
-                             "\"Restart Language Servers\".",
+      hint = g_strdup_printf(_("clangd cannot find the headers %s includes, as it has no compile flags for it.\n\n"
+                               "clangd does not read \"%s\": rename it to %s, then run "
+                               "\"Restart Language Servers\"."),
                              name, found,
                              g_str_has_suffix(found, ".json") ? "compile_commands.json" : "compile_flags.txt");
       g_free(found);
     } else {
-      hint = g_strdup_printf("clangd cannot find the headers %s includes, as it has no compile flags for it.\n\n"
-                             "clangd reads them from compile_commands.json, build/compile_commands.json or "
-                             "compile_flags.txt in the file's folder or above it:\n"
-                             "  • make: bear -- make (writes compile_commands.json)\n"
-                             "  • CMake: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON\n"
-                             "  • or compile_flags.txt with one flag per line (-I/usr/include/glib-2.0)\n\n"
-                             "Then run \"Restart Language Servers\".",
+      hint = g_strdup_printf(_("clangd cannot find the headers %s includes, as it has no compile flags for it.\n\n"
+                               "clangd reads them from compile_commands.json, build/compile_commands.json or "
+                               "compile_flags.txt in the file's folder or above it:\n"
+                               "  • make: bear -- make (writes compile_commands.json)\n"
+                               "  • CMake: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON\n"
+                               "  • or compile_flags.txt with one flag per line (-I/usr/include/glib-2.0)\n\n"
+                               "Then run \"Restart Language Servers\"."),
                              name);
     }
     g_free(name);

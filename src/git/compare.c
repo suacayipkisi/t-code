@@ -377,7 +377,7 @@ static void compare_working(App *t, const char *path, const char *old_path, cons
     gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(work->buffer), &start, &end);
     content = gtk_text_buffer_get_text(GTK_TEXT_BUFFER(work->buffer), &start, &end, FALSE);
   } else if (!g_file_get_contents(path, &content, NULL, NULL)) {
-    show_message(t, "Nothing to compare", "The file is no longer on disk.");
+    show_message(t, _("Nothing to compare"), _("The file is no longer on disk."));
     return;
   }
   if (!placing_begin(t, pl, &position)) {
@@ -385,7 +385,7 @@ static void compare_working(App *t, const char *path, const char *old_path, cons
     return;
   }
   working_path = write_old_version(t, path, content, "working");
-  left = open_version(t, working_path, "Working", path);
+  left = open_version(t, working_path, C_("version", "Working"), path);
   right = open_version(t, old_path, label, path);
   diff_gutter_compare_file(left, old_path);
   diff_gutter_compare_file(right, working_path);
@@ -429,7 +429,7 @@ static void compared_with(App *t, char **outs, gpointer data)
   char *name = g_path_get_basename(path);
 
   if (!outs[0]) {
-    show_message(t, "No history", "This file is not in a repository with commits.");
+    show_message(t, _("No history"), _("This file is not in a repository with commits."));
   } else {
     /* svn names a version by its number (r5); hg's short hash has 12 characters, git's 7. */
     char *commit = asked->kind == VCS_SVN && g_strcmp0(asked->rev, "HEAD") != 0 ? g_strdup(asked->rev)
@@ -438,8 +438,8 @@ static void compared_with(App *t, char **outs, gpointer data)
                          : asked->kind == VCS_HG ? g_strndup(commit, 12)
                                                  : g_strndup(commit, 7);
     if (!outs[1]) {
-      char *detail = g_strdup_printf("%s is not in commit %s (it may be new).", name, short_commit);
-      show_message(t, "Nothing to compare with", detail);
+      char *detail = g_strdup_printf(_("%s is not in commit %s (it may be new)."), name, short_commit);
+      show_message(t, _("Nothing to compare with"), detail);
       g_free(detail);
     } else {
       char *old_path = write_old_version(t, path, outs[1], short_commit);
@@ -487,7 +487,7 @@ static void compared_with_index(App *t, char **outs, gpointer data)
     compare_working(t, path, old_path, "Index", asked->placing);
     g_free(old_path);
   } else {
-    show_message(t, "Nothing to compare with", "This file is not staged.");
+    show_message(t, _("Nothing to compare with"), _("This file is not staged."));
   }
 }
 
@@ -510,12 +510,12 @@ void compare_with_disk(App *t, const char *path)
   char *content = NULL;
 
   if (!g_file_get_contents(path, &content, NULL, NULL)) {
-    show_message(t, "Nothing to compare with", "The file is no longer on disk.");
+    show_message(t, _("Nothing to compare with"), _("The file is no longer on disk."));
     return;
   }
   char *old_path = write_old_version(t, path, content, "disk");
   next_temporary = FALSE; /* shown at once: always kept */
-  compare_working(t, path, old_path, "Disk", NULL);
+  compare_working(t, path, old_path, C_("version", "Disk"), NULL);
   g_free(old_path);
   g_free(content);
 }
@@ -602,7 +602,7 @@ void compare_revisions(App *t, const char *old_rev, const char *old_rel, const c
 
   if (!t->project.scm_top) {
     next_temporary = FALSE;
-    show_message(t, "Nothing to compare", "This folder is not in a repository.");
+    show_message(t, _("Nothing to compare"), _("This folder is not in a repository."));
     return;
   }
   r = g_new0(Revisions, 1);
@@ -649,7 +649,7 @@ static void show_revisions(App *t, char **outs, gpointer data)
     g_clear_pointer(&old_path, g_free); /* not a second tab on the same file, which would close the first */
 
   if (!old_path && !new_path) {
-    show_message(t, "Nothing to compare", "The repository has no such version of this file.");
+    show_message(t, _("Nothing to compare"), _("The repository has no such version of this file."));
   } else if (placing_begin(t, r->placing, &position)) {
     if (new_path)
       left = open_version(t, new_path, new_label, working);
@@ -731,7 +731,7 @@ static void show_history(App *t, char **outs, gpointer data)
   char *title;
 
   if (!out) {
-    show_message(t, "No history", "This file is not in a repository with commits.");
+    show_message(t, _("No history"), _("This file is not in a repository with commits."));
     g_free(name);
     return;
   }
@@ -745,7 +745,7 @@ static void show_history(App *t, char **outs, gpointer data)
       g_ptr_array_add(history, g_strdup(lines[i]));
   g_strfreev(lines);
 
-  title = g_strdup_printf("History of %s: pick a commit to compare with", name);
+  title = g_strdup_printf(_("History of %s: pick a commit to compare with"), name);
   picker_open(t, title, history_query, history_choose);
   g_free(title);
   g_free(name);

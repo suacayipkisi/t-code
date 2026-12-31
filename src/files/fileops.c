@@ -2,6 +2,8 @@
 #define _DEFAULT_SOURCE /* lstat, readlink, symlink under -std=c23 */
 #include "files/fileops.h"
 
+#include "application/i18n.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <glib/gstdio.h>
@@ -68,12 +70,13 @@ static gboolean exists(const char *path)
   return lstat(path, &st) == 0;
 }
 
+/* what: the message, for path's name and why (marked with N_). */
 static gboolean fail(GError **error, const char *what, const char *path)
 {
   int code = errno;
   char *name = g_path_get_basename(path);
 
-  g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(code), "cannot %s %s: %s", what, name, g_strerror(code));
+  g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(code), _(what), name, g_strerror(code));
   g_free(name);
   return FALSE;
 }
@@ -104,12 +107,12 @@ gboolean files_create(const char *dir, const char *name, gboolean folder, char *
 
   *made = NULL;
   if (g_mkdir_with_parents(dir_wanted ? path : parent, 0755) < 0) {
-    fail(error, "create", path);
+    fail(error, N_("cannot create %s: %s"), path);
   } else if (dir_wanted) {
     ok = TRUE;
   } else {
     int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
-    ok = fd >= 0 ? close(fd) == 0 : fail(error, "create", path);
+    ok = fd >= 0 ? close(fd) == 0 : fail(error, N_("cannot create %s: %s"), path);
   }
   if (ok)
     *made = g_steal_pointer(&path);
@@ -124,13 +127,13 @@ gboolean files_rename(const char *path, const char *name, char **dest, GError **
 
   *dest = NULL;
   if (!*name || strchr(name, '/')) {
-    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "a name cannot have \"/\" in it");
+    g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, _("a name cannot have \"/\" in it"));
   } else {
     char *to = g_build_filename(parent, name, NULL);
     if (strcmp(to, path) != 0 && exists(to)) /* the same name: nothing to do */
-      g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_EXIST, "%s already exists", name);
+      g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_EXIST, _("%s already exists"), name);
     else if (g_rename(path, to) < 0)
-      fail(error, "rename", path);
+      fail(error, N_("cannot rename %s: %s"), path);
     else
       *dest = g_steal_pointer(&to);
     g_free(to);
@@ -144,7 +147,7 @@ gboolean files_delete(const char *path, GError **error)
   struct stat st;
 
   if (lstat(path, &st) < 0)
-    return fail(error, "delete", path);
+    return fail(error, N_("cannot delete %s: %s"), path);
   if (S_ISDIR(st.st_mode)) {
     GDir *dir = g_dir_open(path, 0, NULL);
     const char *name;
@@ -158,9 +161,9 @@ gboolean files_delete(const char *path, GError **error)
       g_dir_close(dir);
     if (!ok)
       return FALSE;
-    return g_rmdir(path) == 0 || fail(error, "delete", path);
+    return g_rmdir(path) == 0 || fail(error, N_("cannot delete %s: %s"), path);
   }
-  return g_unlink(path) == 0 || fail(error, "delete", path);
+  return g_unlink(path) == 0 || fail(error, N_("cannot delete %s: %s"), path);
 }
 
 /* keep: with src's time of change (a move: an editor knows its file by it). */
@@ -171,17 +174,17 @@ static gboolean copy_file(const char *src, const char *dst, const struct stat *s
   ssize_t n;
 
   if (in < 0)
-    return fail(error, "copy", src);
+    return fail(error, N_("cannot copy %s: %s"), src);
   out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, st->st_mode & 07777);
   if (out < 0) {
     close(in);
-    return fail(error, "copy", src);
+    return fail(error, N_("cannot copy %s: %s"), src);
   }
   while ((n = read(in, buf, sizeof buf)) > 0) {
     for (ssize_t done = 0; done < n;) {
       ssize_t w = write(out, buf + done, n - done);
       if (w < 0) {
-        fail(error, "copy", src);
+        fail(error, N_("cannot copy %s: %s"), src);
         close(in);
         close(out);
         unlink(dst);
@@ -198,7 +201,7 @@ static gboolean copy_file(const char *src, const char *dst, const struct stat *s
 #endif
   close(in);
   if (close(out) < 0 || n < 0) {
-    fail(error, "copy", src);
+    fail(error, N_("cannot copy %s: %s"), src);
     unlink(dst);
     return FALSE;
   }
@@ -211,19 +214,19 @@ static gboolean copy_tree(const char *src, const char *dst, gboolean keep, GErro
   struct stat st;
 
   if (lstat(src, &st) < 0)
-    return fail(error, "copy", src);
+    return fail(error, N_("cannot copy %s: %s"), src);
   if (S_ISLNK(st.st_mode)) {
     char *target = g_file_read_link(src, NULL);
     gboolean ok = target && symlink(target, dst) == 0;
     g_free(target);
-    return ok || fail(error, "copy", src);
+    return ok || fail(error, N_("cannot copy %s: %s"), src);
   }
   if (S_ISFIFO(st.st_mode)) /* opening it would wait for a writer */
-    return mkfifo(dst, st.st_mode & 07777) == 0 || fail(error, "copy", src);
+    return mkfifo(dst, st.st_mode & 07777) == 0 || fail(error, N_("cannot copy %s: %s"), src);
   if (S_ISREG(st.st_mode))
     return copy_file(src, dst, &st, keep, error);
   if (!S_ISDIR(st.st_mode)) { /* a socket or a device: reading one never ends or means nothing */
-    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "cannot copy %s: not a file or a folder", src);
+    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, _("cannot copy %s: not a file or a folder"), src);
     return FALSE;
   }
 
@@ -231,7 +234,7 @@ static gboolean copy_tree(const char *src, const char *dst, gboolean keep, GErro
   const char *name;
   gboolean ok = TRUE;
   if (g_mkdir(dst, st.st_mode & 07777) < 0 || !(dir = g_dir_open(src, 0, NULL)))
-    return fail(error, "copy", src);
+    return fail(error, N_("cannot copy %s: %s"), src);
   while (ok && (name = g_dir_read_name(dir))) {
     char *from = g_build_filename(src, name, NULL), *to = g_build_filename(dst, name, NULL);
     ok = copy_tree(from, to, keep, error);
@@ -261,21 +264,21 @@ gboolean files_put(const char *src, const char *dir, gboolean cut, char **dest, 
 
   *dest = NULL;
   if (lstat(src, &st) < 0) {
-    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_NOENT, "%s is gone", name);
+    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_NOENT, _("%s is gone"), name);
   } else if (same) {
     /* already there */
   } else if (S_ISDIR(st.st_mode) && folder_inside(dir, src)) {
-    g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "cannot put a folder inside itself");
+    g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, _("cannot put a folder inside itself"));
   } else {
     *dest = files_free_name(dir, name, S_ISDIR(st.st_mode));
     if (cut && g_rename(src, *dest) == 0) {
       ok = TRUE;
     } else if (cut && errno != EXDEV) {
-      fail(error, "move", src);
+      fail(error, N_("cannot move %s: %s"), src);
     } else if (copy_tree(src, *dest, cut, error)) { /* a copy, or a move to another file system */
       ok = TRUE;
       if (cut && !files_delete(src, NULL))
-        g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_FAILED, "copied, but cannot remove %s", name);
+        g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_FAILED, _("copied, but cannot remove %s"), name);
     }
     if (!ok)
       g_clear_pointer(dest, g_free);

@@ -6,6 +6,7 @@
  */
 #include "debug/disassembly.h"
 
+#include "application/i18n.h"
 #include "debug/dap.h"
 #include "debug/debugger.h"
 #include "debug/view/debugview.h"
@@ -128,7 +129,7 @@ static void on_dump(gpointer data, JsonNode *body, const char *error)
     return;
   if (error || !dump) {
     if (a->open) {
-      char *line = g_strdup_printf("No disassembly: %s", error ? error : "gdb gave none");
+      char *line = g_strdup_printf(_("No disassembly: %s"), error ? error : _("gdb gave none"));
       debug_say(t, line);
       g_free(line);
     }
@@ -161,7 +162,7 @@ static void ask(App *t, gboolean open)
 
   if (frame < 0 || !dap) {
     if (open)
-      debug_say(t, "Pause the program first: the Disassembly View shows the paused function's instructions.");
+      debug_say(t, _("Pause the program first: the Disassembly View shows the paused function's instructions."));
     return;
   }
   a = g_new0(Asked, 1);

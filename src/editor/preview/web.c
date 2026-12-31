@@ -108,7 +108,7 @@ static gboolean on_context_menu(WebKitWebView *view G_GNUC_UNUSED, WebKitContext
                                 WebKitHitTestResult *hit G_GNUC_UNUSED, GAction *open_text)
 {
   webkit_context_menu_append(menu, webkit_context_menu_item_new_separator());
-  webkit_context_menu_append(menu, webkit_context_menu_item_new_from_gaction(open_text, "Open as Text", NULL));
+  webkit_context_menu_append(menu, webkit_context_menu_item_new_from_gaction(open_text, _("Open as Text"), NULL));
   return FALSE;
 }
 

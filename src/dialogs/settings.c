@@ -953,8 +953,8 @@ void show_settings(App *t)
     GtkWidget *toggle = gtk_switch_new();
     gtk_switch_set_active(GTK_SWITCH(toggle), server_enabled(t, kind));
     g_signal_connect(toggle, "notify::active", G_CALLBACK(on_server_switch), GUINT_TO_POINTER(kind));
-    char *note =
-        g_strdup_printf("%s. Off: a plugin's server for these files takes over, if one has any", server_title(kind));
+    char *note = g_strdup_printf(_("%s. Off: a plugin's server for these files takes over, if one has any"),
+                                 _(server_title(kind)));
     add_row(GTK_GRID(grid), &row, server_id(kind), note, toggle);
     g_free(note);
   }
