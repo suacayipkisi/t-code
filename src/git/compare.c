@@ -49,89 +49,100 @@ typedef void (*GitDone)(App *t, char **outs, gpointer data);
 
 typedef struct {
   App *t;
-  char *dir;
-  VcsKind kind;        /* whose commands they are: git's run as git -C dir, others in dir */
-  GPtrArray *commands; /* GStrv each; an empty one is skipped */
-  guint next;
+  guint left;  /* commands still running, and one more while they are started */
+  guint count; /* outs' length */
   char **outs;
   GitDone done;
   gpointer data;
   GDestroyNotify free_data;
 } GitRun;
 
-static void run_next(GitRun *r);
+/* One command of a GitRun: where its output goes. */
+typedef struct {
+  GitRun *run;
+  guint index;
+} GitCommand;
 
-static void on_git_out(GObject *source, GAsyncResult *result, gpointer data)
+/* One command less to wait for; after the last one calls done and frees everything. */
+static void git_run_step(GitRun *r)
 {
-  GitRun *r = data;
-  char *out = NULL;
-
-  if (g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, NULL, NULL) &&
-      g_subprocess_get_successful(G_SUBPROCESS(source)))
-    r->outs[r->next] = g_steal_pointer(&out);
-  g_free(out);
-  r->next++;
-  run_next(r);
-}
-
-/* Starts the next command, or after the last one calls done and frees everything. */
-static void run_next(GitRun *r)
-{
-  for (; r->next < r->commands->len; r->next++) {
-    char **args = g_ptr_array_index(r->commands, r->next);
-    if (!args[0])
-      continue;
-    GPtrArray *argv = g_ptr_array_new();
-    GSubprocessLauncher *launcher =
-        g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE);
-    g_ptr_array_add(argv, (gpointer)vcs_program(r->kind));
-    for (int i = 0; args[i]; i++)
-      g_ptr_array_add(argv, args[i]);
-    g_ptr_array_add(argv, NULL);
-    g_subprocess_launcher_set_cwd(launcher, r->dir);
-    g_subprocess_launcher_setenv(launcher, "HGPLAIN", "1", TRUE);
-    GSubprocess *proc = g_subprocess_launcher_spawnv(launcher, (const char *const *)argv->pdata, NULL);
-    g_object_unref(launcher);
-    g_ptr_array_free(argv, TRUE);
-    if (proc) {
-      g_subprocess_communicate_utf8_async(proc, NULL, NULL, on_git_out, r);
-      g_object_unref(proc);
-      return;
-    }
-  }
+  if (--r->left > 0)
+    return;
   if (!r->t->closing)
     r->done(r->t, r->outs, r->data);
   if (r->free_data)
     r->free_data(r->data);
-  for (guint i = 0; i < r->commands->len; i++)
+  for (guint i = 0; i < r->count; i++)
     g_free(r->outs[i]);
   g_free(r->outs);
-  g_ptr_array_free(r->commands, TRUE);
-  g_free(r->dir);
   g_free(r);
 }
 
-/* Runs kind's program (git, hg, svn) in dir with each NULL-ended argument list in turn (an empty
- * one is skipped), without waiting for it: a long history or a big file never stops the window.
- * Then done(t, outputs, data). The lists end with a NULL too. */
+static void on_git_out(GObject *source, GAsyncResult *result, gpointer data)
+{
+  GitCommand *command = data;
+  char *out = NULL;
+
+  if (g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, NULL, NULL) &&
+      g_subprocess_get_successful(G_SUBPROCESS(source)))
+    command->run->outs[command->index] = g_steal_pointer(&out);
+  g_free(out);
+  git_run_step(command->run);
+  g_free(command);
+}
+
+/* Starts kind's program with args in dir; its output becomes r's index-th. */
+static void start_command(GitRun *r, VcsKind kind, const char *dir, const char *const *args, guint index)
+{
+  GPtrArray *argv = g_ptr_array_new();
+  GSubprocessLauncher *launcher =
+      g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE);
+
+  g_ptr_array_add(argv, (gpointer)vcs_program(kind));
+  for (int i = 0; args[i]; i++)
+    g_ptr_array_add(argv, (gpointer)args[i]);
+  g_ptr_array_add(argv, NULL);
+  g_subprocess_launcher_set_cwd(launcher, dir);
+  g_subprocess_launcher_setenv(launcher, "HGPLAIN", "1", TRUE);
+  GSubprocess *proc = g_subprocess_launcher_spawnv(launcher, (const char *const *)argv->pdata, NULL);
+  g_object_unref(launcher);
+  g_ptr_array_free(argv, TRUE);
+  if (!proc)
+    return;
+  GitCommand *command = g_new(GitCommand, 1);
+  *command = (GitCommand){ r, index };
+  r->left++;
+  g_subprocess_communicate_utf8_async(proc, NULL, NULL, on_git_out, command);
+  g_object_unref(proc);
+}
+
+/* Runs kind's program (git, hg, svn) in dir with each NULL-ended argument list (an empty one is
+ * skipped), without waiting for it: a long history or a big file never stops the window. They only read,
+ * and run at the same time: on Windows starting a program alone takes about 0.1 s. Then done(t, outputs,
+ * data), the outputs in the lists' order. The lists end with a NULL too. */
 static void git_run(App *t, VcsKind kind, const char *dir, GitDone done, gpointer data, GDestroyNotify free_data, ...)
 {
   GitRun *r = g_new0(GitRun, 1);
   va_list ap;
 
   r->t = t;
-  r->kind = kind;
-  r->dir = g_strdup(dir);
-  r->commands = g_ptr_array_new_with_free_func((GDestroyNotify)g_strfreev);
+  r->left = 1; /* done only once all are started */
   r->done = done;
   r->data = data;
   r->free_data = free_data;
   va_start(ap, free_data);
-  for (const char *const *args; (args = va_arg(ap, const char *const *));)
-    g_ptr_array_add(r->commands, g_strdupv((char **)args));
+  while (va_arg(ap, const char *const *))
+    r->count++;
   va_end(ap);
-  r->outs = g_new0(char *, r->commands->len + 1);
-  run_next(r);
+  r->outs = g_new0(char *, r->count + 1);
+  va_start(ap, free_data);
+  for (guint i = 0; i < r->count; i++) {
+    const char *const *args = va_arg(ap, const char *const *);
+    if (args[0])
+      start_command(r, kind, dir, args, i);
+  }
+  va_end(ap);
+  git_run_step(r);
 }
 
 /* Comparing ---------------------------------------------------------------------------------- */
