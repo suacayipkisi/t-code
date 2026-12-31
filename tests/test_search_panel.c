@@ -179,6 +179,11 @@ static void test_results(void)
 static void test_results_grep(void)
 {
   char *grep = g_find_program_in_path("grep");
+
+  if (!grep) {
+    g_test_skip("no grep");
+    return;
+  }
   char *bin = g_build_filename(tmp, ".bin", NULL);
   char *link = g_build_filename(bin, "grep", NULL);
   char *path = g_strdup(g_getenv("PATH"));
