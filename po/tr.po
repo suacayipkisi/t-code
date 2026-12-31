@@ -1656,7 +1656,7 @@ msgstr "✓ Commit"
 
 #: src/git/scm/scm.c:181
 msgid "✓ Commit All"
-msgstr "✓ Tümünü Commit Et"
+msgstr "✓ Commit Et (Tümü)"
 
 #: src/git/scm/scm.c:269
 msgid "Update"
