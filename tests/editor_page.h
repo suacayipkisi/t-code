@@ -26,6 +26,7 @@
 #include "editor/decor/conflicts.c"
 #include "editor/decor/breadcrumbs.c"
 #include "application/errtail.c"
+#include "application/i18n.c"
 #include "lsp/channel.c"
 #include "lsp/servers.c"
 #include "lsp/json.c"

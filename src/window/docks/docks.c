@@ -4,6 +4,7 @@
  */
 #include "window/docks/docks.h"
 
+#include "application/i18n.h"
 #include "editor/tabs.h"
 #include "files/files.h"
 #include "git/gitstatus.h"
@@ -489,6 +490,15 @@ void on_layout_changed(GObject *object G_GNUC_UNUSED, GParamSpec *spec G_GNUC_UN
   queue_panel_checks(t);
 }
 
+char *panel_title(const char *title)
+{
+  static const char scm[] = "SOURCE CONTROL";
+
+  if (!title || !g_str_has_prefix(title, scm))
+    return g_strdup(title);
+  return g_strconcat(_("SOURCE CONTROL"), title + strlen(scm), NULL);
+}
+
 void update_scm_badge(GtkStackPage *sp, GParamSpec *pspec G_GNUC_UNUSED, App *t)
 {
   Dock *dock = panel_dock(t, "scm");
@@ -525,6 +535,9 @@ void update_scm_badge(GtkStackPage *sp, GParamSpec *pspec G_GNUC_UNUSED, App *t)
         gtk_widget_remove_css_class(btn, "tcode-scm-changed");
         gtk_button_set_icon_name(GTK_BUTTON(btn), "tcode-source-control-symbolic");
       }
+      char *shown = panel_title(title); /* GTK's tooltip is the page's own, English, title */
+      gtk_widget_set_tooltip_text(btn, shown);
+      g_free(shown);
       break;
     }
   }

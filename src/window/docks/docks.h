@@ -97,6 +97,10 @@ void move_panel_edge(App *t, const char *page, int side);
 /* Takes away the docks without panels (moving the last one out queues it too). */
 void prune_docks(App *t);
 
+/* A page's title as it is shown (a new string): Source Control's own stays English ("SOURCE CONTROL  3", its
+ * count is read from it), the others are translated already. */
+char *panel_title(const char *title);
+
 /* Source Control's tab shows its count of changes (its page's title, "SOURCE CONTROL  3"). */
 void update_scm_badge(GtkStackPage *sp, GParamSpec *pspec, App *t);
 

@@ -186,9 +186,9 @@ build/test-searchmatch: tests/test_searchmatch.c tests/util.h src/search/searchm
 	  src/search/searchmatch.c $(WIN32_TEST) $(shell pkg-config --libs gio-2.0) $(WIN32_TEST_LIBS)
 
 build/test-search-panel: tests/test_search_panel.c tests/util.h tests/widgets.h src/search/search.c src/search/searchmatch.c src/window/palette.c \
-                         src/popups/contextmenu.c $(APP_HDR) | build
+                         src/popups/contextmenu.c src/application/i18n.c $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_search_panel.c src/search/search.c src/search/searchmatch.c \
-	  src/window/palette.c src/popups/contextmenu.c \
+	  src/window/palette.c src/popups/contextmenu.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-linediff: tests/test_linediff.c tests/util.h src/git/linediff.c src/git/linediff.h | build
@@ -217,7 +217,7 @@ build/test-detect: tests/test_detect.c tests/util.h src/editor/text/detect.c src
 # tests/editor_page.h, to reach their static functions. test-lsp runs itself with --fake-server as
 # the language server.
 PAGE_SRC := $(filter-out src/editor/tabs.c src/editor/editor.c $(wildcard src/editor/preview/*.c),$(wildcard src/editor/*.c src/editor/*/*.c)) \
-            $(wildcard src/lsp/*.c src/lsp/*/*.c) src/git/linediff.c src/git/vcs.c src/window/palette.c src/project/langenv.c src/application/errtail.c tests/editor_page.h
+            $(wildcard src/lsp/*.c src/lsp/*/*.c) src/git/linediff.c src/git/vcs.c src/window/palette.c src/project/langenv.c src/application/errtail.c src/application/i18n.c tests/editor_page.h
 build/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/broadway.h $(PAGE_SRC) $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
@@ -529,9 +529,9 @@ $(ASAN_GTK_DIR)/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wi
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_files.c $(FILES_GIO) src/git/vcs.c src/window/palette.c \
 	  src/project/templates.c src/application/i18n.c build/resources.c $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-search-panel: tests/test_search_panel.c tests/util.h tests/widgets.h src/search/search.c src/search/searchmatch.c \
-                                   src/window/palette.c src/popups/contextmenu.c $(APP_HDR) | $(ASAN_GTK_DIR)
+                                   src/window/palette.c src/popups/contextmenu.c src/application/i18n.c $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_search_panel.c src/search/search.c src/search/searchmatch.c \
-	  src/window/palette.c src/popups/contextmenu.c $(ASAN_GTK_LIBS)
+	  src/window/palette.c src/popups/contextmenu.c src/application/i18n.c $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-testing: tests/test_testing.c tests/widgets.h tests/util.h $(TESTING_SRC) $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_testing.c $(TESTING_SRC) $(ASAN_GTK_LIBS)
 

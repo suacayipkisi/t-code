@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-31 07:47+0300\n"
+"POT-Creation-Date: 2026-12-31 09:27+0300\n"
 "PO-Revision-Date: 2026-12-12 00:00+0300\n"
 "Last-Translator: t-code\n"
 "Language-Team: Turkish\n"
@@ -129,7 +129,8 @@ msgstr ""
 "dönebilirsiniz."
 
 #: src/dialogs/settings.c:155 src/files/actions.c:409 src/files/actions.c:412
-#: src/files/actions.c:416 src/files/actions.c:420 src/window/hints.c:27
+#: src/files/actions.c:416 src/files/actions.c:420 src/search/search.c:816
+#: src/window/hints.c:27
 msgid "Open"
 msgstr "Aç"
 
@@ -813,7 +814,8 @@ msgstr "Terminal"
 msgid "Hierarchy"
 msgstr "Hiyerarşi"
 
-#: src/dialogs/settings.c:869 src/window/titlebar.c:154
+#: src/dialogs/settings.c:869 src/window/docks/widgets.c:866
+#: src/window/titlebar.c:154
 msgid "Outline"
 msgstr "Ana Hat"
 
@@ -825,11 +827,13 @@ msgstr "Sorunlar"
 msgid "Run and Debug"
 msgstr "Çalıştır ve Hata Ayıkla"
 
-#: src/dialogs/settings.c:870 src/window/titlebar.c:155
+#: src/dialogs/settings.c:870 src/window/docks/widgets.c:867
+#: src/window/titlebar.c:155
 msgid "Plugins"
 msgstr "Eklentiler"
 
-#: src/dialogs/settings.c:870 src/window/titlebar.c:155
+#: src/dialogs/settings.c:870 src/window/docks/widgets.c:867
+#: src/window/titlebar.c:155
 msgid "Testing"
 msgstr "Test"
 
@@ -1222,15 +1226,16 @@ msgid "Stop Comparing"
 msgstr "Karşılaştırmayı Bitir"
 
 #: src/editor/tabmenu.c:288 src/files/actions.c:400 src/git/scm/changes.c:438
-#: src/git/scm/commits.c:437
+#: src/git/scm/commits.c:437 src/search/search.c:811 src/search/search.c:817
 msgid "Copy Path"
 msgstr "Yolu Kopyala"
 
 #: src/editor/tabmenu.c:289 src/files/actions.c:400 src/git/scm/changes.c:439
+#: src/search/search.c:812
 msgid "Copy Relative Path"
 msgstr "Göreli Yolu Kopyala"
 
-#: src/editor/tabmenu.c:292 src/git/scm/changes.c:441
+#: src/editor/tabmenu.c:292 src/git/scm/changes.c:441 src/search/search.c:813
 msgid "Reveal in Files"
 msgstr "Dosyalarda Göster"
 
@@ -1276,6 +1281,7 @@ msgid "Delete %s?"
 msgstr "%s silinsin mi?"
 
 #: src/files/actions.c:243 src/git/scm/staging.c:570 src/git/scm/stash.c:199
+#: src/search/search.c:698
 msgid "Cancel"
 msgstr "Vazgeç"
 
@@ -1334,6 +1340,7 @@ msgid "Open Folder as Project"
 msgstr "Klasörü Proje Olarak Aç"
 
 #: src/files/actions.c:412 src/files/actions.c:416 src/files/actions.c:420
+#: src/search/search.c:809 src/search/search.c:816
 msgid "Open to the Side"
 msgstr "Yana Aç"
 
@@ -1521,7 +1528,8 @@ msgstr "DEĞİŞİKLİKLER  %u"
 msgid "Open Changes"
 msgstr "Değişiklikleri Aç"
 
-#: src/git/scm/changes.c:425 src/git/scm/commits.c:435 src/window/hints.c:22
+#: src/git/scm/changes.c:425 src/git/scm/commits.c:435 src/search/search.c:808
+#: src/window/hints.c:22
 msgid "Open File"
 msgstr "Dosyayı Aç"
 
@@ -1700,7 +1708,7 @@ msgstr ""
 "Bu klasörü bir Subversion sunucusundan alın (svn checkout) ya da bu "
 "bilgisayarda kendi deposu olması için boş bırakın"
 
-#: src/git/scm/scm.c:715
+#: src/git/scm/scm.c:715 src/search/search.c:1127
 msgid "Refresh"
 msgstr "Yenile"
 
@@ -1949,6 +1957,39 @@ msgstr "C header'ları yok"
 msgid "No compile flags"
 msgstr "Derleme flag'leri yok"
 
+#: src/lsp/problems.c:203
+msgid "On Screen"
+msgstr "Ekrandakiler"
+
+#: src/lsp/problems.c:203
+msgid "Other Open Files"
+msgstr "Diğer Açık Dosyalar"
+
+#: src/lsp/problems.c:227
+#, c-format
+msgid "%d Error"
+msgid_plural "%d Errors"
+msgstr[0] "%d Hata"
+msgstr[1] "%d Hata"
+
+#: src/lsp/problems.c:228
+#, c-format
+msgid "%d Warning"
+msgid_plural "%d Warnings"
+msgstr[0] "%d Uyarı"
+msgstr[1] "%d Uyarı"
+
+#: src/lsp/problems.c:229
+#, c-format
+msgid "%d Note"
+msgid_plural "%d Notes"
+msgstr[0] "%d Not"
+msgstr[1] "%d Not"
+
+#: src/lsp/problems.c:346
+msgid "No problems have been detected in the workspace."
+msgstr "Çalışma alanında sorun bulunmadı."
+
 #: src/popups/picker.c:57
 msgid "Search files, # for commands"
 msgstr "Dosya ara, komutlar için #"
@@ -1964,6 +2005,148 @@ msgstr "Eşleşen dosya yok"
 #: src/popups/quickopen.c:265
 msgid "Go to file by name (# for commands)"
 msgstr "Ada göre dosyaya git (komutlar için #)"
+
+#: src/search/search.c:183
+#, c-format
+msgid "in %d file"
+msgid_plural "in %d files"
+msgstr[0] "%d dosyada"
+msgstr[1] "%d dosyada"
+
+#: src/search/search.c:188
+#, c-format
+msgid "%d occurrence"
+msgid_plural "%d occurrences"
+msgstr[0] "%d eşleşme"
+msgstr[1] "%d eşleşme"
+
+#: src/search/search.c:197
+msgid "No results found."
+msgstr "Sonuç bulunamadı."
+
+#: src/search/search.c:197
+msgid "Searching…"
+msgstr "Aranıyor…"
+
+#: src/search/search.c:200
+#, c-format
+msgid "%d result"
+msgid_plural "%d results"
+msgstr[0] "%d sonuç"
+msgstr[1] "%d sonuç"
+
+#: src/search/search.c:203
+#, c-format
+msgctxt "search results"
+msgid "%s %s"
+msgstr "%2$s %1$s"
+
+#. TRANSLATORS: "12 results" and "in 3 files"; %2$s %1$s puts them the other way round.
+#: src/search/search.c:203
+#, c-format
+msgid "%s %s (search stopped there)"
+msgstr "%2$s %1$s (arama orada durdu)"
+
+#: src/search/search.c:403
+msgid "The search failed (is the regular expression valid?)"
+msgstr "Arama başarısız oldu (düzenli ifade geçerli mi?)"
+
+#: src/search/search.c:477
+msgid "Invalid regular expression"
+msgstr "Geçersiz düzenli ifade"
+
+#. TRANSLATORS: "2 occurrences" and "in 1 file".
+#: src/search/search.c:646
+#, c-format
+msgid "Replaced %s %s"
+msgstr "%2$s %1$s değiştirildi"
+
+#: src/search/search.c:683
+msgid "Replacing…"
+msgstr "Değiştiriliyor…"
+
+#: src/search/search.c:698 src/search/search.c:1078 src/window/commands.c:381
+msgid "Replace"
+msgstr "Değiştir"
+
+#: src/search/search.c:707
+#, c-format
+msgid "Replace %s %s with “%s”?"
+msgstr "%2$s %1$s “%3$s” ile değiştirilsin mi?"
+
+#. TRANSLATORS: "2 occurrences", "in 1 file" and the new text.
+#: src/search/search.c:707
+#, c-format
+msgid "Replace at least %s %s with “%s”?"
+msgstr "%2$s en az %1$s “%3$s” ile değiştirilsin mi?"
+
+#: src/search/search.c:712
+msgid ""
+"Open files are changed in their editors (unsaved, undoable); the others are "
+"written on disk."
+msgstr "Açık dosyalar düzenleyicilerinde değişir (kaydedilmez, geri alınabilir); ötekiler diske yazılır."
+
+#: src/search/search.c:817
+msgid "Copy Line"
+msgstr "Satırı Kopyala"
+
+#: src/search/search.c:1067
+msgctxt "placeholder"
+msgid "Search"
+msgstr "Ara"
+
+#: src/search/search.c:1071
+msgid "Match Case"
+msgstr "Büyük/Küçük Harf Eşleştir"
+
+#: src/search/search.c:1072
+msgid "Match Whole Word"
+msgstr "Tam Sözcük Eşleştir"
+
+#: src/search/search.c:1073
+msgid "Use Regular Expression"
+msgstr "Düzenli İfade Kullan"
+
+#: src/search/search.c:1082
+msgctxt "replace"
+msgid "All"
+msgstr "Tümü"
+
+#: src/search/search.c:1085
+msgid "Replace All"
+msgstr "Tümünü Değiştir"
+
+#: src/search/search.c:1097
+msgid "Toggle Replace"
+msgstr "Değiştirmeyi Göster/Gizle"
+
+#: src/search/search.c:1103
+msgid "Toggle Search Details"
+msgstr "Arama Ayrıntılarını Göster/Gizle"
+
+#: src/search/search.c:1111
+msgid "e.g. *.c, src/**/include"
+msgstr "örn. *.c, src/**/include"
+
+#: src/search/search.c:1112
+msgid "e.g. build, *.o"
+msgstr "örn. build, *.o"
+
+#: src/search/search.c:1113
+msgid "files to include"
+msgstr "aranacak dosyalar"
+
+#: src/search/search.c:1115
+msgid "files to exclude"
+msgstr "hariç tutulacak dosyalar"
+
+#: src/search/search.c:1129
+msgid "Collapse / Expand All"
+msgstr "Tümünü Daralt / Genişlet"
+
+#: src/search/search.c:1131
+msgid "Clear Search Results"
+msgstr "Arama Sonuçlarını Temizle"
 
 #: src/window/commands.c:373
 msgid "Save"
@@ -1996,10 +2179,6 @@ msgstr "Satıra Git…"
 #: src/window/commands.c:380
 msgid "Find"
 msgstr "Bul"
-
-#: src/window/commands.c:381
-msgid "Replace"
-msgstr "Değiştir"
 
 #: src/window/commands.c:382
 msgid "Find Next"
@@ -2385,11 +2564,11 @@ msgstr "Önceki Sekme"
 msgid "Last Used Tab"
 msgstr "Son Kullanılan Sekme"
 
-#: src/window/commands.c:482
+#: src/window/commands.c:482 src/window/docks/widgets.c:166
 msgid "Move Tab Left"
 msgstr "Sekmeyi Sola Taşı"
 
-#: src/window/commands.c:483
+#: src/window/commands.c:483 src/window/docks/widgets.c:166
 msgid "Move Tab Right"
 msgstr "Sekmeyi Sağa Taşı"
 
@@ -2556,6 +2735,100 @@ msgstr "Insane Minimal Modundan Çık"
 #: src/window/commands.c:906
 msgid "No matching commands"
 msgstr "Eşleşen komut yok"
+
+#: src/window/docks/docks.c:499
+msgid "SOURCE CONTROL"
+msgstr "KAYNAK DENETİMİ"
+
+#: src/window/docks/widgets.c:167
+msgid "Move to Left (Tab)"
+msgstr "Sola Taşı (Sekme)"
+
+#: src/window/docks/widgets.c:167
+msgid "Stack on Left (Above/Below)"
+msgstr "Sola Yığ (Üst/Alt)"
+
+#: src/window/docks/widgets.c:168
+msgid "Move to Bottom (Tab)"
+msgstr "Alta Taşı (Sekme)"
+
+#: src/window/docks/widgets.c:168
+msgid "Split on Bottom (Side by Side)"
+msgstr "Altta Böl (Yan Yana)"
+
+#: src/window/docks/widgets.c:169
+msgid "Move to Right (Tab)"
+msgstr "Sağa Taşı (Sekme)"
+
+#: src/window/docks/widgets.c:169
+msgid "Stack on Right (Above/Below)"
+msgstr "Sağa Yığ (Üst/Alt)"
+
+#: src/window/docks/widgets.c:170
+msgid "Collapse / Expand Panel"
+msgstr "Paneli Daralt / Genişlet"
+
+#: src/window/docks/widgets.c:170 src/window/docks/widgets.c:567
+msgid "Hide Panel"
+msgstr "Paneli Gizle"
+
+#: src/window/docks/widgets.c:171 src/window/docks/widgets.c:264
+#: src/window/docks/widgets.c:335
+msgid "Vertical Tab Bar"
+msgstr "Dikey Sekme Çubuğu"
+
+#: src/window/docks/widgets.c:264 src/window/docks/widgets.c:335
+msgid "Horizontal Tab Bar"
+msgstr "Yatay Sekme Çubuğu"
+
+#: src/window/docks/widgets.c:337
+msgid "Collapse / Expand Dock"
+msgstr "Panel Grubunu Daralt / Genişlet"
+
+#: src/window/docks/widgets.c:338
+msgid "Hide Dock"
+msgstr "Panel Grubunu Gizle"
+
+#: src/window/docks/widgets.c:339 src/window/titlebar.c:254
+#: src/window/titlebar.c:458
+msgid "Reset Panel Layout"
+msgstr "Panel Düzenini Sıfırla"
+
+#: src/window/docks/widgets.c:561
+msgid "Expand / Collapse Panel"
+msgstr "Paneli Genişlet / Daralt"
+
+#: src/window/docks/widgets.c:600
+msgid "More Panels"
+msgstr "Diğer Paneller"
+
+#: src/window/docks/widgets.c:862
+msgid "Files (Alt+1)"
+msgstr "Dosyalar (Alt+1)"
+
+#: src/window/docks/widgets.c:863
+msgid "Search (Ctrl+Shift+F)"
+msgstr "Arama (Ctrl+Shift+F)"
+
+#: src/window/docks/widgets.c:864
+msgid "Debug (F5)"
+msgstr "Hata Ayıklama (F5)"
+
+#: src/window/docks/widgets.c:864
+msgid "Terminal (Alt+3 / Ctrl+J)"
+msgstr "Terminal (Alt+3 / Ctrl+J)"
+
+#: src/window/docks/widgets.c:865
+msgid "Problems (Ctrl+Shift+M)"
+msgstr "Sorunlar (Ctrl+Shift+M)"
+
+#: src/window/docks/widgets.c:865
+msgid "Run and Debug (Ctrl+Shift+D)"
+msgstr "Çalıştır ve Hata Ayıkla (Ctrl+Shift+D)"
+
+#: src/window/docks/widgets.c:866
+msgid "Hierarchy (Shift+Alt+H)"
+msgstr "Hiyerarşi (Shift+Alt+H)"
 
 #: src/window/hints.c:22
 msgid "Move"
@@ -2958,10 +3231,6 @@ msgstr "Eklentiler Klasörünü Aç"
 #: src/window/titlebar.c:252
 msgid "Having a Problem?…"
 msgstr "Bir Sorun mu Var?…"
-
-#: src/window/titlebar.c:254 src/window/titlebar.c:458
-msgid "Reset Panel Layout"
-msgstr "Panel Düzenini Sıfırla"
 
 #: src/window/titlebar.c:521
 msgid "Menu"

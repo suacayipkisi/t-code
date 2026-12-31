@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-31 07:47+0300\n"
+"POT-Creation-Date: 2026-12-31 09:27+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -119,7 +119,8 @@ msgid ""
 msgstr ""
 
 #: src/dialogs/settings.c:155 src/files/actions.c:409 src/files/actions.c:412
-#: src/files/actions.c:416 src/files/actions.c:420 src/window/hints.c:27
+#: src/files/actions.c:416 src/files/actions.c:420 src/search/search.c:816
+#: src/window/hints.c:27
 msgid "Open"
 msgstr ""
 
@@ -732,7 +733,8 @@ msgstr ""
 msgid "Hierarchy"
 msgstr ""
 
-#: src/dialogs/settings.c:869 src/window/titlebar.c:154
+#: src/dialogs/settings.c:869 src/window/docks/widgets.c:866
+#: src/window/titlebar.c:154
 msgid "Outline"
 msgstr ""
 
@@ -744,11 +746,13 @@ msgstr ""
 msgid "Run and Debug"
 msgstr ""
 
-#: src/dialogs/settings.c:870 src/window/titlebar.c:155
+#: src/dialogs/settings.c:870 src/window/docks/widgets.c:867
+#: src/window/titlebar.c:155
 msgid "Plugins"
 msgstr ""
 
-#: src/dialogs/settings.c:870 src/window/titlebar.c:155
+#: src/dialogs/settings.c:870 src/window/docks/widgets.c:867
+#: src/window/titlebar.c:155
 msgid "Testing"
 msgstr ""
 
@@ -1094,15 +1098,16 @@ msgid "Stop Comparing"
 msgstr ""
 
 #: src/editor/tabmenu.c:288 src/files/actions.c:400 src/git/scm/changes.c:438
-#: src/git/scm/commits.c:437
+#: src/git/scm/commits.c:437 src/search/search.c:811 src/search/search.c:817
 msgid "Copy Path"
 msgstr ""
 
 #: src/editor/tabmenu.c:289 src/files/actions.c:400 src/git/scm/changes.c:439
+#: src/search/search.c:812
 msgid "Copy Relative Path"
 msgstr ""
 
-#: src/editor/tabmenu.c:292 src/git/scm/changes.c:441
+#: src/editor/tabmenu.c:292 src/git/scm/changes.c:441 src/search/search.c:813
 msgid "Reveal in Files"
 msgstr ""
 
@@ -1146,6 +1151,7 @@ msgid "Delete %s?"
 msgstr ""
 
 #: src/files/actions.c:243 src/git/scm/staging.c:570 src/git/scm/stash.c:199
+#: src/search/search.c:698
 msgid "Cancel"
 msgstr ""
 
@@ -1204,6 +1210,7 @@ msgid "Open Folder as Project"
 msgstr ""
 
 #: src/files/actions.c:412 src/files/actions.c:416 src/files/actions.c:420
+#: src/search/search.c:809 src/search/search.c:816
 msgid "Open to the Side"
 msgstr ""
 
@@ -1387,7 +1394,8 @@ msgstr ""
 msgid "Open Changes"
 msgstr ""
 
-#: src/git/scm/changes.c:425 src/git/scm/commits.c:435 src/window/hints.c:22
+#: src/git/scm/changes.c:425 src/git/scm/commits.c:435 src/search/search.c:808
+#: src/window/hints.c:22
 msgid "Open File"
 msgstr ""
 
@@ -1561,7 +1569,7 @@ msgid ""
 "empty for a repository of its own on this computer"
 msgstr ""
 
-#: src/git/scm/scm.c:715
+#: src/git/scm/scm.c:715 src/search/search.c:1127
 msgid "Refresh"
 msgstr ""
 
@@ -1806,6 +1814,39 @@ msgstr ""
 msgid "No compile flags"
 msgstr ""
 
+#: src/lsp/problems.c:203
+msgid "On Screen"
+msgstr ""
+
+#: src/lsp/problems.c:203
+msgid "Other Open Files"
+msgstr ""
+
+#: src/lsp/problems.c:227
+#, c-format
+msgid "%d Error"
+msgid_plural "%d Errors"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lsp/problems.c:228
+#, c-format
+msgid "%d Warning"
+msgid_plural "%d Warnings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lsp/problems.c:229
+#, c-format
+msgid "%d Note"
+msgid_plural "%d Notes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lsp/problems.c:346
+msgid "No problems have been detected in the workspace."
+msgstr ""
+
 #: src/popups/picker.c:57
 msgid "Search files, # for commands"
 msgstr ""
@@ -1820,6 +1861,148 @@ msgstr ""
 
 #: src/popups/quickopen.c:265
 msgid "Go to file by name (# for commands)"
+msgstr ""
+
+#: src/search/search.c:183
+#, c-format
+msgid "in %d file"
+msgid_plural "in %d files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/search/search.c:188
+#, c-format
+msgid "%d occurrence"
+msgid_plural "%d occurrences"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/search/search.c:197
+msgid "No results found."
+msgstr ""
+
+#: src/search/search.c:197
+msgid "Searching…"
+msgstr ""
+
+#: src/search/search.c:200
+#, c-format
+msgid "%d result"
+msgid_plural "%d results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/search/search.c:203
+#, c-format
+msgctxt "search results"
+msgid "%s %s"
+msgstr ""
+
+#. TRANSLATORS: "12 results" and "in 3 files"; %2$s %1$s puts them the other way round.
+#: src/search/search.c:203
+#, c-format
+msgid "%s %s (search stopped there)"
+msgstr ""
+
+#: src/search/search.c:403
+msgid "The search failed (is the regular expression valid?)"
+msgstr ""
+
+#: src/search/search.c:477
+msgid "Invalid regular expression"
+msgstr ""
+
+#. TRANSLATORS: "2 occurrences" and "in 1 file".
+#: src/search/search.c:646
+#, c-format
+msgid "Replaced %s %s"
+msgstr ""
+
+#: src/search/search.c:683
+msgid "Replacing…"
+msgstr ""
+
+#: src/search/search.c:698 src/search/search.c:1078 src/window/commands.c:381
+msgid "Replace"
+msgstr ""
+
+#: src/search/search.c:707
+#, c-format
+msgid "Replace %s %s with “%s”?"
+msgstr ""
+
+#. TRANSLATORS: "2 occurrences", "in 1 file" and the new text.
+#: src/search/search.c:707
+#, c-format
+msgid "Replace at least %s %s with “%s”?"
+msgstr ""
+
+#: src/search/search.c:712
+msgid ""
+"Open files are changed in their editors (unsaved, undoable); the others are "
+"written on disk."
+msgstr ""
+
+#: src/search/search.c:817
+msgid "Copy Line"
+msgstr ""
+
+#: src/search/search.c:1067
+msgctxt "placeholder"
+msgid "Search"
+msgstr ""
+
+#: src/search/search.c:1071
+msgid "Match Case"
+msgstr ""
+
+#: src/search/search.c:1072
+msgid "Match Whole Word"
+msgstr ""
+
+#: src/search/search.c:1073
+msgid "Use Regular Expression"
+msgstr ""
+
+#: src/search/search.c:1082
+msgctxt "replace"
+msgid "All"
+msgstr ""
+
+#: src/search/search.c:1085
+msgid "Replace All"
+msgstr ""
+
+#: src/search/search.c:1097
+msgid "Toggle Replace"
+msgstr ""
+
+#: src/search/search.c:1103
+msgid "Toggle Search Details"
+msgstr ""
+
+#: src/search/search.c:1111
+msgid "e.g. *.c, src/**/include"
+msgstr ""
+
+#: src/search/search.c:1112
+msgid "e.g. build, *.o"
+msgstr ""
+
+#: src/search/search.c:1113
+msgid "files to include"
+msgstr ""
+
+#: src/search/search.c:1115
+msgid "files to exclude"
+msgstr ""
+
+#: src/search/search.c:1129
+msgid "Collapse / Expand All"
+msgstr ""
+
+#: src/search/search.c:1131
+msgid "Clear Search Results"
 msgstr ""
 
 #: src/window/commands.c:373
@@ -1852,10 +2035,6 @@ msgstr ""
 
 #: src/window/commands.c:380
 msgid "Find"
-msgstr ""
-
-#: src/window/commands.c:381
-msgid "Replace"
 msgstr ""
 
 #: src/window/commands.c:382
@@ -2242,11 +2421,11 @@ msgstr ""
 msgid "Last Used Tab"
 msgstr ""
 
-#: src/window/commands.c:482
+#: src/window/commands.c:482 src/window/docks/widgets.c:166
 msgid "Move Tab Left"
 msgstr ""
 
-#: src/window/commands.c:483
+#: src/window/commands.c:483 src/window/docks/widgets.c:166
 msgid "Move Tab Right"
 msgstr ""
 
@@ -2412,6 +2591,100 @@ msgstr ""
 
 #: src/window/commands.c:906
 msgid "No matching commands"
+msgstr ""
+
+#: src/window/docks/docks.c:499
+msgid "SOURCE CONTROL"
+msgstr ""
+
+#: src/window/docks/widgets.c:167
+msgid "Move to Left (Tab)"
+msgstr ""
+
+#: src/window/docks/widgets.c:167
+msgid "Stack on Left (Above/Below)"
+msgstr ""
+
+#: src/window/docks/widgets.c:168
+msgid "Move to Bottom (Tab)"
+msgstr ""
+
+#: src/window/docks/widgets.c:168
+msgid "Split on Bottom (Side by Side)"
+msgstr ""
+
+#: src/window/docks/widgets.c:169
+msgid "Move to Right (Tab)"
+msgstr ""
+
+#: src/window/docks/widgets.c:169
+msgid "Stack on Right (Above/Below)"
+msgstr ""
+
+#: src/window/docks/widgets.c:170
+msgid "Collapse / Expand Panel"
+msgstr ""
+
+#: src/window/docks/widgets.c:170 src/window/docks/widgets.c:567
+msgid "Hide Panel"
+msgstr ""
+
+#: src/window/docks/widgets.c:171 src/window/docks/widgets.c:264
+#: src/window/docks/widgets.c:335
+msgid "Vertical Tab Bar"
+msgstr ""
+
+#: src/window/docks/widgets.c:264 src/window/docks/widgets.c:335
+msgid "Horizontal Tab Bar"
+msgstr ""
+
+#: src/window/docks/widgets.c:337
+msgid "Collapse / Expand Dock"
+msgstr ""
+
+#: src/window/docks/widgets.c:338
+msgid "Hide Dock"
+msgstr ""
+
+#: src/window/docks/widgets.c:339 src/window/titlebar.c:254
+#: src/window/titlebar.c:458
+msgid "Reset Panel Layout"
+msgstr ""
+
+#: src/window/docks/widgets.c:561
+msgid "Expand / Collapse Panel"
+msgstr ""
+
+#: src/window/docks/widgets.c:600
+msgid "More Panels"
+msgstr ""
+
+#: src/window/docks/widgets.c:862
+msgid "Files (Alt+1)"
+msgstr ""
+
+#: src/window/docks/widgets.c:863
+msgid "Search (Ctrl+Shift+F)"
+msgstr ""
+
+#: src/window/docks/widgets.c:864
+msgid "Debug (F5)"
+msgstr ""
+
+#: src/window/docks/widgets.c:864
+msgid "Terminal (Alt+3 / Ctrl+J)"
+msgstr ""
+
+#: src/window/docks/widgets.c:865
+msgid "Problems (Ctrl+Shift+M)"
+msgstr ""
+
+#: src/window/docks/widgets.c:865
+msgid "Run and Debug (Ctrl+Shift+D)"
+msgstr ""
+
+#: src/window/docks/widgets.c:866
+msgid "Hierarchy (Shift+Alt+H)"
 msgstr ""
 
 #: src/window/hints.c:22
@@ -2811,10 +3084,6 @@ msgstr ""
 
 #: src/window/titlebar.c:252
 msgid "Having a Problem?…"
-msgstr ""
-
-#: src/window/titlebar.c:254 src/window/titlebar.c:458
-msgid "Reset Panel Layout"
 msgstr ""
 
 #: src/window/titlebar.c:521

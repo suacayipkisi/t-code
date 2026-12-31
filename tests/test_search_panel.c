@@ -3,6 +3,7 @@
  * display; skipped without one. */
 #define _DEFAULT_SOURCE
 #include "search/search.h"
+#include "application/i18n.h"
 #include "util.h"
 #include "widgets.h"
 
@@ -470,6 +471,28 @@ static void test_replace_in_editor(void)
   g_free(path);
 }
 
+/* In Turkish the files come before the results (%2$s %1$s). */
+static void test_turkish(void)
+{
+  const char *mo = "build/locale/tr/LC_MESSAGES/t-code.mo";
+
+  if (!g_file_test(mo, G_FILE_TEST_EXISTS)) {
+    g_test_skip("built without translations (no msgfmt)");
+    return;
+  }
+  i18n_load_file(mo);
+  reset_options();
+  search_for("foo");
+  char *text = g_strdup(summary());
+  search_for("nothing has this");
+  char *none = g_strdup(summary());
+  i18n_load_file(NULL);
+  g_assert_cmpstr(text, ==, "2 dosyada 4 sonuç");
+  g_assert_cmpstr(none, ==, "Sonuç bulunamadı.");
+  g_free(text);
+  g_free(none);
+}
+
 int main(int argc, char **argv)
 {
   GString *many = g_string_new(NULL);
@@ -503,6 +526,7 @@ int main(int argc, char **argv)
   gtk_window_present(GTK_WINDOW(window));
 
   g_test_add_func("/search-panel/results", test_results);
+  g_test_add_func("/search-panel/turkish", test_turkish);
   g_test_add_func("/search-panel/results-grep", test_results_grep);
   g_test_add_func("/search-panel/open", test_open);
   g_test_add_func("/search-panel/fold", test_fold);

@@ -7,6 +7,7 @@
  */
 #include "window/docks/docks.h"
 
+#include "application/i18n.h"
 #include "debug/debugger.h"
 #include "debug/view/debugview.h"
 #include "editor/dropzone.h"
@@ -162,12 +163,12 @@ typedef enum {
 } DockAction;
 
 static const char *const dock_action_labels[] = {
-  [DOCK_TAB_LEFT] = "Move Tab Left",           [DOCK_TAB_RIGHT] = "Move Tab Right",
-  [DOCK_TO_LEFT] = "Move to Left (Tab)",       [DOCK_STACK_LEFT] = "Stack on Left (Above/Below)",
-  [DOCK_TO_BOTTOM] = "Move to Bottom (Tab)",   [DOCK_SPLIT_BOTTOM] = "Split on Bottom (Side by Side)",
-  [DOCK_TO_RIGHT] = "Move to Right (Tab)",     [DOCK_STACK_RIGHT] = "Stack on Right (Above/Below)",
-  [DOCK_COLLAPSE] = "Collapse / Expand Panel", [DOCK_HIDE] = "Hide Panel",
-  [DOCK_VERTICAL] = "Vertical Tab Bar",
+  [DOCK_TAB_LEFT] = N_("Move Tab Left"),           [DOCK_TAB_RIGHT] = N_("Move Tab Right"),
+  [DOCK_TO_LEFT] = N_("Move to Left (Tab)"),       [DOCK_STACK_LEFT] = N_("Stack on Left (Above/Below)"),
+  [DOCK_TO_BOTTOM] = N_("Move to Bottom (Tab)"),   [DOCK_SPLIT_BOTTOM] = N_("Split on Bottom (Side by Side)"),
+  [DOCK_TO_RIGHT] = N_("Move to Right (Tab)"),     [DOCK_STACK_RIGHT] = N_("Stack on Right (Above/Below)"),
+  [DOCK_COLLAPSE] = N_("Collapse / Expand Panel"), [DOCK_HIDE] = N_("Hide Panel"),
+  [DOCK_VERTICAL] = N_("Vertical Tab Bar"),
 };
 
 static char *menu_target_page;
@@ -241,7 +242,7 @@ static void on_switcher_right_click(GtkGestureClick *gesture, int n_press G_GNUC
     gtk_popover_set_has_arrow(pop, FALSE);
     gtk_widget_add_css_class(GTK_WIDGET(pop), "tcode-menu");
     for (DockAction i = 0; i < G_N_ELEMENTS(dock_action_labels); i++) {
-      GtkWidget *btn = gtk_button_new_with_label(dock_action_labels[i]);
+      GtkWidget *btn = gtk_button_new_with_label(_(dock_action_labels[i]));
       gtk_button_set_has_frame(GTK_BUTTON(btn), FALSE);
       gtk_widget_set_halign(btn, GTK_ALIGN_FILL);
       gtk_label_set_xalign(GTK_LABEL(gtk_button_get_child(GTK_BUTTON(btn))), 0);
@@ -259,7 +260,8 @@ static void on_switcher_right_click(GtkGestureClick *gesture, int n_press G_GNUC
   GtkWidget *vertical = g_object_get_data(G_OBJECT(pop), "tcode-vertical");
   Dock *dock = panel_dock(t, page);
   gtk_widget_set_visible(vertical, dock && dock->side == 0); /* the left side's only */
-  gtk_button_set_label(GTK_BUTTON(vertical), t->settings.left_vertical ? "Horizontal Tab Bar" : "Vertical Tab Bar");
+  gtk_button_set_label(GTK_BUTTON(vertical),
+                       t->settings.left_vertical ? _("Horizontal Tab Bar") : _("Vertical Tab Bar"));
   gtk_label_set_xalign(GTK_LABEL(gtk_button_get_child(GTK_BUTTON(vertical))), 0);
   gtk_popover_set_pointing_to(pop, &(const GdkRectangle){ (int)pt.x, (int)pt.y, 1, 1 });
   gtk_popover_popup(pop);
@@ -330,11 +332,11 @@ static void on_header_right_click(GtkGestureClick *gesture, int n_press G_GNUC_U
   GMenu *menu = panels_menu(), *section = g_menu_new();
 
   if (dock->side == 0)
-    g_menu_append(section, dock->t->settings.left_vertical ? "Horizontal Tab Bar" : "Vertical Tab Bar",
+    g_menu_append(section, dock->t->settings.left_vertical ? _("Horizontal Tab Bar") : _("Vertical Tab Bar"),
                   "dock.vertical");
-  g_menu_append(section, "Collapse / Expand Dock", "dock.collapse");
-  g_menu_append(section, "Hide Dock", "dock.hide");
-  g_menu_append(section, "Reset Panel Layout", "win.reset-panels");
+  g_menu_append(section, _("Collapse / Expand Dock"), "dock.collapse");
+  g_menu_append(section, _("Hide Dock"), "dock.hide");
+  g_menu_append(section, _("Reset Panel Layout"), "win.reset-panels");
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
   g_object_unref(section);
   if (!pop) {
@@ -411,7 +413,9 @@ static void fill_more(GtkMenuButton *more, gpointer data G_GNUC_UNUSED)
       GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
       GtkWidget *button = gtk_button_new();
       gtk_box_append(GTK_BOX(row), gtk_image_new_from_icon_name(gtk_stack_page_get_icon_name(page)));
-      gtk_box_append(GTK_BOX(row), gtk_label_new(gtk_stack_page_get_title(page)));
+      char *title = panel_title(gtk_stack_page_get_title(page));
+      gtk_box_append(GTK_BOX(row), gtk_label_new(title));
+      g_free(title);
       gtk_button_set_child(GTK_BUTTON(button), row);
       gtk_button_set_has_frame(GTK_BUTTON(button), FALSE);
       g_object_set_data_full(G_OBJECT(button), "tcode-page", g_strdup(gtk_stack_page_get_name(page)), g_free);
@@ -554,13 +558,13 @@ Dock *dock_new(App *t, int side)
 
   gtk_button_set_has_frame(GTK_BUTTON(collapse_btn), FALSE);
   gtk_widget_set_focusable(collapse_btn, FALSE);
-  gtk_widget_set_tooltip_text(collapse_btn, "Expand / Collapse Panel");
+  gtk_widget_set_tooltip_text(collapse_btn, _("Expand / Collapse Panel"));
   gtk_widget_add_css_class(collapse_btn, "tcode-dock-close");
   g_signal_connect(collapse_btn, "clicked", G_CALLBACK(on_collapse_dock_clicked), dock);
 
   gtk_button_set_has_frame(GTK_BUTTON(close_btn), FALSE);
   gtk_widget_set_focusable(close_btn, FALSE);
-  gtk_widget_set_tooltip_text(close_btn, "Hide Panel");
+  gtk_widget_set_tooltip_text(close_btn, _("Hide Panel"));
   gtk_widget_add_css_class(close_btn, "tcode-dock-close");
   g_signal_connect(close_btn, "clicked", G_CALLBACK(on_close_dock_clicked), dock);
 
@@ -593,7 +597,7 @@ Dock *dock_new(App *t, int side)
   GtkWidget *more = gtk_menu_button_new();
   gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(more), "tcode-more-symbolic");
   gtk_menu_button_set_has_frame(GTK_MENU_BUTTON(more), FALSE);
-  gtk_widget_set_tooltip_text(more, "More Panels");
+  gtk_widget_set_tooltip_text(more, _("More Panels"));
   gtk_widget_add_css_class(more, "tcode-dock-close");
   gtk_widget_set_focusable(more, FALSE);
   gtk_widget_set_visible(more, FALSE);
@@ -853,13 +857,14 @@ void docks_create(App *t)
   GtkDropTarget *ed_drop = gtk_drop_target_new(G_TYPE_FILE, GDK_ACTION_MOVE | GDK_ACTION_COPY); /* from Files */
   Dock *docks[3];
   /* clang-format off */
+  /* Source Control's stays English here: see panel_title(). */
   static const struct { int side; const char *name, *title; } order[] = {
-    { 0, "files", "Files (Alt+1)" },      { 0, "scm", "SOURCE CONTROL" },
-    { 0, "search", "Search (Ctrl+Shift+F)" },
-    { 1, "shell", "Terminal (Alt+3 / Ctrl+J)" }, { 1, "debug", "Debug (F5)" },
-    { 0, "run", "Run and Debug (Ctrl+Shift+D)" }, { 1, "problems", "Problems (Ctrl+Shift+M)" },
-    { 2, "outline", "Outline" },          { 2, "hierarchy", "Hierarchy (Shift+Alt+H)" },
-    { 2, "testing", "Testing" },          { 0, "plugins", "Plugins" },
+    { 0, "files", N_("Files (Alt+1)") },      { 0, "scm", "SOURCE CONTROL" },
+    { 0, "search", N_("Search (Ctrl+Shift+F)") },
+    { 1, "shell", N_("Terminal (Alt+3 / Ctrl+J)") }, { 1, "debug", N_("Debug (F5)") },
+    { 0, "run", N_("Run and Debug (Ctrl+Shift+D)") }, { 1, "problems", N_("Problems (Ctrl+Shift+M)") },
+    { 2, "outline", N_("Outline") },          { 2, "hierarchy", N_("Hierarchy (Shift+Alt+H)") },
+    { 2, "testing", N_("Testing") },          { 0, "plugins", N_("Plugins") },
   };
   /* clang-format on */
 
@@ -896,7 +901,7 @@ void docks_create(App *t)
                        : strcmp(name, "hierarchy") == 0 ? clip_box(hierarchy_panel(t), TRUE)
                        : strcmp(name, "testing") == 0   ? clip_box(testing_panel(t), TRUE)
                                                         : clip_box(plugins_panel(t), TRUE);
-    add_dock_page(docks[order[i].side], child, name, order[i].title, panel_icon(name));
+    add_dock_page(docks[order[i].side], child, name, _(order[i].title), panel_icon(name));
     panel_id(name);
   }
   update_docks(t);

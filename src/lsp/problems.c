@@ -3,6 +3,7 @@
  */
 #include "lsp/problems.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "files/files.h"
@@ -199,7 +200,7 @@ static void add_section(App *t, GPtrArray *rows, gboolean shown, int counts[3])
     if (!diags || diags->len == 0 || tab_shown(tab) != shown)
       continue;
     if (!headed)
-      g_ptr_array_add(rows, heading_new(shown ? "On Screen" : "Other Open Files"));
+      g_ptr_array_add(rows, heading_new(shown ? _("On Screen") : _("Other Open Files")));
     headed = TRUE;
     char *name = g_path_get_basename(tab->path);
     for (guint j = 0; j < diags->len; j++) {
@@ -210,6 +211,22 @@ static void add_section(App *t, GPtrArray *rows, gboolean shown, int counts[3])
     }
     g_free(name);
   }
+}
+
+/* "3 Errors": format has the count's place. */
+static void set_count(GtkLabel *label, const char *format, int count)
+{
+  char *text = g_strdup_printf(format, count);
+
+  gtk_label_set_text(label, text);
+  g_free(text);
+}
+
+static void show_counts(const int counts[3])
+{
+  set_count(pv.err_label, i18n_plural("%d Error", "%d Errors", (unsigned long)counts[0]), counts[0]);
+  set_count(pv.warn_label, i18n_plural("%d Warning", "%d Warnings", (unsigned long)counts[1]), counts[1]);
+  set_count(pv.info_label, i18n_plural("%d Note", "%d Notes", (unsigned long)counts[2]), counts[2]);
 }
 
 /* Rebuilds the list from every open editor's diagnostics, the files on screen first (when they are not the ones shown: the
@@ -230,15 +247,7 @@ static void rebuild(App *t)
   add_section(t, rows, FALSE, counts);
   g_list_store_splice(pv.model, 0, g_list_model_get_n_items(G_LIST_MODEL(pv.model)), rows->pdata, rows->len);
   g_ptr_array_unref(rows);
-  text = g_strdup_printf("%d Errors", counts[0]);
-  gtk_label_set_text(pv.err_label, text);
-  g_free(text);
-  text = g_strdup_printf("%d Warnings", counts[1]);
-  gtk_label_set_text(pv.warn_label, text);
-  g_free(text);
-  text = g_strdup_printf("%d Notes", counts[2]);
-  gtk_label_set_text(pv.info_label, text);
-  g_free(text);
+  show_counts(counts);
   gtk_widget_set_visible(pv.empty_label, counts[0] + counts[1] + counts[2] == 0);
   gtk_widget_set_visible(gtk_widget_get_parent(pv.list), counts[0] + counts[1] + counts[2] > 0); /* its scroll */
 }
@@ -295,24 +304,25 @@ GtkWidget *problems_panel(App *t)
   GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
   gtk_widget_add_css_class(header, "tcode-problems-header");
 
-  pv.err_label = GTK_LABEL(gtk_label_new("0 Errors"));
+  pv.err_label = GTK_LABEL(gtk_label_new(NULL));
   gtk_widget_add_css_class(GTK_WIDGET(pv.err_label), "tcode-problem-error");
   gtk_widget_add_css_class(GTK_WIDGET(pv.err_label), "tcode-problems-badge");
   gtk_label_set_ellipsize(pv.err_label, PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(header), GTK_WIDGET(pv.err_label));
 
-  pv.warn_label = GTK_LABEL(gtk_label_new("0 Warnings"));
+  pv.warn_label = GTK_LABEL(gtk_label_new(NULL));
   gtk_widget_add_css_class(GTK_WIDGET(pv.warn_label), "tcode-problem-warning");
   gtk_widget_add_css_class(GTK_WIDGET(pv.warn_label), "tcode-problems-badge");
   gtk_label_set_ellipsize(pv.warn_label, PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(header), GTK_WIDGET(pv.warn_label));
 
-  pv.info_label = GTK_LABEL(gtk_label_new("0 Notes"));
+  pv.info_label = GTK_LABEL(gtk_label_new(NULL));
   gtk_widget_add_css_class(GTK_WIDGET(pv.info_label), "tcode-problem-info");
   gtk_widget_add_css_class(GTK_WIDGET(pv.info_label), "tcode-problems-badge");
   gtk_label_set_ellipsize(pv.info_label, PANGO_ELLIPSIZE_END);
   gtk_box_append(GTK_BOX(header), GTK_WIDGET(pv.info_label));
 
+  show_counts((const int[3]){ 0 });
   gtk_box_append(GTK_BOX(box), header);
 
   /* Scrolled list of problems */
@@ -333,7 +343,7 @@ GtkWidget *problems_panel(App *t)
   gtk_widget_set_vexpand(pv.list, TRUE);
   g_signal_connect(pv.list, "activate", G_CALLBACK(on_row_activated), t);
 
-  pv.empty_label = gtk_label_new("No problems have been detected in the workspace.");
+  pv.empty_label = gtk_label_new(_("No problems have been detected in the workspace."));
   gtk_widget_set_margin_top(pv.empty_label, 20);
   gtk_widget_set_margin_bottom(pv.empty_label, 20);
   gtk_widget_add_css_class(pv.empty_label, "tcode-problem-location");

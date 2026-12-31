@@ -2443,8 +2443,8 @@ static void test_problems_panel(void)
   problems_update(&app);
   problems_update(&app);
   flush_problems();
-  g_assert_cmpstr(gtk_label_get_text(pv.err_label), ==, "1 Errors");
-  g_assert_cmpstr(gtk_label_get_text(pv.warn_label), ==, "1 Warnings");
+  g_assert_cmpstr(gtk_label_get_text(pv.err_label), ==, "1 Error");
+  g_assert_cmpstr(gtk_label_get_text(pv.warn_label), ==, "1 Warning");
   g_assert_cmpstr(gtk_label_get_text(pv.info_label), ==, "0 Notes");
   g_assert_cmpuint(g_list_model_get_n_items(G_LIST_MODEL(pv.model)), ==, 3); /* the heading, then the two */
   g_assert_false(gtk_widget_get_visible(pv.empty_label));

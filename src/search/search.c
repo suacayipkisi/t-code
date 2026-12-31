@@ -11,6 +11,7 @@
  */
 #include "search/search.h"
 
+#include "application/i18n.h"
 #include "editor/editor.h"
 #include "editor/tabs.h"
 #include "files/files.h"
@@ -176,19 +177,35 @@ static void set_summary(const char *text, gboolean error)
     gtk_widget_remove_css_class(GTK_WIDGET(search.summary), "error");
 }
 
+/* The parts of "12 occurrences in 3 files", to be put together by a translated sentence. */
+static char *in_files(int files)
+{
+  return g_strdup_printf(i18n_plural("in %d file", "in %d files", (unsigned long)files), files);
+}
+
+static char *occurrences(int count)
+{
+  return g_strdup_printf(i18n_plural("%d occurrence", "%d occurrences", (unsigned long)count), count);
+}
+
 /* The summary for the results so far. */
 static void update_summary(void)
 {
   char *text;
 
   if (search.hits == 0) {
-    set_summary(search.run ? "Searching…" : "No results found.", FALSE);
+    set_summary(search.run ? _("Searching…") : _("No results found."), FALSE);
     return;
   }
-  text = g_strdup_printf("%d result%s in %d file%s%s", search.hits, search.hits == 1 ? "" : "s", search.files,
-                         search.files == 1 ? "" : "s", search.truncated ? " (search stopped there)" : "");
+  char *results = g_strdup_printf(i18n_plural("%d result", "%d results", (unsigned long)search.hits), search.hits);
+  char *files = in_files(search.files);
+  /* TRANSLATORS: "12 results" and "in 3 files"; %2$s %1$s puts them the other way round. */
+  text = g_strdup_printf(search.truncated ? _("%s %s (search stopped there)") : C_("search results", "%s %s"), results,
+                         files);
   set_summary(text, FALSE);
   g_free(text);
+  g_free(results);
+  g_free(files);
 }
 
 static void fill_row(GtkWidget *wrap, TcodeSearchRow *row);
@@ -383,7 +400,7 @@ static void on_exit(GObject *source, GAsyncResult *result, gpointer data)
     if (ok && search.hits == 0 && g_subprocess_get_if_exited(G_SUBPROCESS(source)) &&
         g_subprocess_get_exit_status(G_SUBPROCESS(source)) > 1) {
       g_warning("search failed (exit %d)", g_subprocess_get_exit_status(G_SUBPROCESS(source)));
-      set_summary("The search failed (is the regular expression valid?)", TRUE);
+      set_summary(_("The search failed (is the regular expression valid?)"), TRUE);
     } else
       update_summary();
   }
@@ -457,7 +474,7 @@ static void start_search(void)
   }
   regex = search_regex(&q, &error);
   if (!regex) {
-    set_summary("Invalid regular expression", TRUE);
+    set_summary(_("Invalid regular expression"), TRUE);
     g_error_free(error);
     g_free(rg);
     return;
@@ -624,9 +641,12 @@ static void on_files_listed(GObject *source, GAsyncResult *result, gpointer data
     g_regex_unref(regex);
   if (out)
     g_bytes_unref(out);
-  char *said = g_strdup_printf("Replaced %d occurrence%s in %d file%s", replaced, replaced == 1 ? "" : "s", files,
-                               files == 1 ? "" : "s");
+  char *what = occurrences(replaced), *where = in_files(files);
+  /* TRANSLATORS: "2 occurrences" and "in 1 file". */
+  char *said = g_strdup_printf(_("Replaced %s %s"), what, where);
   status_say(search.app, said);
+  g_free(what);
+  g_free(where);
   g_free(said);
   start_search(); /* what is left */
 }
@@ -660,7 +680,7 @@ void search_replace_run(void)
   g_cancellable_cancel(search.replace_cancel);
   g_clear_object(&search.replace_cancel);
   search.replace_cancel = g_cancellable_new();
-  set_summary("Replacing…", FALSE);
+  set_summary(_("Replacing…"), FALSE);
   g_subprocess_communicate_async(proc, NULL, search.replace_cancel, on_files_listed,
                                  g_strdup(search.app->project.root));
   g_object_unref(proc);
@@ -675,19 +695,22 @@ static void on_replace_answer(GObject *dialog, GAsyncResult *result, gpointer da
 /* Replace All: asks first, with what the results counted. */
 static void replace_all(void)
 {
-  static const char *const buttons[] = { "Cancel", "Replace", NULL };
+  const char *const buttons[] = { _("Cancel"), _("Replace"), NULL };
   const char *replacement = gtk_editable_get_text(GTK_EDITABLE(search.replacement));
   GtkAlertDialog *dialog;
   char *question;
 
   if (!*gtk_editable_get_text(GTK_EDITABLE(search.entry)) || search.hits == 0)
     return;
-  question = g_strdup_printf("Replace %s%d occurrence%s in %d file%s with “%s”?", search.truncated ? "at least " : "",
-                             search.hits, search.hits == 1 ? "" : "s", search.files, search.files == 1 ? "" : "s",
-                             replacement);
+  char *what = occurrences(search.hits), *where = in_files(search.files);
+  /* TRANSLATORS: "2 occurrences", "in 1 file" and the new text. */
+  question = g_strdup_printf(search.truncated ? _("Replace at least %s %s with “%s”?") : _("Replace %s %s with “%s”?"),
+                             what, where, replacement);
+  g_free(what);
+  g_free(where);
   dialog = gtk_alert_dialog_new("%s", question);
-  gtk_alert_dialog_set_detail(dialog, "Open files are changed in their editors (unsaved, undoable); the others are "
-                                      "written on disk.");
+  gtk_alert_dialog_set_detail(dialog, _("Open files are changed in their editors (unsaved, undoable); the others are "
+                                        "written on disk."));
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
   gtk_alert_dialog_set_default_button(dialog, 1);
@@ -781,13 +804,17 @@ static void hit_reveal(gpointer data)
 
 static void on_results_menu(GtkWidget *list, double x, double y, gpointer data G_GNUC_UNUSED)
 {
-  static const MenuItem file_items[] = {
-    { "Open File", hit_open },      { "Open to the Side", hit_open_side },       { NULL, NULL },
-    { "Copy Path", hit_copy_path }, { "Copy Relative Path", hit_copy_relative }, { "Reveal in Files", hit_reveal },
+  const MenuItem file_items[] = {
+    { _("Open File"), hit_open },
+    { _("Open to the Side"), hit_open_side },
+    { NULL, NULL },
+    { _("Copy Path"), hit_copy_path },
+    { _("Copy Relative Path"), hit_copy_relative },
+    { _("Reveal in Files"), hit_reveal },
   };
-  static const MenuItem line_items[] = {
-    { "Open", hit_open },           { "Open to the Side", hit_open_side }, { NULL, NULL },
-    { "Copy Line", hit_copy_line }, { "Copy Path", hit_copy_path },
+  const MenuItem line_items[] = {
+    { _("Open"), hit_open },           { _("Open to the Side"), hit_open_side }, { NULL, NULL },
+    { _("Copy Line"), hit_copy_line }, { _("Copy Path"), hit_copy_path },
   };
   TcodeSearchRow *row = row_of_widget(gtk_widget_pick(list, x, y, GTK_PICK_DEFAULT));
   Hit *h;
@@ -1037,25 +1064,25 @@ GtkWidget *search_panel(App *t)
   search.app = t;
   gtk_widget_add_css_class(panel, "tcode-search");
 
-  search.entry = new_entry("Search");
+  search.entry = new_entry(C_("placeholder", "Search"));
   g_signal_connect(keys, "key-pressed", G_CALLBACK(on_entry_key), NULL);
   gtk_widget_add_controller(GTK_WIDGET(search.entry), keys);
   query = field(search.entry);
-  search.match_case = option(query, "Aa", "Match Case");
-  search.whole_word = option(query, "ab", "Match Whole Word");
-  search.regex = option(query, ".*", "Use Regular Expression");
+  search.match_case = option(query, "Aa", _("Match Case"));
+  search.whole_word = option(query, "ab", _("Match Whole Word"));
+  search.regex = option(query, ".*", _("Use Regular Expression"));
   gtk_box_append(GTK_BOX(panel), query);
 
   search.replace_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   search.replacement = GTK_ENTRY(gtk_entry_new());
-  gtk_entry_set_placeholder_text(search.replacement, "Replace");
+  gtk_entry_set_placeholder_text(search.replacement, _("Replace"));
   gtk_widget_set_hexpand(GTK_WIDGET(search.replacement), TRUE);
   g_signal_connect_swapped(search.replacement, "changed", G_CALLBACK(show_preview), NULL);
   g_signal_connect_swapped(search.replacement, "activate", G_CALLBACK(replace_all), NULL);
-  GtkWidget *replace_field = field(search.replacement), *all = gtk_button_new_with_label("All");
+  GtkWidget *replace_field = field(search.replacement), *all = gtk_button_new_with_label(C_("replace", "All"));
   gtk_widget_add_css_class(all, "option");
   gtk_widget_set_focusable(all, FALSE);
-  gtk_widget_set_tooltip_text(all, "Replace All");
+  gtk_widget_set_tooltip_text(all, _("Replace All"));
   gtk_widget_set_valign(all, GTK_ALIGN_CENTER);
   g_signal_connect_swapped(all, "clicked", G_CALLBACK(replace_all), NULL);
   gtk_box_append(GTK_BOX(replace_field), all);
@@ -1067,13 +1094,13 @@ GtkWidget *search_panel(App *t)
   search.replacing = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label("⇄"));
   gtk_widget_add_css_class(GTK_WIDGET(search.replacing), "replacing");
   gtk_widget_set_focusable(GTK_WIDGET(search.replacing), FALSE);
-  gtk_widget_set_tooltip_text(GTK_WIDGET(search.replacing), "Toggle Replace");
+  gtk_widget_set_tooltip_text(GTK_WIDGET(search.replacing), _("Toggle Replace"));
   g_signal_connect(search.replacing, "toggled", G_CALLBACK(on_replacing), NULL);
   gtk_box_append(GTK_BOX(toggles), GTK_WIDGET(search.replacing));
   search.details = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label("⋯"));
   gtk_widget_add_css_class(GTK_WIDGET(search.details), "details");
   gtk_widget_set_focusable(GTK_WIDGET(search.details), FALSE);
-  gtk_widget_set_tooltip_text(GTK_WIDGET(search.details), "Toggle Search Details");
+  gtk_widget_set_tooltip_text(GTK_WIDGET(search.details), _("Toggle Search Details"));
   gtk_widget_set_halign(GTK_WIDGET(search.details), GTK_ALIGN_END);
   gtk_widget_set_hexpand(GTK_WIDGET(search.details), TRUE);
   g_signal_connect(search.details, "toggled", G_CALLBACK(on_details), NULL);
@@ -1081,11 +1108,11 @@ GtkWidget *search_panel(App *t)
   gtk_box_append(GTK_BOX(panel), toggles);
 
   search.details_box = details = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  search.include = new_entry("e.g. *.c, src/**/include");
-  search.exclude = new_entry("e.g. build, *.o");
-  gtk_box_append(GTK_BOX(details), small_label("files to include"));
+  search.include = new_entry(_("e.g. *.c, src/**/include"));
+  search.exclude = new_entry(_("e.g. build, *.o"));
+  gtk_box_append(GTK_BOX(details), small_label(_("files to include")));
   gtk_box_append(GTK_BOX(details), field(search.include));
-  gtk_box_append(GTK_BOX(details), small_label("files to exclude"));
+  gtk_box_append(GTK_BOX(details), small_label(_("files to exclude")));
   gtk_box_append(GTK_BOX(details), field(search.exclude));
   gtk_widget_set_visible(details, FALSE);
   gtk_box_append(GTK_BOX(panel), details);
@@ -1097,10 +1124,11 @@ GtkWidget *search_panel(App *t)
   gtk_label_set_wrap(search.summary, TRUE);
   gtk_widget_set_hexpand(GTK_WIDGET(search.summary), TRUE);
   gtk_box_append(GTK_BOX(head), GTK_WIDGET(search.summary));
-  gtk_box_append(GTK_BOX(head), tool_button("tcode-refresh-symbolic", "Refresh", G_CALLBACK(start_search)));
+  gtk_box_append(GTK_BOX(head), tool_button("tcode-refresh-symbolic", _("Refresh"), G_CALLBACK(start_search)));
   gtk_box_append(GTK_BOX(head),
-                 tool_button("tcode-collapse-all-symbolic", "Collapse / Expand All", G_CALLBACK(fold_all)));
-  gtk_box_append(GTK_BOX(head), tool_button("tcode-close-symbolic", "Clear Search Results", G_CALLBACK(clear_search)));
+                 tool_button("tcode-collapse-all-symbolic", _("Collapse / Expand All"), G_CALLBACK(fold_all)));
+  gtk_box_append(GTK_BOX(head),
+                 tool_button("tcode-close-symbolic", _("Clear Search Results"), G_CALLBACK(clear_search)));
   gtk_box_append(GTK_BOX(panel), head);
 
   GtkListItemFactory *factory = gtk_signal_list_item_factory_new();

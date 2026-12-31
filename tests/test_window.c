@@ -19,6 +19,7 @@
 #include "window/hints.h"
 #include "debug/disassembly.h"
 #include "debug/memory.h"
+#include "application/i18n.h"
 #include "application/processes.h"
 #include "dialogs/problem.h"
 #include "dialogs/settings.h"
@@ -7454,6 +7455,14 @@ static void test_thin_layout(void)
   g_assert_true(panel_dock(&app, "scm")->vertical); /* Source Control is a left panel */
   g_assert_null(find_widget(panel_dock(&app, "scm")->switcher, GTK_TYPE_LABEL, NULL, "tcode-scm-badge"));
   g_assert_true(changed);
+  /* its title stays English inside, where the count is read from; the tooltip is in the language in use */
+  if (g_file_test("build/locale/tr/LC_MESSAGES/t-code.mo", G_FILE_TEST_EXISTS)) {
+    i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
+    gtk_stack_page_set_title(scm_page, "SOURCE CONTROL  8");
+    i18n_load_file(NULL);
+    g_assert_nonnull(
+        find_widget(panel_dock(&app, "scm")->switcher, GTK_TYPE_TOGGLE_BUTTON, "KAYNAK DENETİMİ  8", NULL));
+  }
   gtk_stack_page_set_title(scm_page, scm_title);
   g_free(scm_title);
   app.settings.left_vertical = FALSE;
