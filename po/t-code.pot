@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.6\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-27 17:07+0300\n"
+"POT-Creation-Date: 2026-12-31 07:47+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: src/dialogs/about.c:176
 msgid ""
@@ -117,7 +118,8 @@ msgid ""
 "Settings › C / C++."
 msgstr ""
 
-#: src/dialogs/settings.c:155 src/window/hints.c:27
+#: src/dialogs/settings.c:155 src/files/actions.c:409 src/files/actions.c:412
+#: src/files/actions.c:416 src/files/actions.c:420 src/window/hints.c:27
 msgid "Open"
 msgstr ""
 
@@ -157,7 +159,7 @@ msgstr ""
 msgid "t-code defaults"
 msgstr ""
 
-#: src/dialogs/settings.c:677
+#: src/dialogs/settings.c:677 src/editor/editorview.c:205
 msgid "Settings"
 msgstr ""
 
@@ -370,7 +372,7 @@ msgstr ""
 msgid "Set value of the autosave after editing (max 5 min (300'000 ms))"
 msgstr ""
 
-#: src/dialogs/settings.c:761
+#: src/dialogs/settings.c:761 src/window/statusbar.c:477
 msgid "Indentation"
 msgstr ""
 
@@ -1022,8 +1024,16 @@ msgstr ""
 msgid "Welcome to %s"
 msgstr ""
 
-#: src/editor/tabmenu.c:260 src/window/hints.c:27 src/window/hints.c:30
-#: src/window/hints.c:33
+#: src/editor/editorview.c:209
+msgid "the file's own indentation"
+msgstr ""
+
+#: src/editor/editorview.c:220
+msgid "this project's choice"
+msgstr ""
+
+#: src/editor/tabmenu.c:260 src/files/opentabs.c:127 src/window/hints.c:27
+#: src/window/hints.c:30 src/window/hints.c:33 src/window/statusbar.c:370
 msgid "Close"
 msgstr ""
 
@@ -1043,11 +1053,11 @@ msgstr ""
 msgid "Keep Open"
 msgstr ""
 
-#: src/editor/tabmenu.c:268
+#: src/editor/tabmenu.c:268 src/files/actions.c:413 src/files/actions.c:417
 msgid "Open Preview"
 msgstr ""
 
-#: src/editor/tabmenu.c:271
+#: src/editor/tabmenu.c:271 src/files/actions.c:414
 msgid "Open Preview in New Tab"
 msgstr ""
 
@@ -1055,7 +1065,7 @@ msgstr ""
 msgid "Open as Text"
 msgstr ""
 
-#: src/editor/tabmenu.c:276
+#: src/editor/tabmenu.c:276 src/files/actions.c:423
 msgid "Open in Browser"
 msgstr ""
 
@@ -1083,15 +1093,16 @@ msgstr ""
 msgid "Stop Comparing"
 msgstr ""
 
-#: src/editor/tabmenu.c:288
+#: src/editor/tabmenu.c:288 src/files/actions.c:400 src/git/scm/changes.c:438
+#: src/git/scm/commits.c:437
 msgid "Copy Path"
 msgstr ""
 
-#: src/editor/tabmenu.c:289
+#: src/editor/tabmenu.c:289 src/files/actions.c:400 src/git/scm/changes.c:439
 msgid "Copy Relative Path"
 msgstr ""
 
-#: src/editor/tabmenu.c:292
+#: src/editor/tabmenu.c:292 src/git/scm/changes.c:441
 msgid "Reveal in Files"
 msgstr ""
 
@@ -1099,14 +1110,700 @@ msgstr ""
 msgid "Save as Template…"
 msgstr ""
 
-#: src/files/actions.c:241
+#: src/files/actions.c:155
+#, c-format
+msgid "New file from \"%s\" in %s/"
+msgstr ""
+
+#: src/files/actions.c:169
+msgid ""
+"No templates yet: \"Template: Save File as Template…\" makes one from an "
+"open file"
+msgstr ""
+
+#: src/files/actions.c:191
+#, c-format
+msgid "New folder in %s/  (a/b.c makes folders)"
+msgstr ""
+
+#: src/files/actions.c:192
+#, c-format
+msgid "New file in %s/  (a/b.c makes folders)"
+msgstr ""
+
+#: src/files/actions.c:221
+msgid "Rename to"
+msgstr ""
+
+#: src/files/actions.c:242
 #, c-format
 msgid "Delete %s and everything in it?"
 msgstr ""
 
-#: src/files/actions.c:241
+#: src/files/actions.c:242
 #, c-format
 msgid "Delete %s?"
+msgstr ""
+
+#: src/files/actions.c:243 src/git/scm/staging.c:570 src/git/scm/stash.c:199
+msgid "Cancel"
+msgstr ""
+
+#: src/files/actions.c:243 src/files/actions.c:401 src/window/hints.c:24
+msgid "Delete"
+msgstr ""
+
+#: src/files/actions.c:256
+#, c-format
+msgid "Copied %s, Ctrl+V pastes it"
+msgstr ""
+
+#: src/files/actions.c:256
+#, c-format
+msgid "Cut %s, Ctrl+V pastes it"
+msgstr ""
+
+#: src/files/actions.c:289
+msgid "Nothing to paste: Ctrl+C or Ctrl+X a file first"
+msgstr ""
+
+#: src/files/actions.c:396
+msgid "New File from Template…"
+msgstr ""
+
+#: src/files/actions.c:396
+msgid "New File…"
+msgstr ""
+
+#: src/files/actions.c:397
+msgid "New Folder…"
+msgstr ""
+
+#: src/files/actions.c:398
+msgid "Open in Terminal"
+msgstr ""
+
+#: src/files/actions.c:399
+msgid "Copy"
+msgstr ""
+
+#: src/files/actions.c:399
+msgid "Cut"
+msgstr ""
+
+#: src/files/actions.c:399 src/files/actions.c:402
+msgid "Paste"
+msgstr ""
+
+#: src/files/actions.c:401
+msgid "Rename…"
+msgstr ""
+
+#: src/files/actions.c:409
+msgid "Open Folder as Project"
+msgstr ""
+
+#: src/files/actions.c:412 src/files/actions.c:416 src/files/actions.c:420
+msgid "Open to the Side"
+msgstr ""
+
+#: src/files/actions.c:413 src/files/actions.c:417 src/files/actions.c:421
+msgid "Open in New Window"
+msgstr ""
+
+#: src/files/actions.c:426
+msgid "Compare with HEAD"
+msgstr ""
+
+#: src/files/actions.c:426
+msgid "File History…"
+msgstr ""
+
+#: src/files/actions.c:482
+msgid "Dotfiles hidden"
+msgstr ""
+
+#: src/files/actions.c:482
+msgid "Dotfiles shown"
+msgstr ""
+
+#: src/files/opentabs.c:149
+#, c-format
+msgid "GROUP %d"
+msgstr ""
+
+#: src/files/opentabs.c:150
+#, c-format
+msgid "NEW WINDOW %d"
+msgstr ""
+
+#: src/files/opentabs.c:151
+msgid "NEW WINDOW"
+msgstr ""
+
+#: src/files/opentabs.c:230
+msgid "OPEN TABS"
+msgstr ""
+
+#: src/git/scm/branches.c:38
+msgid ""
+"git needs a password or token, and there is no terminal to ask in. Run it "
+"once from the shell, or set up a credential helper (e.g. gh auth setup-git) "
+"or an SSH key."
+msgstr ""
+
+#: src/git/scm/branches.c:55
+msgid "Pushed"
+msgstr ""
+
+#: src/git/scm/branches.c:55
+msgid "The push failed"
+msgstr ""
+
+#: src/git/scm/branches.c:61
+msgid "Subversion commits go to the server: there is nothing to push."
+msgstr ""
+
+#: src/git/scm/branches.c:63
+msgid "Pushing…"
+msgstr ""
+
+#: src/git/scm/branches.c:69
+msgid "Pulled"
+msgstr ""
+
+#: src/git/scm/branches.c:69
+msgid "The pull failed"
+msgstr ""
+
+#: src/git/scm/branches.c:70
+msgid "The update failed"
+msgstr ""
+
+#: src/git/scm/branches.c:70
+msgid "Updated"
+msgstr ""
+
+#: src/git/scm/branches.c:76
+msgid "Updating…"
+msgstr ""
+
+#: src/git/scm/branches.c:78
+msgid "Pulling…"
+msgstr ""
+
+#: src/git/scm/branches.c:83
+msgid "Fetched"
+msgstr ""
+
+#: src/git/scm/branches.c:83
+msgid "The fetch failed"
+msgstr ""
+
+#: src/git/scm/branches.c:88
+msgid "Subversion has no fetch: Update brings the server's commits."
+msgstr ""
+
+#: src/git/scm/branches.c:90
+msgid "Fetching…"
+msgstr ""
+
+#: src/git/scm/branches.c:124
+#, c-format
+msgid "+ Create branch \"%s\""
+msgstr ""
+
+#: src/git/scm/branches.c:125
+msgid "from what is checked out"
+msgstr ""
+
+#: src/git/scm/branches.c:131
+msgid "Type the new branch's name"
+msgstr ""
+
+#: src/git/scm/branches.c:136
+msgid "+ Create new branch…"
+msgstr ""
+
+#: src/git/scm/branches.c:138
+msgid "Reading the branches…"
+msgstr ""
+
+#: src/git/scm/branches.c:147
+#, c-format
+msgid "checked out · %s"
+msgstr ""
+
+#: src/git/scm/branches.c:170
+msgid "remote · "
+msgstr ""
+
+#: src/git/scm/branches.c:236
+msgid "The branch could not be checked out"
+msgstr ""
+
+#: src/git/scm/branches.c:256 src/git/scm/branches.c:269
+#: src/git/scm/branches.c:311
+#, c-format
+msgid "Created and switched to %s"
+msgstr ""
+
+#: src/git/scm/branches.c:261
+msgid "The branch could not be created"
+msgstr ""
+
+#: src/git/scm/branches.c:269 src/git/scm/branches.c:311
+#, c-format
+msgid "Switched to %s"
+msgstr ""
+
+#: src/git/scm/branches.c:281
+msgid "Subversion branches need the trunk and branches folders"
+msgstr ""
+
+#: src/git/scm/branches.c:334
+msgid "This folder is not in a repository"
+msgstr ""
+
+#: src/git/scm/branches.c:339
+msgid "Switch to a branch, or type a new one's name"
+msgstr ""
+
+#: src/git/scm/branches.c:348
+msgid "Name of the new branch"
+msgstr ""
+
+#: src/git/scm/changes.c:201
+#, c-format
+msgid "STAGED CHANGES  %u"
+msgstr ""
+
+#: src/git/scm/changes.c:212
+#, c-format
+msgid "CHANGES  %u"
+msgstr ""
+
+#: src/git/scm/changes.c:423 src/git/scm/commits.c:434
+msgid "Open Changes"
+msgstr ""
+
+#: src/git/scm/changes.c:425 src/git/scm/commits.c:435 src/window/hints.c:22
+msgid "Open File"
+msgstr ""
+
+#: src/git/scm/changes.c:428
+msgid "Unstage Changes"
+msgstr ""
+
+#: src/git/scm/changes.c:430
+msgid "Unstage Hunk…"
+msgstr ""
+
+#: src/git/scm/changes.c:432
+msgid "Stage Changes"
+msgstr ""
+
+#: src/git/scm/changes.c:434
+msgid "Stage Hunk…"
+msgstr ""
+
+#: src/git/scm/changes.c:435
+msgid "Discard Changes…"
+msgstr ""
+
+#: src/git/scm/changes.c:472 src/git/scm/changes.c:530
+msgid "Stage All"
+msgstr ""
+
+#: src/git/scm/changes.c:488
+msgid "Unstage"
+msgstr ""
+
+#: src/git/scm/changes.c:489
+msgid "Discard changes"
+msgstr ""
+
+#: src/git/scm/changes.c:490
+msgid "Stage"
+msgstr ""
+
+#: src/git/scm/changes.c:498
+msgid "Its Subversion changelist"
+msgstr ""
+
+#: src/git/scm/changes.c:530
+msgid "Unstage All"
+msgstr ""
+
+#: src/git/scm/commits.c:287
+msgid "git show failed"
+msgstr ""
+
+#: src/git/scm/commits.c:317
+msgctxt "commit details"
+msgid "File"
+msgstr ""
+
+#: src/git/scm/commits.c:333
+#, c-format
+msgid ""
+"\n"
+"*The diff goes on: `%s` shows all of it.*\n"
+msgstr ""
+
+#: src/git/scm/commits.c:428
+msgid "Open Commit Details"
+msgstr ""
+
+#: src/git/scm/commits.c:430
+msgid "Copy Commit Hash"
+msgstr ""
+
+#: src/git/scm/commits.c:431
+msgid "Copy Commit Message"
+msgstr ""
+
+#: src/git/scm/gitrun.c:173
+#, c-format
+msgid "%s: not available in %s repositories yet."
+msgstr ""
+
+#: src/git/scm/message.c:118
+msgid "The commit failed"
+msgstr ""
+
+#: src/git/scm/message.c:123
+msgid "Committed"
+msgstr ""
+
+#: src/git/scm/message.c:132 src/git/scm/staging.c:115
+msgid "Could not stage the changes"
+msgstr ""
+
+#: src/git/scm/message.c:147
+msgid "Could not add the new files"
+msgstr ""
+
+#: src/git/scm/message.c:260
+msgid "Type a commit message first"
+msgstr ""
+
+#: src/git/scm/message.c:263
+msgid "Nothing to commit"
+msgstr ""
+
+#: src/git/scm/scm.c:137 src/git/scm/scm.c:269 src/git/scm/scm.c:767
+msgid "Pull"
+msgstr ""
+
+#: src/git/scm/scm.c:138 src/git/scm/scm.c:768
+msgid "Pull the remote's commits (git pull: merge or rebase as you set it up)"
+msgstr ""
+
+#: src/git/scm/scm.c:139 src/git/scm/scm.c:168 src/git/scm/scm.c:176
+#: src/git/scm/scm.c:764
+msgid "Push"
+msgstr ""
+
+#: src/git/scm/scm.c:140 src/git/scm/scm.c:765
+msgid "Push the commits to the remote"
+msgstr ""
+
+#: src/git/scm/scm.c:170
+msgid "Publish Branch"
+msgstr ""
+
+#: src/git/scm/scm.c:181 src/git/scm/scm.c:759
+msgid "✓ Commit"
+msgstr ""
+
+#: src/git/scm/scm.c:181
+msgid "✓ Commit All"
+msgstr ""
+
+#: src/git/scm/scm.c:269
+msgid "Update"
+msgstr ""
+
+#: src/git/scm/scm.c:273
+msgid "This folder is not in a repository."
+msgstr ""
+
+#: src/git/scm/scm.c:410
+msgid "Could not create the repository"
+msgstr ""
+
+#: src/git/scm/scm.c:439
+#, c-format
+msgid "%s is not installed (%s)."
+msgstr ""
+
+#: src/git/scm/scm.c:503
+#, c-format
+msgid "A local Subversion repository was made in %s."
+msgstr ""
+
+#: src/git/scm/scm.c:536
+msgid "Initialize Repository"
+msgstr ""
+
+#: src/git/scm/scm.c:539
+msgid "Which version control the new repository uses"
+msgstr ""
+
+#: src/git/scm/scm.c:549
+msgid "Server URL (empty: a local repository)"
+msgstr ""
+
+#: src/git/scm/scm.c:550
+msgid ""
+"Check this folder out from a Subversion server (svn checkout), or leave it "
+"empty for a repository of its own on this computer"
+msgstr ""
+
+#: src/git/scm/scm.c:715
+msgid "Refresh"
+msgstr ""
+
+#: src/git/scm/scm.c:729
+msgid "REPOSITORIES"
+msgstr ""
+
+#: src/git/scm/scm.c:747
+msgid "Message (Ctrl+Enter to commit)"
+msgstr ""
+
+#: src/git/scm/scm.c:762
+msgid "Commit the staged changes (all changes when none are staged)"
+msgstr ""
+
+#: src/git/scm/scm.c:804
+msgid "COMMITS"
+msgstr ""
+
+#: src/git/scm/staging.c:40
+msgid "Could not stage the files"
+msgstr ""
+
+#: src/git/scm/staging.c:115
+msgid "Could not stage the file"
+msgstr ""
+
+#: src/git/scm/staging.c:178
+#, c-format
+msgid "stage its %d file"
+msgid_plural "stage its %d files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/git/scm/staging.c:188
+#, c-format
+msgid "Put the staged files in \"%s\""
+msgstr ""
+
+#: src/git/scm/staging.c:190
+msgid "a new changelist"
+msgstr ""
+
+#: src/git/scm/staging.c:195
+msgid "Remove the staged files from their changelists"
+msgstr ""
+
+#: src/git/scm/staging.c:198
+msgid "No changelists: type a name for the staged files' one"
+msgstr ""
+
+#: src/git/scm/staging.c:199
+msgid "No changelists: stage files, then type a name to make one"
+msgstr ""
+
+#: src/git/scm/staging.c:210
+msgid "The changelist could not be changed"
+msgstr ""
+
+#: src/git/scm/staging.c:247
+msgid "Put in the changelist"
+msgstr ""
+
+#: src/git/scm/staging.c:247
+msgid "Removed from the changelists"
+msgstr ""
+
+#: src/git/scm/staging.c:256 src/git/scm/staging.c:257
+msgid "Changelists are Subversion's: this repository has none."
+msgstr ""
+
+#: src/git/scm/staging.c:260
+msgid "Stage a changelist, or type a name for the staged files' one"
+msgstr ""
+
+#: src/git/scm/staging.c:287
+msgid "Could not unstage the file"
+msgstr ""
+
+#: src/git/scm/staging.c:326
+msgid "Could not stage this hunk"
+msgstr ""
+
+#: src/git/scm/staging.c:326
+msgid "Could not unstage this hunk"
+msgstr ""
+
+#: src/git/scm/staging.c:329
+msgid "Hunk staged"
+msgstr ""
+
+#: src/git/scm/staging.c:329
+msgid "Hunk unstaged"
+msgstr ""
+
+#: src/git/scm/staging.c:369
+#, c-format
+msgid "Hunk %u"
+msgstr ""
+
+#: src/git/scm/staging.c:383
+msgid "No matching hunks"
+msgstr ""
+
+#: src/git/scm/staging.c:421
+msgid "Could not read file hunks"
+msgstr ""
+
+#: src/git/scm/staging.c:427
+msgid "No text hunks to stage or unstage"
+msgstr ""
+
+#: src/git/scm/staging.c:433
+#, c-format
+msgid "Stage a hunk of %s"
+msgstr ""
+
+#: src/git/scm/staging.c:433
+#, c-format
+msgid "Unstage a hunk of %s"
+msgstr ""
+
+#: src/git/scm/staging.c:467
+msgid "Stage Hunk"
+msgstr ""
+
+#: src/git/scm/staging.c:467
+msgid "Unstage Hunk"
+msgstr ""
+
+#: src/git/scm/staging.c:499
+msgid "Could not unstage the changes"
+msgstr ""
+
+#: src/git/scm/staging.c:515
+msgid "Could not discard the changes"
+msgstr ""
+
+#: src/git/scm/staging.c:529
+msgid "Another repository is open now: nothing was discarded"
+msgstr ""
+
+#: src/git/scm/staging.c:569
+#, c-format
+msgid "Discard changes in %s?"
+msgstr ""
+
+#: src/git/scm/staging.c:570
+msgid "Discard"
+msgstr ""
+
+#: src/git/scm/staging.c:576
+msgid "The file is not in the repository; it goes to the trash."
+msgstr ""
+
+#: src/git/scm/staging.c:577 src/git/scm/stash.c:200
+msgid "Its changes are lost."
+msgstr ""
+
+#: src/git/scm/staging.c:578
+msgid "Its unstaged changes are lost."
+msgstr ""
+
+#: src/git/scm/stash.c:26 src/git/scm/stash.c:31
+msgid "No local changes to stash"
+msgstr ""
+
+#: src/git/scm/stash.c:28
+msgid "git stash failed"
+msgstr ""
+
+#: src/git/scm/stash.c:50 src/git/scm/stash.c:78
+msgid "Dropped the stash"
+msgstr ""
+
+#: src/git/scm/stash.c:57 src/git/scm/stash.c:77
+msgid "Applied the stash"
+msgstr ""
+
+#: src/git/scm/stash.c:57 src/git/scm/stash.c:76
+msgid "Popped the stash"
+msgstr ""
+
+#: src/git/scm/stash.c:88
+msgid "Stashed"
+msgstr ""
+
+#: src/git/scm/stash.c:107
+msgid "type a message, or none"
+msgstr ""
+
+#: src/git/scm/stash.c:109 src/git/scm/stash.c:123 src/git/scm/stash.c:218
+msgid "Stash"
+msgstr ""
+
+#: src/git/scm/stash.c:110
+msgid "Stash, untracked files too"
+msgstr ""
+
+#: src/git/scm/stash.c:127
+msgid "Message for the stash (optional)"
+msgstr ""
+
+#: src/git/scm/stash.c:135
+msgid "Reading the stashes…"
+msgstr ""
+
+#: src/git/scm/stash.c:139
+msgid "No stashes"
+msgstr ""
+
+#: src/git/scm/stash.c:180
+msgid "Another repository is open now: no stash was dropped"
+msgstr ""
+
+#: src/git/scm/stash.c:198
+#, c-format
+msgid "Drop %s?"
+msgstr ""
+
+#: src/git/scm/stash.c:199
+msgid "Drop"
+msgstr ""
+
+#: src/git/scm/stash.c:213
+msgid "Pick a stash to apply"
+msgstr ""
+
+#: src/git/scm/stash.c:213
+msgid "Pick a stash to pop"
+msgstr ""
+
+#: src/git/scm/stash.c:214
+msgid "Pick a stash to drop"
+msgstr ""
+
+#: src/lsp/client/client.c:495
+msgid "No C headers"
+msgstr ""
+
+#: src/lsp/client/client.c:518 src/window/statusbar.c:643
+msgid "No compile flags"
 msgstr ""
 
 #: src/popups/picker.c:57
@@ -1289,7 +1986,7 @@ msgstr ""
 msgid "Show Hover"
 msgstr ""
 
-#: src/window/commands.c:416
+#: src/window/commands.c:416 src/window/statusbar.c:649
 msgid "Build"
 msgstr ""
 
@@ -1725,10 +2422,6 @@ msgstr ""
 msgid "Open / Close Folder"
 msgstr ""
 
-#: src/window/hints.c:22
-msgid "Open File"
-msgstr ""
-
 #: src/window/hints.c:23 src/window/hints.c:36
 msgid "Back to Code"
 msgstr ""
@@ -1739,10 +2432,6 @@ msgstr ""
 
 #: src/window/hints.c:23
 msgid "Rename"
-msgstr ""
-
-#: src/window/hints.c:24
-msgid "Delete"
 msgstr ""
 
 #: src/window/hints.c:27 src/window/hints.c:33
@@ -1845,6 +2534,141 @@ msgstr ""
 msgid "Commands"
 msgstr ""
 
+#: src/window/statusbar.c:124
+#, c-format
+msgid "%s is not installed: click for the commands that install it"
+msgstr ""
+
+#: src/window/statusbar.c:151
+#, c-format
+msgid "Text Scale: %d%%"
+msgstr ""
+
+#: src/window/statusbar.c:152
+msgid "CTRL + OR CTRL -"
+msgstr ""
+
+#: src/window/statusbar.c:168
+#, c-format
+msgid "Spaces: %d"
+msgstr ""
+
+#: src/window/statusbar.c:168
+#, c-format
+msgid "Tab Size: %d"
+msgstr ""
+
+#: src/window/statusbar.c:169
+#, c-format
+msgid "Indentation from %s; click to choose this project's"
+msgstr ""
+
+#: src/window/statusbar.c:195
+msgid "Indent Using Spaces: 2"
+msgstr ""
+
+#: src/window/statusbar.c:196
+msgid "Indent Using Spaces: 4"
+msgstr ""
+
+#: src/window/statusbar.c:197
+msgid "Indent Using Spaces: 8"
+msgstr ""
+
+#: src/window/statusbar.c:198
+msgid "Indent Using Tabs: 2"
+msgstr ""
+
+#: src/window/statusbar.c:199
+msgid "Indent Using Tabs: 4"
+msgstr ""
+
+#: src/window/statusbar.c:200
+msgid "Indent Using Tabs: 8"
+msgstr ""
+
+#: src/window/statusbar.c:201
+msgid "Automatic: .editorconfig, .clang-format or the file's own"
+msgstr ""
+
+#: src/window/statusbar.c:211
+msgid "current"
+msgstr ""
+
+#: src/window/statusbar.c:231
+msgid "Indentation for this project"
+msgstr ""
+
+#: src/window/statusbar.c:240
+#, c-format
+msgid "Ln %d, Col %d"
+msgstr ""
+
+#: src/window/statusbar.c:370
+msgid "Restart clangd"
+msgstr ""
+
+#: src/window/statusbar.c:375
+msgid "The C library's headers are not installed"
+msgstr ""
+
+#: src/window/statusbar.c:376
+msgid "clangd has no compile flags"
+msgstr ""
+
+#: src/window/statusbar.c:466
+msgid "Git Branch"
+msgstr ""
+
+#: src/window/statusbar.c:467
+msgid "Errors and Warnings"
+msgstr ""
+
+#: src/window/statusbar.c:468
+msgid "No Compile Flags Warning"
+msgstr ""
+
+#: src/window/statusbar.c:469 src/window/titlebar.c:50
+msgid "Build and Run Buttons"
+msgstr ""
+
+#: src/window/statusbar.c:470
+msgid "Build Target and Messages"
+msgstr ""
+
+#: src/window/statusbar.c:471
+msgid "Key Hints"
+msgstr ""
+
+#: src/window/statusbar.c:473
+msgid "Language Server Progress"
+msgstr ""
+
+#: src/window/statusbar.c:474
+msgid "No LSP Warning"
+msgstr ""
+
+#: src/window/statusbar.c:475
+msgid "Text Size"
+msgstr ""
+
+#: src/window/statusbar.c:476 src/window/statusbar.c:671
+msgid "Large File"
+msgstr ""
+
+#: src/window/statusbar.c:478
+msgid "Line and Column"
+msgstr ""
+
+#: src/window/statusbar.c:479
+msgid "Keybinds Button"
+msgstr ""
+
+#: src/window/statusbar.c:579
+#, c-format
+msgid "Plugin: %s"
+msgstr ""
+
 #: src/window/statusbar.c:586 src/window/titlebar.c:49
 msgid "Status Bar"
 msgstr ""
@@ -1857,8 +2681,24 @@ msgstr ""
 msgid "Errors and warnings in the open files (click to show Problems)"
 msgstr ""
 
-#: src/window/statusbar.c:671
-msgid "Large File"
+#: src/window/statusbar.c:649
+msgid "Build (Ctrl+Shift+B)"
+msgstr ""
+
+#: src/window/statusbar.c:650
+msgid "Run"
+msgstr ""
+
+#: src/window/statusbar.c:651
+msgid "Build and run, without debugging (Ctrl+F5)"
+msgstr ""
+
+#: src/window/statusbar.c:664
+msgid "No LSP"
+msgstr ""
+
+#: src/window/statusbar.c:667
+msgid "Reset Text Size (Ctrl + 0)"
 msgstr ""
 
 #: src/window/statusbar.c:673
@@ -1867,12 +2707,16 @@ msgid ""
 "blame are off, so scrolling and typing stay fast"
 msgstr ""
 
-#: src/window/titlebar.c:48
-msgid "Menu Bar"
+#: src/window/statusbar.c:679
+msgid "All keyboard shortcuts"
 msgstr ""
 
-#: src/window/titlebar.c:50
-msgid "Build and Run Buttons"
+#: src/window/statusbar.c:679
+msgid "Keybinds"
+msgstr ""
+
+#: src/window/titlebar.c:48
+msgid "Menu Bar"
 msgstr ""
 
 #: src/window/titlebar.c:51

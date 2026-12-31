@@ -152,7 +152,7 @@ static void on_template_for_new(App *t, const Template *tpl)
     return;
   }
   const char *rel = files_relative(pending.dir, t->project.root);
-  char *question = g_strdup_printf("New file from \"%s\" in %s/", tpl->name, *rel ? rel : ".");
+  char *question = g_strdup_printf(_("New file from \"%s\" in %s/"), tpl->name, *rel ? rel : ".");
   char *dir = g_strdup(pending.dir);
   ask(question, dir, tpl->file, TRUE, on_new_from_template);
   g_free(question);
@@ -166,7 +166,7 @@ static void files_ask_template(const char *path)
   pending.dir = path ? files_folder_of(path) : g_strdup(files.app->project.root);
   g_clear_pointer(&pending.name, g_free);
   if (!pick_template(files.app, NULL, on_template_for_new))
-    files_say(FALSE, "No templates yet: \"Template: Save File as Template…\" makes one from an open file");
+    files_say(FALSE, _("No templates yet: \"Template: Save File as Template…\" makes one from an open file"));
 }
 
 void files_new_from_template(App *t G_GNUC_UNUSED)
@@ -188,8 +188,9 @@ static void files_ask_create(const char *path, gboolean folder)
 {
   char *dir = path ? files_folder_of(path) : g_strdup(files.app->project.root);
   const char *rel = files_relative(dir, files.app->project.root);
-  char *question =
-      g_strdup_printf("%s in %s/  (a/b.c makes folders)", folder ? "New folder" : "New file", *rel ? rel : ".");
+  char *question = g_strdup_printf(folder ? _("New folder in %s/  (a/b.c makes folders)")
+                                          : _("New file in %s/  (a/b.c makes folders)"),
+                                   *rel ? rel : ".");
 
   ask(question, dir, NULL, FALSE, folder ? on_new_folder : on_new_file);
   g_free(question);
@@ -217,7 +218,7 @@ static void files_ask_rename(const char *path)
 {
   char *name = g_path_get_basename(path);
 
-  ask("Rename to", path, name, TRUE, on_rename);
+  ask(_("Rename to"), path, name, TRUE, on_rename);
   g_free(name);
 }
 
@@ -239,7 +240,7 @@ static void files_ask_delete(const char *path)
   char *name = g_path_get_basename(path);
   gboolean dir = g_file_test(path, G_FILE_TEST_IS_DIR);
   GtkAlertDialog *dialog = gtk_alert_dialog_new(dir ? _("Delete %s and everything in it?") : _("Delete %s?"), name);
-  const char *buttons[] = { "Cancel", "Delete", NULL };
+  const char *buttons[] = { _("Cancel"), _("Delete"), NULL };
 
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
@@ -252,7 +253,7 @@ static void files_ask_delete(const char *path)
 void files_clip(const char *path, gboolean cut)
 {
   char *name = g_path_get_basename(path),
-       *text = g_strdup_printf("%s %s, Ctrl+V pastes it", cut ? "Cut" : "Copied", name);
+       *text = g_strdup_printf(cut ? _("Cut %s, Ctrl+V pastes it") : _("Copied %s, Ctrl+V pastes it"), name);
 
   g_set_str(&files.clip, path);
   files.clip_cut = cut;
@@ -285,7 +286,7 @@ void files_paste(const char *path)
   char *dir = path ? files_folder_of(path) : g_strdup(files.app->project.root);
 
   if (!files.clip) {
-    files_say(FALSE, "Nothing to paste: Ctrl+C or Ctrl+X a file first");
+    files_say(FALSE, _("Nothing to paste: Ctrl+C or Ctrl+X a file first"));
   } else {
     if (!files.clip_cut && strcmp(files.clip, dir) == 0) { /* a copied folder pasted on itself: beside it */
       char *parent = g_path_get_dirname(dir);
@@ -375,13 +376,14 @@ static void on_menu_action(GSimpleAction *action, GVariant *param G_GNUC_UNUSED,
   g_free(path);
 }
 
+/* items: each label (marked with N_) and its action. */
 static void add_section(GMenu *menu, const char *const *items)
 {
   GMenu *section = g_menu_new();
 
   for (int i = 0; items[i]; i += 2) {
     char *action = g_strconcat("files.", items[i + 1], NULL);
-    g_menu_append(section, items[i], action);
+    g_menu_append(section, _(items[i]), action);
     g_free(action);
   }
   g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
@@ -391,35 +393,37 @@ static void add_section(GMenu *menu, const char *const *items)
 /* The menu for path (NULL: the empty space) at (x, y) in the panel. */
 void files_show_menu(const char *path, double x, double y)
 {
-  static const char *const create[] = { "New File…",         "new-file",    "New File from Template…",
-                                        "new-from-template", "New Folder…", "new-folder",
-                                        "Open in Terminal",  "terminal",    NULL };
-  static const char *const clipboard[] = { "Cut", "cut", "Copy", "copy", "Paste", "paste", NULL };
-  static const char *const paths[] = { "Copy Path", "copy-path", "Copy Relative Path", "copy-relative", NULL };
-  static const char *const change[] = { "Rename…", "rename", "Delete", "delete", NULL };
-  static const char *const paste_only[] = { "Paste", "paste", NULL };
+  static const char *const create[] = { N_("New File…"),        "new-file",        N_("New File from Template…"),
+                                        "new-from-template",    N_("New Folder…"), "new-folder",
+                                        N_("Open in Terminal"), "terminal",        NULL };
+  static const char *const clipboard[] = { N_("Cut"), "cut", N_("Copy"), "copy", N_("Paste"), "paste", NULL };
+  static const char *const paths[] = { N_("Copy Path"), "copy-path", N_("Copy Relative Path"), "copy-relative", NULL };
+  static const char *const change[] = { N_("Rename…"), "rename", N_("Delete"), "delete", NULL };
+  static const char *const paste_only[] = { N_("Paste"), "paste", NULL };
   GMenu *menu = g_menu_new();
   GdkRectangle rect = { (int)x, (int)y, 1, 1 };
   gboolean dir = path && g_file_test(path, G_FILE_TEST_IS_DIR);
 
   g_set_str(&files.menu_path, path);
   if (dir) {
-    add_section(menu, (const char *const[]){ "Open", "open", "Open Folder as Project", "project", NULL });
+    add_section(menu, (const char *const[]){ N_("Open"), "open", N_("Open Folder as Project"), "project", NULL });
   } else if (path) {
     if (has_preview(path) && preview_shares_tab(files.app, path))
-      add_section(menu, (const char *const[]){ "Open", "open", "Open to the Side", "open-side", "Open in New Window",
-                                               "open-window", "Open Preview", "preview", "Open Preview in New Tab",
-                                               "preview-tab", NULL });
+      add_section(menu, (const char *const[]){ N_("Open"), "open", N_("Open to the Side"), "open-side",
+                                               N_("Open in New Window"), "open-window", N_("Open Preview"), "preview",
+                                               N_("Open Preview in New Tab"), "preview-tab", NULL });
     else if (has_preview(path))
-      add_section(menu, (const char *const[]){ "Open", "open", "Open to the Side", "open-side", "Open in New Window",
-                                               "open-window", "Open Preview", "preview", NULL });
+      add_section(menu, (const char *const[]){ N_("Open"), "open", N_("Open to the Side"), "open-side",
+                                               N_("Open in New Window"), "open-window", N_("Open Preview"), "preview",
+                                               NULL });
     else
-      add_section(menu, (const char *const[]){ "Open", "open", "Open to the Side", "open-side", "Open in New Window",
-                                               "open-window", NULL });
+      add_section(menu, (const char *const[]){ N_("Open"), "open", N_("Open to the Side"), "open-side",
+                                               N_("Open in New Window"), "open-window", NULL });
     if (is_html(path))
-      add_section(menu, (const char *const[]){ "Open in Browser", "browser", NULL });
+      add_section(menu, (const char *const[]){ N_("Open in Browser"), "browser", NULL });
     if (files.app->project.repo_top)
-      add_section(menu, (const char *const[]){ "Compare with HEAD", "compare", "File History…", "history", NULL });
+      add_section(menu,
+                  (const char *const[]){ N_("Compare with HEAD"), "compare", N_("File History…"), "history", NULL });
   }
   add_section(menu, create);
   if (path) {
@@ -475,7 +479,7 @@ gboolean files_on_key(GtkEventControllerKey *controller G_GNUC_UNUSED, guint key
   else if (key == GDK_KEY_period) {
     files.show_hidden = !files.show_hidden;
     gtk_filter_changed(files.filter, GTK_FILTER_CHANGE_DIFFERENT);
-    files_say(FALSE, files.show_hidden ? "Dotfiles shown" : "Dotfiles hidden");
+    files_say(FALSE, files.show_hidden ? _("Dotfiles shown") : _("Dotfiles hidden"));
   } else if (!ctrl && (key == GDK_KEY_Escape || key == GDK_KEY_q)) {
     leave_files();
   } else if (key == GDK_KEY_R) {

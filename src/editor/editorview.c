@@ -4,6 +4,8 @@
  */
 #include "editor/editorview.h"
 
+#include "application/i18n.h"
+
 #include "application/identity.h"
 #include "editor/text/detect.h"
 #include "debug/debughover.h"
@@ -200,11 +202,11 @@ void editor_view_apply_settings(Tab *tab)
   /* The settings, then the file's own, the project's config files, the project's choice. */
   v->tabs = !t->settings.tabs_to_spaces;
   v->width = t->settings.tab_size;
-  v->indent_from = "Settings";
+  v->indent_from = N_("Settings");
   if (v->own_indent) {
     v->tabs = v->own_tabs;
     v->width = v->own_width;
-    v->indent_from = "the file's own indentation";
+    v->indent_from = N_("the file's own indentation");
   }
   if (v->config.tabs >= 0)
     v->tabs = v->config.tabs;
@@ -215,7 +217,7 @@ void editor_view_apply_settings(Tab *tab)
   if (t->project.indent.width > 0) {
     v->tabs = t->project.indent.tabs;
     v->width = t->project.indent.width;
-    v->indent_from = "this project's choice";
+    v->indent_from = N_("this project's choice");
   }
   if (language && strcmp(gtk_source_language_get_id(language), "makefile") == 0)
     v->tabs = TRUE; /* make's recipes start with a tab */

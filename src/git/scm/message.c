@@ -4,6 +4,8 @@
  * staged stages everything.
  */
 #include "git/scm/scm.h"
+
+#include "application/i18n.h"
 #include "git/scm/state.h"
 
 #include "editor/editor.h"
@@ -113,12 +115,12 @@ static void on_committed(gboolean ok, const char *out, const char *err, gpointer
   if (!ok) {
     /* "nothing to commit" comes on stdout */
     char *said = g_strstrip(g_strdup(out));
-    scm_set_note(*err ? err : *said ? said : "The commit failed", TRUE);
+    scm_set_note(*err ? err : *said ? said : _("The commit failed"), TRUE);
     g_free(said);
     return;
   }
   gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(scm.message)), "", -1);
-  scm_set_note("Committed", FALSE);
+  scm_set_note(_("Committed"), FALSE);
 }
 
 /* With nothing staged, the commit takes every change. */
@@ -127,7 +129,7 @@ static void on_staged_all(gboolean ok, const char *out G_GNUC_UNUSED, const char
   const char *args[] = { "commit", "-q", "-F", "-", NULL };
 
   if (!ok) {
-    scm_set_note(*err ? err : "Could not stage the changes", TRUE);
+    scm_set_note(*err ? err : _("Could not stage the changes"), TRUE);
     g_free(data);
     return;
   }
@@ -142,7 +144,7 @@ static void on_svn_added_all(gboolean ok, const char *out G_GNUC_UNUSED, const c
   const char *args[] = { "commit", "--non-interactive", "-F", "-", NULL };
 
   if (!ok)
-    scm_set_note(*err ? err : "Could not add the new files", TRUE);
+    scm_set_note(*err ? err : _("Could not add the new files"), TRUE);
   else
     scm_run_git(args, data, FALSE, on_committed, NULL);
   g_free(data);
@@ -255,10 +257,10 @@ void scm_commit(void)
     return;
   }
   if (!*message) {
-    scm_set_note("Type a commit message first", TRUE);
+    scm_set_note(_("Type a commit message first"), TRUE);
     gtk_widget_grab_focus(scm.message);
   } else if (scm.staged->len == 0 && scm.changes->len == 0 && !any_unsaved(scm.app)) {
-    scm_set_note("Nothing to commit", TRUE);
+    scm_set_note(_("Nothing to commit"), TRUE);
   } else {
     /* git commits what is on disk: unsaved edits are saved first. */
     scm_set_note(NULL, FALSE);

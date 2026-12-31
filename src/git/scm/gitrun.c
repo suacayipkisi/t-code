@@ -5,6 +5,8 @@
  */
 #include "git/scm/state.h"
 
+#include "application/i18n.h"
+
 #include "git/gitstatus.h"
 #include "window/statusbar.h"
 
@@ -168,7 +170,7 @@ gboolean scm_git_only(const char *what)
 {
   if (scm_kind() == VCS_GIT || scm_kind() == VCS_NONE)
     return FALSE;
-  char *note = g_strdup_printf("%s: not available in %s repositories yet.", what, vcs_title(scm_kind()));
+  char *note = g_strdup_printf(_("%s: not available in %s repositories yet."), what, vcs_title(scm_kind()));
   scm_set_note(note, TRUE);
   status_say(scm.app, note); /* the panel may not show (the status bar's branch, a command) */
   g_free(note);

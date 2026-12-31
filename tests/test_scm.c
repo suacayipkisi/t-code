@@ -3,6 +3,7 @@
  * a folder without git, in a repository without commits, or when git answers late. Uses real
  * repositories in a temporary folder; needs a display. */
 #define _DEFAULT_SOURCE /* realpath() under -std=c23: before gitstatus.c's first header */
+#include "application/i18n.h"
 #include "git/gitstatus.c"
 
 #include "editor/editor.h"
@@ -1164,7 +1165,7 @@ static void test_svn_changelists(void)
   picked_rows = g_ptr_array_new_with_free_func(g_free);
   scm_changelists();
   g_assert_cmpuint(picked_rows->len, ==, 1);
-  g_assert_cmpstr(picked_rows->pdata[0], ==, "fixes\tstage its 1 files\tstage\tfixes");
+  g_assert_cmpstr(picked_rows->pdata[0], ==, "fixes\tstage its 1 file\tstage\tfixes");
   picker_pick("stage\tfixes");
   wait_for(0, 1);
   wait_for(1, 1); /* b.txt, in no changelist, stays */
@@ -1606,6 +1607,25 @@ static void test_commits_height(void)
   gtk_window_destroy(GTK_WINDOW(window));
 }
 
+/* In another language the panel's texts change, but the tab's title does not: the docks read the count of
+ * changes from it (update_scm_badge() in window/docks/docks.c). */
+static void test_turkish(void)
+{
+  const char *mo = "build/locale/tr/LC_MESSAGES/t-code.mo";
+
+  if (!g_file_test(mo, G_FILE_TEST_EXISTS)) {
+    g_test_skip("built without translations (no msgfmt)");
+    return;
+  }
+  i18n_load_file(mo);
+  open_project_at(with_commits);
+  wait_for(2, commits);
+  g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(scm.commit)), ==, _("✓ Commit All"));
+  g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(scm.commit)), !=, "✓ Commit All");
+  g_assert_true(g_str_has_prefix(tab_title(), "SOURCE CONTROL  "));
+  i18n_load_file(NULL);
+}
+
 int main(int argc, char **argv)
 {
   int status;
@@ -1682,6 +1702,7 @@ int main(int argc, char **argv)
   g_test_add_func("/scm/svn-init", test_svn_init);
   g_test_add_func("/scm/choice", test_choice);
   g_test_add_func("/scm/commits-height", test_commits_height);
+  g_test_add_func("/scm/turkish", test_turkish);
   status = g_test_run();
 
   app.closing = TRUE;

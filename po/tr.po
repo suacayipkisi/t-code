@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2026-12-27 17:07+0300\n"
+"POT-Creation-Date: 2026-12-31 07:47+0300\n"
 "PO-Revision-Date: 2026-12-12 00:00+0300\n"
 "Last-Translator: t-code\n"
 "Language-Team: Turkish\n"
@@ -128,7 +128,8 @@ msgstr ""
 "buradan ya da Ayarlar › C / C++ sayfasından t-code varsayılanlarına "
 "dönebilirsiniz."
 
-#: src/dialogs/settings.c:155 src/window/hints.c:27
+#: src/dialogs/settings.c:155 src/files/actions.c:409 src/files/actions.c:412
+#: src/files/actions.c:416 src/files/actions.c:420 src/window/hints.c:27
 msgid "Open"
 msgstr "Aç"
 
@@ -168,7 +169,7 @@ msgstr "Yalın clangd"
 msgid "t-code defaults"
 msgstr "t-code varsayılanları"
 
-#: src/dialogs/settings.c:677
+#: src/dialogs/settings.c:677 src/editor/editorview.c:205
 msgid "Settings"
 msgstr "Ayarlar"
 
@@ -408,7 +409,7 @@ msgstr "Düzenleyici otomatik kaydetme (ms)"
 msgid "Set value of the autosave after editing (max 5 min (300'000 ms))"
 msgstr "Düzenlemeden sonra otomatik kaydetme süresi (en çok 5 dk (300.000 ms))"
 
-#: src/dialogs/settings.c:761
+#: src/dialogs/settings.c:761 src/window/statusbar.c:477
 msgid "Indentation"
 msgstr "Girinti"
 
@@ -1151,8 +1152,16 @@ msgstr "Sürüm %s"
 msgid "Welcome to %s"
 msgstr "%s uygulamasına hoş geldiniz"
 
-#: src/editor/tabmenu.c:260 src/window/hints.c:27 src/window/hints.c:30
-#: src/window/hints.c:33
+#: src/editor/editorview.c:209
+msgid "the file's own indentation"
+msgstr "dosyanın kendi girintisi"
+
+#: src/editor/editorview.c:220
+msgid "this project's choice"
+msgstr "bu projenin seçimi"
+
+#: src/editor/tabmenu.c:260 src/files/opentabs.c:127 src/window/hints.c:27
+#: src/window/hints.c:30 src/window/hints.c:33 src/window/statusbar.c:370
 msgid "Close"
 msgstr "Kapat"
 
@@ -1172,11 +1181,11 @@ msgstr "Tümünü Kapat"
 msgid "Keep Open"
 msgstr "Açık Tut"
 
-#: src/editor/tabmenu.c:268
+#: src/editor/tabmenu.c:268 src/files/actions.c:413 src/files/actions.c:417
 msgid "Open Preview"
 msgstr "Önizlemeyi Aç"
 
-#: src/editor/tabmenu.c:271
+#: src/editor/tabmenu.c:271 src/files/actions.c:414
 msgid "Open Preview in New Tab"
 msgstr "Önizlemeyi Yeni Sekmede Aç"
 
@@ -1184,7 +1193,7 @@ msgstr "Önizlemeyi Yeni Sekmede Aç"
 msgid "Open as Text"
 msgstr "Metin Olarak Aç"
 
-#: src/editor/tabmenu.c:276
+#: src/editor/tabmenu.c:276 src/files/actions.c:423
 msgid "Open in Browser"
 msgstr "Tarayıcıda Aç"
 
@@ -1212,15 +1221,16 @@ msgstr "Yeni Pencereye Taşı"
 msgid "Stop Comparing"
 msgstr "Karşılaştırmayı Bitir"
 
-#: src/editor/tabmenu.c:288
+#: src/editor/tabmenu.c:288 src/files/actions.c:400 src/git/scm/changes.c:438
+#: src/git/scm/commits.c:437
 msgid "Copy Path"
 msgstr "Yolu Kopyala"
 
-#: src/editor/tabmenu.c:289
+#: src/editor/tabmenu.c:289 src/files/actions.c:400 src/git/scm/changes.c:439
 msgid "Copy Relative Path"
 msgstr "Göreli Yolu Kopyala"
 
-#: src/editor/tabmenu.c:292
+#: src/editor/tabmenu.c:292 src/git/scm/changes.c:441
 msgid "Reveal in Files"
 msgstr "Dosyalarda Göster"
 
@@ -1228,15 +1238,716 @@ msgstr "Dosyalarda Göster"
 msgid "Save as Template…"
 msgstr "Şablon Olarak Kaydet…"
 
-#: src/files/actions.c:241
+#: src/files/actions.c:155
+#, c-format
+msgid "New file from \"%s\" in %s/"
+msgstr "\"%s\" şablonundan yeni dosya, yeri: %s/"
+
+#: src/files/actions.c:169
+msgid ""
+"No templates yet: \"Template: Save File as Template…\" makes one from an "
+"open file"
+msgstr ""
+"Henüz şablon yok: \"Şablon: Dosyayı Şablon Olarak Kaydet…\" açık bir "
+"dosyadan şablon yapar"
+
+#: src/files/actions.c:191
+#, c-format
+msgid "New folder in %s/  (a/b.c makes folders)"
+msgstr "Yeni klasör, yeri: %s/  (a/b.c klasörleri de oluşturur)"
+
+#: src/files/actions.c:192
+#, c-format
+msgid "New file in %s/  (a/b.c makes folders)"
+msgstr "Yeni dosya, yeri: %s/  (a/b.c klasörleri de oluşturur)"
+
+#: src/files/actions.c:221
+msgid "Rename to"
+msgstr "Yeni adı"
+
+#: src/files/actions.c:242
 #, c-format
 msgid "Delete %s and everything in it?"
 msgstr "%s ve içindeki her şey silinsin mi?"
 
-#: src/files/actions.c:241
+#: src/files/actions.c:242
 #, c-format
 msgid "Delete %s?"
 msgstr "%s silinsin mi?"
+
+#: src/files/actions.c:243 src/git/scm/staging.c:570 src/git/scm/stash.c:199
+msgid "Cancel"
+msgstr "Vazgeç"
+
+#: src/files/actions.c:243 src/files/actions.c:401 src/window/hints.c:24
+msgid "Delete"
+msgstr "Sil"
+
+#: src/files/actions.c:256
+#, c-format
+msgid "Copied %s, Ctrl+V pastes it"
+msgstr "%s kopyalandı, Ctrl+V yapıştırır"
+
+#: src/files/actions.c:256
+#, c-format
+msgid "Cut %s, Ctrl+V pastes it"
+msgstr "%s kesildi, Ctrl+V yapıştırır"
+
+#: src/files/actions.c:289
+msgid "Nothing to paste: Ctrl+C or Ctrl+X a file first"
+msgstr "Yapıştırılacak bir şey yok: önce bir dosyada Ctrl+C ya da Ctrl+X yapın"
+
+#: src/files/actions.c:396
+msgid "New File from Template…"
+msgstr "Şablondan Yeni Dosya…"
+
+#: src/files/actions.c:396
+msgid "New File…"
+msgstr "Yeni Dosya…"
+
+#: src/files/actions.c:397
+msgid "New Folder…"
+msgstr "Yeni Klasör…"
+
+#: src/files/actions.c:398
+msgid "Open in Terminal"
+msgstr "Terminalde Aç"
+
+#: src/files/actions.c:399
+msgid "Copy"
+msgstr "Kopyala"
+
+#: src/files/actions.c:399
+msgid "Cut"
+msgstr "Kes"
+
+#: src/files/actions.c:399 src/files/actions.c:402
+msgid "Paste"
+msgstr "Yapıştır"
+
+#: src/files/actions.c:401
+msgid "Rename…"
+msgstr "Yeniden Adlandır…"
+
+#: src/files/actions.c:409
+msgid "Open Folder as Project"
+msgstr "Klasörü Proje Olarak Aç"
+
+#: src/files/actions.c:412 src/files/actions.c:416 src/files/actions.c:420
+msgid "Open to the Side"
+msgstr "Yana Aç"
+
+#: src/files/actions.c:413 src/files/actions.c:417 src/files/actions.c:421
+msgid "Open in New Window"
+msgstr "Yeni Pencerede Aç"
+
+#: src/files/actions.c:426
+msgid "Compare with HEAD"
+msgstr "HEAD ile Karşılaştır"
+
+#: src/files/actions.c:426
+msgid "File History…"
+msgstr "Dosya Geçmişi…"
+
+#: src/files/actions.c:482
+msgid "Dotfiles hidden"
+msgstr "Nokta ile başlayan dosyalar gizlendi"
+
+#: src/files/actions.c:482
+msgid "Dotfiles shown"
+msgstr "Nokta ile başlayan dosyalar gösteriliyor"
+
+#: src/files/opentabs.c:149
+#, c-format
+msgid "GROUP %d"
+msgstr "GRUP %d"
+
+#: src/files/opentabs.c:150
+#, c-format
+msgid "NEW WINDOW %d"
+msgstr "YENİ PENCERE %d"
+
+#: src/files/opentabs.c:151
+msgid "NEW WINDOW"
+msgstr "YENİ PENCERE"
+
+#: src/files/opentabs.c:230
+msgid "OPEN TABS"
+msgstr "AÇIK SEKMELER"
+
+#: src/git/scm/branches.c:38
+msgid ""
+"git needs a password or token, and there is no terminal to ask in. Run it "
+"once from the shell, or set up a credential helper (e.g. gh auth setup-git) "
+"or an SSH key."
+msgstr ""
+"git bir parola ya da token istiyor, ama soracağı bir terminal yok. Komutu "
+"bir kez terminalden çalıştırın ya da bir credential helper (ör. gh auth "
+"setup-git) veya SSH anahtarı ayarlayın."
+
+#: src/git/scm/branches.c:55
+msgid "Pushed"
+msgstr "Push edildi"
+
+#: src/git/scm/branches.c:55
+msgid "The push failed"
+msgstr "Push başarısız oldu"
+
+#: src/git/scm/branches.c:61
+msgid "Subversion commits go to the server: there is nothing to push."
+msgstr ""
+"Subversion commit'leri doğrudan sunucuya gider: push edilecek bir şey yok."
+
+#: src/git/scm/branches.c:63
+msgid "Pushing…"
+msgstr "Push ediliyor…"
+
+#: src/git/scm/branches.c:69
+msgid "Pulled"
+msgstr "Pull edildi"
+
+#: src/git/scm/branches.c:69
+msgid "The pull failed"
+msgstr "Pull başarısız oldu"
+
+#: src/git/scm/branches.c:70
+msgid "The update failed"
+msgstr "Güncelleme başarısız oldu"
+
+#: src/git/scm/branches.c:70
+msgid "Updated"
+msgstr "Güncellendi"
+
+#: src/git/scm/branches.c:76
+msgid "Updating…"
+msgstr "Güncelleniyor…"
+
+#: src/git/scm/branches.c:78
+msgid "Pulling…"
+msgstr "Pull ediliyor…"
+
+#: src/git/scm/branches.c:83
+msgid "Fetched"
+msgstr "Fetch edildi"
+
+#: src/git/scm/branches.c:83
+msgid "The fetch failed"
+msgstr "Fetch başarısız oldu"
+
+#: src/git/scm/branches.c:88
+msgid "Subversion has no fetch: Update brings the server's commits."
+msgstr "Subversion'da fetch yok: sunucudaki commit'leri Güncelle getirir."
+
+#: src/git/scm/branches.c:90
+msgid "Fetching…"
+msgstr "Fetch ediliyor…"
+
+#: src/git/scm/branches.c:124
+#, c-format
+msgid "+ Create branch \"%s\""
+msgstr "+ \"%s\" dalını oluştur"
+
+#: src/git/scm/branches.c:125
+msgid "from what is checked out"
+msgstr "şu anki daldan"
+
+#: src/git/scm/branches.c:131
+msgid "Type the new branch's name"
+msgstr "Yeni dalın adını yazın"
+
+#: src/git/scm/branches.c:136
+msgid "+ Create new branch…"
+msgstr "+ Yeni dal oluştur…"
+
+#: src/git/scm/branches.c:138
+msgid "Reading the branches…"
+msgstr "Dallar okunuyor…"
+
+#: src/git/scm/branches.c:147
+#, c-format
+msgid "checked out · %s"
+msgstr "şu anki dal · %s"
+
+#: src/git/scm/branches.c:170
+msgid "remote · "
+msgstr "uzak · "
+
+#: src/git/scm/branches.c:236
+msgid "The branch could not be checked out"
+msgstr "Dala geçilemedi"
+
+#: src/git/scm/branches.c:256 src/git/scm/branches.c:269
+#: src/git/scm/branches.c:311
+#, c-format
+msgid "Created and switched to %s"
+msgstr "%s oluşturuldu ve ona geçildi"
+
+#: src/git/scm/branches.c:261
+msgid "The branch could not be created"
+msgstr "Dal oluşturulamadı"
+
+#: src/git/scm/branches.c:269 src/git/scm/branches.c:311
+#, c-format
+msgid "Switched to %s"
+msgstr "Geçilen dal: %s"
+
+#: src/git/scm/branches.c:281
+msgid "Subversion branches need the trunk and branches folders"
+msgstr "Subversion dalları için trunk ve branches klasörleri gerekir"
+
+#: src/git/scm/branches.c:334
+msgid "This folder is not in a repository"
+msgstr "Bu klasör bir depoda değil"
+
+#: src/git/scm/branches.c:339
+msgid "Switch to a branch, or type a new one's name"
+msgstr "Bir dala geçin ya da yeni dalın adını yazın"
+
+#: src/git/scm/branches.c:348
+msgid "Name of the new branch"
+msgstr "Yeni dalın adı"
+
+#: src/git/scm/changes.c:201
+#, c-format
+msgid "STAGED CHANGES  %u"
+msgstr "STAGE EDİLENLER  %u"
+
+#: src/git/scm/changes.c:212
+#, c-format
+msgid "CHANGES  %u"
+msgstr "DEĞİŞİKLİKLER  %u"
+
+#: src/git/scm/changes.c:423 src/git/scm/commits.c:434
+msgid "Open Changes"
+msgstr "Değişiklikleri Aç"
+
+#: src/git/scm/changes.c:425 src/git/scm/commits.c:435 src/window/hints.c:22
+msgid "Open File"
+msgstr "Dosyayı Aç"
+
+#: src/git/scm/changes.c:428
+msgid "Unstage Changes"
+msgstr "Stage'den Çıkar"
+
+#: src/git/scm/changes.c:430
+msgid "Unstage Hunk…"
+msgstr "Hunk'ı Stage'den Çıkar…"
+
+#: src/git/scm/changes.c:432
+msgid "Stage Changes"
+msgstr "Stage'e Ekle"
+
+#: src/git/scm/changes.c:434
+msgid "Stage Hunk…"
+msgstr "Hunk'ı Stage'e Ekle…"
+
+#: src/git/scm/changes.c:435
+msgid "Discard Changes…"
+msgstr "Değişiklikleri At…"
+
+#: src/git/scm/changes.c:472 src/git/scm/changes.c:530
+msgid "Stage All"
+msgstr "Tümünü Stage'e Ekle"
+
+#: src/git/scm/changes.c:488
+msgid "Unstage"
+msgstr "Stage'den çıkar"
+
+#: src/git/scm/changes.c:489
+msgid "Discard changes"
+msgstr "Değişiklikleri at"
+
+#: src/git/scm/changes.c:490
+msgid "Stage"
+msgstr "Stage'e ekle"
+
+#: src/git/scm/changes.c:498
+msgid "Its Subversion changelist"
+msgstr "Dosyanın Subversion changelist'i"
+
+#: src/git/scm/changes.c:530
+msgid "Unstage All"
+msgstr "Tümünü Stage'den Çıkar"
+
+#: src/git/scm/commits.c:287
+msgid "git show failed"
+msgstr "git show başarısız oldu"
+
+#: src/git/scm/commits.c:317
+msgctxt "commit details"
+msgid "File"
+msgstr "Dosya"
+
+#: src/git/scm/commits.c:333
+#, c-format
+msgid ""
+"\n"
+"*The diff goes on: `%s` shows all of it.*\n"
+msgstr ""
+"\n"
+"*Diff devam ediyor: tamamını `%s` gösterir.*\n"
+
+#: src/git/scm/commits.c:428
+msgid "Open Commit Details"
+msgstr "Commit Ayrıntılarını Aç"
+
+#: src/git/scm/commits.c:430
+msgid "Copy Commit Hash"
+msgstr "Commit Hash'ini Kopyala"
+
+#: src/git/scm/commits.c:431
+msgid "Copy Commit Message"
+msgstr "Commit Mesajını Kopyala"
+
+#: src/git/scm/gitrun.c:173
+#, c-format
+msgid "%s: not available in %s repositories yet."
+msgstr "%s: %s depolarında henüz yok."
+
+#: src/git/scm/message.c:118
+msgid "The commit failed"
+msgstr "Commit başarısız oldu"
+
+#: src/git/scm/message.c:123
+msgid "Committed"
+msgstr "Commit edildi"
+
+#: src/git/scm/message.c:132 src/git/scm/staging.c:115
+msgid "Could not stage the changes"
+msgstr "Değişiklikler stage'e eklenemedi"
+
+#: src/git/scm/message.c:147
+msgid "Could not add the new files"
+msgstr "Yeni dosyalar eklenemedi"
+
+#: src/git/scm/message.c:260
+msgid "Type a commit message first"
+msgstr "Önce bir commit mesajı yazın"
+
+#: src/git/scm/message.c:263
+msgid "Nothing to commit"
+msgstr "Commit edilecek bir şey yok"
+
+#: src/git/scm/scm.c:137 src/git/scm/scm.c:269 src/git/scm/scm.c:767
+msgid "Pull"
+msgstr "Pull"
+
+#: src/git/scm/scm.c:138 src/git/scm/scm.c:768
+msgid "Pull the remote's commits (git pull: merge or rebase as you set it up)"
+msgstr ""
+"Uzak depodaki commit'leri al (git pull: ayarınıza göre merge ya da rebase)"
+
+#: src/git/scm/scm.c:139 src/git/scm/scm.c:168 src/git/scm/scm.c:176
+#: src/git/scm/scm.c:764
+msgid "Push"
+msgstr "Push"
+
+#: src/git/scm/scm.c:140 src/git/scm/scm.c:765
+msgid "Push the commits to the remote"
+msgstr "Commit'leri uzak depoya gönder"
+
+#: src/git/scm/scm.c:170
+msgid "Publish Branch"
+msgstr "Dalı Yayımla"
+
+#: src/git/scm/scm.c:181 src/git/scm/scm.c:759
+msgid "✓ Commit"
+msgstr "✓ Commit"
+
+#: src/git/scm/scm.c:181
+msgid "✓ Commit All"
+msgstr "✓ Tümünü Commit Et"
+
+#: src/git/scm/scm.c:269
+msgid "Update"
+msgstr "Güncelle"
+
+#: src/git/scm/scm.c:273
+msgid "This folder is not in a repository."
+msgstr "Bu klasör bir depoda değil."
+
+#: src/git/scm/scm.c:410
+msgid "Could not create the repository"
+msgstr "Depo oluşturulamadı"
+
+#: src/git/scm/scm.c:439
+#, c-format
+msgid "%s is not installed (%s)."
+msgstr "%s kurulu değil (%s)."
+
+#: src/git/scm/scm.c:503
+#, c-format
+msgid "A local Subversion repository was made in %s."
+msgstr "Yerel bir Subversion deposu oluşturuldu: %s."
+
+#: src/git/scm/scm.c:536
+msgid "Initialize Repository"
+msgstr "Depo Oluştur"
+
+#: src/git/scm/scm.c:539
+msgid "Which version control the new repository uses"
+msgstr "Yeni deponun kullanacağı sürüm denetimi"
+
+#: src/git/scm/scm.c:549
+msgid "Server URL (empty: a local repository)"
+msgstr "Sunucu URL'si (boş: yerel depo)"
+
+#: src/git/scm/scm.c:550
+msgid ""
+"Check this folder out from a Subversion server (svn checkout), or leave it "
+"empty for a repository of its own on this computer"
+msgstr ""
+"Bu klasörü bir Subversion sunucusundan alın (svn checkout) ya da bu "
+"bilgisayarda kendi deposu olması için boş bırakın"
+
+#: src/git/scm/scm.c:715
+msgid "Refresh"
+msgstr "Yenile"
+
+#: src/git/scm/scm.c:729
+msgid "REPOSITORIES"
+msgstr "DEPOLAR"
+
+#: src/git/scm/scm.c:747
+msgid "Message (Ctrl+Enter to commit)"
+msgstr "Mesaj (commit için Ctrl+Enter)"
+
+#: src/git/scm/scm.c:762
+msgid "Commit the staged changes (all changes when none are staged)"
+msgstr "Stage edilenleri commit et (stage boşsa tüm değişiklikleri)"
+
+#: src/git/scm/scm.c:804
+msgid "COMMITS"
+msgstr "COMMIT'LER"
+
+#: src/git/scm/staging.c:40
+msgid "Could not stage the files"
+msgstr "Dosyalar stage'e eklenemedi"
+
+#: src/git/scm/staging.c:115
+msgid "Could not stage the file"
+msgstr "Dosya stage'e eklenemedi"
+
+#: src/git/scm/staging.c:178
+#, c-format
+msgid "stage its %d file"
+msgid_plural "stage its %d files"
+msgstr[0] "%d dosyasını stage'e ekle"
+msgstr[1] "%d dosyasını stage'e ekle"
+
+#: src/git/scm/staging.c:188
+#, c-format
+msgid "Put the staged files in \"%s\""
+msgstr "Stage edilen dosyaları \"%s\" içine koy"
+
+#: src/git/scm/staging.c:190
+msgid "a new changelist"
+msgstr "yeni changelist"
+
+#: src/git/scm/staging.c:195
+msgid "Remove the staged files from their changelists"
+msgstr "Stage edilen dosyaları changelist'lerinden çıkar"
+
+#: src/git/scm/staging.c:198
+msgid "No changelists: type a name for the staged files' one"
+msgstr "Changelist yok: stage edilen dosyalarınki için bir ad yazın"
+
+#: src/git/scm/staging.c:199
+msgid "No changelists: stage files, then type a name to make one"
+msgstr ""
+"Changelist yok: önce dosyaları stage'e ekleyin, sonra oluşturmak için bir ad "
+"yazın"
+
+#: src/git/scm/staging.c:210
+msgid "The changelist could not be changed"
+msgstr "Changelist değiştirilemedi"
+
+#: src/git/scm/staging.c:247
+msgid "Put in the changelist"
+msgstr "Changelist'e kondu"
+
+#: src/git/scm/staging.c:247
+msgid "Removed from the changelists"
+msgstr "Changelist'lerden çıkarıldı"
+
+#: src/git/scm/staging.c:256 src/git/scm/staging.c:257
+msgid "Changelists are Subversion's: this repository has none."
+msgstr "Changelist'ler Subversion'a özgüdür: bu depoda yok."
+
+#: src/git/scm/staging.c:260
+msgid "Stage a changelist, or type a name for the staged files' one"
+msgstr ""
+"Bir changelist'i stage'e ekleyin ya da stage edilen dosyalarınki için bir ad "
+"yazın"
+
+#: src/git/scm/staging.c:287
+msgid "Could not unstage the file"
+msgstr "Dosya stage'den çıkarılamadı"
+
+#: src/git/scm/staging.c:326
+msgid "Could not stage this hunk"
+msgstr "Bu hunk stage'e eklenemedi"
+
+#: src/git/scm/staging.c:326
+msgid "Could not unstage this hunk"
+msgstr "Bu hunk stage'den çıkarılamadı"
+
+#: src/git/scm/staging.c:329
+msgid "Hunk staged"
+msgstr "Hunk stage'e eklendi"
+
+#: src/git/scm/staging.c:329
+msgid "Hunk unstaged"
+msgstr "Hunk stage'den çıkarıldı"
+
+#: src/git/scm/staging.c:369
+#, c-format
+msgid "Hunk %u"
+msgstr "Hunk %u"
+
+#: src/git/scm/staging.c:383
+msgid "No matching hunks"
+msgstr "Eşleşen hunk yok"
+
+#: src/git/scm/staging.c:421
+msgid "Could not read file hunks"
+msgstr "Dosyanın hunk'ları okunamadı"
+
+#: src/git/scm/staging.c:427
+msgid "No text hunks to stage or unstage"
+msgstr "Stage'e eklenecek ya da çıkarılacak metin hunk'ı yok"
+
+#: src/git/scm/staging.c:433
+#, c-format
+msgid "Stage a hunk of %s"
+msgstr "Stage'e eklenecek hunk: %s"
+
+#: src/git/scm/staging.c:433
+#, c-format
+msgid "Unstage a hunk of %s"
+msgstr "Stage'den çıkarılacak hunk: %s"
+
+#: src/git/scm/staging.c:467
+msgid "Stage Hunk"
+msgstr "Hunk'ı Stage'e Ekle"
+
+#: src/git/scm/staging.c:467
+msgid "Unstage Hunk"
+msgstr "Hunk'ı Stage'den Çıkar"
+
+#: src/git/scm/staging.c:499
+msgid "Could not unstage the changes"
+msgstr "Değişiklikler stage'den çıkarılamadı"
+
+#: src/git/scm/staging.c:515
+msgid "Could not discard the changes"
+msgstr "Değişiklikler atılamadı"
+
+#: src/git/scm/staging.c:529
+msgid "Another repository is open now: nothing was discarded"
+msgstr "Şu an başka bir depo açık: hiçbir şey atılmadı"
+
+#: src/git/scm/staging.c:569
+#, c-format
+msgid "Discard changes in %s?"
+msgstr "%s içindeki değişiklikler atılsın mı?"
+
+#: src/git/scm/staging.c:570
+msgid "Discard"
+msgstr "At"
+
+#: src/git/scm/staging.c:576
+msgid "The file is not in the repository; it goes to the trash."
+msgstr "Dosya depoda değil; çöp kutusuna gider."
+
+#: src/git/scm/staging.c:577 src/git/scm/stash.c:200
+msgid "Its changes are lost."
+msgstr "Değişiklikleri kaybolur."
+
+#: src/git/scm/staging.c:578
+msgid "Its unstaged changes are lost."
+msgstr "Stage edilmemiş değişiklikleri kaybolur."
+
+#: src/git/scm/stash.c:26 src/git/scm/stash.c:31
+msgid "No local changes to stash"
+msgstr "Stash'lenecek yerel değişiklik yok"
+
+#: src/git/scm/stash.c:28
+msgid "git stash failed"
+msgstr "git stash başarısız oldu"
+
+#: src/git/scm/stash.c:50 src/git/scm/stash.c:78
+msgid "Dropped the stash"
+msgstr "Stash silindi"
+
+#: src/git/scm/stash.c:57 src/git/scm/stash.c:77
+msgid "Applied the stash"
+msgstr "Stash uygulandı"
+
+#: src/git/scm/stash.c:57 src/git/scm/stash.c:76
+msgid "Popped the stash"
+msgstr "Stash uygulandı ve listeden silindi"
+
+#: src/git/scm/stash.c:88
+msgid "Stashed"
+msgstr "Stash'lendi"
+
+#: src/git/scm/stash.c:107
+msgid "type a message, or none"
+msgstr "bir mesaj yazın ya da boş bırakın"
+
+#: src/git/scm/stash.c:109 src/git/scm/stash.c:123 src/git/scm/stash.c:218
+msgid "Stash"
+msgstr "Stash"
+
+#: src/git/scm/stash.c:110
+msgid "Stash, untracked files too"
+msgstr "Stash, izlenmeyen dosyalar da"
+
+#: src/git/scm/stash.c:127
+msgid "Message for the stash (optional)"
+msgstr "Stash mesajı (isteğe bağlı)"
+
+#: src/git/scm/stash.c:135
+msgid "Reading the stashes…"
+msgstr "Stash'ler okunuyor…"
+
+#: src/git/scm/stash.c:139
+msgid "No stashes"
+msgstr "Stash yok"
+
+#: src/git/scm/stash.c:180
+msgid "Another repository is open now: no stash was dropped"
+msgstr "Şu an başka bir depo açık: hiçbir stash silinmedi"
+
+#: src/git/scm/stash.c:198
+#, c-format
+msgid "Drop %s?"
+msgstr "%s silinsin mi?"
+
+#: src/git/scm/stash.c:199
+msgid "Drop"
+msgstr "Sil"
+
+#: src/git/scm/stash.c:213
+msgid "Pick a stash to apply"
+msgstr "Uygulanacak stash'i seçin"
+
+#: src/git/scm/stash.c:213
+msgid "Pick a stash to pop"
+msgstr "Uygulanıp silinecek stash'i seçin"
+
+#: src/git/scm/stash.c:214
+msgid "Pick a stash to drop"
+msgstr "Silinecek stash'i seçin"
+
+#: src/lsp/client/client.c:495
+msgid "No C headers"
+msgstr "C header'ları yok"
+
+#: src/lsp/client/client.c:518 src/window/statusbar.c:643
+msgid "No compile flags"
+msgstr "Derleme flag'leri yok"
 
 #: src/popups/picker.c:57
 msgid "Search files, # for commands"
@@ -1418,7 +2129,7 @@ msgstr "Parametre İpuçlarını Göster"
 msgid "Show Hover"
 msgstr "Bilgi Kutusunu Göster"
 
-#: src/window/commands.c:416
+#: src/window/commands.c:416 src/window/statusbar.c:649
 msgid "Build"
 msgstr "Build"
 
@@ -1854,10 +2565,6 @@ msgstr "Gez"
 msgid "Open / Close Folder"
 msgstr "Klasörü Aç / Kapat"
 
-#: src/window/hints.c:22
-msgid "Open File"
-msgstr "Dosyayı Aç"
-
 #: src/window/hints.c:23 src/window/hints.c:36
 msgid "Back to Code"
 msgstr "Koda Dön"
@@ -1869,10 +2576,6 @@ msgstr "Yeni"
 #: src/window/hints.c:23
 msgid "Rename"
 msgstr "Yeniden Adlandır"
-
-#: src/window/hints.c:24
-msgid "Delete"
-msgstr "Sil"
 
 #: src/window/hints.c:27 src/window/hints.c:33
 msgid "Choose"
@@ -1974,6 +2677,141 @@ msgstr "Dosyaya Git"
 msgid "Commands"
 msgstr "Komutlar"
 
+#: src/window/statusbar.c:124
+#, c-format
+msgid "%s is not installed: click for the commands that install it"
+msgstr "%s kurulu değil: kuran komutlar için tıklayın"
+
+#: src/window/statusbar.c:151
+#, c-format
+msgid "Text Scale: %d%%"
+msgstr "Metin Boyutu: %d%%"
+
+#: src/window/statusbar.c:152
+msgid "CTRL + OR CTRL -"
+msgstr "CTRL + YA DA CTRL -"
+
+#: src/window/statusbar.c:168
+#, c-format
+msgid "Spaces: %d"
+msgstr "Boşluk: %d"
+
+#: src/window/statusbar.c:168
+#, c-format
+msgid "Tab Size: %d"
+msgstr "Sekme: %d"
+
+#: src/window/statusbar.c:169
+#, c-format
+msgid "Indentation from %s; click to choose this project's"
+msgstr "Girintinin kaynağı: %s; bu projeninkini seçmek için tıklayın"
+
+#: src/window/statusbar.c:195
+msgid "Indent Using Spaces: 2"
+msgstr "Boşlukla Girintile: 2"
+
+#: src/window/statusbar.c:196
+msgid "Indent Using Spaces: 4"
+msgstr "Boşlukla Girintile: 4"
+
+#: src/window/statusbar.c:197
+msgid "Indent Using Spaces: 8"
+msgstr "Boşlukla Girintile: 8"
+
+#: src/window/statusbar.c:198
+msgid "Indent Using Tabs: 2"
+msgstr "Sekmeyle Girintile: 2"
+
+#: src/window/statusbar.c:199
+msgid "Indent Using Tabs: 4"
+msgstr "Sekmeyle Girintile: 4"
+
+#: src/window/statusbar.c:200
+msgid "Indent Using Tabs: 8"
+msgstr "Sekmeyle Girintile: 8"
+
+#: src/window/statusbar.c:201
+msgid "Automatic: .editorconfig, .clang-format or the file's own"
+msgstr "Otomatik: .editorconfig, .clang-format ya da dosyanın kendisininki"
+
+#: src/window/statusbar.c:211
+msgid "current"
+msgstr "şu anki"
+
+#: src/window/statusbar.c:231
+msgid "Indentation for this project"
+msgstr "Bu projenin girintisi"
+
+#: src/window/statusbar.c:240
+#, c-format
+msgid "Ln %d, Col %d"
+msgstr "Sat %d, Süt %d"
+
+#: src/window/statusbar.c:370
+msgid "Restart clangd"
+msgstr "clangd'yi Yeniden Başlat"
+
+#: src/window/statusbar.c:375
+msgid "The C library's headers are not installed"
+msgstr "C kütüphanesinin header'ları kurulu değil"
+
+#: src/window/statusbar.c:376
+msgid "clangd has no compile flags"
+msgstr "clangd'nin derleme flag'leri yok"
+
+#: src/window/statusbar.c:466
+msgid "Git Branch"
+msgstr "Git Dalı"
+
+#: src/window/statusbar.c:467
+msgid "Errors and Warnings"
+msgstr "Hatalar ve Uyarılar"
+
+#: src/window/statusbar.c:468
+msgid "No Compile Flags Warning"
+msgstr "Derleme Flag'leri Yok Uyarısı"
+
+#: src/window/statusbar.c:469 src/window/titlebar.c:50
+msgid "Build and Run Buttons"
+msgstr "Build ve Çalıştır Düğmeleri"
+
+#: src/window/statusbar.c:470
+msgid "Build Target and Messages"
+msgstr "Build Hedefi ve Mesajları"
+
+#: src/window/statusbar.c:471
+msgid "Key Hints"
+msgstr "Tuş İpuçları"
+
+#: src/window/statusbar.c:473
+msgid "Language Server Progress"
+msgstr "Dil Sunucusunun İlerlemesi"
+
+#: src/window/statusbar.c:474
+msgid "No LSP Warning"
+msgstr "LSP Yok Uyarısı"
+
+#: src/window/statusbar.c:475
+msgid "Text Size"
+msgstr "Metin Boyutu"
+
+#: src/window/statusbar.c:476 src/window/statusbar.c:671
+msgid "Large File"
+msgstr "Büyük Dosya"
+
+#: src/window/statusbar.c:478
+msgid "Line and Column"
+msgstr "Satır ve Sütun"
+
+#: src/window/statusbar.c:479
+msgid "Keybinds Button"
+msgstr "Kısayollar Düğmesi"
+
+#: src/window/statusbar.c:579
+#, c-format
+msgid "Plugin: %s"
+msgstr "Eklenti: %s"
+
 #: src/window/statusbar.c:586 src/window/titlebar.c:49
 msgid "Status Bar"
 msgstr "Durum Çubuğu"
@@ -1987,9 +2825,25 @@ msgid "Errors and warnings in the open files (click to show Problems)"
 msgstr ""
 "Açık dosyalardaki hatalar ve uyarılar (Sorunlar'ı göstermek için tıklayın)"
 
-#: src/window/statusbar.c:671
-msgid "Large File"
-msgstr "Büyük Dosya"
+#: src/window/statusbar.c:649
+msgid "Build (Ctrl+Shift+B)"
+msgstr "Build (Ctrl+Shift+B)"
+
+#: src/window/statusbar.c:650
+msgid "Run"
+msgstr "Çalıştır"
+
+#: src/window/statusbar.c:651
+msgid "Build and run, without debugging (Ctrl+F5)"
+msgstr "Derle ve çalıştır, hata ayıklamadan (Ctrl+F5)"
+
+#: src/window/statusbar.c:664
+msgid "No LSP"
+msgstr "LSP Yok"
+
+#: src/window/statusbar.c:667
+msgid "Reset Text Size (Ctrl + 0)"
+msgstr "Metin Boyutunu Sıfırla (Ctrl + 0)"
 
 #: src/window/statusbar.c:673
 msgid ""
@@ -1999,13 +2853,17 @@ msgstr ""
 "50 000 satırın ya da 2 MB'ın üstü: küçük harita, imlecin çevresindeki blok "
 "ve satır blame kapalı, böylece kaydırma ve yazma hızlı kalır"
 
+#: src/window/statusbar.c:679
+msgid "All keyboard shortcuts"
+msgstr "Tüm klavye kısayolları"
+
+#: src/window/statusbar.c:679
+msgid "Keybinds"
+msgstr "Kısayollar"
+
 #: src/window/titlebar.c:48
 msgid "Menu Bar"
 msgstr "Menü Çubuğu"
-
-#: src/window/titlebar.c:50
-msgid "Build and Run Buttons"
-msgstr "Build ve Çalıştır Düğmeleri"
 
 #: src/window/titlebar.c:51
 msgid "Sidebar Buttons"

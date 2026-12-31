@@ -111,7 +111,7 @@ void update_status(App *t)
   const char *problem = NULL;
   text = lsp_flags_hint(t, &problem);
   if (text) {
-    gtk_label_set_text(g_object_get_data(G_OBJECT(t->status.flags), "t-code-label"), problem);
+    gtk_label_set_text(g_object_get_data(G_OBJECT(t->status.flags), "t-code-label"), _(problem));
   }
   gtk_widget_set_tooltip_text(t->status.flags, text);
   gtk_widget_set_visible(t->status.flags, text != NULL);
@@ -121,7 +121,7 @@ void update_status(App *t)
   gboolean was_missing = gtk_widget_get_visible(t->status.no_lsp);
   if (server) {
     log_missing(server);
-    text = g_strdup_printf("%s is not installed: click for the commands that install it", server);
+    text = g_strdup_printf(_("%s is not installed: click for the commands that install it"), server);
     gtk_widget_set_tooltip_text(t->status.no_lsp, text);
     g_free(text);
   }
@@ -148,8 +148,8 @@ void status_show_font_scale(App *t)
   if (fs == 100) {
     gtk_widget_set_visible(GTK_WIDGET(t->status.font_scale), FALSE);
   } else {
-    char *text = g_strdup_printf("Text Scale: %d%%", fs);
-    char *tip = g_strdup_printf("CTRL + OR CTRL -");
+    char *text = g_strdup_printf(_("Text Scale: %d%%"), fs);
+    char *tip = g_strdup_printf(_("CTRL + OR CTRL -"));
     gtk_button_set_label(GTK_BUTTON(t->status.font_scale), text);
     gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.font_scale), tip);
     g_free(text);
@@ -165,8 +165,8 @@ void status_show_indent(App *t)
   if (!t->status.indent || t->closing)
     return;
   if (tab && tab->kind == TAB_EDITOR && tab->view->width > 0) {
-    char *text = g_strdup_printf("%s: %d", tab->view->tabs ? "Tab Size" : "Spaces", tab->view->width);
-    char *tip = g_strdup_printf("Indentation from %s; click to choose this project's", tab->view->indent_from);
+    char *text = g_strdup_printf(tab->view->tabs ? _("Tab Size: %d") : _("Spaces: %d"), tab->view->width);
+    char *tip = g_strdup_printf(_("Indentation from %s; click to choose this project's"), _(tab->view->indent_from));
     gtk_button_set_label(GTK_BUTTON(t->status.indent), text);
     gtk_widget_set_tooltip_text(t->status.indent, tip);
     gtk_widget_set_visible(t->status.indent, TRUE);
@@ -192,13 +192,13 @@ void status_show_large(App *t)
 static const struct {
   const char *payload, *label;
 } indents[] = {
-  { "s2", "Indent Using Spaces: 2" },
-  { "s4", "Indent Using Spaces: 4" },
-  { "s8", "Indent Using Spaces: 8" },
-  { "t2", "Indent Using Tabs: 2" },
-  { "t4", "Indent Using Tabs: 4" },
-  { "t8", "Indent Using Tabs: 8" },
-  { "auto", "Automatic: .editorconfig, .clang-format or the file's own" },
+  { "s2", N_("Indent Using Spaces: 2") },
+  { "s4", N_("Indent Using Spaces: 4") },
+  { "s8", N_("Indent Using Spaces: 8") },
+  { "t2", N_("Indent Using Tabs: 2") },
+  { "t4", N_("Indent Using Tabs: 4") },
+  { "t8", N_("Indent Using Tabs: 8") },
+  { "auto", N_("Automatic: .editorconfig, .clang-format or the file's own") },
 };
 
 static void indent_query(App *t, const char *text, guint generation)
@@ -207,8 +207,8 @@ static void indent_query(App *t, const char *text, guint generation)
     gboolean chosen = t->project.indent.width > 0 && indents[i].payload[0] == (t->project.indent.tabs ? 't' : 's') &&
                       atoi(indents[i].payload + 1) == t->project.indent.width;
     gboolean automatic = t->project.indent.width == 0 && strcmp(indents[i].payload, "auto") == 0;
-    if (!*text || fuzzy_score(text, indents[i].label) >= 0)
-      picker_add(t, generation, indents[i].label, chosen || automatic ? "current" : NULL, indents[i].payload);
+    if (!*text || fuzzy_score(text, _(indents[i].label)) >= 0)
+      picker_add(t, generation, _(indents[i].label), chosen || automatic ? _("current") : NULL, indents[i].payload);
   }
 }
 
@@ -228,7 +228,7 @@ static void indent_choose(App *t, const char *payload)
 
 void status_pick_indent(App *t)
 {
-  picker_open(t, "Indentation for this project", indent_query, indent_choose);
+  picker_open(t, _("Indentation for this project"), indent_query, indent_choose);
 }
 
 void status_show_position(App *t)
@@ -237,7 +237,7 @@ void status_show_position(App *t)
 
   hints_changed(t);
   if (tab && tab->kind == TAB_EDITOR && tab->cursor.line > 0) {
-    char *text = g_strdup_printf("Ln %d, Col %d", tab->cursor.line, tab->cursor.column);
+    char *text = g_strdup_printf(_("Ln %d, Col %d"), tab->cursor.line, tab->cursor.column);
     gtk_label_set_text(t->status.position, text);
     g_free(text);
     gtk_widget_set_visible(GTK_WIDGET(t->status.position), TRUE);
@@ -367,13 +367,13 @@ static void on_flags(App *t)
 {
   const char *problem = NULL;
   char *hint = lsp_flags_hint(t, &problem);
-  static const char *const buttons[] = { "Close", "Restart clangd", NULL };
+  const char *buttons[] = { _("Close"), _("Restart clangd"), NULL };
   GtkAlertDialog *dialog;
 
   if (!hint)
     return;
-  dialog = gtk_alert_dialog_new(strcmp(problem, "No C headers") == 0 ? "The C library's headers are not installed"
-                                                                     : "clangd has no compile flags");
+  dialog = gtk_alert_dialog_new(strcmp(problem, "No C headers") == 0 ? _("The C library's headers are not installed")
+                                                                     : _("clangd has no compile flags"));
   gtk_alert_dialog_set_detail(dialog, hint);
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
@@ -463,20 +463,20 @@ static void on_font_scale_reset(App *t)
 static const struct {
   const char *id, *label;
 } items[] = {
-  { "branch", "Git Branch" },
-  { "problems", "Errors and Warnings" },
-  { "flags", "No Compile Flags Warning" },
-  { "build", "Build and Run Buttons" },
-  { "build-status", "Build Target and Messages" },
-  { HINTS, "Key Hints" }, /* in Insane Minimal mode only */
-  { "plugins", NULL },    /* each plugin item on its own */
-  { "progress", "Language Server Progress" },
-  { "no-lsp", "No LSP Warning" },
-  { "font-scale", "Text Size" },
-  { "large-file", "Large File" },
-  { "indent", "Indentation" },
-  { "position", "Line and Column" },
-  { "keybinds", "Keybinds Button" },
+  { "branch", N_("Git Branch") },
+  { "problems", N_("Errors and Warnings") },
+  { "flags", N_("No Compile Flags Warning") },
+  { "build", N_("Build and Run Buttons") },
+  { "build-status", N_("Build Target and Messages") },
+  { HINTS, N_("Key Hints") }, /* in Insane Minimal mode only */
+  { "plugins", NULL },        /* each plugin item on its own */
+  { "progress", N_("Language Server Progress") },
+  { "no-lsp", N_("No LSP Warning") },
+  { "font-scale", N_("Text Size") },
+  { "large-file", N_("Large File") },
+  { "indent", N_("Indentation") },
+  { "position", N_("Line and Column") },
+  { "keybinds", N_("Keybinds Button") },
 };
 
 gboolean status_item_off(App *t, const char *id)
@@ -564,19 +564,19 @@ static void on_bar_right_click(GtkGestureClick *gesture, int n_press G_GNUC_UNUS
 
   for (size_t i = 0; i < G_N_ELEMENTS(items); i++) {
     if (strcmp(items[i].id, "build") == 0) {
-      g_menu_append(section, items[i].label, "win.ui-build-buttons");
+      g_menu_append(section, _(items[i].label), "win.ui-build-buttons");
       continue;
     }
     if (strcmp(items[i].id, HINTS) == 0 && !t->settings.minimal)
       continue;
     if (strcmp(items[i].id, "plugins") != 0) {
-      add_item_check(t, section, group, n++, items[i].id, items[i].label);
+      add_item_check(t, section, group, n++, items[i].id, _(items[i].label));
       continue;
     }
     for (GtkWidget *child = gtk_widget_get_first_child(GTK_WIDGET(t->status.plugins)); child;
          child = gtk_widget_get_next_sibling(child)) {
       char *id = g_strconcat("plugin:", gtk_widget_get_name(child), NULL);
-      char *label = g_strdup_printf("Plugin: %s", gtk_widget_get_name(child));
+      char *label = g_strdup_printf(_("Plugin: %s"), gtk_widget_get_name(child));
       add_item_check(t, section, group, n++, id, label);
       g_free(label);
       g_free(id);
@@ -640,15 +640,15 @@ GtkWidget *status_bar(App *t)
   gtk_widget_set_tooltip_text(problems_btn, _("Errors and warnings in the open files (click to show Problems)"));
   g_signal_connect_swapped(problems_btn, "clicked", G_CALLBACK(on_problems), t);
   gtk_box_append(GTK_BOX(status_slot(bar, "problems")), problems_btn);
-  t->status.flags = status_button(status_slot(bar, "flags"), "tcode-warning-symbolic", "No compile flags", NULL,
+  t->status.flags = status_button(status_slot(bar, "flags"), "tcode-warning-symbolic", _("No compile flags"), NULL,
                                   G_CALLBACK(on_flags), t);
   gtk_widget_add_css_class(t->status.flags, "warning");
   gtk_widget_set_visible(t->status.flags, FALSE);
   GtkWidget *build = status_slot(bar, "build");
   t->status.build_buttons[0] =
-      status_button(build, "tcode-build-symbolic", "Build", "Build (Ctrl+Shift+B)", G_CALLBACK(on_build), t);
-  t->status.build_buttons[1] = status_button(build, "tcode-run-symbolic", "Run",
-                                             "Build and run, without debugging (Ctrl+F5)", G_CALLBACK(on_run), t);
+      status_button(build, "tcode-build-symbolic", _("Build"), _("Build (Ctrl+Shift+B)"), G_CALLBACK(on_build), t);
+  t->status.build_buttons[1] = status_button(build, "tcode-run-symbolic", _("Run"),
+                                             _("Build and run, without debugging (Ctrl+F5)"), G_CALLBACK(on_run), t);
   t->status.build = status_label(status_slot(bar, "build-status"), TRUE);
   gtk_box_append(GTK_BOX(status_slot(bar, HINTS)), hints_label(t));
 
@@ -661,10 +661,10 @@ GtkWidget *status_bar(App *t)
   gtk_label_set_max_width_chars(t->status.progress, 48);
   gtk_widget_set_visible(GTK_WIDGET(t->status.progress), FALSE);
   t->status.no_lsp =
-      status_button(status_slot(bar, "no-lsp"), "tcode-warning-symbolic", "No LSP", NULL, G_CALLBACK(on_no_lsp), t);
+      status_button(status_slot(bar, "no-lsp"), "tcode-warning-symbolic", _("No LSP"), NULL, G_CALLBACK(on_no_lsp), t);
   gtk_widget_add_css_class(t->status.no_lsp, "warning");
   gtk_widget_set_visible(t->status.no_lsp, FALSE);
-  t->status.font_scale = status_button(status_slot(bar, "font-scale"), NULL, "", "Reset Text Size (Ctrl + 0)",
+  t->status.font_scale = status_button(status_slot(bar, "font-scale"), NULL, "", _("Reset Text Size (Ctrl + 0)"),
                                        G_CALLBACK(on_font_scale_reset), t);
   gtk_widget_set_visible(t->status.font_scale, FALSE);
   t->status.large = status_label(status_slot(bar, "large-file"), TRUE);
@@ -676,7 +676,7 @@ GtkWidget *status_bar(App *t)
   t->status.indent = status_button(status_slot(bar, "indent"), NULL, "", NULL, G_CALLBACK(status_pick_indent), t);
   gtk_widget_set_visible(t->status.indent, FALSE);
   t->status.position = status_label(status_slot(bar, "position"), FALSE);
-  status_button(status_slot(bar, "keybinds"), "tcode-keyboard-symbolic", "Keybinds", "All keyboard shortcuts",
+  status_button(status_slot(bar, "keybinds"), "tcode-keyboard-symbolic", _("Keybinds"), _("All keyboard shortcuts"),
                 G_CALLBACK(show_keybinds), t);
   return bar;
 }

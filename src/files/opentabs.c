@@ -4,6 +4,8 @@
  */
 #include "files/opentabs.h"
 
+#include "application/i18n.h"
+
 #include "editor/editor.h"
 #include "editor/tabmenu.h"
 #include "editor/tabs.h"
@@ -122,7 +124,7 @@ static GtkWidget *tab_row(Tab *tab)
   if (tab->modified)
     gtk_widget_add_css_class(close, "modified");
   gtk_widget_set_focusable(close, FALSE);
-  gtk_widget_set_tooltip_text(close, "Close");
+  gtk_widget_set_tooltip_text(close, _("Close"));
   g_object_set_data(G_OBJECT(close), "t-code-tab", tab);
   g_signal_connect(close, "clicked", G_CALLBACK(on_close_clicked), NULL);
   gtk_box_append(GTK_BOX(box), close);
@@ -144,9 +146,9 @@ static GtkWidget *group_row(App *t, GtkNotebook *group)
 {
   int index = group_index(t, group), first = group_index(t, window_first_group(t, 1));
   gboolean second = group_window(t, group) == 1;
-  char *name = !second                      ? g_strdup_printf("GROUP %d", index + 1)
-               : group_count(t) - first > 1 ? g_strdup_printf("NEW WINDOW %d", index - first + 1)
-                                            : g_strdup("NEW WINDOW");
+  char *name = !second                      ? g_strdup_printf(_("GROUP %d"), index + 1)
+               : group_count(t) - first > 1 ? g_strdup_printf(_("NEW WINDOW %d"), index - first + 1)
+                                            : g_strdup(_("NEW WINDOW"));
   GtkWidget *row = gtk_list_box_row_new(), *label = gtk_label_new(name);
 
   g_free(name);
@@ -225,7 +227,7 @@ static void on_heading_click(GtkGestureClick *click, int n G_GNUC_UNUSED, double
 
 GtkWidget *open_tabs_new(App *t)
 {
-  GtkWidget *head = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), *title = gtk_label_new("OPEN TABS");
+  GtkWidget *head = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0), *title = gtk_label_new(_("OPEN TABS"));
   GtkGesture *click = gtk_gesture_click_new();
 
   palette_add_css(css);

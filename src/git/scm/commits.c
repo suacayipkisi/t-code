@@ -5,6 +5,8 @@
  */
 #include "git/scm/scm.h"
 
+#include "application/i18n.h"
+
 #include "editor/editor.h"
 #include "editor/preview/preview.h"
 #include "git/compare.h"
@@ -282,7 +284,7 @@ static void on_commit_details(gboolean ok, const char *git_out, const char *err,
   const char *out = translated ? translated : git_out;
 
   if (!ok) {
-    scm_set_note(*err ? err : "git show failed", TRUE);
+    scm_set_note(*err ? err : _("git show failed"), TRUE);
     commit_info_free(c);
     return;
   }
@@ -312,7 +314,7 @@ static void on_commit_details(gboolean ok, const char *git_out, const char *err,
     char **f = g_strsplit(lines[i], "\t", 3);
     if (g_strv_length(f) == 3) {
       if (!any)
-        g_string_append(md, "| File | + | − |\n|---|---:|---:|\n");
+        g_string_append_printf(md, "| %s | + | − |\n|---|---:|---:|\n", C_("commit details", "File"));
       any = TRUE;
       g_string_append_printf(md, "| `%s` | %s | %s |\n", f[2], f[0], f[1]);
     }
@@ -328,7 +330,7 @@ static void on_commit_details(gboolean ok, const char *git_out, const char *err,
       g_string_append_printf(md, "%s\n", diff[i]);
     g_string_append(md, "````\n");
     if (n > DETAIL_DIFF_LINES)
-      g_string_append_printf(md, "\n*The diff goes on: `%s` shows all of it.*\n",
+      g_string_append_printf(md, _("\n*The diff goes on: `%s` shows all of it.*\n"),
                              scm_kind() == VCS_GIT  ? "git show"
                              : scm_kind() == VCS_HG ? "hg diff -c"
                                                     : "svn diff -c");
@@ -422,17 +424,17 @@ static void copy_commit_file_path(gpointer data)
 /* The right-click menu of a row in Commits: a commit's, or a file's under it. */
 static void on_commits_menu(GtkWidget *list, double x, double y, gpointer data G_GNUC_UNUSED)
 {
-  static const MenuItem commit_items[] = {
-    { "Open Commit Details", open_commit_details },
+  const MenuItem commit_items[] = {
+    { _("Open Commit Details"), open_commit_details },
     { NULL, NULL },
-    { "Copy Commit Hash", copy_commit_hash },
-    { "Copy Commit Message", copy_commit_message },
+    { _("Copy Commit Hash"), copy_commit_hash },
+    { _("Copy Commit Message"), copy_commit_message },
   };
-  static const MenuItem file_items[] = {
-    { "Open Changes", open_commit_file },
-    { "Open File", open_commit_file_now },
+  const MenuItem file_items[] = {
+    { _("Open Changes"), open_commit_file },
+    { _("Open File"), open_commit_file_now },
     { NULL, NULL },
-    { "Copy Path", copy_commit_file_path },
+    { _("Copy Path"), copy_commit_file_path },
   };
   GtkListBoxRow *row = gtk_list_box_get_row_at_y(GTK_LIST_BOX(list), (int)y);
   CommitInfo *c = row ? g_object_get_data(G_OBJECT(row), "commit-info") : NULL;

@@ -13,6 +13,8 @@
  */
 #include "git/scm/scm.h"
 
+#include "application/i18n.h"
+
 #include "git/gitstatus.h"
 #include "git/scm/state.h"
 #include "popups/contextmenu.h"
@@ -132,10 +134,10 @@ static void word_or_arrow(GtkWidget *button, const char *text, const char *icon,
 
 static void show_pull_push(void)
 {
-  word_or_arrow(scm.pull, scm.pull_text ? scm.pull_text : "Pull", "tcode-arrow-down-symbolic",
-                "Pull the remote's commits (git pull: merge or rebase as you set it up)");
-  word_or_arrow(scm.push, scm.push_text ? scm.push_text : "Push", "tcode-arrow-up-symbolic",
-                "Push the commits to the remote");
+  word_or_arrow(scm.pull, scm.pull_text ? scm.pull_text : _("Pull"), "tcode-arrow-down-symbolic",
+                _("Pull the remote's commits (git pull: merge or rebase as you set it up)"));
+  word_or_arrow(scm.push, scm.push_text ? scm.push_text : _("Push"), "tcode-arrow-up-symbolic",
+                _("Push the commits to the remote"));
 }
 
 static gboolean relabel(gpointer data G_GNUC_UNUSED)
@@ -163,20 +165,20 @@ static void update_buttons(void)
   char *text;
 
   if (scm_kind() != VCS_GIT)
-    text = g_strdup("Push");
+    text = g_strdup(_("Push"));
   else if (!scm.upstream)
-    text = g_strdup("Publish Branch");
+    text = g_strdup(_("Publish Branch"));
   else if (scm.behind)
     text = g_strdup_printf("Push ↑%d ↓%d", scm.ahead, scm.behind);
   else if (scm.ahead)
     text = g_strdup_printf("Push ↑%d", scm.ahead);
   else
-    text = g_strdup("Push");
+    text = g_strdup(_("Push"));
   g_free(scm.push_text);
   scm.push_text = text;
   show_pull_push();
   gtk_button_set_label(GTK_BUTTON(scm.commit),
-                       scm.staged->len == 0 && scm.changes->len > 0 ? "✓ Commit All" : "✓ Commit");
+                       scm.staged->len == 0 && scm.changes->len > 0 ? _("✓ Commit All") : _("✓ Commit"));
   label_shrinks(scm.commit); /* set_label takes it back */
 }
 
@@ -264,11 +266,11 @@ void scm_update(App *t, const char *out, gsize size)
   /* svn commits go to the server: nothing to push, and Pull is svn update. */
   gtk_widget_set_visible(scm.push, scm_kind() != VCS_SVN);
   g_free(scm.pull_text);
-  scm.pull_text = g_strdup(scm_kind() == VCS_SVN ? "Update" : "Pull");
+  scm.pull_text = g_strdup(scm_kind() == VCS_SVN ? _("Update") : _("Pull"));
   show_pull_push();
   gtk_widget_set_visible(scm.init_box, !t->project.scm_top && git_repos()->len == 0);
   if (!out)
-    scm_set_note(t->project.scm_top ? NULL : "This folder is not in a repository.", FALSE);
+    scm_set_note(t->project.scm_top ? NULL : _("This folder is not in a repository."), FALSE);
 
   /* Commits are listed again after a commit, a checkout or another project; outside a
      * repository (no HEAD) and before the first commit there are none. */
@@ -405,7 +407,7 @@ static void on_init_step(GObject *source, GAsyncResult *result, gpointer data)
   if (r->t->closing || g_strcmp0(r->root, r->t->project.root) != 0) { /* another project opened meanwhile */
     init_run_free(r);
   } else if (!ok) {
-    scm_set_note(error ? error->message : err && *g_strstrip(err) ? err : "Could not create the repository", TRUE);
+    scm_set_note(error ? error->message : err && *g_strstrip(err) ? err : _("Could not create the repository"), TRUE);
     init_run_free(r);
   } else {
     r->next++;
@@ -434,7 +436,7 @@ static void init_next(InitRun *r)
   proc = g_subprocess_launcher_spawnv(launcher, (const char *const *)argv, &error);
   g_object_unref(launcher);
   if (!proc) {
-    char *note = g_strdup_printf("%s is not installed (%s).", argv[0], error->message);
+    char *note = g_strdup_printf(_("%s is not installed (%s)."), argv[0], error->message);
     scm_set_note(note, TRUE);
     g_free(note);
     g_error_free(error);
@@ -498,7 +500,7 @@ void scm_init_repository(VcsKind kind, const char *url)
     add_step(r, "svnadmin", "create", repository, NULL);
     add_step(r, "svn", "mkdir", "--non-interactive", "-m", "Create trunk", trunk, NULL);
     add_step(r, "svn", "checkout", "--non-interactive", "--force", trunk, ".", NULL);
-    r->done_note = g_strdup_printf("A local Subversion repository was made in %s.", repository);
+    r->done_note = g_strdup_printf(_("A local Subversion repository was made in %s."), repository);
     g_free(trunk);
     g_free(uri);
     g_free(repository);
@@ -531,10 +533,10 @@ static GtkWidget *init_box(void)
   static const char *const kinds[] = { "Git", "Mercurial", "Subversion", NULL };
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
   GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget *button = gtk_button_new_with_label("Initialize Repository");
+  GtkWidget *button = gtk_button_new_with_label(_("Initialize Repository"));
 
   scm.init_kind = GTK_DROP_DOWN(gtk_drop_down_new_from_strings(kinds));
-  gtk_widget_set_tooltip_text(GTK_WIDGET(scm.init_kind), "Which version control the new repository uses");
+  gtk_widget_set_tooltip_text(GTK_WIDGET(scm.init_kind), _("Which version control the new repository uses"));
   g_signal_connect_swapped(scm.init_kind, "notify::selected", G_CALLBACK(on_init_kind_changed), NULL);
   gtk_widget_add_css_class(button, "primary");
   gtk_widget_set_hexpand(button, TRUE);
@@ -544,9 +546,9 @@ static GtkWidget *init_box(void)
   gtk_box_append(GTK_BOX(row), GTK_WIDGET(scm.init_kind));
   gtk_box_append(GTK_BOX(box), row);
   scm.init_url = gtk_entry_new();
-  gtk_entry_set_placeholder_text(GTK_ENTRY(scm.init_url), "Server URL (empty: a local repository)");
-  gtk_widget_set_tooltip_text(scm.init_url, "Check this folder out from a Subversion server (svn checkout), or "
-                                            "leave it empty for a repository of its own on this computer");
+  gtk_entry_set_placeholder_text(GTK_ENTRY(scm.init_url), _("Server URL (empty: a local repository)"));
+  gtk_widget_set_tooltip_text(scm.init_url, _("Check this folder out from a Subversion server (svn checkout), or "
+                                              "leave it empty for a repository of its own on this computer"));
   g_signal_connect_swapped(scm.init_url, "activate", G_CALLBACK(on_init_clicked), NULL);
   gtk_widget_set_visible(scm.init_url, FALSE);
   gtk_box_append(GTK_BOX(box), scm.init_url);
@@ -710,7 +712,7 @@ GtkWidget *scm_panel(App *t)
   GtkWidget *overlay = gtk_overlay_new();
   GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
   GtkEventController *keys = gtk_event_controller_key_new();
-  GtkWidget *refresh = scm_icon_button("tcode-refresh-symbolic", "Refresh");
+  GtkWidget *refresh = scm_icon_button("tcode-refresh-symbolic", _("Refresh"));
   GtkWidget *commits_buttons[] = { refresh };
   GtkTextBuffer *buffer;
 
@@ -724,7 +726,7 @@ GtkWidget *scm_panel(App *t)
 
   gtk_widget_set_margin_top(top, 8);
 
-  scm.repos_box = section(NULL, "REPOSITORIES", &scm.repos_list, NULL, 0);
+  scm.repos_box = section(NULL, _("REPOSITORIES"), &scm.repos_list, NULL, 0);
   gtk_widget_set_name(GTK_WIDGET(scm.repos_list), "repositories");
   gtk_list_box_set_activate_on_single_click(scm.repos_list, TRUE);
   g_signal_connect(scm.repos_list, "row-activated", G_CALLBACK(on_repo_activated), NULL);
@@ -742,7 +744,7 @@ GtkWidget *scm_panel(App *t)
   g_signal_connect(buffer, "changed", G_CALLBACK(scm_on_message_changed), NULL);
   g_signal_connect(keys, "key-pressed", G_CALLBACK(scm_on_message_key), NULL);
   gtk_widget_add_controller(scm.message, keys);
-  scm.placeholder = gtk_label_new("Message (Ctrl+Enter to commit)");
+  scm.placeholder = gtk_label_new(_("Message (Ctrl+Enter to commit)"));
   gtk_widget_add_css_class(scm.placeholder, "placeholder");
   gtk_label_set_ellipsize(GTK_LABEL(scm.placeholder), PANGO_ELLIPSIZE_END);
   gtk_widget_set_halign(scm.placeholder, GTK_ALIGN_START);
@@ -754,16 +756,16 @@ GtkWidget *scm_panel(App *t)
   gtk_widget_set_overflow(overlay, GTK_OVERFLOW_HIDDEN); /* the text view inside follows its rounded corners */
   gtk_box_append(GTK_BOX(top), overlay);
 
-  scm.commit = gtk_button_new_with_label("✓ Commit");
+  scm.commit = gtk_button_new_with_label(_("✓ Commit"));
   gtk_widget_add_css_class(scm.commit, "primary");
   gtk_widget_set_hexpand(scm.commit, TRUE);
-  gtk_widget_set_tooltip_text(scm.commit, "Commit the staged changes (all changes when none are staged)");
+  gtk_widget_set_tooltip_text(scm.commit, _("Commit the staged changes (all changes when none are staged)"));
   g_signal_connect_swapped(scm.commit, "clicked", G_CALLBACK(scm_commit), NULL);
-  scm.push = gtk_button_new_with_label("Push");
-  gtk_widget_set_tooltip_text(scm.push, "Push the commits to the remote");
+  scm.push = gtk_button_new_with_label(_("Push"));
+  gtk_widget_set_tooltip_text(scm.push, _("Push the commits to the remote"));
   g_signal_connect_swapped(scm.push, "clicked", G_CALLBACK(scm_push), NULL);
-  scm.pull = gtk_button_new_with_label("Pull");
-  gtk_widget_set_tooltip_text(scm.pull, "Pull the remote's commits (git pull: merge or rebase as you set it up)");
+  scm.pull = gtk_button_new_with_label(_("Pull"));
+  gtk_widget_set_tooltip_text(scm.pull, _("Pull the remote's commits (git pull: merge or rebase as you set it up)"));
   g_signal_connect_swapped(scm.pull, "clicked", G_CALLBACK(scm_pull), NULL);
   gtk_widget_add_css_class(actions, "actions");
   gtk_box_append(GTK_BOX(actions), scm.commit);
@@ -799,7 +801,7 @@ GtkWidget *scm_panel(App *t)
 
   /* Commits: collapsible section below the divider with its own scroll. */
   g_signal_connect_swapped(refresh, "clicked", G_CALLBACK(refresh_branch), t);
-  scm.commits_box = section(NULL, "COMMITS", &scm.commits_list, commits_buttons, 1);
+  scm.commits_box = section(NULL, _("COMMITS"), &scm.commits_list, commits_buttons, 1);
   g_object_ref(scm.commits_list);
   gtk_box_remove(GTK_BOX(scm.commits_box), GTK_WIDGET(scm.commits_list));
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(commits_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);

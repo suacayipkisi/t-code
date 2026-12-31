@@ -6,6 +6,8 @@
  * marked resolved (hg resolve --mark, svn resolve --accept working), as git add does.
  */
 #include "git/scm/scm.h"
+
+#include "application/i18n.h"
 #include "git/scm/state.h"
 
 #include "editor/editor.h"
@@ -35,7 +37,7 @@ static void on_added(gboolean ok, const char *out G_GNUC_UNUSED, const char *err
   GitRepo *r = git_shown_repo(scm.app);
 
   if (!ok)
-    scm_set_note(*err ? err : "Could not stage the files", TRUE);
+    scm_set_note(*err ? err : _("Could not stage the files"), TRUE);
   for (guint i = 0; ok && r && i < paths->len; i++)
     g_hash_table_add(r->staged, g_strdup(paths->pdata[i]));
   g_ptr_array_unref(paths);
@@ -110,7 +112,7 @@ static void on_saved_for_add(App *t, gpointer data)
   if (!t->closing && scm_kind() != VCS_GIT)
     stage_without_index(path);
   else if (!t->closing)
-    scm_run_simple(path ? one : all, path ? "Could not stage the file" : "Could not stage the changes");
+    scm_run_simple(path ? one : all, path ? _("Could not stage the file") : _("Could not stage the changes"));
   g_free(path);
 }
 
@@ -172,7 +174,9 @@ static void changelists_query(App *t, const char *text, guint generation)
       continue;
     listed |= strcmp(name, typed) == 0;
     char *payload = g_strconcat("stage\t", name, NULL),
-         *detail = g_strdup_printf("stage its %d files", changelist_count(r, name));
+         *detail = g_strdup_printf(
+             i18n_plural("stage its %d file", "stage its %d files", (unsigned long)changelist_count(r, name)),
+             changelist_count(r, name));
     picker_add(t, generation, name, detail, payload);
     g_free(detail);
     g_free(payload);
@@ -181,18 +185,18 @@ static void changelists_query(App *t, const char *text, guint generation)
     const char *target = *typed ? typed : NULL;
     for (guint i = 0; !target && i < names->len; i++)
       target = names->pdata[i]; /* nothing typed: the first one */
-    char *label = g_strdup_printf("Put the staged files in \"%s\"", target),
+    char *label = g_strdup_printf(_("Put the staged files in \"%s\""), target),
          *payload = g_strconcat("move\t", target, NULL);
-    picker_add(t, generation, label, listed || !*typed ? NULL : "a new changelist", payload);
+    picker_add(t, generation, label, listed || !*typed ? NULL : _("a new changelist"), payload);
     g_free(payload);
     g_free(label);
   }
   if (in_any && !*typed)
-    picker_add(t, generation, "Remove the staged files from their changelists", NULL, "remove\t");
+    picker_add(t, generation, _("Remove the staged files from their changelists"), NULL, "remove\t");
   if (names->len == 0 && !*typed)
     picker_message(t, generation,
-                   scm.staged->len ? "No changelists: type a name for the staged files' one"
-                                   : "No changelists: stage files, then type a name to make one");
+                   scm.staged->len ? _("No changelists: type a name for the staged files' one")
+                                   : _("No changelists: stage files, then type a name to make one"));
   g_ptr_array_free(names, TRUE);
   g_free(typed);
 }
@@ -203,7 +207,7 @@ static void on_changelist(gboolean ok, const char *out G_GNUC_UNUSED, const char
   if (ok)
     scm_set_note(data, FALSE);
   else
-    scm_set_note(*err ? err : "The changelist could not be changed", TRUE);
+    scm_set_note(*err ? err : _("The changelist could not be changed"), TRUE);
   refresh_branch(scm.app);
 }
 
@@ -240,7 +244,7 @@ static void changelists_choose(App *t G_GNUC_UNUSED, const char *payload)
   scm_set_note(NULL, FALSE);
   scm_run_git(
       (const char *const *)args->pdata, NULL, FALSE, on_changelist,
-      (gpointer)(g_str_has_prefix(payload, "move\t") ? "Put in the changelist" : "Removed from the changelists"));
+      (gpointer)(g_str_has_prefix(payload, "move\t") ? _("Put in the changelist") : _("Removed from the changelists")));
   g_ptr_array_free(args, TRUE);
 }
 
@@ -249,11 +253,11 @@ void scm_changelists(void)
   if (!scm.app || !scm.app->project.scm_top)
     return;
   if (scm_kind() != VCS_SVN) {
-    scm_set_note("Changelists are Subversion's: this repository has none.", TRUE);
-    status_say(scm.app, "Changelists are Subversion's: this repository has none.");
+    scm_set_note(_("Changelists are Subversion's: this repository has none."), TRUE);
+    status_say(scm.app, _("Changelists are Subversion's: this repository has none."));
     return;
   }
-  picker_open(scm.app, "Stage a changelist, or type a name for the staged files' one", changelists_query,
+  picker_open(scm.app, _("Stage a changelist, or type a name for the staged files' one"), changelists_query,
               changelists_choose);
 }
 
@@ -280,7 +284,7 @@ void scm_unstage(const Change *c)
      * path's deletion too: both come back. */
   const char *first[] = { "rm", "--cached", "-r", "-q", "--", c->path, NULL };
   const char *args[] = { "restore", "--staged", "--", c->path, c->old_path, NULL };
-  scm_run_simple(scm.initial ? first : args, "Could not unstage the file");
+  scm_run_simple(scm.initial ? first : args, _("Could not unstage the file"));
 }
 
 typedef struct {
@@ -318,10 +322,11 @@ static void on_hunk_applied(gboolean ok, const char *out G_GNUC_UNUSED, const ch
 
   if (!scm.app->closing && g_strcmp0(scm.app->project.scm_top, choice->request->root) == 0) {
     if (!ok)
-      scm_set_note(*err ? err : (choice->request->staged ? "Could not unstage this hunk" : "Could not stage this hunk"),
+      scm_set_note(*err ? err
+                        : (choice->request->staged ? _("Could not unstage this hunk") : _("Could not stage this hunk")),
                    TRUE);
     else
-      scm_set_note(choice->request->staged ? "Hunk unstaged" : "Hunk staged", FALSE);
+      scm_set_note(choice->request->staged ? _("Hunk unstaged") : _("Hunk staged"), FALSE);
   }
   hunk_choice_free(choice);
 }
@@ -361,7 +366,7 @@ static void hunk_query(App *t, const char *text, guint generation)
   for (guint i = 0; i < choosing->patches->len; i++) {
     char *header, *first, *haystack, *payload;
     hunk_lines(g_ptr_array_index(choosing->patches, i), &header, &first);
-    char *label = first ? g_strdup(first) : g_strdup_printf("Hunk %u", i + 1);
+    char *label = first ? g_strdup(first) : g_strdup_printf(_("Hunk %u"), i + 1);
     haystack = g_strjoin(" ", label, header ? header : "", NULL);
     if (!*text || fuzzy_score(text, haystack) >= 0) {
       payload = g_strdup_printf("%u", i);
@@ -375,7 +380,7 @@ static void hunk_query(App *t, const char *text, guint generation)
     g_free(first);
   }
   if (!shown)
-    picker_message(t, generation, "No matching hunks");
+    picker_message(t, generation, _("No matching hunks"));
 }
 
 /* A hunk was picked: git apply its patch to the index (reversed to scm_unstage). */
@@ -413,19 +418,19 @@ static void on_hunks_read(gboolean ok, const char *out, const char *err, gpointe
     return;
   }
   if (!ok) {
-    scm_set_note(*err ? err : "Could not read file hunks", TRUE);
+    scm_set_note(*err ? err : _("Could not read file hunks"), TRUE);
     hunk_request_free(request);
     return;
   }
   patches = git_patch_hunks(out);
   if (!patches->len) {
-    scm_set_note("No text hunks to stage or unstage", FALSE);
+    scm_set_note(_("No text hunks to stage or unstage"), FALSE);
     g_ptr_array_free(patches, TRUE);
     hunk_request_free(request);
     return;
   }
   name = g_path_get_basename(request->path);
-  title = g_strdup_printf("%s a hunk of %s", request->staged ? "Unstage" : "Stage", name);
+  title = g_strdup_printf(request->staged ? _("Unstage a hunk of %s") : _("Stage a hunk of %s"), name);
   picker_open(scm.app, title, hunk_query, hunk_choose); /* cancels a hunk picker still open */
   choosing = g_new0(HunkChoice, 1);
   choosing->request = request;
@@ -459,7 +464,7 @@ static void on_saved_for_stage_hunk(App *t, gpointer data)
 
 void scm_choose_hunk(const char *path, gboolean staged)
 {
-  if (scm_git_only(staged ? "Unstage Hunk" : "Stage Hunk"))
+  if (scm_git_only(staged ? _("Unstage Hunk") : _("Stage Hunk")))
     return;
   HunkRequest *request = g_new0(HunkRequest, 1);
 
@@ -491,7 +496,7 @@ void scm_unstage_all(void)
   }
   const char *first[] = { "rm", "--cached", "-r", "-q", ".", NULL };
   const char *args[] = { "reset", "-q", NULL };
-  scm_run_simple(scm.initial ? first : args, "Could not unstage the changes");
+  scm_run_simple(scm.initial ? first : args, _("Could not unstage the changes"));
 }
 
 typedef struct {
@@ -507,7 +512,7 @@ static void on_discarded(gboolean ok, const char *out G_GNUC_UNUSED, const char 
   Tab *tab = find_tab(scm.app, TAB_EDITOR, full);
 
   if (!ok)
-    scm_set_note(*err ? err : "Could not discard the changes", TRUE);
+    scm_set_note(*err ? err : _("Could not discard the changes"), TRUE);
   else if (tab)
     editor_reload(tab);
   g_free(full);
@@ -521,7 +526,7 @@ static void on_discard_answer(GObject *dialog, GAsyncResult *result, gpointer da
 
   if (gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(dialog), result, NULL) != 1) {
   } else if (g_strcmp0(d->top, scm.app->project.scm_top) != 0) {
-    scm_set_note("Another repository is open now: nothing was discarded", TRUE);
+    scm_set_note(_("Another repository is open now: nothing was discarded"), TRUE);
   } else {
     if (d->untracked) {
       /* Never in git: to the trash, where it can still be found. */
@@ -561,16 +566,16 @@ static void on_discard_answer(GObject *dialog, GAsyncResult *result, gpointer da
 void scm_discard(const Change *c)
 {
   Discard *d = g_new0(Discard, 1);
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("Discard changes in %s?", c->path);
-  const char *buttons[] = { "Cancel", "Discard", NULL };
+  GtkAlertDialog *dialog = gtk_alert_dialog_new(_("Discard changes in %s?"), c->path);
+  const char *buttons[] = { _("Cancel"), _("Discard"), NULL };
 
   d->path = g_strdup(c->path);
   d->old_path = g_strdup(c->old_path);
   d->untracked = c->code == 'U';
   d->top = g_strdup(scm.app->project.scm_top);
-  gtk_alert_dialog_set_detail(dialog, d->untracked ? "The file is not in the repository; it goes to the trash."
-                                      : scm_kind() != VCS_GIT ? "Its changes are lost."
-                                                              : "Its unstaged changes are lost.");
+  gtk_alert_dialog_set_detail(dialog, d->untracked ? _("The file is not in the repository; it goes to the trash.")
+                                      : scm_kind() != VCS_GIT ? _("Its changes are lost.")
+                                                              : _("Its unstaged changes are lost."));
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
   gtk_alert_dialog_set_default_button(dialog, 0);

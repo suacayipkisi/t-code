@@ -6,6 +6,8 @@
  */
 #include "git/scm/scm.h"
 
+#include "application/i18n.h"
+
 #include "editor/editor.h"
 #include "git/scm/state.h"
 #include "git/vcs.h"
@@ -21,12 +23,12 @@ static GPtrArray *stashes;       /* "stash@{0}\t2 hours ago\tOn main: message", 
 static void on_stashed(gboolean ok, const char *out, const char *err, gpointer data)
 {
   if (!ok && out && strstr(out, "nothing changed")) /* hg shelve with no changes */
-    scm_set_note("No local changes to stash", FALSE);
+    scm_set_note(_("No local changes to stash"), FALSE);
   else if (!ok) {
-    scm_set_note(*err ? err : "git stash failed", TRUE); /* a pop that conflicts: the stash stays */
+    scm_set_note(*err ? err : _("git stash failed"), TRUE); /* a pop that conflicts: the stash stays */
     show_sidebar_page(scm.app, "scm");
   } else
-    scm_set_note(g_str_has_prefix(out, "No local changes") ? "No local changes to stash" : data, FALSE);
+    scm_set_note(g_str_has_prefix(out, "No local changes") ? _("No local changes to stash") : data, FALSE);
 }
 
 /* hg: the arguments of payload's shelve command (see on_saved_for_stash); *done: the note. */
@@ -45,14 +47,14 @@ static void hg_shelve_args(GPtrArray *args, const char *verb, const char *arg, c
     g_ptr_array_add(args, "--delete");
     g_ptr_array_add(args, "--");
     g_ptr_array_add(args, (gpointer)arg);
-    *done = "Dropped the stash";
+    *done = _("Dropped the stash");
   } else {
     g_ptr_array_add(args, "unshelve");
     if (strcmp(verb, "apply") == 0)
       g_ptr_array_add(args, "--keep"); /* the shelve stays */
     g_ptr_array_add(args, "--name");
     g_ptr_array_add(args, (gpointer)arg);
-    *done = strcmp(verb, "pop") == 0 ? "Popped the stash" : "Applied the stash";
+    *done = strcmp(verb, "pop") == 0 ? _("Popped the stash") : _("Applied the stash");
   }
 }
 
@@ -71,9 +73,9 @@ static void git_stash_args(GPtrArray *args, const char *verb, const char *arg, c
   } else {
     g_ptr_array_add(args, (gpointer)verb);
     g_ptr_array_add(args, (gpointer)arg);
-    *done = strcmp(verb, "pop") == 0     ? "Popped the stash"
-            : strcmp(verb, "apply") == 0 ? "Applied the stash"
-                                         : "Dropped the stash";
+    *done = strcmp(verb, "pop") == 0     ? _("Popped the stash")
+            : strcmp(verb, "apply") == 0 ? _("Applied the stash")
+                                         : _("Dropped the stash");
   }
 }
 
@@ -83,7 +85,7 @@ static void on_saved_for_stash(App *t G_GNUC_UNUSED, gpointer data)
 {
   char *verb = data, *arg = strchr(verb, '\t');
   GPtrArray *args = g_ptr_array_new();
-  const char *done = "Stashed";
+  const char *done = _("Stashed");
 
   *arg++ = '\0';
   if (scm_kind() == VCS_HG)
@@ -102,10 +104,10 @@ static void stash_query(App *t, const char *text, guint generation)
 {
   char *message = g_strstrip(g_strdup(text)), *payload = g_strconcat("push\t", message, NULL);
   char *untracked = g_strconcat("push-u\t", message, NULL);
-  const char *detail = *message ? message : "type a message, or none";
+  const char *detail = *message ? message : _("type a message, or none");
 
-  picker_add(t, generation, "Stash", detail, payload);
-  picker_add(t, generation, "Stash, untracked files too", detail, untracked);
+  picker_add(t, generation, _("Stash"), detail, payload);
+  picker_add(t, generation, _("Stash, untracked files too"), detail, untracked);
   g_free(untracked);
   g_free(payload);
   g_free(message);
@@ -118,11 +120,11 @@ static void stash_choose(App *t, const char *payload)
 
 void scm_stash(void)
 {
-  if (scm_kind() != VCS_HG && scm_git_only("Stash"))
+  if (scm_kind() != VCS_HG && scm_git_only(_("Stash")))
     return;
   if (!scm.app || !scm.app->project.scm_top)
     return;
-  picker_open(scm.app, "Message for the stash (optional)", stash_query, stash_choose);
+  picker_open(scm.app, _("Message for the stash (optional)"), stash_query, stash_choose);
 }
 
 /* The stashes ------------------------------------------------------------------------------- */
@@ -130,11 +132,11 @@ void scm_stash(void)
 static void stashes_query(App *t, const char *text, guint generation)
 {
   if (!stashes) {
-    picker_message(t, generation, "Reading the stashes…");
+    picker_message(t, generation, _("Reading the stashes…"));
     return;
   }
   if (stashes->len == 0)
-    picker_message(t, generation, "No stashes");
+    picker_message(t, generation, _("No stashes"));
   for (guint i = 0; i < stashes->len; i++) {
     char **f = g_strsplit(stashes->pdata[i], "\t", 3);
     if (g_strv_length(f) == 3 && (!*text || fuzzy_score(text, f[2]) >= 0)) {
@@ -175,7 +177,7 @@ static void on_drop_answer(GObject *source, GAsyncResult *result, gpointer data)
   if (gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), result, NULL) != 1) {
     g_free(asked->payload);
   } else if (g_strcmp0(asked->top, scm.app->project.scm_top) != 0) {
-    scm_set_note("Another repository is open now: no stash was dropped", TRUE);
+    scm_set_note(_("Another repository is open now: no stash was dropped"), TRUE);
     g_free(asked->payload);
   } else {
     save_all(scm.app, on_saved_for_stash, asked->payload);
@@ -193,9 +195,9 @@ static void stashes_choose(App *t, const char *ref)
     save_all(t, on_saved_for_stash, payload);
     return;
   }
-  GtkAlertDialog *dialog = gtk_alert_dialog_new("Drop %s?", ref);
-  const char *buttons[] = { "Cancel", "Drop", NULL };
-  gtk_alert_dialog_set_detail(dialog, "Its changes are lost.");
+  GtkAlertDialog *dialog = gtk_alert_dialog_new(_("Drop %s?"), ref);
+  const char *buttons[] = { _("Cancel"), _("Drop"), NULL };
+  gtk_alert_dialog_set_detail(dialog, _("Its changes are lost."));
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
   gtk_alert_dialog_set_default_button(dialog, 0);
@@ -208,11 +210,12 @@ static void stashes_choose(App *t, const char *ref)
 
 void scm_pick_stash(StashAction action)
 {
-  static const char *const prompts[] = { "Pick a stash to pop", "Pick a stash to apply", "Pick a stash to drop" };
+  static const char *const prompts[] = { N_("Pick a stash to pop"), N_("Pick a stash to apply"),
+                                         N_("Pick a stash to drop") };
   const char *args[] = { "stash", "list", "--format=%gd%x09%cr%x09%gs", NULL };
   const char *shelves[] = { "shelve", "--list", NULL };
 
-  if (scm_kind() != VCS_HG && scm_git_only("Stash"))
+  if (scm_kind() != VCS_HG && scm_git_only(_("Stash")))
     return;
 
   if (!scm.app || !scm.app->project.scm_top)
@@ -220,5 +223,5 @@ void scm_pick_stash(StashAction action)
   stash_action = action;
   g_clear_pointer(&stashes, g_ptr_array_unref);
   scm_run_git(scm_kind() == VCS_HG ? shelves : args, NULL, TRUE, on_stashes, NULL);
-  picker_open(scm.app, prompts[action], stashes_query, stashes_choose);
+  picker_open(scm.app, _(prompts[action]), stashes_query, stashes_choose);
 }

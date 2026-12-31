@@ -6,6 +6,8 @@
  */
 #include "lsp/client/state.h"
 
+#include "application/i18n.h"
+
 #include "editor/editorview.h"
 #include "editor/tabs.h"
 #include "lsp/channel.h"
@@ -490,7 +492,7 @@ char *lsp_flags_hint(App *t, const char **problem)
       continue;
     name = g_path_get_basename(path);
     if (!compile_db_system_headers(sysroot, is_cxx(tab))) {
-      *problem = "No C headers";
+      *problem = N_("No C headers");
       hint = g_strdup_printf("clangd cannot find the headers %s includes: the C library's headers (stdio.h and the "
                              "others) are not installed. They come with the compiler:\n"
 #ifdef G_OS_WIN32
@@ -513,7 +515,7 @@ char *lsp_flags_hint(App *t, const char **problem)
       g_free(name);
       continue;
     }
-    *problem = "No compile flags";
+    *problem = N_("No compile flags");
     misnamed = compile_db_misnamed(path, t->project.root);
     if (misnamed) {
       char *found = g_path_get_basename(misnamed);

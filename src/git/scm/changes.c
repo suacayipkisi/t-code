@@ -4,6 +4,8 @@
  * discards, opens or copies.
  */
 #include "git/scm/scm.h"
+
+#include "application/i18n.h"
 #include "git/scm/state.h"
 
 #include "editor/editor.h"
@@ -196,7 +198,7 @@ void scm_rebuild_changes(void)
     return;
   items = g_ptr_array_new_with_free_func(g_object_unref);
   if (scm.staged->len > 0) {
-    title = g_strdup_printf("STAGED CHANGES  %u", scm.staged->len);
+    title = g_strdup_printf(_("STAGED CHANGES  %u"), scm.staged->len);
     g_ptr_array_add(items, scm_row_header(TRUE, title, scm.staged_open));
     g_free(title);
     if (scm.staged_open) {
@@ -207,7 +209,7 @@ void scm_rebuild_changes(void)
       }
     }
   }
-  title = g_strdup_printf("CHANGES  %u", scm.changes->len);
+  title = g_strdup_printf(_("CHANGES  %u"), scm.changes->len);
   g_ptr_array_add(items, scm_row_header(FALSE, title, scm.changes_open));
   g_free(title);
   if (scm.changes_open) {
@@ -418,25 +420,25 @@ static void on_changes_menu(GtkWidget *list, double x, double y, gpointer data G
   MenuChange *m = g_new0(MenuChange, 1);
   m->change = (Change){ g_strdup(c->path), g_strdup(c->old_path), c->code };
   m->staged = row->staged;
-  items[n++] = (MenuItem){ "Open Changes", menu_open_changes };
+  items[n++] = (MenuItem){ _("Open Changes"), menu_open_changes };
   if (c->code != 'D')
-    items[n++] = (MenuItem){ "Open File", menu_open_file };
+    items[n++] = (MenuItem){ _("Open File"), menu_open_file };
   items[n++] = (MenuItem){ NULL, NULL };
   if (m->staged) {
-    items[n++] = (MenuItem){ "Unstage Changes", menu_unstage };
+    items[n++] = (MenuItem){ _("Unstage Changes"), menu_unstage };
     if (c->code == 'M' && scm_kind() == VCS_GIT)
-      items[n++] = (MenuItem){ "Unstage Hunk…", menu_unstage_hunk };
+      items[n++] = (MenuItem){ _("Unstage Hunk…"), menu_unstage_hunk };
   } else {
-    items[n++] = (MenuItem){ "Stage Changes", menu_stage };
+    items[n++] = (MenuItem){ _("Stage Changes"), menu_stage };
     if (c->code == 'M' && scm_kind() == VCS_GIT)
-      items[n++] = (MenuItem){ "Stage Hunk…", menu_stage_hunk };
-    items[n++] = (MenuItem){ "Discard Changes…", menu_discard };
+      items[n++] = (MenuItem){ _("Stage Hunk…"), menu_stage_hunk };
+    items[n++] = (MenuItem){ _("Discard Changes…"), menu_discard };
   }
   items[n++] = (MenuItem){ NULL, NULL };
-  items[n++] = (MenuItem){ "Copy Path", menu_copy_path };
-  items[n++] = (MenuItem){ "Copy Relative Path", menu_copy_relative };
+  items[n++] = (MenuItem){ _("Copy Path"), menu_copy_path };
+  items[n++] = (MenuItem){ _("Copy Relative Path"), menu_copy_relative };
   if (c->code != 'D')
-    items[n++] = (MenuItem){ "Reveal in Files", menu_reveal };
+    items[n++] = (MenuItem){ _("Reveal in Files"), menu_reveal };
   context_menu(list, x, y, items, n, m, (GDestroyNotify)menu_change_free);
 }
 
@@ -467,7 +469,7 @@ static void setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIt
   w->header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   w->chevron = gtk_image_new_from_icon_name("tcode-chevron-down-symbolic");
   w->title = gtk_label_new(NULL);
-  w->header_btn = scm_icon_button("tcode-add-symbolic", "Stage All");
+  w->header_btn = scm_icon_button("tcode-add-symbolic", _("Stage All"));
   gtk_widget_add_css_class(w->header_box, "section");
   gtk_widget_add_css_class(w->chevron, "chevron");
   gtk_label_set_xalign(GTK_LABEL(w->title), 0);
@@ -483,9 +485,9 @@ static void setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIt
   w->name = gtk_label_new(NULL);
   w->folder = gtk_label_new(NULL);
   w->cl_tag = gtk_label_new(NULL);
-  w->unstage_btn = scm_icon_button("tcode-remove-symbolic", "Unstage");
-  w->discard_btn = scm_icon_button("tcode-discard-symbolic", "Discard changes");
-  w->stage_btn = scm_icon_button("tcode-add-symbolic", "Stage");
+  w->unstage_btn = scm_icon_button("tcode-remove-symbolic", _("Unstage"));
+  w->discard_btn = scm_icon_button("tcode-discard-symbolic", _("Discard changes"));
+  w->stage_btn = scm_icon_button("tcode-add-symbolic", _("Stage"));
   w->code = gtk_label_new(NULL);
   gtk_widget_add_css_class(w->file_box, "change-row");
   gtk_label_set_ellipsize(GTK_LABEL(w->folder), PANGO_ELLIPSIZE_START);
@@ -493,7 +495,7 @@ static void setup_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIt
   gtk_widget_set_hexpand(w->folder, TRUE);
   gtk_label_set_xalign(GTK_LABEL(w->folder), 0);
   gtk_widget_add_css_class(w->cl_tag, "dim");
-  gtk_widget_set_tooltip_text(w->cl_tag, "Its Subversion changelist");
+  gtk_widget_set_tooltip_text(w->cl_tag, _("Its Subversion changelist"));
   gtk_widget_add_css_class(w->code, "code");
   g_signal_connect(w->unstage_btn, "clicked", G_CALLBACK(on_unstage_clicked), NULL);
   g_signal_connect(w->discard_btn, "clicked", G_CALLBACK(on_discard_clicked), NULL);
@@ -525,7 +527,7 @@ static void bind_row(GtkSignalListItemFactory *factory G_GNUC_UNUSED, GtkListIte
                                  row->open ? "tcode-chevron-down-symbolic" : "tcode-chevron-right-symbolic");
     gtk_label_set_text(GTK_LABEL(w->title), row->title ? row->title : "");
     gtk_button_set_icon_name(GTK_BUTTON(w->header_btn), row->staged ? "tcode-remove-symbolic" : "tcode-add-symbolic");
-    gtk_widget_set_tooltip_text(w->header_btn, row->staged ? "Unstage All" : "Stage All");
+    gtk_widget_set_tooltip_text(w->header_btn, row->staged ? _("Unstage All") : _("Stage All"));
     gtk_widget_set_tooltip_text(wrap, NULL);
     return;
   }
