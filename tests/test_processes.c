@@ -7,6 +7,10 @@
 #include "application/processes.h"
 #include "util.h"
 
+#ifdef G_OS_WIN32
+#include <gio/gio.h>
+#include <glib/gstdio.h>
+#endif
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -319,10 +323,122 @@ static void test_just_started(void)
     g_assert_true(found);
   }
 }
+
+/* What "test-processes --echo ..." prints: its arguments, its folder, a variable and its input. */
+static int echo(void)
+{
+  char **args = g_win32_get_command_line(), *dir = g_get_current_dir(), input[64];
+
+  for (int i = 2; args[i]; i++)
+    g_print("[%s]\n", args[i]);
+  g_print("in %s, %s\n", dir, g_getenv("TCODE_TEST_SPAWN") ? g_getenv("TCODE_TEST_SPAWN") : "unset");
+  while (fgets(input, sizeof input, stdin))
+    g_print("read %s", input);
+  g_printerr("to stderr\n");
+  g_free(dir);
+  g_strfreev(args);
+  return 3;
+}
+
+static char *self_path(void)
+{
+  char **args = g_win32_get_command_line(), *path = g_canonicalize_filename(args[0], NULL);
+
+  g_strfreev(args);
+  if (!g_str_has_suffix(path, ".exe")) {
+    char *exe = g_strconcat(path, ".exe", NULL);
+    g_free(path);
+    path = exe;
+  }
+  return path;
+}
+
+/* GSubprocess starts a program itself, not through GLib's helper (win32-spawn.c): the program is t-code's own
+ * child, and gets its arguments, folder, environment and streams as it would from GLib. */
+static void test_spawn(void)
+{
+  static const char *const odd[] = { "a b",    "",      "say \"hi\"", "back\\slash\\", "end\\ \\", "ğüş 日本",
+                                     "%PATH%", "tab\t", NULL };
+  char *self = self_path(), *tmp = g_dir_make_tmp("t-code spawn XXXXXX", NULL), *out = NULL, *err = NULL;
+  GPtrArray *argv = g_ptr_array_new();
+  GString *expected = g_string_new(NULL);
+  GError *error = NULL;
+  Win32Proc p = { 0 };
+
+  g_ptr_array_add(argv, self);
+  g_ptr_array_add(argv, (gpointer) "--echo");
+  for (int i = 0; odd[i]; i++) {
+    g_ptr_array_add(argv, (gpointer)odd[i]);
+    g_string_append_printf(expected, "[%s]\n", odd[i]);
+  }
+  g_ptr_array_add(argv, NULL);
+  g_string_append_printf(expected, "in %s, değer\nread one\nread two\n", tmp);
+
+  GSubprocessLauncher *launcher = g_subprocess_launcher_new(
+      G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
+  g_subprocess_launcher_set_cwd(launcher, tmp);
+  g_subprocess_launcher_setenv(launcher, "TCODE_TEST_SPAWN", "değer", TRUE);
+  GSubprocess *proc = g_subprocess_launcher_spawnv(launcher, (const char *const *)argv->pdata, &error);
+  g_assert_no_error(error);
+  g_assert_true(win32_proc_read(atoi(g_subprocess_get_identifier(proc)), &p)); /* it waits for its input */
+  g_assert_cmpint(p.ppid, ==, getpid());
+  g_free(p.name);
+  g_assert_true(g_subprocess_communicate_utf8(proc, "one\ntwo\n", NULL, &out, &err, &error));
+  g_assert_no_error(error);
+  g_strdelimit(out, "\\", '/');
+  g_strdelimit(expected->str, "\\", '/');
+  char **lines = g_strsplit(out, "\r\n", -1), *plain = g_strjoinv("\n", lines);
+  g_assert_cmpstr(plain, ==, expected->str);
+  g_assert_true(g_str_has_prefix(err, "to stderr"));
+  g_assert_cmpint(g_subprocess_get_exit_status(proc), ==, 3);
+  g_strfreev(lines);
+  g_free(plain);
+  g_clear_pointer(&out, g_free);
+  g_clear_pointer(&err, g_free);
+  g_object_unref(proc);
+  g_object_unref(launcher);
+
+  /* no input, and t-code's own stderr */
+  proc = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE, &error, self, "--echo", "x", NULL);
+  g_assert_no_error(error);
+  g_assert_true(g_subprocess_communicate_utf8(proc, NULL, NULL, &out, NULL, &error));
+  g_assert_no_error(error);
+  g_assert_nonnull(strstr(out, "[x]"));
+  g_assert_nonnull(strstr(out, "unset"));
+  g_clear_pointer(&out, g_free);
+  g_object_unref(proc);
+
+  /* found on PATH; more output than a pipe holds */
+  proc = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, &error, "cmd", "/c",
+                          "for /l %i in (1,1,20000) do @echo line %i", NULL);
+  g_assert_no_error(error);
+  g_assert_true(g_subprocess_communicate_utf8(proc, NULL, NULL, &out, NULL, &error));
+  g_assert_no_error(error);
+  g_assert_true(g_subprocess_get_successful(proc));
+  g_assert_nonnull(strstr(out, "line 20000"));
+  g_free(out);
+  g_object_unref(proc);
+
+  /* GLib says what is wrong */
+  proc = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE, &error, "t-code-no-such-program", NULL);
+  g_assert_null(proc);
+  g_assert_error(error, G_SPAWN_ERROR, G_SPAWN_ERROR_NOENT);
+  g_clear_error(&error);
+
+  g_rmdir(tmp);
+  g_string_free(expected, TRUE);
+  g_ptr_array_free(argv, TRUE);
+  g_free(tmp);
+  g_free(self);
+}
 #endif
 
 int main(int argc, char **argv)
 {
+#ifdef G_OS_WIN32
+  if (argc > 1 && strcmp(argv[1], "--echo") == 0)
+    return echo();
+#endif
   g_test_init(&argc, &argv, NULL);
 #ifdef G_OS_WIN32
   win32_job_init(); /* GLib's spawn helper exits at once: its children are found through the job, as in t-code */
@@ -333,6 +449,7 @@ int main(int argc, char **argv)
   g_test_add_func("/processes/age", test_age);
 #ifdef G_OS_WIN32
   g_test_add_func("/processes/just-started", test_just_started);
+  g_test_add_func("/processes/spawn", test_spawn);
   g_test_add_func("/processes/start-folder", test_start_folder);
   g_test_add_func("/processes/gpu-env", test_gpu_env);
 #endif

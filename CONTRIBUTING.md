@@ -191,7 +191,8 @@ src/                 t-code (src/app.h: struct App and struct Tab, the shared st
   update/            the new-release check, installing the new version
   platform/          Windows only: the POSIX names t-code uses (win32.h, put before every file), the
                      terminal in place of VTE (vte-win32.c), drawing, window snapping, watching a
-                     project's files (win32-watch.c)
+                     project's files (win32-watch.c),
+                     starting programs without GLib's helper (win32-spawn.c)
   ipc/               requests from scripts and tools over $TCODE_SOCKET (socket.c)
 styles/              the editor's colors: Dark Classic as a GtkSourceView style scheme
 snippets/            the built-in snippets
