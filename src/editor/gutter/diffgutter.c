@@ -186,7 +186,10 @@ static void set_base(DiffGutter *g, char *text)
 {
   g_free(g->base);
   g->base = text;
-  update_marks_later(g);
+  /* Nobody types here: marked before the next frame, so that a comparison opens with its colors. Not at once:
+   * the tab may still be on its way. */
+  g_clear_handle_id(&g->update_id, g_source_remove);
+  g->update_id = g_idle_add_full(G_PRIORITY_HIGH_IDLE, update_marks_now, g, NULL);
 }
 
 static void on_shown(GObject *source, GAsyncResult *result, gpointer data)
