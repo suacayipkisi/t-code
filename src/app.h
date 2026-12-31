@@ -117,6 +117,7 @@ struct App {
     GtkWindow *second;   /* the second window (window/secondwindow.c), or NULL */
     gboolean inlay_peek; /* Ctrl+Alt held: inlay hints the other way round from the setting (lsp/inline/inlay.c) */
     guint peek_id;       /* starts the peek once Ctrl+Alt is held a moment */
+    guint held;          /* tabs_hold(): what follows the current tab waits for tabs_release() */
   } editors;
 
   /* shell */

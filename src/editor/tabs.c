@@ -580,6 +580,34 @@ static gboolean close_if_empty(gpointer data)
   return G_SOURCE_REMOVE;
 }
 
+/* The socket's subscribers hear which file is active now (tab: the active one). */
+static void tell_active(App *t, Tab *tab)
+{
+  socket_active_changed(t, tab && tab->kind == TAB_EDITOR ? tab->path : NULL);
+  preview_follow_editor(t, tab);
+}
+
+/* What follows the current tab hears of it. */
+static void tell_current(App *t)
+{
+  update_status(t);
+  update_title(t); /* files alone: the window is named after the current file */
+  outline_show_tab(t);
+  tell_active(t, current_tab(t));
+  problems_update(t); /* the files on screen come first there */
+}
+
+void tabs_hold(App *t)
+{
+  t->editors.held++;
+}
+
+void tabs_release(App *t)
+{
+  if (--t->editors.held == 0 && !t->closing)
+    tell_current(t);
+}
+
 /* A tab was added to or removed from a group. */
 static void on_tabs_changed(GtkNotebook *group, GtkWidget *child G_GNUC_UNUSED, guint index G_GNUC_UNUSED, App *t)
 {
@@ -587,8 +615,10 @@ static void on_tabs_changed(GtkNotebook *group, GtkWidget *child G_GNUC_UNUSED, 
     return;
   session_save_later(t);
   update_editor_area(t);
-  update_status(t);
-  outline_show_tab(t);
+  if (!t->editors.held) {
+    update_status(t);
+    outline_show_tab(t);
+  }
   if (gtk_notebook_get_n_pages(group) == 0)
     g_idle_add(close_if_empty, g_object_ref(group));
 }
@@ -601,13 +631,6 @@ static void on_group_destroy(GtkNotebook *group, App *t)
   g_ptr_array_remove(t->editors.groups, group);
   if (t->editors.active == group)
     t->editors.active = t->editors.groups->len ? nth_group(t, 0) : NULL;
-}
-
-/* The socket's subscribers hear which file is active now (tab: the active one). */
-static void tell_active(App *t, Tab *tab)
-{
-  socket_active_changed(t, tab && tab->kind == TAB_EDITOR ? tab->path : NULL);
-  preview_follow_editor(t, tab);
 }
 
 /* tab is the active one now: last_tab() goes by the order. A count, not a time: two in one tick differ. */
@@ -631,11 +654,8 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
   session_save_later(t);
   if (tab && tab->kind == TAB_EDITOR && !tab->view)
     return; /* open_editor is still building it (add_tab shows it first): it tells them once done */
-  update_status(t);
-  update_title(t); /* files alone: the window is named after the current file */
-  outline_show_tab(t);
-  tell_active(t, tab);
-  problems_update(t); /* the files on screen come first there */
+  if (!t->editors.held)
+    tell_current(t);
 }
 
 /* A click into a group makes it the active one (new tabs go there). */
@@ -643,6 +663,8 @@ static void on_group_focus(GtkEventControllerFocus *focus, App *t)
 {
   t->editors.active = GTK_NOTEBOOK(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(focus)));
   mark_used(current_tab(t));
+  if (t->editors.held)
+    return;
   update_status(t);
   tell_active(t, current_tab(t));
 }

@@ -391,7 +391,9 @@ static void compare_working(App *t, const char *path, const char *old_path, cons
     show_message(t, _("Nothing to compare"), _("The file is no longer on disk."));
     return;
   }
+  tabs_hold(t);
   if (!placing_begin(t, pl, &position)) {
+    tabs_release(t);
     g_free(content);
     return;
   }
@@ -402,6 +404,7 @@ static void compare_working(App *t, const char *path, const char *old_path, cons
   diff_gutter_compare_file(right, working_path);
   show_side_by_side(left, right);
   placing_end(pl, left, position);
+  tabs_release(t);
   g_free(working_path);
   g_free(content);
 }
@@ -659,6 +662,7 @@ static void show_revisions(App *t, char **outs, gpointer data)
   if (old_path && new_path && strcmp(old_path, new_path) == 0) /* one version (svn's r0^ is r0): one side, */
     g_clear_pointer(&old_path, g_free); /* not a second tab on the same file, which would close the first */
 
+  tabs_hold(t);
   if (!old_path && !new_path) {
     show_message(t, _("Nothing to compare"), _("The repository has no such version of this file."));
   } else if (placing_begin(t, r->placing, &position)) {
@@ -676,6 +680,7 @@ static void show_revisions(App *t, char **outs, gpointer data)
       select_tab(left ? left : right);
     placing_end(r->placing, left ? left : right, position); /* the tab holding both sides */
   }
+  tabs_release(t);
   g_free(working);
   g_free(new_path);
   g_free(old_path);

@@ -742,7 +742,8 @@ static void load_as(Tab *tab, int line, int column, gboolean legacy)
   diagnostics_clear(tab);
   tab->problems.errors = tab->problems.warnings = 0;
   editor_view_show_problems(tab);
-  update_status(tab->app);
+  if (!tab->app->editors.held)
+    update_status(tab->app);
   gtk_text_view_set_editable(GTK_TEXT_VIEW(tab->source), FALSE); /* nothing typed is lost meanwhile */
   gtk_source_file_loader_load_async(loader, G_PRIORITY_DEFAULT, v->cancel, NULL, NULL, NULL, on_loaded, job);
   g_object_unref(file);
@@ -931,7 +932,7 @@ Tab *open_editor(App *t, const char *path, int line, int column, gboolean readon
   g_signal_connect(tab->buffer, "mark-set", G_CALLBACK(on_mark_set), tab);
   g_signal_connect(tab->source, "map", G_CALLBACK(on_view_mapped), tab);
   load(tab, line, column);
-  if (tab == current_tab(t)) { /* its switch-page came before it had a view: see on_tab_switched */
+  if (tab == current_tab(t) && !t->editors.held) { /* its switch-page came before it had a view: see on_tab_switched */
     update_status(t);
     update_title(t);
     outline_show_tab(t);

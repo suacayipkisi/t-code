@@ -44,6 +44,12 @@ gboolean any_unsaved(App *t);
  * Tab is freed with the page. */
 Tab *add_tab(App *t, TabKind kind, GtkWidget *page, const char *path);
 
+/* Around a change that opens, joins or closes several tabs at once: the status bar, the title, the outline and
+ * the others that follow the current tab are told once, at the end, not for every step (each looks for
+ * project files on disk). */
+void tabs_hold(App *t);
+void tabs_release(App *t);
+
 /* The group's temporary tab (a click in the Files panel opened it), or NULL. */
 Tab *temporary_tab(App *t, GtkNotebook *group);
 
