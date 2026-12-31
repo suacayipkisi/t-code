@@ -69,6 +69,8 @@ MO      :=
 $(warning msgfmt (gettext) not found: building without translations)
 endif
 all: $(MO)
+# Order-only: a new .po makes a new .mo with the program too, without linking it again.
+$(APP_BIN): | $(MO)
 build/locale/%/LC_MESSAGES/t-code.mo: po/%.po | build
 	@mkdir -p $(dir $@)
 	msgfmt --check -o $@ $<
@@ -359,6 +361,8 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 # when one fails: each failure is written to $(FAILED), listed at the end, and fails make test.
 TEST_PROGRAMS := searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers trust lspinstall linediff fileops lsp debug search-panel editing scm gitpatch repos vcs frameworks testing files window about welcome plugins update recovery registry gpu
 FAILED := build/test-failed
+# Some of them check the Turkish text: an old .mo would fail them.
+$(addprefix build/test-,$(TEST_PROGRAMS)): | $(MO)
 ifneq ($(WIN32),)
 # gcc names a Windows program build/test-x.exe, while its rule is build/test-x: so that
 # "make build/test-x.exe" builds it too (without this rule make found the old .exe, had no rule for it,
@@ -537,6 +541,7 @@ $(ASAN_GTK_DIR)/test-search-panel: tests/test_search_panel.c tests/util.h tests/
 $(ASAN_GTK_DIR)/test-testing: tests/test_testing.c tests/widgets.h tests/util.h $(TESTING_SRC) $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_testing.c $(TESTING_SRC) $(ASAN_GTK_LIBS)
 
+$(addprefix $(ASAN_GTK_DIR)/test-,$(ASAN_GTK_TESTS)): | $(MO)
 test-asan-gtk: $(addprefix $(ASAN_GTK_DIR)/test-,$(ASAN_GTK_TESTS))
 	for t in $(ASAN_GTK_TESTS); do $(ASAN_GTK_ENV) $(ASAN_GTK_DIR)/test-$$t || exit 1; done
 
