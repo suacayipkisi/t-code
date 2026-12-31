@@ -5119,6 +5119,80 @@ static void test_preview_table_widths(void)
   g_free(path);
 }
 
+/* The foreground of each of the preview's characters up to the text "end of it", as one string. Free it. */
+static char *preview_foregrounds(GtkTextBuffer *buffer)
+{
+  GtkTextIter iter, end;
+  GString *all = g_string_new(NULL);
+
+  gtk_text_buffer_get_start_iter(buffer, &iter);
+  g_assert_true(gtk_text_iter_forward_search(&iter, "end of it", 0, &end, NULL, NULL));
+  for (; !gtk_text_iter_equal(&iter, &end); gtk_text_iter_forward_char(&iter)) {
+    GSList *tags = gtk_text_iter_get_tags(&iter);
+    char *color = NULL;
+    for (GSList *each = tags; each; each = each->next) { /* the last one with a color wins */
+      GdkRGBA *rgba = NULL;
+      gboolean set;
+      g_object_get(each->data, "foreground-set", &set, "foreground-rgba", &rgba, NULL);
+      if (set && rgba) {
+        g_free(color);
+        color = gdk_rgba_to_string(rgba);
+      }
+      g_clear_pointer(&rgba, gdk_rgba_free);
+    }
+    g_string_append_printf(all, "%x %s\n", gtk_text_iter_get_char(&iter), color ? color : "-");
+    g_free(color);
+    g_slist_free(tags);
+  }
+  return g_string_free(all, FALSE);
+}
+
+static gboolean says_more(gconstpointer buffer)
+{
+  GtkTextIter start;
+
+  gtk_text_buffer_get_start_iter(GTK_TEXT_BUFFER((gpointer)buffer), &start);
+  return gtk_text_iter_forward_search(&start, "one more line", 0, NULL, NULL, NULL);
+}
+
+/* Rendered again, a preview reuses its code's colors and its cells' widths: they are the same as the first
+ * time, and none is kept once the code is another. */
+static void test_preview_again(void)
+{
+#define AGAIN_CODE "```c\n/* ğüş */ int a = 1; /* ğ */\nreturn \"x\";\n```\n\n"
+#define AGAIN_TABLE "| h | v |\n|---|---|\n| wwwwwwww | one |\n\nend of it\n\n"
+  char *path = g_build_filename(app.project.root, "again.md", NULL);
+
+  g_assert_true(g_file_set_contents(path, AGAIN_CODE AGAIN_CODE AGAIN_TABLE, -1, NULL));
+  open_preview_rendered(path);
+  Tab *tab = current_tab(&app);
+  GtkTextBuffer *buffer =
+      gtk_text_view_get_buffer(GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(tab->page))));
+  char *first = preview_foregrounds(buffer), *tabs = table_tabs(buffer, "wwwwwwww\tone", 0);
+  char **lines = g_strsplit(first, "\n", -1);
+  g_assert_cmpstr(strchr(lines[0], ' '), !=, strchr(lines[10], ' ')); /* a comment and "int" */
+  g_strfreev(lines);
+
+  g_assert_true(g_file_set_contents(path, AGAIN_CODE AGAIN_CODE AGAIN_TABLE "one more line\n", -1, NULL));
+  run_until(says_more, buffer);
+  g_assert_true(says_more(buffer));
+  char *again = preview_foregrounds(buffer), *tabs_again = table_tabs(buffer, "wwwwwwww\tone", 0);
+  g_assert_cmpstr(again, ==, first);
+  g_assert_cmpstr(tabs_again, ==, tabs);
+  g_free(again);
+  g_free(tabs_again);
+
+  preview_restyle(tab); /* nothing kept: the same colors from the start */
+  again = preview_foregrounds(buffer);
+  g_assert_cmpstr(again, ==, first);
+  g_free(again);
+  g_free(first);
+  g_free(tabs);
+  remove_tab(tab);
+  g_unlink(path);
+  g_free(path);
+}
+
 /* How many times needle is in the preview's text. */
 static int count_text(GtkTextBuffer *buffer, const char *needle)
 {
@@ -8482,11 +8556,15 @@ static void test_settings_pages(void)
   g_assert_true(gtk_window_get_resizable(settings));
   stack = settings_stack(settings);
   g_assert_nonnull(stack);
+  g_assert_cmpstr(gtk_stack_get_visible_child_name(stack), ==, "general");
   g_assert_cmpint(count_of(gtk_window_get_child(settings), GTK_TYPE_STACK_SIDEBAR), ==, 1);
   for (int i = 0; pages[i]; i++) {
     GtkWidget *page = gtk_stack_get_child_by_name(stack, pages[i]);
     g_assert_nonnull(page);
     g_assert_true(GTK_IS_SCROLLED_WINDOW(page));
+    if (i) /* its rows come when it is shown */
+      g_assert_cmpint(count_of(page, GTK_TYPE_SWITCH), ==, 0);
+    gtk_stack_set_visible_child_name(stack, pages[i]);
     switches += count_of(page, GTK_TYPE_SWITCH);
   }
   /* none lost on the way; one per built-in server; HTML previews' tabs when built with WebKitGTK */
@@ -8499,8 +8577,6 @@ static void test_settings_pages(void)
   g_assert_null(gtk_font_dialog_get_filter(gtk_font_dialog_button_get_dialog(fonts->pdata[1])));
   g_assert_null(gtk_font_dialog_get_filter(gtk_font_dialog_button_get_dialog(fonts->pdata[2])));
   g_ptr_array_free(fonts, TRUE);
-  g_assert_cmpstr(gtk_stack_get_visible_child_name(stack), ==, "general");
-
   gtk_stack_set_visible_child_name(stack, "appearance");
   gtk_window_destroy(settings);
   run_for(50);
@@ -8632,6 +8708,7 @@ static void test_interface_font(void)
   run_for(50);
   window = settings_window();
   g_assert_nonnull(window);
+  gtk_stack_set_visible_child_name(settings_stack(window), "appearance");
   GtkWidget *system = button_labeled(GTK_WIDGET(window), "System");
   GtkWidget *standard = button_labeled(GTK_WIDGET(window), "Default");
   g_assert_nonnull(system);
@@ -8671,6 +8748,7 @@ static void test_interface_font(void)
       pango_font_description_get_family(gtk_font_dialog_button_get_font_desc(GTK_FONT_DIALOG_BUTTON(shown))), ','));
   session_load_settings(&app); /* saved empty: still t-code's */
   g_assert_null(app.settings.ui_font);
+  gtk_stack_set_visible_child_name(settings_stack(window), "general"); /* as it was, for the other tests */
   gtk_window_destroy(window);
   run_for(50);
 }
@@ -8808,11 +8886,13 @@ static void test_user_shortcuts(void)
   show_settings(&app);
   run_for(50);
   settings = settings_window();
+  gtk_stack_set_visible_child_name(settings_stack(settings), "keys");
   page = gtk_stack_get_child_by_name(settings_stack(settings), "keys");
   g_assert_nonnull(page);
   g_assert_cmpint(count_of(page, GTK_TYPE_SEARCH_ENTRY), ==, 1);
   g_assert_true(says(page, "Toggle Block Comment"));
   g_assert_true(says(page, "Alt+C"));
+  gtk_stack_set_visible_child_name(settings_stack(settings), "general"); /* as it was, for the other tests */
   gtk_window_destroy(settings);
   run_for(50);
 
@@ -10368,6 +10448,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/preview-github", test_preview_github);
   g_test_add_func("/window/preview-table-lines", test_preview_table_lines);
   g_test_add_func("/window/preview-table-widths", test_preview_table_widths);
+  g_test_add_func("/window/preview-again", test_preview_again);
   g_test_add_func("/window/preview-big", test_preview_big);
   g_test_add_func("/window/preview-long-paragraph", test_preview_long_paragraph);
   g_test_add_func("/window/preview-html-scope", test_preview_html_scope);

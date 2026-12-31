@@ -97,6 +97,9 @@ struct Preview {
   GArray *blocks;       /* Block: quotes, code blocks, the rules under h1 / h2, horizontal rules */
   GHashTable *anchors;  /* heading slug -> its offset */
   GHashTable *colors;   /* a code coloring ("fg|weight|style") -> its tag, made once per preview */
+  GHashTable *code;     /* markdown.c: a code block's language and text -> its colors, for the next rendering */
+  GHashTable *widths;   /* table.c: a cell's text and styles -> its width on one line, for the next rendering */
+  char *measured;       /* what both were made with: the style scheme, the fonts and the text size */
   GPtrArray *tables;    /* PreviewTable: the tables shown, sized to the view's width */
   GPtrArray *pictures;  /* the images shown, sized to the view's width */
   GHashTable *rises;    /* a formula's depth below the baseline -> the tag that lowers it that far */
@@ -247,27 +250,26 @@ typedef struct {
   int row, cell;          /* the cell in the table */
   GString *code;          /* inside a code block: its text */
   char *lang;
-  GHashTable *colors;      /* language → the GtkSourceBuffer its code blocks are highlighted in, made for the first
+  GHashTable *colors;     /* language → the GtkSourceBuffer its code blocks are highlighted in, made for the first
                        * one: a buffer's language context is slow to build */
-  int hidden;              /* inside a shown image: its alt text is not added */
-  gboolean html_block;     /* inside an HTML block: its lines flow like a paragraph's */
-  int html_pre;            /* inside <pre> in raw HTML: its text as it is, line breaks and spaces kept */
-  gboolean html_table;     /* the table is raw HTML's <table> (its cells end at </td>, the next <td>, ...) */
-  gboolean html_th;        /* its cell open is a <th> */
-  gboolean after_break;    /* right after a <br>: the line break and spaces that follow it are left out */
-  GString *html_carry;     /* raw HTML cut inside a tag: the rest comes with the next piece */
-  gboolean in_comment;     /* inside an HTML comment */
-  GArray *html_open;       /* the HTML elements open (html.c's HtmlOpen) */
-  int depth;               /* the Markdown blocks open (md4c's enter_block / leave_block) */
-  char *picture_src;       /* inside <picture>: the image for the theme */
-  GString *math;           /* inside a math span: its TeX */
-  gboolean after_display;  /* a display formula ended the line: what follows starts a new one */
-  int heading;             /* inside a heading: its level (formulas are as large as its text) */
-  GArray *alerts;          /* int: per open quote, its GitHub alert (0: none) */
-  gboolean quote_start;    /* the next block is a quote's first */
-  gboolean alert_p;        /* inside a quote's first paragraph: it may start with [!NOTE] */
-  GHashTable *cell_widths; /* table.c: a cell's width on one line by its text and styles, for this render
-                            * (laying a cell out is most of a table's cost, and tables repeat cells) */
+  int hidden;             /* inside a shown image: its alt text is not added */
+  gboolean html_block;    /* inside an HTML block: its lines flow like a paragraph's */
+  int html_pre;           /* inside <pre> in raw HTML: its text as it is, line breaks and spaces kept */
+  gboolean html_table;    /* the table is raw HTML's <table> (its cells end at </td>, the next <td>, ...) */
+  gboolean html_th;       /* its cell open is a <th> */
+  gboolean after_break;   /* right after a <br>: the line break and spaces that follow it are left out */
+  GString *html_carry;    /* raw HTML cut inside a tag: the rest comes with the next piece */
+  gboolean in_comment;    /* inside an HTML comment */
+  GArray *html_open;      /* the HTML elements open (html.c's HtmlOpen) */
+  int depth;              /* the Markdown blocks open (md4c's enter_block / leave_block) */
+  char *picture_src;      /* inside <picture>: the image for the theme */
+  GString *math;          /* inside a math span: its TeX */
+  gboolean after_display; /* a display formula ended the line: what follows starts a new one */
+  int heading;            /* inside a heading: its level (formulas are as large as its text) */
+  GArray *alerts;         /* int: per open quote, its GitHub alert (0: none) */
+  gboolean quote_start;   /* the next block is a quote's first */
+  gboolean alert_p;       /* inside a quote's first paragraph: it may start with [!NOTE] */
+  GHashTable *code_seen, *widths_seen; /* what of Preview's code and widths this rendering used: the rest goes */
 } Render;
 
 /* markdown.c, for html.c and table.c: appending to the buffer, tags from start to its end, blocks,

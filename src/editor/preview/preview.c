@@ -389,6 +389,9 @@ void preview_free(Preview *p)
   g_array_free(p->blocks, TRUE);
   g_hash_table_destroy(p->anchors);
   g_hash_table_destroy(p->colors);
+  g_clear_pointer(&p->code, g_hash_table_unref);
+  g_clear_pointer(&p->widths, g_hash_table_unref);
+  g_free(p->measured);
   g_ptr_array_free(p->tables, TRUE);
   g_ptr_array_free(p->pictures, TRUE);
   g_hash_table_destroy(p->rises);
@@ -406,7 +409,8 @@ void preview_free(Preview *p)
 void preview_restyle(Tab *tab)
 {
   if (!tab->preview || !tab->preview->buffer)
-    return; /* an HTML page keeps its own colors */
+    return;                                         /* an HTML page keeps its own colors */
+  g_clear_pointer(&tab->preview->measured, g_free); /* code gets the new theme's colors */
   preview_color_tags(tab->preview->buffer);
   reload(tab->preview); /* code blocks colored with the new scheme */
 }
@@ -848,6 +852,7 @@ void preview_restyle_texts(void)
 {
   for (guint i = 0; texts && i < texts->len; i++) {
     Preview *p = g_ptr_array_index(texts, i);
+    g_clear_pointer(&p->measured, g_free);
     preview_color_tags(p->buffer);
     if (!p->render_pending && !p->reload_id)
       p->reload_id = g_idle_add(show_text_now, p);

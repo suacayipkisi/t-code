@@ -437,18 +437,25 @@ static GtkTextTag *color_tag(Preview *p, GtkTextTag *source)
   return tag;
 }
 
-/* A code block's text, colored like the editor colors it: GtkSourceView highlights it in a buffer
- * of its own, and its colors are copied over. */
-static void append_code(Render *r, const char *text, const char *lang)
+/* A part of a code block's text in one color: its characters, and its tags (the preview's, NULL-terminated). */
+typedef struct {
+  int length;
+  GtkTextTag **tags;
+} CodePiece;
+
+static void code_piece_clear(gpointer data)
 {
-  GtkSourceLanguage *language = code_language(lang);
+  g_free(((CodePiece *)data)->tags);
+}
+
+/* The colors of text (CodePiece): GtkSourceView highlights it in a buffer of its own. */
+static GArray *color_code(Render *r, const char *text, GtkSourceLanguage *language)
+{
+  GArray *pieces = g_array_new(FALSE, FALSE, sizeof(CodePiece));
   GtkSourceBuffer *source;
   GtkTextIter at, end;
 
-  if (!language) {
-    preview_append(r, text, -1);
-    return;
-  }
+  g_array_set_clear_func(pieces, code_piece_clear);
   /* a buffer per language: changing a buffer's language builds its highlighting again, which a file that
    * alternates between two paid at every block */
   if (!r->colors)
@@ -465,19 +472,74 @@ static void append_code(Render *r, const char *text, const char *lang)
   while (!gtk_text_iter_equal(&at, &end)) {
     GtkTextIter next = at;
     gtk_text_iter_forward_to_tag_toggle(&next, NULL);
-    char *piece = gtk_text_iter_get_slice(&at, &next);
     GSList *tags = gtk_text_iter_get_tags(&at);
-    int start = preview_end_offset(r);
-    preview_append(r, piece, -1);
+    GPtrArray *ours = g_ptr_array_new();
     for (GSList *each = tags; each; each = each->next) {
       GtkTextTag *tag = color_tag(r->p, each->data);
       if (tag)
-        preview_tag(r, NULL, tag, start);
+        g_ptr_array_add(ours, tag);
     }
+    g_ptr_array_add(ours, NULL);
+    CodePiece piece = { gtk_text_iter_get_offset(&next) - gtk_text_iter_get_offset(&at),
+                        (GtkTextTag **)g_ptr_array_free(ours, FALSE) };
+    g_array_append_val(pieces, piece);
     g_slist_free(tags);
-    g_free(piece);
     at = next;
   }
+  return pieces;
+}
+
+/* A code block's text, colored like the editor colors it. Its colors are kept for the next rendering: a preview
+ * is rendered again when its width changes, and for each image that arrives. */
+static void append_code(Render *r, const char *text, const char *lang)
+{
+  GtkSourceLanguage *language = code_language(lang);
+
+  if (!language) {
+    preview_append(r, text, -1);
+    return;
+  }
+  char *key = g_strconcat(gtk_source_language_get_id(language), "\n", text, NULL);
+  GArray *pieces = g_hash_table_lookup(r->code_seen, key);
+  if (!pieces) {
+    pieces = r->p->code ? g_hash_table_lookup(r->p->code, key) : NULL;
+    pieces = pieces ? g_array_ref(pieces) : color_code(r, text, language);
+    g_hash_table_insert(r->code_seen, g_steal_pointer(&key), pieces);
+  }
+  g_free(key);
+
+  int start = preview_end_offset(r);
+  preview_append(r, text, -1);
+  for (guint i = 0; i < pieces->len; i++) {
+    const CodePiece *piece = &g_array_index(pieces, CodePiece, i);
+    GtkTextIter from, to;
+    if (piece->tags[0]) {
+      gtk_text_buffer_get_iter_at_offset(r->p->buffer, &from, start);
+      gtk_text_buffer_get_iter_at_offset(r->p->buffer, &to, start + piece->length);
+      for (GtkTextTag **tag = piece->tags; *tag; tag++)
+        gtk_text_buffer_apply_tag(r->p->buffer, *tag, &from, &to);
+    }
+    start += piece->length;
+  }
+}
+
+/* What the last rendering kept holds only for the same colors, fonts and size. */
+static void keep_measured(Preview *p)
+{
+  PangoContext *context = gtk_widget_get_pango_context(GTK_WIDGET(p->view));
+  GtkSourceStyleScheme *scheme = editor_style_scheme(p->app);
+  char *font = pango_font_description_to_string(pango_context_get_font_description(context));
+  char *now =
+      g_strdup_printf("%s|%s|%s|%g|%u", scheme ? gtk_source_style_scheme_get_id(scheme) : "", font,
+                      p->app->settings.font ? p->app->settings.font : "", p->scale, pango_context_get_serial(context));
+
+  if (g_strcmp0(now, p->measured) != 0) {
+    g_clear_pointer(&p->code, g_hash_table_unref);
+    g_clear_pointer(&p->widths, g_hash_table_unref);
+  }
+  g_free(p->measured);
+  p->measured = now;
+  g_free(font);
 }
 
 /* A code block of a kind GitHub draws (a map, a 3D model, a diagram without mmdc): a line saying so
@@ -1109,6 +1171,9 @@ void preview_render(Preview *p)
   r.titles = g_ptr_array_new_with_free_func(g_free);
   r.alerts = g_array_new(FALSE, FALSE, sizeof(int));
   r.html_open = g_array_new(FALSE, FALSE, sizeof(HtmlOpen));
+  r.code_seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)g_array_unref);
+  r.widths_seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  keep_measured(p);
   if (p->text ? (text = g_strdup(p->text), len = strlen(text), TRUE)
               : g_file_get_contents(p->path, &text, &len, &error)) {
     char *notes = preview_footnotes(text);
@@ -1144,7 +1209,10 @@ void preview_render(Preview *p)
     g_string_free(r.math, TRUE);
   if (r.table)
     preview_table_free(r.table);
-  g_clear_pointer(&r.cell_widths, g_hash_table_unref);
+  g_clear_pointer(&p->code, g_hash_table_unref);
+  p->code = r.code_seen;
+  g_clear_pointer(&p->widths, g_hash_table_unref);
+  p->widths = r.widths_seen;
   tag_code_spans(p);
   gtk_text_buffer_get_bounds(p->buffer, &start, &end);
   gtk_text_buffer_apply_tag_by_name(p->buffer, "base", &start, &end);

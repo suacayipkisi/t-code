@@ -389,7 +389,7 @@ static PangoLayout *cell_layout(Render *r, const TableCell *cell)
   return layout;
 }
 
-/* A cell's text and styles as one string, the key of its width in Render.cell_widths; NULL when it holds a
+/* A cell's text and styles as one string, the key of its width in Preview.widths; NULL when it holds a
  * picture or a formula (measured each time). */
 static char *cell_key(const TableCell *cell)
 {
@@ -407,25 +407,24 @@ static char *cell_key(const TableCell *cell)
   return g_string_free(key, FALSE);
 }
 
-/* A cell's width on one line, from Render.cell_widths when a cell like it was measured in this render; else
- * laid out, its layout left in *layout. */
+/* A cell's width on one line, known when a cell like it was measured in this rendering or the one before
+ * (laying a cell out is most of a table's cost, and tables repeat cells); else laid out, its layout left in
+ * *layout. */
 static int cell_width(Render *r, const TableCell *cell, PangoLayout **layout)
 {
   char *key = cell_key(cell);
   gpointer known = NULL;
   int width = 0;
 
-  if (key && r->cell_widths && g_hash_table_lookup_extended(r->cell_widths, key, NULL, &known)) {
-    g_free(key);
+  if (key && (g_hash_table_lookup_extended(r->widths_seen, key, NULL, &known) ||
+              (r->p->widths && g_hash_table_lookup_extended(r->p->widths, key, NULL, &known)))) {
+    g_hash_table_replace(r->widths_seen, key, known);
     return GPOINTER_TO_INT(known);
   }
   *layout = cell_layout(r, cell);
   pango_layout_get_pixel_size(*layout, &width, NULL);
-  if (key) {
-    if (!r->cell_widths)
-      r->cell_widths = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-    g_hash_table_insert(r->cell_widths, key, GINT_TO_POINTER(width));
-  }
+  if (key)
+    g_hash_table_insert(r->widths_seen, key, GINT_TO_POINTER(width));
   return width;
 }
 
