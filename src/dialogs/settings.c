@@ -22,6 +22,8 @@
 #include "window/palette.h"
 #include "plugins/plugins.h"
 
+#include <string.h>
+
 static const char *const css =
     ".tcode-settings { background: var(--tc-panel); }"
     ".tcode-settings .section { font-weight: bold; font-size: 1.2em; color: var(--tc-fg-bright); margin: 16px 0 8px; }"
@@ -637,35 +639,360 @@ static GtkWidget *preset_buttons(void)
   return box;
 }
 
+/* The window's pages. Each gets its rows (from row on: its heading is there) when it is first shown: all of them
+ * at once took a third of a second. */
+
+static void fill_general(App *t, GtkGrid *grid, int row)
+{
+  GtkWidget *restart_note = gtk_label_new(_("Takes effect at the next start"));
+  gtk_widget_add_css_class(restart_note, "note");
+  gtk_widget_set_visible(restart_note, FALSE);
+  GtkWidget *language = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+  gtk_box_append(GTK_BOX(language), restart_note);
+  gtk_box_append(GTK_BOX(language), language_row(t, restart_note));
+  add_row(grid, &row, _("Language"), _("The interface's language; System: the desktop's"), language);
+  add_row(grid, &row, _("Autosave"), _("Save a second after the last change"),
+          setting_switch(&t->settings.autosave, NULL));
+  add_row(grid, &row, _("Reopen the last project"),
+          _("When started from the app menu (not from a folder in a terminal)"),
+          setting_switch(&t->settings.reopen_last, NULL));
+  add_row(grid, &row, _("Remember expanded folders"),
+          _("The Files panel keeps each project's open folders between runs"),
+          setting_switch(&t->settings.remember_expanded, NULL));
+  add_row(grid, &row, _("Terminal with files alone"),
+          _("Started with files and no folder (t-code main.c, a file manager's Open With): the terminal at the"
+            " bottom shows too. The side panels stay hidden; t-code main.c --project opens the folder"),
+          setting_switch(&t->settings.files_terminal, NULL));
+  add_row(grid, &row, _("Check for updates"),
+          _("Once at start-up, the latest release on GitHub goes against t-code; a newer one asks (also"
+            " \"Check for Updates Now\")"),
+          setting_switch(&t->settings.check_updates, NULL));
+  add_row(grid, &row, _("Install updates"),
+          _("The update window offers to download the new release, check its signature and install it (an"
+            " AppImage, or a release package through pkexec); off: only the release page"),
+          setting_switch(&t->settings.install_updates, NULL));
+  add_row(grid, &row, _("Trust all folders"),
+          _("Run every project's own programs without asking: its venv's Python, its node_modules TypeScript,"
+            " Rust build scripts, the test listing. Off: only in folders you trusted"),
+          setting_switch(&t->settings.trust_all, trust_changed));
+}
+
+static void fill_editor(App *t, GtkGrid *grid, int row)
+{
+  add_row(grid, &row, _("Minimap"), _("A small picture of the file next to the scrollbar"),
+          setting_switch(&t->settings.minimap, each_editor));
+  add_row(grid, &row, _("Sticky scroll"),
+          _("The first lines of the blocks around the top (namespace, function, loop) stay at the top"),
+          setting_switch(&t->settings.sticky_scroll, each_editor));
+  add_row(grid, &row, _("Code coloring"), _("Also F7"), switch_for(!t->settings.plain, G_CALLBACK(on_coloring)));
+  add_row(grid, &row, _("Indent guides"), _("Lines at each indentation level; the block around the cursor in color"),
+          setting_switch(&t->settings.guides, each_editor));
+  add_row(grid, &row, _("Indent dots"),
+          _("A dot for each space before a line's text, one of each indentation level stronger"),
+          setting_switch(&t->settings.indent_dots, each_editor));
+  add_row(grid, &row, _("Stronger dot first"), _("With indent dots: on each level's first space; off: on its last"),
+          setting_switch(&t->settings.dots_first, each_editor));
+  add_row(grid, &row, _("Word wrap"), _("Lines longer than the editor continue on the next row"),
+          setting_switch(&t->settings.word_wrap, each_editor));
+  add_row(grid, &row, _("Wrap at ruler"),
+          _("With word wrap: at the ruler column; an editor narrower than that wraps at its edge"),
+          setting_switch(&t->settings.wrap_at_ruler, each_editor));
+  add_row(grid, &row, _("Inlay hints"),
+          _("Parameter names and deduced types inside the lines, from the language servers"),
+          setting_switch(&t->settings.inlay_hints, each_editor));
+  add_row(grid, &row, _("Breadcrumbs"), _("The file's folders and the symbols around the cursor, over each editor"),
+          setting_switch(&t->settings.breadcrumbs, each_editor));
+  add_row(grid, &row, _("Line blame"), _("Who last changed the line you click, and in which commit, after its end"),
+          setting_switch(&t->settings.line_blame, each_editor));
+  add_row(grid, &row, _("Relative line numbers"),
+          _("Numbers count up and down from the cursor's line, which shows its own (also Ctrl+Alt+L)"),
+          setting_switch(&t->settings.relative_numbers, each_editor));
+  add_row(grid, &row, _("Ruler column"),
+          _("A vertical line after this column, to keep lines short. Type 0 to turn it off"),
+          setting_spin(&t->settings.ruler, 0, 300, each_editor));
+  add_row(grid, &row, _("Editor Autosave (ms)"), _("Set value of the autosave after editing (max 5 min (300'000 ms))"),
+          setting_spin(&t->settings.autosave_ms, 0, 300000, each_editor));
+}
+
+static void fill_indentation(App *t, GtkGrid *grid, int row)
+{
+  add_row(grid, &row, _("Tab size"),
+          _("For projects without their own: the status bar's choice, .editorconfig or .clang-format come first"),
+          setting_spin(&t->settings.tab_size, 1, 16, each_editor));
+  add_row(grid, &row, _("Insert spaces for Tab"), NULL, setting_switch(&t->settings.tabs_to_spaces, each_editor));
+  add_row(grid, &row, _("Detect indentation"),
+          _("Files indented with tabs or another number of spaces keep it (applies to files opened from now on)"),
+          setting_switch(&t->settings.detect_indent, NULL));
+}
+
+static void fill_appearance(App *t, GtkGrid *grid, int row)
+{
+  add_row(grid, &row, _("Insane Minimal mode"),
+          _("Only the code, the tabs and a short status bar; completion, parameter hints and hovers show at the"
+            " bottom right, completion only on Ctrl+Space. What you turn on again in these settings while in the"
+            " mode stays in the mode"),
+          switch_for(t->settings.minimal, G_CALLBACK(on_minimal)));
+  GtkWidget *theme = gtk_drop_down_new_from_strings((const char *const[]){ _("Rounded"), _("Square"), NULL });
+  gtk_drop_down_set_selected(GTK_DROP_DOWN(theme), t->settings.square ? 1 : 0);
+  g_signal_connect(theme, "notify::selected", G_CALLBACK(on_theme), NULL);
+  add_row(grid, &row, _("Color theme"), _("Also \"Preferences: Color Theme\" in the command palette"), color_themes());
+  add_row(grid, &row, _("Theme"), _("Rounded panels on a darker frame, or flat ones with lines between"), theme);
+  add_row(grid, &row, _("Corner radius"),
+          _("The rounded theme's panel corners in pixels; buttons, tabs and menus follow"),
+          setting_spin(&t->settings.corner_radius, 0, 24, apply_theme));
+  GtkWidget *density = gtk_drop_down_new_from_strings((const char *const[]){ _("Compact"), _("Normal"), NULL });
+  gtk_drop_down_set_selected(GTK_DROP_DOWN(density), t->settings.compact ? 0 : 1);
+  g_signal_connect(density, "notify::selected", G_CALLBACK(on_density), NULL);
+  add_row(grid, &row, _("Density"),
+          _("Compact: thinner tabs, panel headers, menus and line number column; Normal: roomier"), density);
+  add_row(grid, &row, _("Panel dividers"),
+          _("Between the panels: the theme's (rounded: a gap with dots, square: a line), a gap with dots, a gap"
+            " or a line"),
+          setting_choice(&t->settings.divider,
+                         (const char *const[]){ _("Theme's"), _("Gap with dots"), _("Gap"), _("Line"), NULL },
+                         apply_theme));
+  add_row(grid, &row, _("Divider size (px)"), _("The gap's or the line's width; 0: the theme's (6 px gap, 1 px line)"),
+          setting_spin(&t->settings.divider_size, 0, 24, apply_theme));
+  add_row(grid, &row, _("Panel outline"),
+          _("The rounded theme's panels get a thin edge in the divider color, so they show also where a color"
+            " theme's panels and frame are one color"),
+          setting_switch(&t->settings.panel_outline, apply_theme));
+  add_row(grid, &row, _("Vertical tab bar width (px)"),
+          _("The left panels' icon column (Interface: Vertical left tab bar); its icons grow with it. 0: as wide as"
+            " its icons"),
+          setting_spin(&t->settings.vertical_bar_width, 0, 120, apply_theme));
+  add_row(
+      grid, &row, _("Divider color"),
+      _("The line's or the dots' color for the current color theme (each theme keeps its own); Theme: the color theme's own"),
+      divider_color(t));
+  add_row(grid, &row, _("Selection opacity (%)"),
+          _("How strongly the editors' selection shows over the text, in the theme's accent color"),
+          setting_spin(&t->settings.selection_opacity, 0, 100, editor_view_set_selection));
+  add_row(grid, &row, _("Editor font"), _("Editors and the terminal"), font_for(&t->settings.font, TRUE));
+  add_row(grid, &row, _("Files panel font"), _("The names in the Files panel and Open Tabs"),
+          font_for(&t->settings.files_font, FALSE));
+  add_row(grid, &row, _("Interface font"),
+          _("Menus, panels, the status bar and dialogs; System: the desktop's interface font"), interface_font_row(t));
+  add_row(grid, &row, _("Text size (%)"), _("Also Ctrl+= and Ctrl+-"),
+          spin_for(50, 300, 10, t->settings.font_scale * 100, G_CALLBACK(on_text_size)));
+  add_row(grid, &row, _("Preview size (%)"), _("Markdown previews; also Ctrl+= and Ctrl+- in a preview tab"),
+          spin_for(50, 300, 10, t->settings.preview_scale * 100, G_CALLBACK(on_preview_size)));
+  if (has_preview("index.html")) /* built with WebKitGTK */
+    add_row(grid, &row, _("HTML preview size (%)"), _("HTML previews; also Ctrl+= and Ctrl+- in an HTML preview tab"),
+            spin_for(50, 300, 10, t->settings.html_preview_scale * 100, G_CALLBACK(on_html_preview_size)));
+  add_row(grid, &row, _("Web images in previews"),
+          _("Markdown previews fetch the images their text links on the web (badges, screenshots); off: "
+            "nothing is fetched, the image's text shows"),
+          setting_switch(&t->settings.web_images, NULL));
+  add_row(grid, &row, _("Markdown previews in one tab"),
+          _("One tab shows the Markdown previews in turn and follows the Markdown file shown in an editor; off: "
+            "each preview opens in a tab of its own"),
+          setting_switch(&t->settings.markdown_single, NULL));
+  if (has_preview("index.html")) /* built with WebKitGTK */
+    add_row(grid, &row, _("HTML previews in new tabs"),
+            _("Each HTML preview opens in a tab of its own; off: one tab shows them in turn and follows the HTML file "
+              "shown in an editor, as each costs memory (\"Open Preview in New Tab\" opens another one anyway)"),
+            setting_switch(&t->settings.html_new_tabs, NULL));
+}
+
+static void fill_interface(App *t, GtkGrid *grid, int row)
+{
+  add_row(grid, &row, _("Menu bar"), _("Off: the menus open from t-code's icon in the title bar"),
+          setting_switch(&t->settings.menu_bar, apply_interface));
+  add_row(grid, &row, _("Menu titles"), _("The menu bar's Files, T-Code, ...: names, icons or both"),
+          setting_choice(&t->settings.menu_titles,
+                         (const char *const[]){ _("Names"), _("Icons"), _("Icons and names"), NULL }, apply_interface));
+  add_row(grid, &row, _("Status bar"), _("The bar along the window's bottom"),
+          setting_switch(&t->settings.status_bar, apply_interface));
+  add_row(grid, &row, _("Build and Run buttons"), _("In the status bar; Ctrl+Shift+B and Ctrl+F5 work without them"),
+          setting_switch(&t->settings.build_buttons, apply_interface));
+  add_row(grid, &row, _("Vertical left tab bar"),
+          _("The left panels' icons in a column along the window's edge, not in a row over them (also their"
+            " right-click menu)"),
+          setting_switch(&t->settings.left_vertical, docks_apply_orientation));
+  add_row(grid, &row, _("Sidebar buttons"), _("The title bar's buttons that show or hide the sides"),
+          setting_switch(&t->settings.side_buttons, apply_interface));
+  add_row(grid, &row, _("Search bar"),
+          _("In the title bar: files by name, commands after '#'; Ctrl+P and Ctrl+Shift+P work without it"),
+          setting_switch(&t->settings.search_bar, apply_interface));
+  add_heading(grid, &row, _("Panels"));
+  /* clang-format off */
+  static const char *const panel_titles[PANELS][2] = {
+    { N_("Files"), NULL },
+    { N_("Source Control"), N_("Off: no git in the background either (no branch, file colors, diff marks or line blame)") },
+    { N_("Search"), NULL }, { N_("Terminal"), N_("Build and Run still type into it") }, { N_("Debug"), NULL },
+    { N_("Run and Debug"), NULL }, { N_("Problems"), NULL }, { N_("Outline"), NULL }, { N_("Hierarchy"), NULL },
+    { N_("Testing"), NULL }, { N_("Plugins"), NULL },
+  };
+  /* clang-format on */
+  for (int i = 0; i < PANELS; i++) {
+    GtkWidget *toggle = gtk_switch_new();
+    gtk_switch_set_active(GTK_SWITCH(toggle), panel_enabled(t, panel_names[i]));
+    g_signal_connect(toggle, "notify::active", G_CALLBACK(on_panel_switch), GINT_TO_POINTER(i));
+    add_row(grid, &row, _(panel_titles[i][0]),
+            panel_titles[i][1] ? _(panel_titles[i][1]) : _("Off: it opens nowhere, its shortcut does nothing"), toggle);
+  }
+}
+
+static void fill_c(App *t, GtkGrid *grid, int row)
+{
+  add_row(grid, &row, _("Format on save"),
+          _("Ctrl+S formats C and C++ files with clangd first (the project's .clang-format); autosave does not"),
+          setting_switch(&t->settings.format_on_save, NULL));
+  add_row(grid, &row, _("clang-tidy checks"),
+          _("clangd also reports what the project's .clang-tidy asks for (more CPU while typing)"),
+          setting_switch(&t->settings.clang_tidy, lsp_restart_clangd));
+  add_row(grid, &row, _("Debug with lldb-dap"),
+          _("F5 debugs C, C++ and Rust with lldb-dap instead of gdb (gdb when lldb-dap is not installed)"),
+          setting_switch(&t->settings.lldb, NULL));
+  add_heading(grid, &row, _("clangd: memory and speed"));
+  add_row(grid, &row, _("Presets"),
+          _("t-code's defaults are the smallest measured without losing speed: on a C++ project with Eigen, 25 files"
+            " took clangd from 1000-1190 MB to 550 MB, its index the same. Plain clangd: clangd and glibc as they"
+            " come. Each change starts clangd again"),
+          preset_buttons());
+  add_row(grid, &row, _("Background index"),
+          _("The whole project indexed: references, symbols and call hierarchy across files not opened. Off: about"
+            " 40 % less memory, those see open files only. t-code: on · clangd: on"),
+          setting_switch(&t->settings.clangd.background_index, restart_clangd_later));
+  add_row(grid, &row, _("Worker threads"),
+          _("-j: each thread grows memory of its own; 1 takes about 10 % less and opens files twice as slowly. 0:"
+            " every core. t-code: 2 · clangd: every core"),
+          setting_spin(&t->settings.clangd.threads, 0, 256, restart_clangd_later));
+  add_row(grid, &row, _("Compiled headers on disk"),
+          _("--pch-storage=disk: each open file's headers, compiled (10-40 MB in C++), in a file instead of clangd's"
+            " memory. t-code: on · clangd: off"),
+          setting_switch(&t->settings.clangd.pch_on_disk, restart_clangd_later));
+  add_row(grid, &row, _("Those files in t-code's cache"),
+          _("~/.cache/t-code/preambles, not /tmp, which is RAM on many systems (tmpfs); what a stopped clangd left is"
+            " deleted. t-code: on · clangd: /tmp"),
+          setting_switch(&t->settings.clangd.preamble_dir, restart_clangd_later));
+  add_row(grid, &row, _("Result limit"),
+          _("At most this many completions and references. 0: clangd's own. t-code: 50 · clangd: 100"),
+          setting_spin(&t->settings.clangd.limit_results, 0, 10000, restart_clangd_later));
+  add_row(grid, &row, _("Give back freed memory"), _("--malloc-trim, now and then. t-code: on · clangd: on"),
+          setting_switch(&t->settings.clangd.malloc_trim, restart_clangd_later));
+  add_row(grid, &row, _("Malloc arenas"),
+          _("glibc's: each holds the memory freed in it, so more of them keep more. 0: glibc's own. t-code: 1 ·"
+            " glibc: 8 per core"),
+          setting_spin(&t->settings.clangd.arenas, 0, 64, restart_clangd_later));
+  add_row(grid, &row, _("mmap threshold (KB)"),
+          _("Blocks from this size get memory of their own, given back when freed. 0: glibc's own, which moves up"
+            " to 32 MB and leaves clangd about twice the size. t-code: 64 · glibc: 128, moving"),
+          setting_spin(&t->settings.clangd.mmap_threshold_kb, 0, 32768, restart_clangd_later));
+  GtkWidget *extra = gtk_entry_new();
+  gtk_editable_set_text(GTK_EDITABLE(extra), t->settings.clangd.extra ? t->settings.clangd.extra : "");
+  gtk_entry_set_placeholder_text(GTK_ENTRY(extra), "--header-insertion=never");
+  gtk_widget_set_size_request(extra, 240, -1);
+  g_signal_connect(extra, "changed", G_CALLBACK(on_clangd_extra), NULL);
+  add_row(grid, &row, _("Extra flags"), _("More clangd flags, as in a shell; after t-code's, so they win"), extra);
+}
+
+static void fill_servers(App *t, GtkGrid *grid, int row)
+{
+  add_row(
+      grid, &row, _("Stop when hidden (s)"),
+      _("Seconds a server keeps running while no tab of its files is shown; it starts again when one is shown"
+        " (its memory goes back meanwhile). A plugin's server may choose its own. t-code: 120 · -1: keep it running"),
+      setting_spin(&t->settings.server_hidden, -1, 86400, NULL));
+  add_row(grid, &row, _("Stop when unused (s)"),
+          _("Seconds a server keeps running after the last tab of its files closes (an open tab keeps it running);"
+            " 30 by default. Type -1 to keep it running"),
+          setting_spin(&t->settings.server_idle, -1, 86400, lsp_idle_changed));
+  add_row(grid, &row, _("Files open on a server"),
+          _("The other tabs are closed on their server until shown: each open file costs memory (a C++ file's"
+            " headers 10-40 MB in clangd). t-code: 5"),
+          setting_spin(&t->settings.server_open_files, 1, 100, NULL));
+  add_row(grid, &row, _("Restart when grown by (MB)"),
+          _("A quiet server this far above where it settled (or a quarter, if more) starts again once files were"
+            " closed: memory it freed stays taken until it exits. Not gopls or rust-analyzer. 0: never. t-code: 150"),
+          setting_spin(&t->settings.server_restart_mb, 0, 100000, NULL));
+  for (int kind = 0; kind < SERVER_NONE; kind++) {
+    GtkWidget *toggle = gtk_switch_new();
+    gtk_switch_set_active(GTK_SWITCH(toggle), server_enabled(t, kind));
+    g_signal_connect(toggle, "notify::active", G_CALLBACK(on_server_switch), GUINT_TO_POINTER(kind));
+    char *note = g_strdup_printf(_("%s. Off: a plugin's server for these files takes over, if one has any"),
+                                 _(server_title(kind)));
+    add_row(grid, &row, server_id(kind), note, toggle);
+    g_free(note);
+  }
+}
+
+static void fill_keys(App *t, GtkGrid *grid, int row)
+{
+  gtk_grid_attach(grid, keybinds_editor(t), 0, row++, 2, 1);
+}
+
+static void fill_files(App *t G_GNUC_UNUSED, GtkGrid *grid, int row)
+{
+  add_row(grid, &row, _("Settings file"), _("settings.ini: these settings, each with a note"),
+          open_button(open_settings_file));
+  add_row(grid, &row, _("Theme CSS"), _("theme.css: your own CSS over t-code's look (colors, corners, sizes)"),
+          open_button(open_user_theme));
+  add_row(grid, &row, _("Editor colors"), _("Your copy of the editor's color scheme (dark-classic.xml)"),
+          open_button(open_editor_colors));
+  add_row(grid, &row, _("Plugins folder"), _("Installed plugins (~/.config/t-code/plugins)"),
+          open_button(open_plugins_folder));
+}
+
+static const struct {
+  const char *name, *title;
+  void (*fill)(App *t, GtkGrid *grid, int row);
+} pages[] = {
+  { "general", N_("General"), fill_general },
+  { "editor", N_("Editor"), fill_editor },
+  { "indentation", N_("Indentation"), fill_indentation },
+  { "appearance", N_("Appearance"), fill_appearance },
+  { "interface", N_("Interface"), fill_interface },
+  { "c", N_("C / C++"), fill_c },
+  { "servers", N_("Language Servers"), fill_servers },
+  { "keys", N_("Keyboard Shortcuts"), fill_keys },
+  { "files", N_("Edit by Hand"), fill_files },
+};
+
 /* A page of the window: its grid of rows (its heading in it), scrolling when the window is smaller. */
-static GtkWidget *add_page(GtkStack *stack, const char *name, const char *title, int *row)
+static void add_page(GtkStack *stack, const char *name, const char *title)
 {
   GtkWidget *grid = gtk_grid_new(), *scroll = gtk_scrolled_window_new();
+  int row = 0;
 
   gtk_grid_set_row_spacing(GTK_GRID(grid), 10);
   gtk_grid_set_column_spacing(GTK_GRID(grid), 24);
   gtk_widget_set_margin_start(grid, 24);
   gtk_widget_set_margin_end(grid, 24);
   gtk_widget_set_margin_bottom(grid, 24);
-  *row = 0;
-  add_heading(GTK_GRID(grid), row, title);
+  add_heading(GTK_GRID(grid), &row, title);
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), grid);
+  g_object_set_data(G_OBJECT(scroll), "t-code-empty", grid);
   gtk_stack_add_titled(stack, scroll, name, title);
-  return grid;
+}
+
+/* The page shown gets its rows, if it has none yet. */
+static void show_page_rows(App *t, GtkStack *stack)
+{
+  GtkWidget *page = gtk_stack_get_visible_child(stack);
+  GtkGrid *grid = page ? g_object_steal_data(G_OBJECT(page), "t-code-empty") : NULL;
+
+  for (gsize i = 0; grid && i < G_N_ELEMENTS(pages); i++)
+    if (strcmp(pages[i].name, gtk_stack_get_visible_child_name(stack)) == 0)
+      pages[i].fill(t, grid, 1);
 }
 
 /* The page shown changed: it is the one the window opens on next time. */
 static void on_page(GtkStack *stack, GParamSpec *spec G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
 {
+  if (!gtk_stack_get_visible_child(stack)) /* the window goes */
+    return;
   g_set_str(&last_page, gtk_stack_get_visible_child_name(stack));
+  if (window)
+    show_page_rows(g_object_get_data(G_OBJECT(window), "t-code-app"), stack);
 }
 
 void show_settings(App *t)
 {
-  GtkWidget *grid, *stack, *sidebar, *panes;
+  GtkWidget *stack, *sidebar, *panes;
   GtkEventController *keys;
-  int row;
 
   if (window) {
     gtk_window_present(GTK_WINDOW(window));
@@ -684,296 +1011,11 @@ void show_settings(App *t)
   stack = gtk_stack_new();
   gtk_widget_set_hexpand(stack, TRUE);
 
-  grid = add_page(GTK_STACK(stack), "general", _("General"), &row);
-  GtkWidget *restart_note = gtk_label_new(_("Takes effect at the next start"));
-  gtk_widget_add_css_class(restart_note, "note");
-  gtk_widget_set_visible(restart_note, FALSE);
-  GtkWidget *language = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  gtk_box_append(GTK_BOX(language), restart_note);
-  gtk_box_append(GTK_BOX(language), language_row(t, restart_note));
-  add_row(GTK_GRID(grid), &row, _("Language"), _("The interface's language; System: the desktop's"), language);
-  add_row(GTK_GRID(grid), &row, _("Autosave"), _("Save a second after the last change"),
-          setting_switch(&t->settings.autosave, NULL));
-  add_row(GTK_GRID(grid), &row, _("Reopen the last project"),
-          _("When started from the app menu (not from a folder in a terminal)"),
-          setting_switch(&t->settings.reopen_last, NULL));
-  add_row(GTK_GRID(grid), &row, _("Remember expanded folders"),
-          _("The Files panel keeps each project's open folders between runs"),
-          setting_switch(&t->settings.remember_expanded, NULL));
-  add_row(GTK_GRID(grid), &row, _("Terminal with files alone"),
-          _("Started with files and no folder (t-code main.c, a file manager's Open With): the terminal at the"
-            " bottom shows too. The side panels stay hidden; t-code main.c --project opens the folder"),
-          setting_switch(&t->settings.files_terminal, NULL));
-  add_row(GTK_GRID(grid), &row, _("Check for updates"),
-          _("Once at start-up, the latest release on GitHub goes against t-code; a newer one asks (also"
-            " \"Check for Updates Now\")"),
-          setting_switch(&t->settings.check_updates, NULL));
-  add_row(GTK_GRID(grid), &row, _("Install updates"),
-          _("The update window offers to download the new release, check its signature and install it (an"
-            " AppImage, or a release package through pkexec); off: only the release page"),
-          setting_switch(&t->settings.install_updates, NULL));
-  add_row(GTK_GRID(grid), &row, _("Trust all folders"),
-          _("Run every project's own programs without asking: its venv's Python, its node_modules TypeScript,"
-            " Rust build scripts, the test listing. Off: only in folders you trusted"),
-          setting_switch(&t->settings.trust_all, trust_changed));
-
-  grid = add_page(GTK_STACK(stack), "editor", _("Editor"), &row);
-  add_row(GTK_GRID(grid), &row, _("Minimap"), _("A small picture of the file next to the scrollbar"),
-          setting_switch(&t->settings.minimap, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Sticky scroll"),
-          _("The first lines of the blocks around the top (namespace, function, loop) stay at the top"),
-          setting_switch(&t->settings.sticky_scroll, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Code coloring"), _("Also F7"),
-          switch_for(!t->settings.plain, G_CALLBACK(on_coloring)));
-  add_row(GTK_GRID(grid), &row, _("Indent guides"),
-          _("Lines at each indentation level; the block around the cursor in color"),
-          setting_switch(&t->settings.guides, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Indent dots"),
-          _("A dot for each space before a line's text, one of each indentation level stronger"),
-          setting_switch(&t->settings.indent_dots, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Stronger dot first"),
-          _("With indent dots: on each level's first space; off: on its last"),
-          setting_switch(&t->settings.dots_first, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Word wrap"), _("Lines longer than the editor continue on the next row"),
-          setting_switch(&t->settings.word_wrap, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Wrap at ruler"),
-          _("With word wrap: at the ruler column; an editor narrower than that wraps at its edge"),
-          setting_switch(&t->settings.wrap_at_ruler, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Inlay hints"),
-          _("Parameter names and deduced types inside the lines, from the language servers"),
-          setting_switch(&t->settings.inlay_hints, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Breadcrumbs"),
-          _("The file's folders and the symbols around the cursor, over each editor"),
-          setting_switch(&t->settings.breadcrumbs, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Line blame"),
-          _("Who last changed the line you click, and in which commit, after its end"),
-          setting_switch(&t->settings.line_blame, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Relative line numbers"),
-          _("Numbers count up and down from the cursor's line, which shows its own (also Ctrl+Alt+L)"),
-          setting_switch(&t->settings.relative_numbers, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Ruler column"),
-          _("A vertical line after this column, to keep lines short. Type 0 to turn it off"),
-          setting_spin(&t->settings.ruler, 0, 300, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Editor Autosave (ms)"),
-          _("Set value of the autosave after editing (max 5 min (300'000 ms))"),
-          setting_spin(&t->settings.autosave_ms, 0, 300000, each_editor));
-
-  grid = add_page(GTK_STACK(stack), "indentation", _("Indentation"), &row);
-  add_row(GTK_GRID(grid), &row, _("Tab size"),
-          _("For projects without their own: the status bar's choice, .editorconfig or .clang-format come first"),
-          setting_spin(&t->settings.tab_size, 1, 16, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Insert spaces for Tab"), NULL,
-          setting_switch(&t->settings.tabs_to_spaces, each_editor));
-  add_row(GTK_GRID(grid), &row, _("Detect indentation"),
-          _("Files indented with tabs or another number of spaces keep it (applies to files opened from now on)"),
-          setting_switch(&t->settings.detect_indent, NULL));
-
-  grid = add_page(GTK_STACK(stack), "appearance", _("Appearance"), &row);
-  add_row(GTK_GRID(grid), &row, _("Insane Minimal mode"),
-          _("Only the code, the tabs and a short status bar; completion, parameter hints and hovers show at the"
-            " bottom right, completion only on Ctrl+Space. What you turn on again in these settings while in the"
-            " mode stays in the mode"),
-          switch_for(t->settings.minimal, G_CALLBACK(on_minimal)));
-  GtkWidget *theme = gtk_drop_down_new_from_strings((const char *const[]){ _("Rounded"), _("Square"), NULL });
-  gtk_drop_down_set_selected(GTK_DROP_DOWN(theme), t->settings.square ? 1 : 0);
-  g_signal_connect(theme, "notify::selected", G_CALLBACK(on_theme), NULL);
-  add_row(GTK_GRID(grid), &row, _("Color theme"), _("Also \"Preferences: Color Theme\" in the command palette"),
-          color_themes());
-  add_row(GTK_GRID(grid), &row, _("Theme"), _("Rounded panels on a darker frame, or flat ones with lines between"),
-          theme);
-  add_row(GTK_GRID(grid), &row, _("Corner radius"),
-          _("The rounded theme's panel corners in pixels; buttons, tabs and menus follow"),
-          setting_spin(&t->settings.corner_radius, 0, 24, apply_theme));
-  GtkWidget *density = gtk_drop_down_new_from_strings((const char *const[]){ _("Compact"), _("Normal"), NULL });
-  gtk_drop_down_set_selected(GTK_DROP_DOWN(density), t->settings.compact ? 0 : 1);
-  g_signal_connect(density, "notify::selected", G_CALLBACK(on_density), NULL);
-  add_row(GTK_GRID(grid), &row, _("Density"),
-          _("Compact: thinner tabs, panel headers, menus and line number column; Normal: roomier"), density);
-  add_row(GTK_GRID(grid), &row, _("Panel dividers"),
-          _("Between the panels: the theme's (rounded: a gap with dots, square: a line), a gap with dots, a gap"
-            " or a line"),
-          setting_choice(&t->settings.divider,
-                         (const char *const[]){ _("Theme's"), _("Gap with dots"), _("Gap"), _("Line"), NULL },
-                         apply_theme));
-  add_row(GTK_GRID(grid), &row, _("Divider size (px)"),
-          _("The gap's or the line's width; 0: the theme's (6 px gap, 1 px line)"),
-          setting_spin(&t->settings.divider_size, 0, 24, apply_theme));
-  add_row(GTK_GRID(grid), &row, _("Panel outline"),
-          _("The rounded theme's panels get a thin edge in the divider color, so they show also where a color"
-            " theme's panels and frame are one color"),
-          setting_switch(&t->settings.panel_outline, apply_theme));
-  add_row(GTK_GRID(grid), &row, _("Vertical tab bar width (px)"),
-          _("The left panels' icon column (Interface: Vertical left tab bar); its icons grow with it. 0: as wide as"
-            " its icons"),
-          setting_spin(&t->settings.vertical_bar_width, 0, 120, apply_theme));
-  add_row(
-      GTK_GRID(grid), &row, _("Divider color"),
-      _("The line's or the dots' color for the current color theme (each theme keeps its own); Theme: the color theme's own"),
-      divider_color(t));
-  add_row(GTK_GRID(grid), &row, _("Selection opacity (%)"),
-          _("How strongly the editors' selection shows over the text, in the theme's accent color"),
-          setting_spin(&t->settings.selection_opacity, 0, 100, editor_view_set_selection));
-  add_row(GTK_GRID(grid), &row, _("Editor font"), _("Editors and the terminal"), font_for(&t->settings.font, TRUE));
-  add_row(GTK_GRID(grid), &row, _("Files panel font"), _("The names in the Files panel and Open Tabs"),
-          font_for(&t->settings.files_font, FALSE));
-  add_row(GTK_GRID(grid), &row, _("Interface font"),
-          _("Menus, panels, the status bar and dialogs; System: the desktop's interface font"), interface_font_row(t));
-  add_row(GTK_GRID(grid), &row, _("Text size (%)"), _("Also Ctrl+= and Ctrl+-"),
-          spin_for(50, 300, 10, t->settings.font_scale * 100, G_CALLBACK(on_text_size)));
-  add_row(GTK_GRID(grid), &row, _("Preview size (%)"), _("Markdown previews; also Ctrl+= and Ctrl+- in a preview tab"),
-          spin_for(50, 300, 10, t->settings.preview_scale * 100, G_CALLBACK(on_preview_size)));
-  if (has_preview("index.html")) /* built with WebKitGTK */
-    add_row(GTK_GRID(grid), &row, _("HTML preview size (%)"),
-            _("HTML previews; also Ctrl+= and Ctrl+- in an HTML preview tab"),
-            spin_for(50, 300, 10, t->settings.html_preview_scale * 100, G_CALLBACK(on_html_preview_size)));
-  add_row(GTK_GRID(grid), &row, _("Web images in previews"),
-          _("Markdown previews fetch the images their text links on the web (badges, screenshots); off: "
-            "nothing is fetched, the image's text shows"),
-          setting_switch(&t->settings.web_images, NULL));
-  add_row(GTK_GRID(grid), &row, _("Markdown previews in one tab"),
-          _("One tab shows the Markdown previews in turn and follows the Markdown file shown in an editor; off: "
-            "each preview opens in a tab of its own"),
-          setting_switch(&t->settings.markdown_single, NULL));
-  if (has_preview("index.html")) /* built with WebKitGTK */
-    add_row(GTK_GRID(grid), &row, _("HTML previews in new tabs"),
-            _("Each HTML preview opens in a tab of its own; off: one tab shows them in turn and follows the HTML file "
-              "shown in an editor, as each costs memory (\"Open Preview in New Tab\" opens another one anyway)"),
-            setting_switch(&t->settings.html_new_tabs, NULL));
-
-  grid = add_page(GTK_STACK(stack), "interface", _("Interface"), &row);
-  add_row(GTK_GRID(grid), &row, _("Menu bar"), _("Off: the menus open from t-code's icon in the title bar"),
-          setting_switch(&t->settings.menu_bar, apply_interface));
-  add_row(GTK_GRID(grid), &row, _("Menu titles"), _("The menu bar's Files, T-Code, ...: names, icons or both"),
-          setting_choice(&t->settings.menu_titles,
-                         (const char *const[]){ _("Names"), _("Icons"), _("Icons and names"), NULL }, apply_interface));
-  add_row(GTK_GRID(grid), &row, _("Status bar"), _("The bar along the window's bottom"),
-          setting_switch(&t->settings.status_bar, apply_interface));
-  add_row(GTK_GRID(grid), &row, _("Build and Run buttons"),
-          _("In the status bar; Ctrl+Shift+B and Ctrl+F5 work without them"),
-          setting_switch(&t->settings.build_buttons, apply_interface));
-  add_row(GTK_GRID(grid), &row, _("Vertical left tab bar"),
-          _("The left panels' icons in a column along the window's edge, not in a row over them (also their"
-            " right-click menu)"),
-          setting_switch(&t->settings.left_vertical, docks_apply_orientation));
-  add_row(GTK_GRID(grid), &row, _("Sidebar buttons"), _("The title bar's buttons that show or hide the sides"),
-          setting_switch(&t->settings.side_buttons, apply_interface));
-  add_row(GTK_GRID(grid), &row, _("Search bar"),
-          _("In the title bar: files by name, commands after '#'; Ctrl+P and Ctrl+Shift+P work without it"),
-          setting_switch(&t->settings.search_bar, apply_interface));
-  add_heading(GTK_GRID(grid), &row, _("Panels"));
-  /* clang-format off */
-  static const char *const panel_titles[PANELS][2] = {
-    { N_("Files"), NULL },
-    { N_("Source Control"), N_("Off: no git in the background either (no branch, file colors, diff marks or line blame)") },
-    { N_("Search"), NULL }, { N_("Terminal"), N_("Build and Run still type into it") }, { N_("Debug"), NULL },
-    { N_("Run and Debug"), NULL }, { N_("Problems"), NULL }, { N_("Outline"), NULL }, { N_("Hierarchy"), NULL },
-    { N_("Testing"), NULL }, { N_("Plugins"), NULL },
-  };
-  /* clang-format on */
-  for (int i = 0; i < PANELS; i++) {
-    GtkWidget *toggle = gtk_switch_new();
-    gtk_switch_set_active(GTK_SWITCH(toggle), panel_enabled(t, panel_names[i]));
-    g_signal_connect(toggle, "notify::active", G_CALLBACK(on_panel_switch), GINT_TO_POINTER(i));
-    add_row(GTK_GRID(grid), &row, _(panel_titles[i][0]),
-            panel_titles[i][1] ? _(panel_titles[i][1]) : _("Off: it opens nowhere, its shortcut does nothing"), toggle);
-  }
-
-  grid = add_page(GTK_STACK(stack), "c", _("C / C++"), &row);
-  add_row(GTK_GRID(grid), &row, _("Format on save"),
-          _("Ctrl+S formats C and C++ files with clangd first (the project's .clang-format); autosave does not"),
-          setting_switch(&t->settings.format_on_save, NULL));
-  add_row(GTK_GRID(grid), &row, _("clang-tidy checks"),
-          _("clangd also reports what the project's .clang-tidy asks for (more CPU while typing)"),
-          setting_switch(&t->settings.clang_tidy, lsp_restart_clangd));
-  add_row(GTK_GRID(grid), &row, _("Debug with lldb-dap"),
-          _("F5 debugs C, C++ and Rust with lldb-dap instead of gdb (gdb when lldb-dap is not installed)"),
-          setting_switch(&t->settings.lldb, NULL));
-  add_heading(GTK_GRID(grid), &row, _("clangd: memory and speed"));
-  add_row(GTK_GRID(grid), &row, _("Presets"),
-          _("t-code's defaults are the smallest measured without losing speed: on a C++ project with Eigen, 25 files"
-            " took clangd from 1000-1190 MB to 550 MB, its index the same. Plain clangd: clangd and glibc as they"
-            " come. Each change starts clangd again"),
-          preset_buttons());
-  add_row(GTK_GRID(grid), &row, _("Background index"),
-          _("The whole project indexed: references, symbols and call hierarchy across files not opened. Off: about"
-            " 40 % less memory, those see open files only. t-code: on · clangd: on"),
-          setting_switch(&t->settings.clangd.background_index, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("Worker threads"),
-          _("-j: each thread grows memory of its own; 1 takes about 10 % less and opens files twice as slowly. 0:"
-            " every core. t-code: 2 · clangd: every core"),
-          setting_spin(&t->settings.clangd.threads, 0, 256, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("Compiled headers on disk"),
-          _("--pch-storage=disk: each open file's headers, compiled (10-40 MB in C++), in a file instead of clangd's"
-            " memory. t-code: on · clangd: off"),
-          setting_switch(&t->settings.clangd.pch_on_disk, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("Those files in t-code's cache"),
-          _("~/.cache/t-code/preambles, not /tmp, which is RAM on many systems (tmpfs); what a stopped clangd left is"
-            " deleted. t-code: on · clangd: /tmp"),
-          setting_switch(&t->settings.clangd.preamble_dir, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("Result limit"),
-          _("At most this many completions and references. 0: clangd's own. t-code: 50 · clangd: 100"),
-          setting_spin(&t->settings.clangd.limit_results, 0, 10000, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("Give back freed memory"), _("--malloc-trim, now and then. t-code: on · clangd: on"),
-          setting_switch(&t->settings.clangd.malloc_trim, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("Malloc arenas"),
-          _("glibc's: each holds the memory freed in it, so more of them keep more. 0: glibc's own. t-code: 1 ·"
-            " glibc: 8 per core"),
-          setting_spin(&t->settings.clangd.arenas, 0, 64, restart_clangd_later));
-  add_row(GTK_GRID(grid), &row, _("mmap threshold (KB)"),
-          _("Blocks from this size get memory of their own, given back when freed. 0: glibc's own, which moves up"
-            " to 32 MB and leaves clangd about twice the size. t-code: 64 · glibc: 128, moving"),
-          setting_spin(&t->settings.clangd.mmap_threshold_kb, 0, 32768, restart_clangd_later));
-  GtkWidget *extra = gtk_entry_new();
-  gtk_editable_set_text(GTK_EDITABLE(extra), t->settings.clangd.extra ? t->settings.clangd.extra : "");
-  gtk_entry_set_placeholder_text(GTK_ENTRY(extra), "--header-insertion=never");
-  gtk_widget_set_size_request(extra, 240, -1);
-  g_signal_connect(extra, "changed", G_CALLBACK(on_clangd_extra), NULL);
-  add_row(GTK_GRID(grid), &row, _("Extra flags"), _("More clangd flags, as in a shell; after t-code's, so they win"),
-          extra);
-
-  grid = add_page(GTK_STACK(stack), "servers", _("Language Servers"), &row);
-  add_row(
-      GTK_GRID(grid), &row, _("Stop when hidden (s)"),
-      _("Seconds a server keeps running while no tab of its files is shown; it starts again when one is shown"
-        " (its memory goes back meanwhile). A plugin's server may choose its own. t-code: 120 · -1: keep it running"),
-      setting_spin(&t->settings.server_hidden, -1, 86400, NULL));
-  add_row(GTK_GRID(grid), &row, _("Stop when unused (s)"),
-          _("Seconds a server keeps running after the last tab of its files closes (an open tab keeps it running);"
-            " 30 by default. Type -1 to keep it running"),
-          setting_spin(&t->settings.server_idle, -1, 86400, lsp_idle_changed));
-  add_row(GTK_GRID(grid), &row, _("Files open on a server"),
-          _("The other tabs are closed on their server until shown: each open file costs memory (a C++ file's"
-            " headers 10-40 MB in clangd). t-code: 5"),
-          setting_spin(&t->settings.server_open_files, 1, 100, NULL));
-  add_row(GTK_GRID(grid), &row, _("Restart when grown by (MB)"),
-          _("A quiet server this far above where it settled (or a quarter, if more) starts again once files were"
-            " closed: memory it freed stays taken until it exits. Not gopls or rust-analyzer. 0: never. t-code: 150"),
-          setting_spin(&t->settings.server_restart_mb, 0, 100000, NULL));
-  for (int kind = 0; kind < SERVER_NONE; kind++) {
-    GtkWidget *toggle = gtk_switch_new();
-    gtk_switch_set_active(GTK_SWITCH(toggle), server_enabled(t, kind));
-    g_signal_connect(toggle, "notify::active", G_CALLBACK(on_server_switch), GUINT_TO_POINTER(kind));
-    char *note = g_strdup_printf(_("%s. Off: a plugin's server for these files takes over, if one has any"),
-                                 _(server_title(kind)));
-    add_row(GTK_GRID(grid), &row, server_id(kind), note, toggle);
-    g_free(note);
-  }
-
-  grid = add_page(GTK_STACK(stack), "keys", _("Keyboard Shortcuts"), &row);
-  gtk_grid_attach(GTK_GRID(grid), keybinds_editor(t), 0, row++, 2, 1);
-
-  grid = add_page(GTK_STACK(stack), "files", _("Edit by Hand"), &row);
-  add_row(GTK_GRID(grid), &row, _("Settings file"), _("settings.ini: these settings, each with a note"),
-          open_button(open_settings_file));
-  add_row(GTK_GRID(grid), &row, _("Theme CSS"),
-          _("theme.css: your own CSS over t-code's look (colors, corners, sizes)"), open_button(open_user_theme));
-  add_row(GTK_GRID(grid), &row, _("Editor colors"), _("Your copy of the editor's color scheme (dark-classic.xml)"),
-          open_button(open_editor_colors));
-  add_row(GTK_GRID(grid), &row, _("Plugins folder"), _("Installed plugins (~/.config/t-code/plugins)"),
-          open_button(open_plugins_folder));
-
+  for (gsize i = 0; i < G_N_ELEMENTS(pages); i++)
+    add_page(GTK_STACK(stack), pages[i].name, _(pages[i].title));
   if (last_page && gtk_stack_get_child_by_name(GTK_STACK(stack), last_page))
     gtk_stack_set_visible_child_name(GTK_STACK(stack), last_page);
+  show_page_rows(t, GTK_STACK(stack));
   g_signal_connect(stack, "notify::visible-child", G_CALLBACK(on_page), NULL);
   sidebar = gtk_stack_sidebar_new();
   gtk_stack_sidebar_set_stack(GTK_STACK_SIDEBAR(sidebar), GTK_STACK(stack));

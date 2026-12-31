@@ -115,6 +115,19 @@ static void ask_version(SystemInfo *info, size_t tool)
   g_object_unref(process);
 }
 
+/* Asks all of them; data: a reference to the SystemInfo, dropped here. */
+static gboolean ask_versions(gpointer data)
+{
+  SystemInfo *info = data;
+
+  for (size_t i = 0; info->dialog && i < G_N_ELEMENTS(tools); i++)
+    ask_version(info, i);
+  if (info->dialog)
+    show_system_info(info);
+  system_info_unref(info);
+  return G_SOURCE_REMOVE;
+}
+
 /* The part of the System tab known without running anything: t-code's own paths and the library
  * versions. */
 static char *libraries(App *t)
@@ -241,10 +254,8 @@ void show_about(App *t)
   info->dialog = GTK_ABOUT_DIALOG(window);
   g_object_add_weak_pointer(G_OBJECT(window), (gpointer *)&info->dialog);
   info->libraries = libraries(t);
-  for (size_t i = 0; i < G_N_ELEMENTS(tools); i++)
-    ask_version(info, i);
   show_system_info(info);
   add_telemetry_tab(window);
-  system_info_unref(info);
   gtk_window_present(GTK_WINDOW(window));
+  g_idle_add_full(G_PRIORITY_LOW, ask_versions, info, NULL); /* once the window shows; it takes info */
 }
