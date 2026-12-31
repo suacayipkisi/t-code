@@ -676,7 +676,7 @@ same project. Settings → General → Install updates turns the button off (onl
 
 **Settings** (`Ctrl+,` or Settings in the menu bar, its pages listed on the left):
 
-- **General:** autosave, reopening the last project, checking for updates (the latest release on
+- **General:** the interface's language (at the next start; [another one can be added](translating.md)), autosave, reopening the last project, checking for updates (the latest release on
   GitHub against this one, asking once when a newer one is out; "Check for Updates Now" from the
   palette asks at any moment), installing updates (below).
 - **Editor:** minimap, sticky scroll, code coloring, indent guides, indent dots (off by default, on in

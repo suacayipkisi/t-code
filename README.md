@@ -88,6 +88,7 @@ many docks and tab groups as you like.
 
 Everything in detail, with the full key table: **[docs/features.md](docs/features.md)**. Changing the look
 (every color and part you can override in `theme.css`, with examples): **[docs/theming.md](docs/theming.md)**.
+Translating t-code into another language: **[docs/translating.md](docs/translating.md)**.
 
 ### Language servers
 

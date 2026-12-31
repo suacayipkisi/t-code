@@ -107,6 +107,10 @@ To automatically format modified files:
 clang-format -i $(git ls-files 'src/*.c' 'src/*.h')
 ```
 
+### Text and Translations
+Text a user sees is marked for translation, and `make update-po` runs in the same change. How to mark it, how to
+correct a translation and how to add a language: [docs/translating.md](docs/translating.md).
+
 ### UI & Headless Test Considerations
 * Tests run in continuous integration inside headless containers using `Xvfb` and GTK's `Broadway` backend.
 * When writing or modifying UI tests, do not rely on fixed physical monitor dimensions or unallocated widget geometries. Ensure layout and main loop iterations (`run(...)`) complete before sampling coordinates.
