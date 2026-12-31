@@ -444,23 +444,29 @@ static gboolean folded(gconstpointer tab)
 }
 
 /* A comparison opened as the first tab shows its first change: its view had no size yet when it was scrolled,
- * and a short one was drawn from its last line on, nothing but blank below (the scrollbar said the top). */
-static void test_comparison_first_tab(void)
+ * and a short one was drawn from its last line on, nothing but blank below (the scrollbar said the top). added:
+ * the lines the first change adds; with many the excerpt is longer than the view, and the row of the unchanged
+ * lines above its first line shows too. */
+static void comparison_first_tab(int added)
 {
-  char *path = file("short.txt");
-  GString *text = g_string_new(NULL);
+  char *name = g_strdup_printf("short-%d.txt", added), *path = file(name);
+  GString *text = g_string_new(NULL), *change = g_string_new(NULL);
 
   for (int n = 0; n < 160; n++)
     g_string_append_printf(text, "line %d\n", n);
   g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
-  if (!git((const char *[]){ "init", "-q", NULL }) || !git((const char *[]){ "add", "short.txt", NULL }) ||
+  if (!git((const char *[]){ "init", "-q", NULL }) || !git((const char *[]){ "add", name, NULL }) ||
       !git((const char *[]){ "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one", NULL })) {
     g_test_skip("no git");
     g_string_free(text, TRUE);
+    g_string_free(change, TRUE);
     g_free(path);
+    g_free(name);
     return;
   }
-  g_string_replace(text, "line 134\n", "changed\nand\nadded\n", 1);
+  for (int n = 0; n < added; n++)
+    g_string_append_printf(change, "added %d\n", n);
+  g_string_replace(text, "line 134\n", change->str, 1);
   g_string_replace(text, "line 156\n", "changed too\n", 1);
   g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
   app.project.repo_top = g_canonicalize_filename(app.project.root, NULL);
@@ -483,12 +489,24 @@ static void test_comparison_first_tab(void)
     g_test_message("side %d: line %d at the top, y %d, height %d, scrollbar %.0f", i, gtk_text_iter_get_line(&at),
                    visible.y, visible.height,
                    gtk_adjustment_get_value(gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view))));
-    g_assert_cmpint(visible.y, ==, 0); /* the whole excerpt fits: nothing is above */
+    g_assert_cmpint(visible.y, ==, 0); /* nothing is above, the unchanged lines' row neither */
   }
   quit_editor(tab);
   run_for(50);
   g_string_free(text, TRUE);
+  g_string_free(change, TRUE);
   g_free(path);
+  g_free(name);
+}
+
+static void test_comparison_first_tab(void)
+{
+  comparison_first_tab(3);
+}
+
+static void test_comparison_first_tab_long(void)
+{
+  comparison_first_tab(120);
 }
 
 /* The comparison of path with its working copy (compare_with_head) is open. */
@@ -4940,14 +4958,16 @@ static void test_preview_github(void)
   }
   g_object_unref(controllers);
   g_assert_nonnull(click);
-  gtk_text_iter_forward_chars(&iter, 4);
   /* Wait until the summary stays put: pictures above it load late (slower still under ASan), and
-     the lines they sit on grow after the summary has a first place. */
+     the lines they sit on grow after the summary has a first place. Found again each time: a picture
+     that comes changes the text, and an iterator from before it is not valid any more. */
   gint64 end = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
   int still = 0;
   GdkRectangle before = { 0 };
   do {
     run_for(20);
+    iter = preview_find(buffer, "▶  More");
+    gtk_text_iter_forward_chars(&iter, 4);
     gtk_text_view_get_iter_location(view, &iter, &where);
     gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, where.x + 1, where.y + where.height / 2, &x,
                                           &y);
@@ -6872,6 +6892,12 @@ static void assert_dock_shape(GKeyFile *kf, const char *side, const char *want)
   g_free(shape);
 }
 
+/* The left side has count docks (an empty one goes in an idle, late on a busy computer). */
+static gboolean left_docks(gconstpointer count)
+{
+  return dock_count(0) == GPOINTER_TO_INT(count);
+}
+
 /* Any number of docks on a side, split either way; a dock goes with its last panel, and session.ini
  * keeps the trees (an older one's twelve numbered docks are read too). */
 static void test_dock_tree(void)
@@ -6881,11 +6907,13 @@ static void test_dock_tree(void)
 
   reset_panel_layout(&app);
   run_for(50);
+  run_until(left_docks, GINT_TO_POINTER(1));
   g_assert_cmpint(dock_count(0), ==, 1);
   move_panel_beside(&app, "search", side_first_dock(&app, 0), SPLIT_DOWN);
   move_panel_beside(&app, "run", panel_dock(&app, "search"), SPLIT_RIGHT);
   move_panel_edge(&app, "problems", 0); /* from the bottom to a new dock at the end of the left side */
   run_for(50);
+  run_until(left_docks, GINT_TO_POINTER(4));
   g_assert_cmpint(dock_count(0), ==, 4);
   g_assert_cmpint(panel_side(&app, "problems"), ==, 0);
   docks_save(&app, kf);
@@ -6901,6 +6929,7 @@ static void test_dock_tree(void)
   g_assert_cmpint(dock_count(0), ==, 4);
   move_panel_to_side(&app, "problems", 1);
   run_for(50);
+  run_until(left_docks, GINT_TO_POINTER(3));
   g_assert_cmpint(dock_count(0), ==, 3);
   g_assert_cmpint(dock_count(1), ==, 1);
 
@@ -6908,10 +6937,12 @@ static void test_dock_tree(void)
   docks_save(&app, kf);
   reset_panel_layout(&app);
   run_for(50);
+  run_until(left_docks, GINT_TO_POINTER(1));
   g_assert_cmpint(dock_count(0), ==, 1);
   GtkWidget *held = g_object_ref(side_first_dock(&app, 0)->card); /* outlives the tree it leaves (a11y may) */
   docks_restore(&app, kf);
   run_for(50); /* the queued prune leaves it alone */
+  run_until(left_docks, GINT_TO_POINTER(3));
   g_object_unref(held);
   g_assert_cmpint(dock_count(0), ==, 3);
   g_assert_true(panel_dock(&app, "run") != panel_dock(&app, "search"));
@@ -10164,6 +10195,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/comparison-one-tab", test_comparison_one_tab);
   g_test_add_func("/window/comparison-excerpts", test_comparison_excerpts);
   g_test_add_func("/window/comparison-first-tab", test_comparison_first_tab);
+  g_test_add_func("/window/comparison-first-tab-long", test_comparison_first_tab_long);
   g_test_add_func("/window/comparison-temporary", test_comparison_temporary);
   g_test_add_func("/window/trust-bar", test_trust_bar);
   g_test_add_func("/window/shell-control-chars", test_shell_control_chars);

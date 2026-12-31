@@ -569,12 +569,25 @@ static int cursor_line_of(Tab *tab)
   return gtk_text_iter_get_line(&at);
 }
 
-static gboolean scroll_to_top_mark(gpointer data)
+/* Scrolls the view's marked line to its top. The first line: to the text's very top, as GTK 4.25 scrolls past
+ * the room above a line, where the row of the unchanged lines is drawn. */
+static void scroll_to_top_mark(GtkTextView *view)
 {
-  GtkTextView *view = data;
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  GtkTextMark *mark = gtk_text_buffer_get_mark(buffer, "tcode-compared-top");
+  GtkAdjustment *rows = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view));
+  GtkTextIter at;
 
-  gtk_text_view_scroll_to_mark(view, gtk_text_buffer_get_mark(gtk_text_view_get_buffer(view), "tcode-compared-top"), 0,
-                               TRUE, 0, 0);
+  gtk_text_buffer_get_iter_at_mark(buffer, &at, mark);
+  if (rows && gtk_text_iter_get_line(&at) == 0)
+    gtk_adjustment_set_value(rows, 0);
+  else
+    gtk_text_view_scroll_to_mark(view, mark, 0, TRUE, 0, 0);
+}
+
+static gboolean scroll_later(gpointer view)
+{
+  scroll_to_top_mark(view);
   return G_SOURCE_REMOVE;
 }
 
@@ -584,7 +597,7 @@ static void on_page_size(GtkAdjustment *rows, GParamSpec *spec G_GNUC_UNUSED, Gt
   if (gtk_adjustment_get_page_size(rows) <= 1)
     return;
   g_signal_handlers_disconnect_by_func(rows, on_page_size, view);
-  g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, scroll_to_top_mark, g_object_ref(view), g_object_unref);
+  g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, scroll_later, g_object_ref(view), g_object_unref);
 }
 
 /* tab's view scrolls line to its top, once it is laid out. A view without a size yet waits for it: GTK, asked
@@ -599,14 +612,14 @@ static void scroll_line_to_top(Tab *tab, int line)
   if (mark)
     gtk_text_buffer_move_mark(buffer, mark, &at);
   else
-    mark = gtk_text_buffer_create_mark(buffer, "tcode-compared-top", &at, TRUE);
+    gtk_text_buffer_create_mark(buffer, "tcode-compared-top", &at, TRUE);
 
   GtkAdjustment *rows = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(tab->source));
   if (rows && gtk_adjustment_get_page_size(rows) <= 1) {
     g_signal_handlers_disconnect_by_func(rows, on_page_size, tab->source);
     g_signal_connect_object(rows, "notify::page-size", G_CALLBACK(on_page_size), tab->source, 0);
   } else {
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(tab->source), mark, 0, TRUE, 0, 0);
+    scroll_to_top_mark(GTK_TEXT_VIEW(tab->source));
   }
 }
 
