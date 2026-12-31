@@ -435,6 +435,61 @@ static void test_comparison_excerpts(void)
   g_free(path);
 }
 
+static gboolean has_height(gconstpointer widget);
+
+static gboolean folded(gconstpointer tab)
+{
+  return ((const Tab *)tab)->compare.folded != NULL;
+}
+
+/* A comparison opened as the first tab shows its first change: its view had no size yet when it was scrolled,
+ * and a short one was drawn from its last line on, nothing but blank below (the scrollbar said the top). */
+static void test_comparison_first_tab(void)
+{
+  char *path = file("short.txt");
+  GString *text = g_string_new(NULL);
+
+  for (int n = 0; n < 160; n++)
+    g_string_append_printf(text, "line %d\n", n);
+  g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
+  if (!git((const char *[]){ "init", "-q", NULL }) || !git((const char *[]){ "add", "short.txt", NULL }) ||
+      !git((const char *[]){ "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one", NULL })) {
+    g_test_skip("no git");
+    g_string_free(text, TRUE);
+    g_free(path);
+    return;
+  }
+  g_string_replace(text, "line 134\n", "changed\nand\nadded\n", 1);
+  g_string_replace(text, "line 156\n", "changed too\n", 1);
+  g_assert_true(g_file_set_contents(path, text->str, -1, NULL));
+  app.project.repo_top = g_canonicalize_filename(app.project.root, NULL);
+  g_set_str(&app.project.scm_top, app.project.repo_top);
+  assert_tabs(""); /* the first one */
+
+  compare_with_head(&app, path);
+  run_until(compared, path);
+  Tab *tab = comparison_of(path);
+  run_until(folded, tab);
+  Tab *sides[] = { tab->compare.folded, tab->compare.folded->compare.old_side };
+  run_until(has_height, sides[0]->source);
+  run_for(400); /* long enough for a scroll that should not come */
+  for (int i = 0; i < 2; i++) {
+    GtkTextView *view = GTK_TEXT_VIEW(sides[i]->source);
+    GdkRectangle visible;
+    GtkTextIter at;
+    gtk_text_view_get_visible_rect(view, &visible);
+    gtk_text_view_get_line_at_y(view, &at, visible.y, NULL);
+    g_test_message("side %d: line %d at the top, y %d, height %d, scrollbar %.0f", i, gtk_text_iter_get_line(&at),
+                   visible.y, visible.height,
+                   gtk_adjustment_get_value(gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view))));
+    g_assert_cmpint(visible.y, ==, 0); /* the whole excerpt fits: nothing is above */
+  }
+  quit_editor(tab);
+  run_for(50);
+  g_string_free(text, TRUE);
+  g_free(path);
+}
+
 /* The comparison of path with its working copy (compare_with_head) is open. */
 static gboolean working_compared(gconstpointer path)
 {
@@ -10099,6 +10154,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/opens-at-left-edge", test_opens_at_left_edge);
   g_test_add_func("/window/comparison-one-tab", test_comparison_one_tab);
   g_test_add_func("/window/comparison-excerpts", test_comparison_excerpts);
+  g_test_add_func("/window/comparison-first-tab", test_comparison_first_tab);
   g_test_add_func("/window/comparison-temporary", test_comparison_temporary);
   g_test_add_func("/window/trust-bar", test_trust_bar);
   g_test_add_func("/window/shell-control-chars", test_shell_control_chars);
