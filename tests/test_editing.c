@@ -6,7 +6,7 @@
 #define _DEFAULT_SOURCE /* kill() under -std=c23 with musl */
 
 #include "editor_page.h"
-#include "broadway.h"
+#include "display.h"
 #include "util.h"
 #include "widgets.h"
 
@@ -2285,7 +2285,7 @@ int main(int argc, char **argv)
 
   g_test_init(&argc, &argv, NULL);
   ignore_gtk_noise();
-  start_broadway();
+  start_display();
   if (!gtk_init_check()) {
     g_test_skip("no display");
     return g_test_run();
@@ -2363,6 +2363,6 @@ int main(int argc, char **argv)
   g_test_add_func("/snippets/user", test_snippets_user);
   g_test_add_func("/editing/primary-selection", test_primary_selection);
   status = g_test_run();
-  stop_broadway();
+  stop_display();
   return status;
 }

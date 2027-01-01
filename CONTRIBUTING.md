@@ -112,7 +112,8 @@ Text a user sees is marked for translation, and `make update-po` runs in the sam
 correct a translation and how to add a language: [docs/translating.md](docs/translating.md).
 
 ### UI & Headless Test Considerations
-* Tests run in continuous integration inside headless containers using `Xvfb` and GTK's `Broadway` backend.
+* Tests run in continuous integration inside headless containers. A test that shows a window starts an `Xvfb` of its own (`tests/display.h`), so nothing appears on your screen; without `Xvfb` it uses GTK's `Broadway` backend, which draws only about one frame a second.
+* Wait for what the test needs with `assert_soon(condition, data)` (`tests/util.h`), not for a fixed time.
 * When writing or modifying UI tests, do not rely on fixed physical monitor dimensions or unallocated widget geometries. Ensure layout and main loop iterations (`run(...)`) complete before sampling coordinates.
 
 ---

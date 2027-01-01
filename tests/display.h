@@ -1,7 +1,8 @@
 /*
- * Tests that show a window run it on GTK's Broadway backend, so nothing appears on the screen:
- * start_broadway() starts a gtk4-broadwayd of their own (without one, the window opens on the
- * desktop for a moment), stop_broadway() ends it. Included by the tests that need it.
+ * Tests that show a window run it on a display of their own, so nothing appears on the screen:
+ * start_display() starts an Xvfb, which ends with the program. Without Xvfb installed it is GTK's Broadway
+ * backend (gtk4-broadwayd), which draws about one frame a second as no browser shows it; without that
+ * one either, the window opens on the desktop for a moment. Included by the tests that need it.
  */
 #pragma once
 
@@ -9,16 +10,19 @@
 
 #ifdef G_OS_WIN32
 /* Windows' GTK has no Broadway backend in MSYS2's build: the window opens on the desktop. */
-static void start_broadway(void)
+static void start_display(void)
 {
 }
-static void stop_broadway(void)
+static void stop_display(void)
 {
 }
 #else
+#include <errno.h>
 #include <fcntl.h>
+#include <glib-unix.h>
 #include <glib/gstdio.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
 #include <sys/prctl.h>
@@ -27,13 +31,49 @@ static void stop_broadway(void)
 #include <sys/wait.h>
 #include <unistd.h>
 
-static GPid broadway;
+static GPid xvfb, broadway;
 static char *broadway_socket; /* its socket, removed with it: gtk4-broadwayd leaves it on SIGTERM */
 
-/* gtk4-broadwayd ends with the test, also when an assertion aborts it. */
-static void broadway_child_setup(gpointer data G_GNUC_UNUSED)
+/* The display server ends with the test, also when an assertion aborts it. */
+static void display_child_setup(gpointer data G_GNUC_UNUSED)
 {
   prctl(PR_SET_PDEATHSIG, SIGTERM);
+}
+
+/* Xvfb picks a free display itself and writes its number once it listens. */
+static gboolean start_xvfb(void)
+{
+  char *argv[] = { "Xvfb", "-displayfd", "3", "-screen", "0", "1600x1000x24", "-nolisten", "tcp", NULL };
+  char number[16] = "";
+  int ends[2], target = 3;
+  gsize got = 0;
+  gssize n;
+
+  if (!g_unix_open_pipe(ends, O_CLOEXEC, NULL))
+    return FALSE;
+  if (!g_spawn_async_with_pipes_and_fds(
+          NULL, (const char *const *)argv, NULL,
+          G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+          display_child_setup, NULL, -1, -1, -1, &ends[1], &target, 1, &xvfb, NULL, NULL, NULL, NULL))
+    xvfb = 0;
+  close(ends[1]);
+  while (xvfb && got < sizeof number - 1 && !strchr(number, '\n') &&
+         ((n = read(ends[0], number + got, sizeof number - 1 - got)) > 0 || (n < 0 && errno == EINTR)))
+    got += n > 0 ? (gsize)n : 0;
+  close(ends[0]);
+  if (!strchr(number, '\n')) { /* not installed, or it ended */
+    if (xvfb)
+      waitpid(xvfb, NULL, 0);
+    xvfb = 0;
+    return FALSE;
+  }
+  char *display = g_strdup_printf(":%d", atoi(number));
+  g_setenv("DISPLAY", display, TRUE);
+  g_setenv("GDK_BACKEND", "x11", TRUE);
+  g_setenv("GSK_RENDERER", "cairo", FALSE); /* GL there is Mesa's software one: slow, and not what is tested */
+  g_unsetenv("WAYLAND_DISPLAY");
+  g_free(display);
+  return TRUE;
 }
 
 /* display n's socket path. */
@@ -120,7 +160,7 @@ static void start_broadway(void)
         g_spawn_async(NULL, argv, NULL,
                       G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
                           G_SPAWN_STDERR_TO_DEV_NULL,
-                      broadway_child_setup, NULL, &pid, NULL) &&
+                      display_child_setup, NULL, &pid, NULL) &&
         broadway_listens(pid, path)) {
       broadway = pid;
       broadway_socket = g_strdup(path);
@@ -132,7 +172,15 @@ static void start_broadway(void)
   }
 }
 
-static void stop_broadway(void)
+static void start_display(void)
+{
+  if (!start_xvfb())
+    start_broadway();
+}
+
+/* An Xvfb stays until the program has ended (display_child_setup): what GTK and WebKit do at exit still uses it,
+ * and Xlib ends a program whose display is gone with status 1. */
+static void stop_display(void)
 {
   if (broadway) {
     kill(broadway, SIGTERM);

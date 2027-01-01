@@ -224,7 +224,7 @@ build/test-detect: tests/test_detect.c tests/util.h src/editor/text/detect.c src
 # the language server.
 PAGE_SRC := $(filter-out src/editor/tabs.c src/editor/editor.c $(wildcard src/editor/preview/*.c),$(wildcard src/editor/*.c src/editor/*/*.c)) \
             $(wildcard src/lsp/*.c src/lsp/*/*.c) src/git/linediff.c src/git/vcs.c src/window/palette.c src/project/langenv.c src/application/errtail.c src/application/i18n.c tests/editor_page.h
-build/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/broadway.h $(PAGE_SRC) $(APP_HDR) | build
+build/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/display.h $(PAGE_SRC) $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
 build/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.h $(PAGE_SRC) $(APP_HDR) | build
@@ -261,7 +261,7 @@ build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src
 	  $(WIN32_TEST) $(if $(WIN32),src/platform/win32-socket.c) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
 
 SCM_SRC := $(wildcard src/git/scm/*.c)
-build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/broadway.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | build
+build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/display.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
@@ -305,7 +305,7 @@ build/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src
 # A whole window (every module but main.c), one program per area: tests/test_window_<area>.c on tests/whole_window.h.
 # t-code's sources are compiled once for all of them, without the log domains (build/obj has those).
 WINDOW_TESTS := $(patsubst tests/test_window_%.c,window-%,$(sort $(wildcard tests/test_window_*.c)))
-WINDOW_TEST_HDR := tests/whole_window.h tests/util.h tests/widgets.h tests/broadway.h tests/ed25519_sign.h
+WINDOW_TEST_HDR := tests/whole_window.h tests/util.h tests/widgets.h tests/display.h tests/ed25519_sign.h
 WINDOW_SRC := $(filter-out src/main.c,$(APP_SRC))
 WINDOW_OBJ := $(patsubst src/%.c,build/test-obj/%.o,$(WINDOW_SRC)) build/test-obj/resources.o
 build/test-obj/%.o: src/%.c build/license.h Makefile | build
@@ -534,7 +534,7 @@ ASAN_GTK_TESTS := editing lsp $(WINDOW_TESTS) scm files search-panel testing
 $(ASAN_GTK_DIR):
 	mkdir -p $@
 	for d in styles snippets desktop; do ln -sfn ../../$$d build/asan/$$d; done
-$(ASAN_GTK_DIR)/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/broadway.h $(PAGE_SRC) $(APP_HDR) | $(ASAN_GTK_DIR)
+$(ASAN_GTK_DIR)/test-editing: tests/test_editing.c tests/widgets.h tests/util.h tests/display.h $(PAGE_SRC) $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.h $(PAGE_SRC) $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_lsp.c $(ASAN_GTK_LIBS)
@@ -549,7 +549,7 @@ $(ASAN_GTK_DIR)/obj/resources.o: build/resources.c | $(ASAN_GTK_DIR)
 $(addprefix $(ASAN_GTK_DIR)/test-,$(WINDOW_TESTS)): $(ASAN_GTK_DIR)/test-window-%: tests/test_window_%.c $(WINDOW_TEST_HDR) $(APP_HDR) \
                                                    $(ASAN_WINDOW_OBJ)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ $< $(ASAN_WINDOW_OBJ) $(ASAN_GTK_LIBS)
-$(ASAN_GTK_DIR)/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/broadway.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c \
+$(ASAN_GTK_DIR)/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/display.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c \
                           src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c \
 	  src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(ASAN_GTK_LIBS)

@@ -210,6 +210,11 @@ static void assert_pixel_near(const guchar pixel[4], GdkRGBA want)
   g_assert_cmpint(ABS(pixel[2] - (int)(want.blue * 255 + .5)), <=, 3);
 }
 
+static gboolean view_focused(gconstpointer view)
+{
+  return gtk_widget_has_focus((GtkWidget *)view);
+}
+
 /* An editor's selection drawn in a window of its own (the main window is not drawn here): the pixel at
  * the top of eight selected spaces, between two of them (no letter or space mark there), and the
  * unselected background under it. */
@@ -234,7 +239,7 @@ static void selection_pixel(guchar pixel[4], guchar background[4])
   gtk_widget_grab_focus(GTK_WIDGET(view));
   run_for(100);
   run_until(view_drawn, view); /* a slow run (ASan) may need longer before there is anything to render */
-  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(view)));
+  assert_soon(view_focused, view);
   gtk_text_view_get_iter_location(view, &end, &at);
   gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, at.x / 2, at.y + 2, &at.x, &at.y);
   view_pixel(GTK_WIDGET(view), at.x, at.y, pixel);

@@ -1275,7 +1275,7 @@ static void test_interface_off(void)
   run_for(50);
   for (int i = 0; i < PANELS; i++) {
     char *name = g_strconcat("panel-", panel_names[i], NULL);
-    g_assert_true(menu_checked(name));
+    assert_soon(action_on, name);
     g_free(name);
   }
   g_assert_true(panel_shown(&app, "outline"));

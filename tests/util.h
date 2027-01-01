@@ -43,10 +43,11 @@ static inline int time_scale(void)
   return MAX(scale ? atoi(scale) : 1, 1);
 }
 
-/* Runs the main loop until done(data) is true or 5 seconds pass (times time_scale()). */
+/* Runs the main loop until done(data) is true or 15 seconds pass (times time_scale()): long, as
+ * only a failure waits for all of it, and a busy machine may need more than 5. */
 static inline void run_until(gboolean (*done)(gconstpointer), gconstpointer data)
 {
-  gint64 end = g_get_monotonic_time() + time_scale() * 5 * G_USEC_PER_SEC;
+  gint64 end = g_get_monotonic_time() + time_scale() * 15 * G_USEC_PER_SEC;
 
   while (!done(data) && g_get_monotonic_time() < end)
     loop_turn();

@@ -367,6 +367,11 @@ static gboolean press_enter(GtkWidget *text)
   return handled;
 }
 
+static gboolean focused(gconstpointer widget)
+{
+  return gtk_widget_has_focus((GtkWidget *)widget);
+}
+
 /* A chat view: Markdown text that grows as it is streamed (view-extend), an input whose Enter sends
  * view_input with the mode picked, a prompt whose choice sends view_choice, and the busy line's Stop;
  * a view opened with "show": false adds its tab without switching to it. */
@@ -387,7 +392,7 @@ static void test_socket_tapi_view_chat(void)
   page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
   input = find_widget(find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input"), GTK_TYPE_TEXT_VIEW, NULL, NULL);
   g_assert_nonnull(input);
-  g_assert_true(gtk_widget_has_focus(input));
+  assert_soon(focused, input);
 
   /* streamed Markdown: **bold** shows without its stars */
   tapi_expect(&c, "view-set chat # Hello", "ok");

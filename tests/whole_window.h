@@ -73,7 +73,7 @@
 #include "window/docks/docks.h"
 #include "window/theme.h"
 #include "window/window.h"
-#include "broadway.h"
+#include "display.h"
 #include "ed25519_sign.h"
 #include "util.h"
 #include "widgets.h"
@@ -682,6 +682,41 @@ static inline gboolean refocus(gpointer data G_GNUC_UNUSED)
 }
 #endif
 
+#ifndef G_OS_WIN32
+/* What a window manager does, as Xvfb has none: a window that shows takes the focus, and when none of t-code's
+ * windows has it (a dialog closed), the main window takes it back. */
+G_GNUC_UNUSED static GtkWindow *shown; /* the window that showed last, until it has the focus */
+
+static inline gboolean on_window_shown(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n G_GNUC_UNUSED,
+                                       const GValue *values, gpointer data G_GNUC_UNUSED)
+{
+  GObject *widget = g_value_get_object(&values[0]);
+
+  if (GTK_IS_WINDOW(widget))
+    g_set_weak_pointer(&shown, GTK_WINDOW(widget));
+  return TRUE; /* stays */
+}
+
+static inline gboolean manage_focus(gpointer data G_GNUC_UNUSED)
+{
+  GListModel *toplevels = gtk_window_get_toplevels();
+  gboolean any = FALSE;
+
+  if (!app.window || app.closing || !gtk_widget_get_mapped(GTK_WIDGET(app.window)))
+    return G_SOURCE_CONTINUE;
+  if (shown && (gtk_window_is_active(shown) || !gtk_widget_get_mapped(GTK_WIDGET(shown))))
+    g_clear_weak_pointer(&shown);
+  for (guint i = 0; i < g_list_model_get_n_items(toplevels) && !any; i++) {
+    GtkWindow *window = g_list_model_get_item(toplevels, i);
+    any = gtk_widget_get_mapped(GTK_WIDGET(window)) && gtk_window_is_active(window);
+    g_object_unref(window);
+  }
+  if (shown || !any)
+    gtk_window_present(shown ? shown : app.window);
+  return G_SOURCE_CONTINUE;
+}
+#endif
+
 static inline void on_activate(GApplication *gapp, gpointer data G_GNUC_UNUSED)
 {
   int *status = g_object_get_data(G_OBJECT(gapp), "status");
@@ -692,6 +727,11 @@ static inline void on_activate(GApplication *gapp, gpointer data G_GNUC_UNUSED)
 #ifdef G_OS_WIN32
   g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_window_mapped, NULL, NULL);
   g_timeout_add(50, refocus, NULL);
+#else
+  if (xvfb) {
+    g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_window_shown, NULL, NULL);
+    g_timeout_add(20, manage_focus, NULL);
+  }
 #endif
   *status = g_test_run();
   app.closing = TRUE;
@@ -716,7 +756,7 @@ static inline int window_tests(int argc, char **argv, void (*add_tests)(void))
   g_setenv("SHELL", "/bin/sh", TRUE); /* nor the user's shell: what its start-up files do may take seconds */
   g_unsetenv("ENV");
 #endif
-  start_broadway();
+  start_display();
   gtk_test_init(&argc, &argv, NULL);
 #ifdef G_OS_WIN32
   win32_job_init();            /* as t-code does: what GLib's spawn helper started stays in reach */
@@ -750,10 +790,10 @@ static inline int window_tests(int argc, char **argv, void (*add_tests)(void))
   g_signal_connect(gapp, "activate", G_CALLBACK(on_activate), NULL);
   g_application_run(G_APPLICATION(gapp), 1, argv);
   g_object_unref(gapp);
-  stop_broadway();
   stop_socket(&app);
   remove_temp_dir(&app);
   files_delete(home, NULL);
+  stop_display();
   g_free(config);
   g_free(home);
   return status;

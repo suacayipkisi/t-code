@@ -101,11 +101,12 @@ static void test_save_conflict(void)
 }
 
 /* A file of LARGE_FILE_LINES opens as a large one: no minimap, "Large File" in the status bar while it is
- * the current editor; a small one keeps its minimap and hides the label. */
+ * the current editor; a small one keeps its minimap and hides the label. (.txt: no language server reads
+ * it too.) */
 static void test_large_file(void)
 {
-  char *big = g_build_filename(app.project.root, "large.c", NULL),
-       *small = g_build_filename(app.project.root, "small.c", NULL);
+  char *big = g_build_filename(app.project.root, "large.txt", NULL),
+       *small = g_build_filename(app.project.root, "small.txt", NULL);
   GString *text = g_string_new(NULL);
   gboolean minimap = app.settings.minimap;
   Tab *tab, *other;
@@ -117,14 +118,16 @@ static void test_large_file(void)
   g_assert_true(g_file_set_contents(small, "int y;\n", -1, NULL));
   open_file(&app, big);
   tab = find_tab(&app, TAB_EDITOR, big);
-  run_until(loaded, tab);
+  for (int i = 0; i < 4 && !loaded(tab); i++) /* 70 ms; half a minute when six programs share a core */
+    run_until(loaded, tab);
+  g_assert_true(loaded(tab));
   g_assert_true(tab->view->large);
   g_assert_false(gtk_widget_get_visible(tab->view->map));
   g_assert_true(gtk_widget_get_visible(GTK_WIDGET(app.status.large)));
 
   open_file(&app, small);
   other = find_tab(&app, TAB_EDITOR, small);
-  run_until(loaded, other);
+  assert_soon(loaded, other);
   g_assert_false(other->view->large);
   g_assert_true(gtk_widget_get_visible(other->view->map));
   g_assert_false(gtk_widget_get_visible(GTK_WIDGET(app.status.large)));
