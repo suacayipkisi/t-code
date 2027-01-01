@@ -132,6 +132,22 @@ void picker_message(App *t, guint generation, const char *text)
   gtk_widget_set_visible(GTK_WIDGET(p->message), text != NULL);
 }
 
+/* How far the list is scrolled. */
+static GtkAdjustment *list_scroll(Picker *p)
+{
+  return gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(gtk_widget_get_parent(GTK_WIDGET(p->list))));
+}
+
+/* Scrolls the list just enough to show row, at once (a held key is not waited for). GTK does it for a row with
+ * the focus only, and the focus stays in the entry. */
+static void show_row(Picker *p, GtkListBoxRow *row)
+{
+  graphene_rect_t at;
+
+  if (gtk_widget_compute_bounds(GTK_WIDGET(row), GTK_WIDGET(p->list), &at))
+    gtk_adjustment_clamp_page(list_scroll(p), at.origin.y, at.origin.y + at.size.height);
+}
+
 /* The text changed: a new generation (older results are dropped), an empty list, and the query
  * runs. */
 static void refresh(Picker *p)
@@ -139,6 +155,7 @@ static void refresh(Picker *p)
   p->generation++;
   p->rows = 0;
   gtk_list_box_remove_all(p->list);
+  gtk_adjustment_set_value(list_scroll(p), 0); /* its first row is picked */
   gtk_widget_set_visible(GTK_WIDGET(p->message), FALSE);
   p->query(p->app, gtk_editable_get_text(GTK_EDITABLE(p->entry)), p->generation);
 }
@@ -370,6 +387,7 @@ static gboolean on_key(GtkEventControllerKey *controller G_GNUC_UNUSED, guint ke
   int index = CLAMP((row ? gtk_list_box_row_get_index(row) : 0) + step, 0, p->rows - 1);
   GtkListBoxRow *next = gtk_list_box_get_row_at_index(p->list, index);
   gtk_list_box_select_row(p->list, next);
+  show_row(p, next);
   gtk_widget_grab_focus(GTK_WIDGET(p->entry));
   if (p->preview && next)
     p->preview(p->app, g_object_get_data(G_OBJECT(next), "payload"));

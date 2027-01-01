@@ -2135,6 +2135,98 @@ static void test_socket_tapi_loading(void)
 static GtkWidget *focused_entry(void);
 static gboolean entry_focused(gconstpointer data);
 
+static void many_rows(App *t, const char *text G_GNUC_UNUSED, guint generation)
+{
+  for (int i = 0; i < 80; i++) {
+    char *label = g_strdup_printf("row %d", i);
+    picker_add(t, generation, label, NULL, label);
+    g_free(label);
+  }
+}
+
+static void no_choice(App *t G_GNUC_UNUSED, const char *payload G_GNUC_UNUSED)
+{
+}
+
+/* A key pressed in the picker, whichever of its widgets listens. */
+static void picker_key(GtkWidget *widget, guint key)
+{
+  gboolean handled = FALSE;
+
+  for (; widget && !handled; widget = gtk_widget_get_parent(widget)) {
+    GListModel *controllers = gtk_widget_observe_controllers(widget);
+    for (guint i = 0; i < g_list_model_get_n_items(controllers) && !handled; i++) {
+      GObject *controller = g_list_model_get_item(controllers, i);
+      if (GTK_IS_EVENT_CONTROLLER_KEY(controller))
+        g_signal_emit_by_name(controller, "key-pressed", key, 0, 0, &handled);
+      g_object_unref(controller);
+    }
+    g_object_unref(controllers);
+  }
+  g_assert_true(handled);
+}
+
+/* Whether the picked row of list is wholly in the part scrolled to (without a browser Broadway draws no frames,
+ * so where the row was drawn last tells nothing). */
+static gboolean picked_row_shows(GtkListBox *list, GtkAdjustment *scroll)
+{
+  GtkWidget *row = GTK_WIDGET(gtk_list_box_get_selected_row(list));
+  double top = gtk_adjustment_get_value(scroll);
+  graphene_rect_t at;
+
+  g_assert_nonnull(row);
+  g_assert_true(gtk_widget_compute_bounds(row, GTK_WIDGET(list), &at));
+  g_test_message("row at %.0f + %.0f, scrolled to %.0f, %.0f show", at.origin.y, at.size.height, top,
+                 gtk_adjustment_get_page_size(scroll));
+  return at.origin.y >= top && at.origin.y + at.size.height <= top + gtk_adjustment_get_page_size(scroll);
+}
+
+/* Whether the list (data) has its rows' places and its height. */
+static gboolean list_laid_out(gconstpointer data)
+{
+  GtkWidget *list = (GtkWidget *)data, *row = gtk_widget_get_last_child(list);
+
+  return row && gtk_widget_get_height(row) > 0 && gtk_widget_get_height(gtk_widget_get_parent(list)) > 0;
+}
+
+/* The picker's list (the command palette, Go to File) scrolls with the row Up / Down / Page Down pick, and
+ * starts at its top again when the text changes. */
+static void test_picker_scrolls(void)
+{
+  GtkWidget *entry, *results;
+  GtkListBox *list;
+
+  picker_open(&app, "Rows", many_rows, no_choice);
+  run_until(entry_focused, NULL);
+  entry = focused_entry();
+  results = find_widget(GTK_WIDGET(app.window), G_TYPE_NONE, NULL, "tcode-picker-list");
+  list = GTK_LIST_BOX(find_widget(results, GTK_TYPE_LIST_BOX, NULL, NULL));
+  GtkAdjustment *at = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(gtk_widget_get_parent(GTK_WIDGET(list))));
+  run_until(list_laid_out, list);
+  g_assert_true(picked_row_shows(list, at));
+  for (int i = 0; i < 40; i++)
+    picker_key(entry, GDK_KEY_Down);
+  run_for(100);
+  g_assert_cmpint(gtk_list_box_row_get_index(gtk_list_box_get_selected_row(list)), ==, 40);
+  g_assert_true(picked_row_shows(list, at));
+  for (int i = 0; i < 4; i++)
+    picker_key(entry, GDK_KEY_Page_Down);
+  run_for(100);
+  g_assert_cmpint(gtk_list_box_row_get_index(gtk_list_box_get_selected_row(list)), ==, 79);
+  g_assert_true(picked_row_shows(list, at));
+  for (int i = 0; i < 70; i++)
+    picker_key(entry, GDK_KEY_Up);
+  run_for(100);
+  g_assert_true(picked_row_shows(list, at));
+  g_assert_cmpfloat(gtk_adjustment_get_value(at), >, 0);
+
+  gtk_editable_set_text(GTK_EDITABLE(entry), "row");
+  run_for(400); /* the search entry waits a moment before it searches */
+  g_assert_cmpint(gtk_list_box_row_get_index(gtk_list_box_get_selected_row(list)), ==, 0);
+  g_assert_cmpfloat(gtk_adjustment_get_value(at), ==, 0);
+  g_signal_emit_by_name(entry, "stop-search");
+}
+
 /* pick and ask show the picker; the connection's answer waits for the user, and its next requests
  * wait behind it. Escape answers "error canceled". */
 static void test_socket_tapi_pick(void)
@@ -10583,6 +10675,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/frames", test_frames);
   g_test_add_func("/window/socket-tapi-editing", test_socket_tapi_editing);
   g_test_add_func("/window/socket-tapi-loading", test_socket_tapi_loading);
+  g_test_add_func("/window/picker-scrolls", test_picker_scrolls);
   g_test_add_func("/window/socket-tapi-pick", test_socket_tapi_pick);
   g_test_add_func("/window/socket-tapi-diagnostics", test_socket_tapi_diagnostics);
   g_test_add_func("/window/socket-tapi-terminals", test_socket_tapi_terminals);
