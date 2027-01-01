@@ -1,9 +1,12 @@
 ; The Windows installer, made from the folder packaging/windows/build.sh assembles. build.sh runs it:
-;   ISCC /DAppVersion=<version> packaging/windows/t-code.iss
+;   ISCC /DAppVersion=<version> /DAppNumbers=<its numbers alone> packaging/windows/t-code.iss
 ; It installs for the user (no administrator) or, picked in the first page, for everyone.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+#ifndef AppNumbers
+  #define AppNumbers "0.0.0"
 #endif
 #define Source "..\..\build\windows\t-code"
 
@@ -17,7 +20,10 @@ AppPublisher=suacayipkisi
 AppPublisherURL=https://github.com/suacayipkisi/t-code
 AppSupportURL=https://github.com/suacayipkisi/t-code/issues
 AppUpdatesURL=https://github.com/suacayipkisi/t-code/releases
-VersionInfoVersion={#AppVersion}
+; numbers only: Windows takes no others
+VersionInfoVersion={#AppNumbers}
+VersionInfoTextVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
 DefaultDirName={autopf}\T-Code
 DefaultGroupName=T-Code
 DisableProgramGroupPage=yes

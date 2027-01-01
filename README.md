@@ -11,7 +11,7 @@ curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
 
 On Windows 10 and 11, download and run
-[t-code-0.5.7-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.7/t-code-0.5.7-windows-x86_64-setup.exe)
+[t-code-0.5.7-preview2-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.7/t-code-0.5.7-preview2-windows-x86_64-setup.exe)
 ([what it needs and what is missing](#windows-preview)).
 
 ### Jump => [Latest Release v0.5.7](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
@@ -28,7 +28,7 @@ On Windows 10 and 11, download and run
   a crash's leftovers are offered at the next start
 - Wrapping at the ruler column, indent dots, and keys for the last used tab, moving tabs, the hover and the right side
 - The whole interface in Turkish: Settings > General > Language (English stays the default)
-- **Windows (preview):** git and language servers start without holding the window up, comparisons open in less than
+- **Windows (Preview 2):** git and language servers start without holding the window up, comparisons open in less than
   half the time, Win+arrow snaps the window, and the text follows a screen scale of 125 to 175 %
 - Fixes: Tab after Escape no longer inserts the completion, and a plugin's edit right after `open` no longer mixes
   with the file's text
@@ -202,9 +202,9 @@ Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 
 ### Windows (preview)
 
-For Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7):
-`t-code-0.5.7-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
-`t-code-0.5.7-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
+0.5.7 Preview 2, for Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7):
+`t-code-0.5.7-preview2-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
+`t-code-0.5.7-preview2-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
 from PowerShell or cmd, builds both ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
 `gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-gcc`, `-clang-tools-extra` and `-gdb`, and `make`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash

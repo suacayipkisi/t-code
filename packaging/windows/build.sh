@@ -30,7 +30,8 @@ dev=0
 [ "${1:-}" = --dev ] && dev=1
 if [ "$dev" = 1 ]; then name=t-code-dev; else name=t-code; fi
 out=build/windows/$name
-version=$(sed -n 's/^VERSION := //p' Makefile)
+numbers=$(sed -n 's/^VERSION := //p' Makefile)
+version=$numbers-preview$(sed -n 's/^WINDOWS_PREVIEW := //p' Makefile)
 
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) ;;
@@ -183,7 +184,7 @@ for dir in "$(cygpath -F 28)/Programs/Inno Setup 6" "$(cygpath -F 38)/Inno Setup
   [ -z "$iscc" ] && [ -f "$dir/ISCC.exe" ] && iscc="$dir/ISCC.exe"
 done
 if [ -n "$iscc" ]; then
-  "$iscc" -Q "-DAppVersion=$version" packaging/windows/t-code.iss
+  "$iscc" -Q "-DAppVersion=$version" "-DAppNumbers=$numbers" packaging/windows/t-code.iss
   setup="build/windows/t-code-$version-windows-x86_64-setup.exe"
   echo "Done: $setup ($(du -sh "$setup" | cut -f 1))"
 else

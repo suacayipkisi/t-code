@@ -53,6 +53,8 @@ static void test_newer_version(void)
   g_assert_false(newer_version("0.3.0-rc1", "0.3.0"));
   g_assert_false(newer_version("0.3.0", "0.3.0-rc1"));
   g_assert_true(newer_version("0.3.0-rc1", "0.3.1"));
+  g_assert_false(newer_version("0.5.7-preview2", "v0.5.7")); /* the Windows build of that release */
+  g_assert_true(newer_version("0.5.7-preview2", "v0.5.8"));
 
   /* Varying component lengths */
   g_assert_true(newer_version("0.3", "0.4.0"));
@@ -465,7 +467,7 @@ static void test_wants(void)
                           "t-code-ide-0.5.4_1.x86_64.xbps",
                           "t-code-ide_0.5.4-1_amd64.deb",
                           "t-code-ide_0.5.4_amd64.snap",
-                          "t-code-0.5.4-windows-x86_64-setup.exe",
+                          "t-code-0.5.4-preview2-windows-x86_64-setup.exe",
                           "t-code-0.5.4-windows-x86_64.zip",
                           "SHA256SUMS",
                           "build-manifest.yaml" };
@@ -480,7 +482,7 @@ static void test_wants(void)
     { INSTALL_XBPS, FALSE, "t-code-ide-0.5.4_1.x86_64.xbps" },
     { INSTALL_XBPS, TRUE, "t-code-ide-0.5.4_1.x86_64-musl.xbps" },
     { INSTALL_PACMAN, FALSE, "t-code-ide-0.5.4-1-x86_64.pkg.tar.zst" },
-    { INSTALL_WINDOWS, FALSE, "t-code-0.5.4-windows-x86_64-setup.exe" },
+    { INSTALL_WINDOWS, FALSE, "t-code-0.5.4-preview2-windows-x86_64-setup.exe" },
     { INSTALL_REPOSITORY, FALSE, NULL },
     { INSTALL_LOCAL, FALSE, NULL },
   };
