@@ -605,7 +605,8 @@ static void test_minimal_mode(void)
   gtk_widget_set_visible(app.layout.left, TRUE);
   gtk_widget_set_visible(app.layout.bottom, TRUE);
   settings_set_minimal(&app, TRUE);
-  g_assert_true(app.settings.minimal && app.settings.plain && app.settings.square);
+  g_assert_true(app.settings.minimal && !app.settings.plain && app.settings.square);
+  app.settings.plain = TRUE; /* F7 in the mode: the usual value stays */
   g_assert_false(app.settings.indent_dots);
   app.settings.indent_dots = TRUE; /* the mode's own value: the usual one stays off */
   g_assert_false(app.settings.minimap || app.settings.menu_bar || app.settings.search_bar);

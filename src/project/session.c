@@ -482,7 +482,7 @@ void session_load_settings(App *t)
   t->settings.divider_colors = g_key_file_get_string_list(kf, "settings", "divider-colors", NULL, NULL);
   for (int i = 0; t->settings.divider_colors && t->settings.divider_colors[i]; i++)
     g_strstrip(t->settings.divider_colors[i]);
-  t->settings.plain = !get_bool(kf, look, "code-coloring", !t->settings.minimal);
+  t->settings.plain = !get_bool(kf, look, "code-coloring", TRUE);
   char **off = g_key_file_get_string_list(kf, "settings", "language-servers-off", NULL, NULL);
   t->settings.servers_off = 0;
   for (int i = 0; off && off[i]; i++) {

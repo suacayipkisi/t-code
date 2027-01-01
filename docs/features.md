@@ -609,8 +609,8 @@ use.
   status bar, its Build and Run buttons, the title bar's sidebar buttons and its search bar.
 - **Insane Minimal mode** ("Change to Insane Minimal Mode" in the command palette, or Settings →
   Appearance) leaves the code, the tabs, the line numbers, the title bar's sidebar buttons and a short status bar:
-  - panels, menu bar, search bar, minimap, breadcrumbs, sticky scroll, guides, inlay hints, line
-    blame and code coloring are off; every shortcut works as before;
+  - panels, menu bar, search bar, minimap, breadcrumbs, sticky scroll, guides, inlay hints and line
+    blame are off; every shortcut works as before;
   - the project's name is in the middle of the title bar, where the search bar was (the tooltip has its path);
   - anything can be turned on again in the mode (its key, the Panels menu under t-code's icon, or
     Settings). The mode keeps its own values and panel layout (`[insane-minimal]` in settings.ini),
