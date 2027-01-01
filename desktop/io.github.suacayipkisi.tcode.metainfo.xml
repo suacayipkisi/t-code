@@ -36,6 +36,20 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.5.8" date="2027-01-02">
+      <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.8</url>
+      <description>
+        <p>Fixes for 0.5.7, and keys to move between editor groups:</p>
+        <ul>
+          <li>Fixes: on X11 the middle click pastes the last selection again, a split no longer moves when the pointer is over a tab, and the find bar fits in a narrow editor</li>
+          <li>The command palette and Go to File scroll with the row the keys pick, and a terminal that closes leaves the keyboard in the editor</li>
+          <li>Keys to go to another editor group, take a tab there and close the group; Alt+K shows the hover</li>
+          <li>Insane Minimal mode has the project's name in the title bar and code coloring on by default</li>
+          <li>The interface follows the desktop's language unless Settings says otherwise</li>
+          <li>keybindings.ini applies when it is saved</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.7" date="2027-01-01">
       <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7</url>
       <description>

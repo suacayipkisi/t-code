@@ -11,27 +11,25 @@ curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
 
 On Windows 10 and 11, download and run
-[t-code-0.5.7-preview2-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.7/t-code-0.5.7-preview2-windows-x86_64-setup.exe)
+[t-code-0.5.8-preview3-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.8/t-code-0.5.8-preview3-windows-x86_64-setup.exe)
 ([what it needs and what is missing](#windows-preview)).
 
-### Jump => [Latest Release v0.5.7](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
+### Jump => [Latest Release v0.5.8](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.8) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
 
 <sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
-**New in 0.5.7:** Insane Minimal mode, terminals side by side, and a smoother Windows preview.
+**New in 0.5.8:** fixes for the middle click, splits and the find bar, and keys to move between editor groups.
 
-- **Insane Minimal mode:** only the tabs, the code and a short status bar that lists the keys useful right now
-- Terminals side by side: drag a terminal's tab, or "Terminal: Split Terminal"; closing asks while a program runs in one
-- An open file that is renamed or moved keeps its tab with its unsaved text, closing saves what was typed last, and
-  a crash's leftovers are offered at the next start
-- Wrapping at the ruler column, indent dots, and keys for the last used tab, moving tabs, the hover and the right side
-- The whole interface in Turkish: Settings > General > Language (English stays the default)
-- **Windows (Preview 2):** git and language servers start without holding the window up, comparisons open in less than
-  half the time, Win+arrow snaps the window, and the text follows a screen scale of 125 to 175 %
-- Fixes: Tab after Escape no longer inserts the completion, and a plugin's edit right after `open` no longer mixes
-  with the file's text
+- Fixes: the middle click on X11, a split that moved under the pointer, the find bar in a narrow editor
+- Keys between editor groups: `Ctrl+Alt+PageDown` / `PageUp`, with `Shift` they take the tab along
+- `Alt+K` shows the hover for the cursor
+- Insane Minimal mode: the project's name in the title bar, code coloring on by default
+- The interface follows the desktop's language: Settings > General > Language picks another
+
+**0.5.7** added Insane Minimal mode, terminals side by side, tabs that follow renamed and moved files, and the
+whole interface in Turkish, and made the Windows preview smoother.
 
 **0.5.6** added a first preview for Windows, Inter as the built-in interface font, a start-up screen, Help > Having a
 Problem?, and made big files, comparisons and previews faster.
@@ -172,17 +170,17 @@ sudo snap alias t-code-ide t-code    # optional: run it as t-code
 The Snap is strictly confined: it bundles its own compiler, clangd, gdb, CMake and Python, and sees
 the projects in your home folder.
 
-### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7), x86_64)
+### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.8), x86_64)
 
 ```sh
-sudo dnf install ./t-code-ide-0.5.7-1.fc44.x86_64.rpm        # Fedora 44
-sudo dnf install ./t-code-ide-0.5.7-1.fc45.x86_64.rpm        # Fedora 45
-sudo pacman -U t-code-ide-0.5.7-1-x86_64.pkg.tar.zst         # Arch Linux
-sudo apt install ./t-code-ide_0.5.7-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
-xbps-rindex -a t-code-ide-0.5.7_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
-flatpak install --user ./t-code-0.5.7-x86_64.flatpak         # Flatpak
-sudo snap install --dangerous ./t-code-ide_0.5.7_amd64.snap  # Snap (strict confinement)
-install -Dm755 t-code-0.5.7-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
+sudo dnf install ./t-code-ide-0.5.8-1.fc44.x86_64.rpm        # Fedora 44
+sudo dnf install ./t-code-ide-0.5.8-1.fc45.x86_64.rpm        # Fedora 45
+sudo pacman -U t-code-ide-0.5.8-1-x86_64.pkg.tar.zst         # Arch Linux
+sudo apt install ./t-code-ide_0.5.8-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
+xbps-rindex -a t-code-ide-0.5.8_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
+flatpak install --user ./t-code-0.5.8-x86_64.flatpak         # Flatpak
+sudo snap install --dangerous ./t-code-ide_0.5.8_amd64.snap  # Snap (strict confinement)
+install -Dm755 t-code-0.5.8-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:
@@ -202,9 +200,9 @@ Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 
 ### Windows (preview)
 
-0.5.7 Preview 2, for Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7):
-`t-code-0.5.7-preview2-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
-`t-code-0.5.7-preview2-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
+0.5.8 Preview 3, for Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.8):
+`t-code-0.5.8-preview3-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
+`t-code-0.5.8-preview3-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
 from PowerShell or cmd, builds both ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
 `gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-gcc`, `-clang-tools-extra` and `-gdb`, and `make`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash

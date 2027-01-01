@@ -1,7 +1,7 @@
-VERSION := 0.5.7
-# The Windows build is a preview of its own count, in its version and its files' names: 0.5.7-preview2. The
-# update check takes it for 0.5.7 (newer_version), so the next one needs a new VERSION to be offered.
-WINDOWS_PREVIEW := 2
+VERSION := 0.5.8
+# The Windows build is a preview of its own count, in its version and its files' names: 0.5.8-preview3. The
+# update check takes it for 0.5.8 (newer_version), so the next one needs a new VERSION to be offered.
+WINDOWS_PREVIEW := 3
 # Windows (MSYS2 UCRT64): no VTE, gio-unix or WebKitGTK there. src/platform/vte-win32.c stands in for
 # VTE, and src/platform/win32.h, put before every file, gives the POSIX names t-code uses.
 ifneq ($(filter Windows_NT,$(OS))$(findstring _NT,$(shell uname -s 2>/dev/null)),)

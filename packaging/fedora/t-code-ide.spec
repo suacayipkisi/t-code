@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.7
+Version:        0.5.8
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -109,6 +109,14 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Sat Jan 02 2027 suacayipkisi <konuki8523@gmail.com> - 0.5.8-1
+- Fixes: on X11 the middle click pastes the last selection again, a split no longer moves when the pointer is over a tab, and the find bar fits in a narrow editor
+- The command palette and Go to File scroll with the row the keys pick, and a terminal that closes leaves the keyboard in the editor
+- Keys to go to another editor group, take a tab there and close the group; Alt+K shows the hover
+- Insane Minimal mode has the project's name in the title bar and code coloring on by default
+- The interface follows the desktop's language unless Settings says otherwise
+- keybindings.ini applies when it is saved
+
 * Fri Jan 01 2027 suacayipkisi <konuki8523@gmail.com> - 0.5.7-1
 - Insane Minimal mode: only the tabs, the code and a short status bar with the keys useful right now
 - Terminals side by side; closing asks while a program runs in a terminal

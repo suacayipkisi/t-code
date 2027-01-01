@@ -1,6 +1,6 @@
 // t-code.exe's resources: its icon (Explorer, the taskbar, the window), its manifest and its version.
 // The Makefile builds build/t-code.ico from desktop/io.github.suacayipkisi.tcode.svg and passes
-// TCODE_VERSION_RC ("0,5,7,0") and TCODE_VERSION_STR ("0.5.7-preview2").
+// TCODE_VERSION_RC ("0,5,8,0") and TCODE_VERSION_STR ("0.5.8-preview3").
 #include <winver.h>
 
 1 ICON "build/t-code.ico"
