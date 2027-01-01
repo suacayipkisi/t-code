@@ -3,24 +3,28 @@ name: CI
 on:
   push:
   pull_request:
+  # Mondays: the build and the tests on what Fedora ships then, also in a week without a push. Rawhide gets
+  # GTK's development releases months before a user does.
+  schedule:
+    - cron: "17 5 * * 1"
 
 # A newer push to the same branch (or PR) cancels the run still going: the newest commit holds the
 # earlier ones, and runs no longer queue up behind each other.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   build-test:
     # Every supported Fedora (the containers the Fedora packages build in: gcc 14+, GTK4, GtkSourceView 5,
     # VTE, md4c): GTK versions differ in what they draw. Rawhide changes daily, so its failure is shown
-    # but leaves the run green.
+    # but leaves the run green, except in the weekly run: that one is there to be told.
     name: build-test (fedora ${{ matrix.fedora }})
     strategy:
       fail-fast: false
       matrix:
         fedora: ["44", "45", "rawhide"]
-    continue-on-error: ${{ matrix.fedora == 'rawhide' }}
+    continue-on-error: ${{ matrix.fedora == 'rawhide' && github.event_name != 'schedule' }}
     runs-on: ubuntu-24.04
     container: registry.fedoraproject.org/fedora:${{ matrix.fedora }}
     steps:
@@ -55,6 +59,7 @@ jobs:
       - name: Real-use scenarios
         run: LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GSK_RENDERER=cairo make test-scenarios
   asan:
+    if: github.event_name != 'schedule'
     # The tests that need no display, leak-strict; -std=c23 wants gcc 14+, like the build above.
     runs-on: ubuntu-24.04
     container: registry.fedoraproject.org/fedora:45
@@ -67,6 +72,7 @@ jobs:
       - name: Build under ASan
         run: make test-asan
   asan-gtk:
+    if: github.event_name != 'schedule'
     # The tests that show widgets (editor page, language server client, panels, a whole window) under
     # ASan and UBSan, without the leak check (GTK keeps memory to the end on purpose).
     runs-on: ubuntu-24.04
@@ -88,6 +94,7 @@ jobs:
           LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 XDG_RUNTIME_DIR="$runtime_dir" GSK_RENDERER=cairo \
             dbus-run-session -- xvfb-run -a make -j"$(nproc)" test-asan-gtk
   fuzz:
+    if: github.event_name != 'schedule'
     # The code that reads what comes from outside (signatures, diffs, search output, a file's text),
     # given bytes libFuzzer makes up, under ASan and UBSan: a minute for each target (tests/fuzz/).
     runs-on: ubuntu-24.04
@@ -109,12 +116,13 @@ jobs:
             build/fuzz/timeout-*
             build/fuzz/*.log
   format:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     container: registry.fedoraproject.org/fedora:45
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
-        run: dnf -y install git clang clang-tools-extra
+        run: dnf -y install git clang clang-tools-extra python3
       # find, not git ls-files: in this container checkout has no .git (git comes after it), and
       # git ls-files printing nothing left clang-format checking no file at all.
       - name: clang-format stays quiet
@@ -122,7 +130,10 @@ jobs:
           files=$(find src -name '*.c' -o -name '*.h')
           test -n "$files"
           clang-format --dry-run --Werror $files
+      - name: No new fixed waits in the tests
+        run: tools/lint-tests.py
   build-test-windows:
+    if: github.event_name != 'schedule'
     # Windows build (MSYS2 UCRT64, no VTE or WebKitGTK) and headless unit tests.
     runs-on: windows-latest
     defaults:

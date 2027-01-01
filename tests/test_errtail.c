@@ -57,6 +57,15 @@ static void test_tail(void)
   g_object_unref(p);
 }
 
+static gboolean has_text(gconstpointer tail)
+{
+  char *text = err_tail_text((ErrTail *)tail);
+  gboolean has = *text != '\0';
+
+  g_free(text);
+  return has;
+}
+
 /* The program is gone but a child it started keeps stderr open: the report comes after the wait,
  * with what was written. */
 static void test_held_open(void)
@@ -67,7 +76,7 @@ static void test_held_open(void)
   gint64 start = g_get_monotonic_time();
 
   g_subprocess_wait(p, NULL, NULL);
-  run_for(100);
+  assert_soon(has_text, t);
   char *so_far = err_tail_text(t);
   g_assert_cmpstr(so_far, ==, "Cannot find module typescript");
   g_free(so_far);

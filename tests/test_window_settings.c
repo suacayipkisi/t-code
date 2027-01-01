@@ -35,20 +35,20 @@ static void test_theme_preview(void)
   entry = focused_entry();
   g_assert_nonnull(entry);
   g_signal_emit_by_name(picker_keys(entry), "key-pressed", GDK_KEY_Down, 0, 0, &handled);
-  run_for(50);
+  settle();
   g_assert_true(handled);
   g_assert_cmpstr(palette_id(), !=, saved);             /* the second theme, shown */
   g_assert_cmpstr(app.settings.color_theme, ==, saved); /* not saved */
   g_signal_emit_by_name(entry, "stop-search");          /* Escape */
-  run_for(50);
+  settle();
   g_assert_cmpstr(palette_id(), ==, saved);
 
   color_theme_pick(&app);
-  run_for(50);
+  settle();
   entry = focused_entry();
   g_signal_emit_by_name(picker_keys(entry), "key-pressed", GDK_KEY_Down, 0, 0, &handled);
   g_signal_emit_by_name(entry, "activate"); /* Enter */
-  run_for(50);
+  settle();
   g_assert_cmpstr(app.settings.color_theme, ==, palette_id());
   g_assert_cmpstr(palette_id(), !=, saved);
 
@@ -237,7 +237,7 @@ static void selection_pixel(guchar pixel[4], guchar background[4])
   gtk_text_iter_forward_chars(&end, 8);
   gtk_text_buffer_select_range(buffer, &start, &end);
   gtk_widget_grab_focus(GTK_WIDGET(view));
-  run_for(100);
+  settle();
   run_until(view_drawn, view); /* a slow run (ASan) may need longer before there is anything to render */
   assert_soon(view_focused, view);
   gtk_text_view_get_iter_location(view, &end, &at);
@@ -681,7 +681,7 @@ static void test_open_user_files(void)
   open_settings_file(&app);
   open_user_theme(&app);
   open_editor_colors(&app);
-  run_for(100);
+  settle();
   assert_tabs("settings.ini theme.css dark-classic.xml");
   g_assert_true(g_file_get_contents(theme, &text, NULL, NULL));
   g_assert_nonnull(strstr(text, "Saving this file applies it at once"));
@@ -750,7 +750,7 @@ static void test_settings_pages(void)
   int switches = 0;
 
   show_settings(&app);
-  run_for(50);
+  settle();
   settings = settings_window();
   g_assert_nonnull(settings);
   g_assert_true(gtk_window_get_resizable(settings));
@@ -779,9 +779,9 @@ static void test_settings_pages(void)
   g_ptr_array_free(fonts, TRUE);
   gtk_stack_set_visible_child_name(stack, "appearance");
   gtk_window_destroy(settings);
-  run_for(50);
+  settle();
   show_settings(&app);
-  run_for(50);
+  settle();
   settings = settings_window();
   g_assert_cmpstr(gtk_stack_get_visible_child_name(settings_stack(settings)), ==, "appearance");
   GtkSelectionModel *rows = gtk_stack_get_pages(settings_stack(settings)); /* what the list on the left shows */
@@ -790,7 +790,7 @@ static void test_settings_pages(void)
   g_object_unref(rows);
   gtk_stack_set_visible_child_name(settings_stack(settings), "general"); /* as it was, for the other tests */
   gtk_window_destroy(settings);
-  run_for(50);
+  settle();
 }
 
 /* The clangd presets on the C / C++ page: "Plain clangd" sets clangd's and glibc's own values,
@@ -800,11 +800,11 @@ static void test_settings_clangd_presets(void)
   GtkWindow *settings;
 
   show_settings(&app);
-  run_for(50);
+  settle();
   settings = settings_window();
   gtk_stack_set_visible_child_name(settings_stack(settings), "c");
   g_signal_emit_by_name(button_labeled(GTK_WIDGET(settings), "Plain clangd"), "clicked");
-  run_for(100);
+  settle();
   g_assert_cmpint(app.settings.clangd.threads, ==, 0);
   g_assert_cmpint(app.settings.clangd.arenas, ==, 0);
   g_assert_cmpint(app.settings.clangd.mmap_threshold_kb, ==, 0);
@@ -814,7 +814,7 @@ static void test_settings_clangd_presets(void)
   g_assert_cmpstr(gtk_stack_get_visible_child_name(settings_stack(settings)), ==, "c");
 
   g_signal_emit_by_name(button_labeled(GTK_WIDGET(settings), "t-code defaults"), "clicked");
-  run_for(100);
+  settle();
   g_assert_cmpint(app.settings.clangd.threads, ==, 2);
   g_assert_cmpint(app.settings.clangd.arenas, ==, 1);
   g_assert_cmpint(app.settings.clangd.mmap_threshold_kb, ==, 64);
@@ -823,7 +823,7 @@ static void test_settings_clangd_presets(void)
   g_assert_nonnull(settings);
   gtk_stack_set_visible_child_name(settings_stack(settings), "general"); /* as it was, for the other tests */
   gtk_window_destroy(settings);
-  run_for(50);
+  settle();
 }
 
 /* "Help: Having a Problem?": the new issue's address carries the version; the clangd button switches
@@ -840,7 +840,7 @@ static void test_problem_window(void)
   g_assert_null(strchr(url, '\n'));
 
   run_command(&app, "Help: Having a Problem?");
-  run_for(50);
+  settle();
   GList *all = gtk_window_list_toplevels();
   for (GList *l = all; l; l = l->next)
     if (gtk_widget_has_css_class(l->data, "tcode-problem"))
@@ -853,18 +853,18 @@ static void test_problem_window(void)
   button = button_labeled(GTK_WIDGET(window), "Use Plain clangd");
   g_assert_nonnull(button);
   g_signal_emit_by_name(button, "clicked");
-  run_for(50);
+  settle();
   g_assert_cmpint(app.settings.clangd.threads, ==, 0);
   g_assert_false(app.settings.clangd.pch_on_disk);
   g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(button)), ==, "Back to t-code Defaults");
 
   g_signal_emit_by_name(button, "clicked");
-  run_for(50);
+  settle();
   g_assert_cmpint(app.settings.clangd.threads, ==, 2);
   g_assert_true(app.settings.clangd.pch_on_disk);
   g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(button)), ==, "Use Plain clangd");
   gtk_window_destroy(window);
-  run_for(50);
+  settle();
 }
 
 /* The interface font: GTK's font for everything without one of its own; t-code's own (Inter, built in)
@@ -892,7 +892,7 @@ static void test_interface_font(void)
   g_assert_cmpstr(app.settings.ui_font, ==, "Serif 13");
 
   show_settings(&app);
-  run_for(50);
+  settle();
   window = settings_window();
   g_assert_nonnull(window);
   gtk_stack_set_visible_child_name(settings_stack(window), "appearance");
@@ -925,7 +925,7 @@ static void test_interface_font(void)
   g_free(family);
   g_free(now);
 #ifdef G_OS_WIN32 /* symbols Inter does not have; elsewhere it depends on the fonts installed */
-  run_for(50);
+  settle();
   PangoLayout *symbols = gtk_widget_create_pango_layout(app.status.bar, "\u23f8 \u26a0 \u27f6 \u2387");
   g_assert_cmpint(pango_layout_get_unknown_glyphs_count(symbols), ==, 0);
   g_object_unref(symbols);
@@ -937,7 +937,7 @@ static void test_interface_font(void)
   g_assert_null(app.settings.ui_font);
   gtk_stack_set_visible_child_name(settings_stack(window), "general"); /* as it was, for the other tests */
   gtk_window_destroy(window);
-  run_for(50);
+  settle();
 }
 
 /* The Settings window's language drop-down: the one whose second name is English. */
@@ -965,7 +965,7 @@ static void test_language_setting(void)
 
   g_clear_pointer(&app.settings.language, g_free);
   show_settings(&app);
-  run_for(50);
+  settle();
   window = settings_window();
   g_assert_nonnull(window);
   choice = language_choice(GTK_WIDGET(window));
@@ -985,7 +985,7 @@ static void test_language_setting(void)
   g_assert_null(app.settings.language);
   session_save_settings(&app);
   gtk_window_destroy(window);
-  run_for(50);
+  settle();
 }
 
 static int command_named(const char *name)
@@ -1018,7 +1018,7 @@ static void test_user_shortcuts(void)
   g_free(text);
 
   show_settings(&app);
-  run_for(50);
+  settle();
   settings = settings_window();
   gtk_stack_set_visible_child_name(settings_stack(settings), "keys");
   page = gtk_stack_get_child_by_name(settings_stack(settings), "keys");
@@ -1028,7 +1028,7 @@ static void test_user_shortcuts(void)
   g_assert_true(says(page, "Alt+C"));
   gtk_stack_set_visible_child_name(settings_stack(settings), "general"); /* as it was, for the other tests */
   gtk_window_destroy(settings);
-  run_for(50);
+  settle();
 
   command_set_shortcut(&app, block, GDK_KEY_k, GDK_CONTROL_MASK | GDK_SHIFT_MASK); /* Delete Line's */
   g_assert_null(command_shortcut(command_named("Delete Line")));
@@ -1054,7 +1054,7 @@ static void test_keybindings_file(void)
   int hover = command_named("Show Hover"), line = command_named("Toggle Line Comment");
 
   open_keybindings_file(&app);
-  run_for(50);
+  settle();
   assert_tabs("keybindings.ini");
   g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
   g_assert_true(g_str_has_prefix(text, "# Your keyboard shortcuts"));
@@ -1104,13 +1104,13 @@ static void test_turkish_windows(void)
     return;
   }
   open_file(&app, path);
-  run_for(100);
+  settle();
   Tab *tab = find_tab(&app, TAB_EDITOR, path);
   g_assert_nonnull(tab);
   i18n_load_file("build/locale/tr/LC_MESSAGES/t-code.mo");
 
   show_plugins_window_at(&app, "word-count", FALSE);
-  run_for(50);
+  settle();
   GtkWindow *shown = window_titled("Eklentiler");
   g_assert_nonnull(shown);
   g_assert_true(says(GTK_WIDGET(shown), "GETİRDİKLERİ"));
@@ -1118,26 +1118,26 @@ static void test_turkish_windows(void)
   gtk_window_destroy(shown);
 
   show_processes(&app);
-  run_for(100);
+  settle();
   g_assert_nonnull(shown = window_titled("Süreç İzleyici"));
   g_assert_true(says(GTK_WIDGET(shown), "Sahibine göre"));
   g_assert_true(says(GTK_WIDGET(shown), "Süreçler"));
   gtk_window_destroy(shown);
 
   show_save_template(&app, tab);
-  run_for(50);
+  settle();
   g_assert_nonnull(shown = window_titled("Şablon Olarak Kaydet"));
   g_assert_true(says(GTK_WIDGET(shown), "sablon.c dosyasını şablon olarak kaydet"));
   gtk_window_destroy(shown);
 
   show_lsp_install(&app, "pylsp");
-  run_for(50);
+  settle();
   g_assert_nonnull(shown = window_titled("pylsp Kurulumu"));
   g_assert_true(says(GTK_WIDGET(shown), "Python dil sunucusu (pylsp) kurulu değil"));
   gtk_window_destroy(shown);
 
   show_keybinds(&app);
-  run_for(50);
+  settle();
   g_assert_nonnull(shown = window_titled("Klavye Kısayolları"));
   g_assert_true(says(GTK_WIDGET(shown), "Sekmeye geç"));
   g_assert_true(says(GTK_WIDGET(shown), "Tıklama"));
@@ -1149,7 +1149,7 @@ static void test_turkish_windows(void)
   g_free(summary);
   i18n_load_file(NULL);
   remove_tab(tab);
-  run_for(50);
+  settle();
   g_unlink(path);
   g_free(path);
 }
@@ -1174,7 +1174,7 @@ static void test_dialog_edge(void)
     g_assert_nonnull(window);
     g_assert_true(gtk_widget_has_css_class(GTK_WIDGET(window), "tcode-dialog"));
     gtk_window_destroy(window);
-    run_for(20);
+    settle();
   }
 }
 

@@ -439,6 +439,10 @@ test-scenarios: all
 test-big: all
 	tests/big-repo.sh $(BIG_REPO)
 
+# Refuses new fixed waits in the tests (tools/lint-tests.py; CI's format job runs it too).
+lint-tests:
+	tools/lint-tests.py
+
 test-asan: | build
 	mkdir -p build/asan
 	$(CC) $(ASAN_FLAGS) -Isrc $(shell pkg-config --cflags glib-2.0) -o build/asan/test-log \
@@ -655,4 +659,4 @@ build:
 clean:
 	rm -rf build
 
-.PHONY: all clean test test-asan test-asan-gtk test-scenarios test-big fuzz install install-plugin FORCE
+.PHONY: all clean test test-asan test-asan-gtk test-scenarios test-big lint-tests fuzz install install-plugin FORCE

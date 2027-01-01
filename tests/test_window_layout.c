@@ -158,17 +158,17 @@ static void test_picker_scrolls(void)
   g_assert_true(picked_row_shows(list, at));
   for (int i = 0; i < 40; i++)
     picker_key(entry, GDK_KEY_Down);
-  run_for(100);
+  settle();
   g_assert_cmpint(gtk_list_box_row_get_index(gtk_list_box_get_selected_row(list)), ==, 40);
   g_assert_true(picked_row_shows(list, at));
   for (int i = 0; i < 4; i++)
     picker_key(entry, GDK_KEY_Page_Down);
-  run_for(100);
+  settle();
   g_assert_cmpint(gtk_list_box_row_get_index(gtk_list_box_get_selected_row(list)), ==, 79);
   g_assert_true(picked_row_shows(list, at));
   for (int i = 0; i < 70; i++)
     picker_key(entry, GDK_KEY_Up);
-  run_for(100);
+  settle();
   g_assert_true(picked_row_shows(list, at));
   g_assert_cmpfloat(gtk_adjustment_get_value(at), >, 0);
 
@@ -192,11 +192,11 @@ static void test_terminal_keeps_focus(void)
     GtkWidget *text = GTK_WIDGET(current_tab(&app)->source);
 
     g_assert_true(g_str_has_prefix(answer, "ok "));
-    run_for(100);
+    settle();
     gtk_widget_grab_focus(in_editor ? text : GTK_WIDGET(shell_at(&app, before)));
     request = g_strdup_printf("terminal-close %s", answer + 3);
     tapi_expect(&c, request, "ok");
-    run_for(100);
+    settle();
     g_assert_cmpint(shell_count(&app), ==, before);
     g_assert_true(gtk_widget_has_focus(in_editor ? text : GTK_WIDGET(current_shell(&app))));
     g_free(request);
@@ -206,11 +206,11 @@ static void test_terminal_keeps_focus(void)
   /* it had the keyboard, and the user went to the editor right after it closed */
   VteTerminal *term = open_shell(&app, NULL);
   GtkWidget *text = GTK_WIDGET(current_tab(&app)->source);
-  run_for(100);
+  settle();
   g_assert_true(gtk_widget_has_focus(GTK_WIDGET(term)));
   close_shell_tab(&app, term);
   gtk_widget_grab_focus(text);
-  run_for(100);
+  settle();
   g_assert_true(gtk_widget_has_focus(text));
 
   tapi_close(&c);
@@ -274,7 +274,7 @@ static void test_drop_split(void)
   g_assert_true(drop_view_marker(view, DROP_RIGHT, &x, &y));
   g_assert_cmpint(drop_view_hover(view, named_tab("d2.txt"), x, y), ==, DROP_RIGHT);
   g_assert_true(drop_view_drop(view, named_tab("d2.txt"), x, y));
-  run_for(50);
+  settle();
   g_assert_cmpint(group_count(&app), ==, 2);
   assert_shape("h(,g,g)");
   g_assert_cmpint(group_of("d2.txt"), ==, 1);
@@ -361,13 +361,13 @@ static void test_search_bar(void)
 
   /* a click: Go to File, typed into the bar, the results dropping down from it as wide as it */
   g_signal_emit_by_name(click, "pressed", 1, 10.0, 10.0);
-  run_for(100);
+  settle();
   g_assert_true(focused_entry() == entry);
   g_assert_true(gtk_widget_get_visible(popover));
   g_assert_true(gtk_widget_has_css_class(bar, "open"));
   g_assert_cmpint(gtk_widget_get_width(gtk_popover_get_child(GTK_POPOVER(popover))), ==, bar_width - 8);
   g_signal_emit_by_name(entry, "stop-search");
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(popover));
   g_assert_false(gtk_widget_has_css_class(bar, "open"));
 
@@ -387,12 +387,12 @@ static void test_search_bar(void)
   graphene_point_t in_bar;
   g_assert_true(gtk_widget_compute_point(bar, GTK_WIDGET(app.window), &GRAPHENE_POINT_INIT(10, 10), &in_bar));
   run_command(&app, "Go to File…");
-  run_for(50);
+  settle();
   g_signal_emit_by_name(window_click, "pressed", 1, (double)in_bar.x, (double)in_bar.y);
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_get_visible(popover));
   g_signal_emit_by_name(window_click, "pressed", 1, (double)width / 2, 400.0); /* the editors */
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(popover));
   g_assert_false(gtk_widget_has_css_class(bar, "open"));
 
@@ -400,18 +400,18 @@ static void test_search_bar(void)
   app.settings.search_bar = FALSE;
   apply_interface(&app);
   run_command(&app, "Go to File…");
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_is_ancestor(focused_entry(), bar));
   g_assert_true(gtk_widget_get_ancestor(GTK_WIDGET(list), GTK_TYPE_POPOVER) == NULL);
   g_signal_emit_by_name(focused_entry(), "stop-search");
-  run_for(50);
+  settle();
   app.settings.search_bar = TRUE;
   apply_interface(&app);
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_is_ancestor(entry, bar));
 
   run_command(&app, "Command Palette…");
-  run_for(50);
+  settle();
   entry = focused_entry();
   g_assert_cmpstr(gtk_editable_get_text(GTK_EDITABLE(entry)), ==, "# ");
   g_assert_cmpint(gtk_editable_get_position(GTK_EDITABLE(entry)), ==, 2); /* typing goes after it */
@@ -419,29 +419,29 @@ static void test_search_bar(void)
 
   gtk_editable_set_text(GTK_EDITABLE(entry), "#toggle line comment");
   g_signal_emit_by_name(entry, "search-changed");
-  run_for(50);
+  settle();
   g_assert_cmpstr(first_row_label(list), ==, "Toggle Line Comment");
   gtk_editable_set_text(GTK_EDITABLE(entry), "# toggle line comment"); /* spaces after '#' are not searched */
   g_signal_emit_by_name(entry, "search-changed");
-  run_for(50);
+  settle();
   g_assert_cmpstr(first_row_label(list), ==, "Toggle Line Comment");
 
   gtk_editable_set_text(GTK_EDITABLE(entry), "toggle line comment"); /* without '#': files, none of them */
   g_signal_emit_by_name(entry, "search-changed");
-  run_for(50);
+  settle();
   g_assert_null(first_row_label(list));
 
   gtk_editable_set_text(GTK_EDITABLE(entry), "#Command Palette");
   g_signal_emit_by_name(entry, "search-changed");
-  run_for(50);
+  settle();
   g_assert_cmpstr(first_row_label(list), ==, "Command Palette…");
   g_signal_emit_by_name(entry, "activate"); /* runs it: the palette opens again, "# " typed */
-  run_for(50);
+  settle();
   entry = focused_entry();
   g_assert_nonnull(entry);
   g_assert_cmpstr(gtk_editable_get_text(GTK_EDITABLE(entry)), ==, "# ");
   g_signal_emit_by_name(entry, "stop-search");
-  run_for(50);
+  settle();
 }
 
 /* One page fades into the next; a page asked for while the card is hidden is the one it opens with. */
@@ -497,7 +497,7 @@ static gboolean action_off(gconstpointer action)
 static void click_panel(const char *page)
 {
   toggle_panel(&app, page);
-  run_for(50);
+  settle();
 }
 
 static gboolean button_on(const char *page)
@@ -564,13 +564,13 @@ static void test_dock_tree(void)
   char **names;
 
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
   run_until(left_docks, GINT_TO_POINTER(1));
   g_assert_cmpint(dock_count(0), ==, 1);
   move_panel_beside(&app, "search", side_first_dock(&app, 0), SPLIT_DOWN);
   move_panel_beside(&app, "run", panel_dock(&app, "search"), SPLIT_RIGHT);
   move_panel_edge(&app, "problems", 0); /* from the bottom to a new dock at the end of the left side */
-  run_for(50);
+  settle();
   run_until(left_docks, GINT_TO_POINTER(4));
   g_assert_cmpint(dock_count(0), ==, 4);
   g_assert_cmpint(panel_side(&app, "problems"), ==, 0);
@@ -586,7 +586,7 @@ static void test_dock_tree(void)
   move_panel_beside(&app, "run", panel_dock(&app, "run"), SPLIT_UP);
   g_assert_cmpint(dock_count(0), ==, 4);
   move_panel_to_side(&app, "problems", 1);
-  run_for(50);
+  settle();
   run_until(left_docks, GINT_TO_POINTER(3));
   g_assert_cmpint(dock_count(0), ==, 3);
   g_assert_cmpint(dock_count(1), ==, 1);
@@ -594,7 +594,7 @@ static void test_dock_tree(void)
   /* the session puts the trees back */
   docks_save(&app, kf);
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
   run_until(left_docks, GINT_TO_POINTER(1));
   g_assert_cmpint(dock_count(0), ==, 1);
   GtkWidget *held = g_object_ref(side_first_dock(&app, 0)->card); /* outlives the tree it leaves (a11y may) */
@@ -617,7 +617,7 @@ static void test_dock_tree(void)
   g_key_file_set_string_list(old, "window", "panel-order",
                              (const char *const[]){ "files", "scm", "shell", "debug", "outline" }, 5);
   docks_restore(&app, old);
-  run_for(50);
+  settle();
   g_assert_cmpint(dock_count(0), ==, 2); /* files (with the panels it did not name), scm */
   g_assert_cmpint(dock_count(1), ==, 2);
   g_assert_cmpint(dock_count(2), ==, 1);
@@ -626,7 +626,7 @@ static void test_dock_tree(void)
   g_assert_cmpint(panel_side(&app, "hierarchy"), ==, 2);
 
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
   g_key_file_free(kf);
   g_key_file_free(old);
 }
@@ -653,14 +653,14 @@ static void test_panel_drop(void)
   reset_panel_layout(&app);
   run_until(is_mapped, side_first_dock(&app, 2)->card); /* picked under the pointer: on the screen */
   run_until(has_room, side_first_dock(&app, 2)->card);
-  run_for(100);
+  settle();
   g_assert_true(gtk_widget_compute_bounds(side_first_dock(&app, 2)->card, view, &room));
   g_assert_cmpint(
       docks_drop_hover(&app, "testing", room.origin.x + room.size.width / 2, room.origin.y + room.size.height / 2), ==,
       DROP_CENTER);
   g_assert_true(docks_drop_marker(&app, DROP_BOTTOM, &x, &y));
   g_assert_true(docks_drop(&app, "testing", x, y));
-  run_for(50);
+  settle();
   g_assert_cmpint(dock_count(2), ==, 2);
   g_assert_true(panel_dock(&app, "testing") != panel_dock(&app, "outline"));
 
@@ -674,13 +674,13 @@ static void test_panel_drop(void)
   g_assert_false(docks_drop_marker(&app, DROP_EDGE_TOP, &x, &y));
   g_assert_true(docks_drop_marker(&app, DROP_EDGE_LEFT, &x, &y));
   g_assert_true(docks_drop(&app, "hierarchy", x, y));
-  run_for(50);
+  settle();
   g_assert_cmpint(panel_side(&app, "hierarchy"), ==, 0);
   g_assert_cmpint(dock_count(0), ==, 2);
   g_assert_false(docks_drop(&app, "outline", 1, 1)); /* not on a marker: nothing happens */
 
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
 }
 
 static void test_own_icons(void)
@@ -1014,7 +1014,7 @@ static void test_terminal_panes(void)
   g_assert_true(gtk_widget_compute_bounds(panes_tab(two), GTK_WIDGET(app.shell.strip_tabs), &r));
   g_assert_true(panes_drop_on_strip(&app, first, r.origin.x + 2));
   assert_terminals("*a b | c");
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_compute_bounds(panes_tab(two), GTK_WIDGET(app.shell.strip_tabs), &r));
   g_assert_true(panes_drop_on_strip(&app, first, r.origin.x + r.size.width - 2));
   assert_terminals("b *a | c");
@@ -1073,19 +1073,19 @@ static void test_thin_layout(void)
 
   /* the strip sits in the header of the dock showing the Terminal panel, one tab per terminal */
   set_pane_visible(&app, app.shell.panel, TRUE);
-  run_for(50);
+  settle();
   strip_card = gtk_widget_get_ancestor(app.shell.strip, GTK_TYPE_BOX);
   g_assert_true(gtk_widget_is_ancestor(app.shell.strip, shell_dock->header));
   g_assert_nonnull(strip_card);
   tabs = count_of(GTK_WIDGET(app.shell.strip_tabs), GTK_TYPE_LABEL);
   g_assert_cmpint(tabs, ==, shell_count(&app));
   added = open_shell(&app, NULL);
-  run_for(50);
+  settle();
   g_assert_cmpint(count_of(GTK_WIDGET(app.shell.strip_tabs), GTK_TYPE_LABEL), ==, tabs + 1);
   current_tab = g_object_get_data(G_OBJECT(added), "t-code-tab");
   g_assert_true(gtk_widget_get_state_flags(current_tab) & GTK_STATE_FLAG_CHECKED);
   close_shell_tab(&app, added);
-  run_for(50);
+  settle();
   g_assert_cmpint(count_of(GTK_WIDGET(app.shell.strip_tabs), GTK_TYPE_LABEL), ==, tabs);
 
   /* the left docks' tab bar as a column and back; the bottom and right stay rows */
@@ -1173,7 +1173,7 @@ static void test_thin_layout(void)
     { "Stage Changes", nothing },
   };
   context_menu(GTK_WIDGET(current_shell(&app)), 10, 10, items, G_N_ELEMENTS(items), NULL, NULL);
-  run_for(100);
+  settle();
   GtkWidget *popover = find_widget(GTK_WIDGET(current_shell(&app)), GTK_TYPE_POPOVER_MENU, NULL, NULL);
   g_assert_nonnull(popover);
   run_until(has_image, popover); /* the icons come once it shows */
@@ -1194,7 +1194,7 @@ static void test_thin_layout(void)
   g_test_message("menu: list %d of %d px wide", gtk_widget_get_width(scrolled), natural);
   g_assert_cmpint(gtk_widget_get_width(scrolled), >=, natural); /* no label cut at the right */
   gtk_popover_popdown(GTK_POPOVER(popover));
-  run_for(50);
+  settle();
 
   /* Ctrl+Alt+L: relative line numbers on and off again */
   run_command(&app, "Toggle Relative Line Numbers");
@@ -1211,7 +1211,7 @@ static void test_panel_buttons(void)
   int h = gtk_widget_get_height(GTK_WIDGET(app.layout.vpaned));
 
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
   g_assert_true(button_on("files"));
   g_assert_false(button_on("scm")); /* a tab behind Files */
   g_assert_true(button_on("shell"));
@@ -1229,7 +1229,7 @@ static void test_panel_buttons(void)
 
   g_assert_cmpint(h, >, 200);
   gtk_paned_set_position(app.layout.vpaned, h - 10); /* the bottom squeezed to nothing */
-  run_for(50);
+  settle();
   g_assert_false(panel_shown(&app, "shell"));
   g_assert_false(button_on("shell"));
   click_panel("shell");
@@ -1256,7 +1256,7 @@ static void test_panel_buttons(void)
   g_assert_false(panel_shown(&app, "files"));
   click_panel("shell");
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
   for (int i = 0; i < PANELS; i++)
     g_assert_true(panel_dock(&app, panel_names[i]) == side_first_dock(&app, panel_default_sides[i]));
   g_assert_true(panel_shown(&app, "files"));
@@ -1272,7 +1272,7 @@ static void test_panel_buttons(void)
 static void test_interface_off(void)
 {
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
   for (int i = 0; i < PANELS; i++) {
     char *name = g_strconcat("panel-", panel_names[i], NULL);
     assert_soon(action_on, name);
@@ -1298,11 +1298,11 @@ static void test_interface_off(void)
   set_panel_enabled(&app, "outline", FALSE);
   set_panel_enabled(&app, "hierarchy", FALSE);
   set_panel_enabled(&app, "testing", FALSE);
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(app.layout.right));
   g_assert_false(side_has_pages(&app, 2));
   set_panel_enabled(&app, "outline", TRUE);
-  run_for(50);
+  settle();
   g_assert_true(panel_shown(&app, "outline"));
   g_assert_true(panel_side(&app, "outline") == 2);
   set_panel_enabled(&app, "hierarchy", TRUE);
@@ -1321,7 +1321,7 @@ static void test_interface_off(void)
   g_action_activate(g_action_map_lookup_action(G_ACTION_MAP(app.window), "ui-build-buttons"), NULL);
   g_action_activate(g_action_map_lookup_action(G_ACTION_MAP(app.window), "ui-side-buttons"), NULL);
   g_action_activate(g_action_map_lookup_action(G_ACTION_MAP(app.window), "ui-search-bar"), NULL);
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(app.layout.search_bar));
   g_assert_false(gtk_widget_get_visible(app.layout.menu_bar));
   g_assert_false(gtk_widget_get_visible(app.layout.logo));
@@ -1388,7 +1388,7 @@ static void test_interface_off(void)
   g_assert_nonnull(right);
   g_signal_emit_by_name(right, "pressed", 1, gtk_widget_get_width(titlebar) / 2.0,
                         gtk_widget_get_height(titlebar) / 2.0);
-  run_for(50);
+  settle();
   GtkWidget *title_pop = g_object_get_data(G_OBJECT(titlebar), "t-code-panels-pop");
   g_assert_true(GTK_IS_POPOVER_MENU(title_pop));
   g_assert_true(gtk_widget_get_visible(title_pop));
@@ -1417,7 +1417,7 @@ static void test_interface_off(void)
   status_plugin_clear(&app, "demo/two");
   session_save_settings(&app);
   reset_panel_layout(&app);
-  run_for(50);
+  settle();
 }
 
 /* Shows an edge strip being dragged inwards by (dx, dy). */
@@ -1476,7 +1476,7 @@ static void test_panel_resize(void)
   gboolean hidden_icon = FALSE;
 
   reset_panel_layout(&app);
-  run_for(100);
+  settle();
   for (int i = 0; i < PANELS; i++) {
     int side = panel_side(&app, panel_names[i]), min = 0;
     GtkWidget *child = gtk_stack_get_child_by_name(panel_stack(&app, panel_names[i]), panel_names[i]);
@@ -1514,7 +1514,7 @@ static void test_panel_resize(void)
   gtk_paned_set_position(app.layout.hpaned, 60);
   g_assert_cmpint(gtk_paned_get_position(app.layout.hpaned), ==, 0);
   end_pane_drag(&app);
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(app.layout.left));
   g_assert_cmpint(gtk_paned_get_position(app.layout.hpaned), ==, 200);
   g_assert_true(gtk_widget_get_visible(app.layout.edges[0]));
@@ -1529,7 +1529,7 @@ static void test_panel_resize(void)
   drag_edge(0, 260, 0);
   g_assert_cmpint(gtk_paned_get_position(app.layout.hpaned), ==, 260);
   end_pane_drag(&app);
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_get_visible(app.layout.left));
   g_assert_false(gtk_widget_get_visible(app.layout.edges[0]));
 
@@ -1540,13 +1540,13 @@ static void test_panel_resize(void)
   gtk_paned_set_position(app.layout.rpaned, max - 100);
   g_assert_cmpint(gtk_paned_get_position(app.layout.rpaned), ==, max);
   end_pane_drag(&app);
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(app.layout.right));
   g_assert_true(gtk_widget_get_visible(app.layout.edges[2]));
   app.layout.pressed = TRUE;
   drag_edge(2, -300, 0);
   end_pane_drag(&app);
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_get_visible(app.layout.right));
   assert_soon(right_side_wide, NULL);
 
@@ -1554,13 +1554,13 @@ static void test_panel_resize(void)
   app.layout.pressed = TRUE;
   gtk_paned_set_position(app.layout.vpaned, max - 60);
   end_pane_drag(&app);
-  run_for(50);
+  settle();
   g_assert_false(gtk_widget_get_visible(app.layout.bottom));
   g_assert_true(gtk_widget_get_visible(app.layout.edges[1]));
   app.layout.pressed = TRUE;
   drag_edge(1, 0, -200);
   end_pane_drag(&app);
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_get_visible(app.layout.bottom));
   g_assert_false(gtk_widget_get_visible(app.layout.edges[1]));
 
@@ -1578,7 +1578,7 @@ static void test_panel_resize(void)
     hidden_icon |= gtk_widget_get_opacity(icon) == 0;
   g_assert_true(hidden_icon);
   gtk_menu_button_popup(GTK_MENU_BUTTON(more));
-  run_for(50);
+  settle();
   g_assert_nonnull(label_under(GTK_WIDGET(gtk_menu_button_get_popover(GTK_MENU_BUTTON(more))), "Testing"));
   gtk_menu_button_popdown(GTK_MENU_BUTTON(more));
   gtk_paned_set_position(app.layout.hpaned, MIN(w - 300, 700));
@@ -1589,7 +1589,7 @@ static void test_panel_resize(void)
   reset_panel_layout(&app);
   run_until(right_side_usual, NULL);
   g_assert_true(right_side_usual(NULL));
-  run_for(50);
+  settle();
 }
 
 /* A folder whose name holds a control character (Ctrl+C, a carriage return) is not typed into the

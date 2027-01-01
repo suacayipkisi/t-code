@@ -116,7 +116,7 @@ static void test_run_scripts(void)
   g_free(command);
 
   close_all_tabs(&app);
-  run_for(100);
+  settle();
   for (const char *const *f = (const char *const[]){ makefile, py, bad, tool, c, NULL }; *f; f++)
     g_unlink(*f);
   g_rmdir(dir);
@@ -284,7 +284,7 @@ static void test_run_tests(void)
   g_free(path);
 
   close_all_tabs(&app);
-  run_for(100);
+  settle();
   char *argv[] = { "rm", "-rf", root, NULL };
   g_assert_true(g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL));
   g_free(python_root);
@@ -421,7 +421,7 @@ static void test_run_projects(void)
   g_free(path);
 
   close_all_tabs(&app);
-  run_for(100);
+  settle();
   char *argv[] = { "rm", "-rf", root, NULL };
   g_assert_true(g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL));
   g_free(other);
@@ -641,12 +641,12 @@ static void test_debug_program_list(void)
   }
   debug_select_program(&app);
   run_until(entry_focused, NULL);
-  run_for(50);
+  settle();
   GtkListBox *list = GTK_LIST_BOX(find_widget(app.layout.search_bar, GTK_TYPE_LIST_BOX, NULL, NULL));
   g_assert_cmpstr(first_row_label(list), ==, names[0]);
   g_assert_null(gtk_list_box_get_row_at_index(list, 1));
   g_signal_emit_by_name(focused_entry(), "stop-search");
-  run_for(50);
+  settle();
   for (guint i = 0; i < G_N_ELEMENTS(names); i++) {
     g_unlink(paths[i]);
     g_free(paths[i]);

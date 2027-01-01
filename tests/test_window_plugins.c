@@ -224,7 +224,7 @@ static void test_socket_tapi_web_views(void)
   g_assert_true(g_str_has_prefix(message, "error too-many "));
   g_free(message);
   tapi_expect(&c, "view-close w4", "ok");
-  run_for(50);
+  settle();
   tapi_expect(&c, "view-open {\"id\":\"w5\",\"where\":\"right\",\"web\":true,\"show\":false}", "ok");
 
   tapi_expect(&c, "view-close w3", "ok");
@@ -281,7 +281,7 @@ static void test_socket_tapi_views(void)
   tapi_expect(&events, "subscribe", "ok");
   tapi_expect(&c, "view-open {\"id\":\"results\",\"title\":\"Results\",\"where\":\"right\",\"text\":\"one\\ntwo\"}",
               "ok");
-  run_for(50);
+  settle();
   g_assert_cmpint(panel_side(&app, name), ==, 2);
   g_assert_true(panel_shown(&app, name));
   panel = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
@@ -332,7 +332,7 @@ static void test_socket_tapi_views(void)
   g_free(message);
 
   tapi_expect(&c, "view-close results", "ok");
-  run_for(50);
+  settle();
   g_assert_cmpint(panel_side(&app, name), ==, -1);
   tapi_close(&c);
   tapi_close(&events);
@@ -387,7 +387,7 @@ static void test_socket_tapi_view_chat(void)
               "view-open {\"id\":\"chat\",\"title\":\"Chat\",\"where\":\"right\",\"markdown\":true,"
               "\"input\":\"Ask…\",\"modes\":[\"Edit\",\"Ask\",\"Read\"],\"mode\":\"Ask\"}",
               "ok");
-  run_for(50);
+  settle();
   g_assert_cmpint(panel_side(&app, name), ==, 2);
   page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
   input = find_widget(find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input"), GTK_TYPE_TEXT_VIEW, NULL, NULL);
@@ -445,7 +445,7 @@ static void test_socket_tapi_view_chat(void)
 
   /* "show": false: its tab only, the chat still the page shown and the input keeping the keyboard */
   tapi_expect(&c, "view-open {\"id\":\"quiet\",\"title\":\"Quiet\",\"where\":\"right\",\"show\":false}", "ok");
-  run_for(50);
+  settle();
   g_assert_true(panel_stack(&app, "view:socket/quiet") == panel_stack(&app, name));
   g_assert_cmpstr(gtk_stack_get_visible_child_name(panel_stack(&app, name)), ==, name);
   g_assert_true(gtk_widget_has_focus(input));
@@ -499,7 +499,7 @@ static void test_socket_tapi_view_chat_scroll(void)
   GtkAdjustment *adjustment;
 
   tapi_expect(&c, "view-open {\"id\":\"chat\",\"where\":\"right\",\"markdown\":true,\"input\":\"Ask\"}", "ok");
-  run_for(50);
+  settle();
   page = gtk_stack_get_child_by_name(panel_stack(&app, "view:socket/chat"), "view:socket/chat");
   text = find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview");
   g_assert_nonnull(text);
@@ -514,7 +514,7 @@ static void test_socket_tapi_view_chat_scroll(void)
   adjustment = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(text));
   user_scrolls(text, adjustment, 0); /* to the top */
   g_signal_emit_by_name(adjustment, "changed");
-  run_for(100);
+  settle();
   g_assert_cmpfloat(gtk_adjustment_get_value(adjustment), ==, 0);
 
   user_scrolls(text, adjustment, gtk_adjustment_get_upper(adjustment)); /* back at the end */
@@ -585,7 +585,7 @@ static void test_socket_tapi_view_attach(void)
               "\"modes\":[{\"value\":\"Ask\",\"icon\":\"tcode-mode-ask-symbolic\"},"
               "{\"value\":\"Edit\",\"icon\":\"tcode-mode-edit-symbolic\",\"detail\":\"changes files\"}]}",
               "ok");
-  run_for(50);
+  settle();
   page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
   frame = find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input");
   input = find_widget(frame, GTK_TYPE_TEXT_VIEW, NULL, NULL);
@@ -665,7 +665,7 @@ static void test_socket_tapi_view_selects(void)
               "\"value\":\"sonnet\"},{\"id\":\"effort\",\"items\":[\"low\",\"high\"]}],"
               "\"modes\":[\"Ask\",\"Edit\"]}",
               "ok");
-  run_for(50);
+  settle();
   page = gtk_stack_get_child_by_name(panel_stack(&app, name), name);
   input = find_widget(find_widget(page, G_TYPE_NONE, NULL, "tcode-view-input"), GTK_TYPE_TEXT_VIEW, NULL, NULL);
   model = GTK_DROP_DOWN(find_widget(page, GTK_TYPE_DROP_DOWN, "Model", NULL));
@@ -696,7 +696,7 @@ static void test_socket_tapi_view_selects(void)
               "ok");
   chat_want = "Copy answer";
   run_until(chat_shows, page);
-  run_for(100);
+  settle();
   text = GTK_TEXT_VIEW(find_widget(page, GTK_TYPE_TEXT_VIEW, NULL, "tcode-preview"));
   g_assert_nonnull(text);
   text_point(text, "Copy answer", &x, &y);
@@ -763,7 +763,7 @@ static void test_socket_tapi_view_scroll(void)
 
   /* a move that is not the user's (GTK laying out the lines above): back to the end */
   gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) / 3);
-  run_for(50);
+  settle();
   g_assert_cmpfloat(gtk_adjustment_get_value(adjustment) + gtk_adjustment_get_page_size(adjustment), >=,
                     gtk_adjustment_get_upper(adjustment) - 8);
 
@@ -882,7 +882,7 @@ static void test_plugins_window(void)
   g_assert_cmpstr(target, ==, "Plugins: Manage Plugins"); /* the menu bar's Plugins menu */
   g_free(target);
   run_command(&app, "Plugins: Manage Plugins");
-  run_for(50);
+  settle();
   plugins = window_titled("Plugins");
   g_assert_nonnull(plugins);
   list = find_widget(GTK_WIDGET(plugins), GTK_TYPE_LIST_BOX, NULL, NULL);
@@ -890,7 +890,7 @@ static void test_plugins_window(void)
   for (guint i = 0; i < app.plugins->len; i++)
     if (g_ptr_array_index(app.plugins, i) == p)
       gtk_list_box_select_row(GTK_LIST_BOX(list), gtk_list_box_get_row_at_index(GTK_LIST_BOX(list), (int)i));
-  run_for(20);
+  settle();
   g_assert_true(says(GTK_WIDGET(plugins), "Word Count"));
   g_assert_true(says(GTK_WIDGET(plugins), "tapi_1"));
   g_assert_true(says(GTK_WIDGET(plugins), "your plugins folder"));
@@ -906,13 +906,13 @@ static void test_plugins_window(void)
   g_assert_true(p->enabled);
 
   run_command(&app, "Plugins: Reload Installed Plugins"); /* the old Plugin pointers go */
-  run_for(700);                                           /* the window looks again */
+  run_for(700); /* the window looks again: until then it says what it did before */
   g_assert_true(says(GTK_WIDGET(plugins), "Word Count"));
   run_command(&app, "Plugins: Manage Plugins");
-  run_for(20);
+  settle();
   g_assert_true(window_titled("Plugins") == plugins);
   gtk_window_destroy(plugins);
-  run_for(50);
+  settle();
   g_assert_null(window_titled("Plugins"));
 }
 
@@ -928,7 +928,7 @@ static void test_plugins_panel(void)
   g_assert_true(panel_dock(&app, "plugins") == side_first_dock(&app, 0));
   g_assert_cmpstr(panel_icon("plugins"), ==, "tcode-plugins-symbolic");
   run_command(&app, "View: Toggle Plugins");
-  run_for(50);
+  settle();
   g_assert_true(panel_shown(&app, "plugins"));
   panel = gtk_stack_get_child_by_name(panel_stack(&app, "plugins"), "plugins");
   list = find_widget(panel, GTK_TYPE_LIST_BOX, NULL, NULL);
@@ -952,22 +952,22 @@ static void test_plugins_panel(void)
   g_assert_false(gtk_switch_get_active(GTK_SWITCH(toggle)));
   gtk_switch_set_active(GTK_SWITCH(toggle), TRUE);
   g_assert_true(p->enabled);
-  run_for(50);
+  settle();
 
   g_signal_emit_by_name(list, "row-activated", gtk_list_box_get_row_at_index(GTK_LIST_BOX(list), 0));
-  run_for(50);
+  settle();
   plugins = window_titled("Plugins");
   g_assert_nonnull(plugins);
   g_assert_true(says(GTK_WIDGET(plugins), ((Plugin *)g_ptr_array_index(app.plugins, 0))->name));
   for (guint i = 0; i < app.plugins->len; i++) /* a second click, on Word Count: the same window shows it */
     if (g_ptr_array_index(app.plugins, i) == p)
       g_signal_emit_by_name(list, "row-activated", gtk_list_box_get_row_at_index(GTK_LIST_BOX(list), (int)i));
-  run_for(50);
+  settle();
   g_assert_true(window_titled("Plugins") == plugins);
   g_assert_true(says(GTK_WIDGET(plugins), "Word Count: Count Words in the Selection or Tab"));
   gtk_window_destroy(plugins);
   run_command(&app, "View: Toggle Plugins");
-  run_for(50);
+  settle();
 }
 
 /* The first-run question about the plugin called name, or NULL. */
@@ -997,7 +997,7 @@ static void test_plugins_run_question(void)
   GtkWidget *not_now;
 
   run_command(&app, "Plugins: Manage Plugins");
-  run_for(50);
+  settle();
   plugins = window_titled("Plugins");
   g_assert_nonnull(plugins);
   gtk_window_present(app.window);
@@ -1005,12 +1005,12 @@ static void test_plugins_run_question(void)
     run_for(50);
   if (!gtk_window_is_active(app.window)) { /* Windows: a program not in front may not bring a window there */
     gtk_window_destroy(plugins);
-    run_for(50);
+    settle();
     g_test_skip("the system did not make the main window active");
     return;
   }
   plugins_confirm_run(&app, &quiet, "go");
-  run_for(50);
+  settle();
   question = question_of("Quiet");
   g_assert_nonnull(question);
   g_assert_true(gtk_window_get_transient_for(question) == app.window);
@@ -1026,7 +1026,7 @@ static void test_plugins_run_question(void)
   g_assert_null(question_of("Quiet"));
   status_say(&app, "");
   plugins_confirm_run(&app, &quiet, "go"); /* answered: it asks again */
-  run_for(50);
+  settle();
   question = question_of("Quiet");
   g_assert_nonnull(question);
   g_assert_cmpstr(gtk_label_get_text(app.status.build), ==, "");
@@ -1042,15 +1042,15 @@ static void test_plugins_run_question(void)
     run_for(50);
   g_assert_false(gtk_window_is_active(app.window));
   plugins_confirm_run(&app, &quiet, "go");
-  run_for(50);
+  settle();
   question = question_of("Quiet");
   g_assert_nonnull(question);
   g_assert_true(gtk_window_get_transient_for(question) == plugins);
   gtk_widget_activate(gtk_widget_get_ancestor(label_under(GTK_WIDGET(question), "Not Now"), GTK_TYPE_BUTTON));
-  run_for(50);
+  settle();
   gtk_window_destroy(GTK_WINDOW(other));
   gtk_window_destroy(plugins);
-  run_for(50);
+  settle();
 }
 
 /* A file URI before a path: Windows' paths start with the drive (file:///C:/...). */
@@ -1059,6 +1059,11 @@ static void test_plugins_run_question(void)
 #else
 #define FILE_URI "file://"
 #endif
+
+static gboolean registry_empty(gconstpointer window)
+{
+  return says((GtkWidget *)window, "The registry is empty for now. Be the first to publish one!");
+}
 
 /* Browse: the registry's index ($TCODE_REGISTRY, a file here, signed with the test key) lists its plugins with their review
  * badges; Install on a reviewed one downloads its pinned archive (file:// here), checks it and puts it
@@ -1105,11 +1110,11 @@ static void test_plugins_browse(void)
   g_setenv("TCODE_REGISTRY_KEY", TEST_REGISTRY_KEY, TRUE);
 
   run_command(&app, "Plugins: Manage Plugins");
-  run_for(50);
+  settle();
   plugins = window_titled("Plugins");
   stack = find_widget(GTK_WIDGET(plugins), GTK_TYPE_STACK, NULL, NULL);
   gtk_stack_set_visible_child_name(GTK_STACK(stack), "browse");
-  run_for(100);
+  settle();
   g_assert_true(says(GTK_WIDGET(plugins), "Reviewed by a maintainer"));
   g_assert_true(says(GTK_WIDGET(plugins), "Not reviewed yet: checks passed, no human has read it"));
   g_assert_true(says(GTK_WIDGET(plugins), "Needs a newer t-code")); /* tapi_9 */
@@ -1127,7 +1132,7 @@ static void test_plugins_browse(void)
   g_assert_nonnull(p->record);
   g_assert_cmpstr(p->record->commit, ==, commit);
   g_assert_true(p->record->reviewed);
-  run_for(100);
+  settle();
   g_assert_true(says(GTK_WIDGET(plugins), "Installed"));
   /* its newest commit asks for a plugin API this t-code does not speak: no Update to it, a note */
   g_assert_true(says(GTK_WIDGET(plugins), "Version 2.0 needs a newer t-code (plugin API tapi_1_99)"));
@@ -1140,13 +1145,12 @@ static void test_plugins_browse(void)
   g_free(signature);
   GtkWidget *reload = find_widget(gtk_window_get_titlebar(plugins), GTK_TYPE_BUTTON, NULL, NULL);
   g_signal_emit_by_name(reload, "clicked"); /* Reload (activate would click it 250 ms later) */
-  run_for(200);
-  g_assert_true(says(GTK_WIDGET(plugins), "The registry is empty for now. Be the first to publish one!"));
+  assert_soon(registry_empty, plugins);
 
   p = plugin_find(&app, "tidy"); /* Reload loaded the plugins again */
   g_assert_true(plugin_uninstall(&app, p, NULL));
   gtk_window_destroy(plugins);
-  run_for(50);
+  settle();
   g_unsetenv("TCODE_REGISTRY");
   g_unsetenv("TCODE_REGISTRY_KEY");
   const char *rm[] = { "rm", "-rf", work, NULL };
@@ -1358,13 +1362,13 @@ static void test_example_plugins(void)
         }
       g_hash_table_unref(owners);
       if (found != 1)
-        run_for(50);
+        settle();
     }
     g_assert_cmpint(found, ==, 1);
     g_assert_cmpint(word_count, >, 0);
 
     run_command(&app, "Help: Process Monitor");
-    run_for(50);
+    settle();
     GtkWindow *monitor = window_titled("Process Monitor");
     g_assert_nonnull(monitor);
     g_assert_true(says(GTK_WIDGET(monitor), "t-code"));
@@ -1395,7 +1399,7 @@ static void test_example_plugins(void)
     run_for(400); /* looked at again: its row is gone */
     g_assert_false(says(GTK_WIDGET(monitor), "Plugin: Word Count"));
     gtk_window_destroy(monitor);
-    run_for(20);
+    settle();
   }
 
   /* off from here: the socket tests count the subscribers, and a project switch would start it again */

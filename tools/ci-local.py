@@ -41,10 +41,12 @@ def expand(text, matrix):
 
 
 def allowed_to_fail(value, matrix):
-    """continue-on-error: true/false, or ${{ matrix.x == 'y' }} (the form ci.yml uses)."""
+    """continue-on-error: true/false, or ${{ matrix.x == 'y' && github.event_name != 'schedule' }} (ci.yml's form;
+    here it is never the scheduled run)."""
     if isinstance(value, bool):
         return value
-    m = re.fullmatch(r"\$\{\{\s*matrix\.(\w+)\s*==\s*'([^']*)'\s*\}\}", str(value or "").strip())
+    m = re.fullmatch(r"\$\{\{\s*matrix\.(\w+)\s*==\s*'([^']*)'(?:\s*&&\s*github\.event_name != 'schedule')?\s*\}\}",
+                     str(value or "").strip())
     return bool(m) and str(matrix.get(m.group(1))) == m.group(2)
 
 
@@ -74,7 +76,9 @@ def jobs_of(workflow):
 # pattern a path matches wins; a path matching none needs nothing (docs, packaging, tools).
 NEEDS = [
     (r"src/", ["build-test", "asan", "asan-gtk", "format"]),
-    (r"(tests|plugins)/|Makefile$", ["build-test", "asan", "asan-gtk"]),
+    (r"tests/", ["build-test", "asan", "asan-gtk", "format"]),
+    (r"plugins/|Makefile$", ["build-test", "asan", "asan-gtk"]),
+    (r"tools/lint-tests\.py$", ["format"]),
     (r"(assets|styles|snippets|desktop)/", ["build-test"]),
 ]
 

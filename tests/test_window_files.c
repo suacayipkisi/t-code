@@ -42,7 +42,7 @@ static void test_trust_bar(void)
   char *list = g_build_filename(g_get_user_config_dir(), "t-code", "trusted", NULL);
   g_assert_cmpint(g_unlink(list), ==, 0); /* the other tests run in a folder not trusted */
   g_free(list);
-  run_for(100);
+  settle();
 }
 
 static gboolean in_conflict(gconstpointer tab)
@@ -192,7 +192,7 @@ static void close_alerts(void)
       gtk_window_destroy(window);
     g_object_unref(window);
   }
-  run_for(50);
+  settle();
 }
 
 /* A file that is not text opens read-only and is never written: its bytes stay. */
@@ -215,7 +215,7 @@ static void test_save_binary_refused(void)
   gtk_text_buffer_insert_at_cursor(GTK_TEXT_BUFFER(tab->buffer), "x", -1); /* as a plugin's edit could */
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*Could not save program.bin*");
   save_editor(tab);
-  run_for(100);
+  settle();
   g_test_assert_expected_messages();
   g_assert_true(g_file_get_contents(path, &text, &length, NULL));
   g_assert_cmpmem(text, length, bytes, sizeof bytes - 1);
@@ -599,7 +599,7 @@ static void test_close_saves(void)
   unless_unsaved(&app, "Close?", went_on, "arg"); /* pressed twice */
   run_until(has_run, NULL);
   g_assert_null(alert());
-  run_for(50);
+  settle();
   g_assert_cmpint(runs, ==, 1);
   g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
   g_assert_cmpstr(text, ==, "1a\n");
@@ -629,7 +629,7 @@ static void test_close_saves(void)
   run_until(asks, NULL);
   g_assert_true(editor_in_conflict(tab));
   g_signal_emit_by_name(alert(), "response", 0);
-  run_for(50);
+  settle();
   g_assert_cmpint(runs, ==, 0);
   g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
   g_assert_cmpstr(text, ==, "theirs\n");
@@ -679,7 +679,7 @@ static void test_running_asks(void)
   before_leaving(&app, "Close?", "Close", went_on, "arg");
   assert_soon(asks, NULL);
   g_signal_emit_by_name(alert(), "response", 0);
-  run_for(50);
+  settle();
   g_assert_cmpint(runs, ==, 0);
   g_assert_true(shell_runs(name));
   before_leaving(&app, "Close?", "Close", went_on, "arg");
@@ -922,7 +922,7 @@ static void test_files_only(void)
   app.settings.autosave = autosave;
   app.settings.autosave_ms = autosave_ms;
   gtk_widget_grab_focus(GTK_WIDGET(first->source));
-  run_for(50);
+  settle();
   g_assert_true(press_shortcut("<Control>s"));
   run_until(saved, first);
   g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.file_title)), ==, "alone1.c");
@@ -950,21 +950,21 @@ static void test_files_only(void)
   g_signal_handlers_block_matched(app.window, G_SIGNAL_MATCH_ID | G_SIGNAL_MATCH_DATA,
                                   g_signal_lookup("close-request", GTK_TYPE_WINDOW), 0, NULL, NULL, &app);
   gtk_widget_grab_focus(GTK_WIDGET(find_tab(&app, TAB_EDITOR, two)->source));
-  run_for(50);
+  settle();
   g_assert_true(press_shortcut("<Control>q")); /* two tabs: the current one closes */
-  run_for(50);
+  settle();
   g_assert_null(find_tab(&app, TAB_EDITOR, two));
   g_assert_cmpint(closes, ==, 0);
   gtk_widget_grab_focus(GTK_WIDGET(find_tab(&app, TAB_EDITOR, one)->source));
-  run_for(50);
+  settle();
   g_assert_true(press_shortcut("<Control>q")); /* the last one: t-code closes */
-  run_for(50);
+  settle();
   g_assert_cmpint(closes, ==, 1);
   GAction *close_action = g_action_map_lookup_action(G_ACTION_MAP(app.window), "close-project");
   update_close_project(&app);
   g_assert_false(g_action_get_enabled(close_action)); /* files alone: File > Close Project is hidden */
   close_project(&app);                                /* and from the palette it does nothing */
-  run_for(50);
+  settle();
   g_assert_false(app.closing);
   app.project.files_only = FALSE;
   update_close_project(&app);
@@ -975,7 +975,7 @@ static void test_files_only(void)
   g_assert_true(gtk_widget_get_visible(tab_bar));
   g_assert_false(gtk_widget_get_visible(app.layout.file_title));
   g_assert_true(press_shortcut("<Control>q")); /* in a project: only the tab */
-  run_for(50);
+  settle();
   g_assert_cmpint(closes, ==, 1);
   g_assert_null(find_tab(&app, TAB_EDITOR, one));
   g_signal_handlers_unblock_matched(app.window, G_SIGNAL_MATCH_ID | G_SIGNAL_MATCH_DATA,
@@ -1018,7 +1018,7 @@ static void test_open_images(void)
       -1, NULL));
 
   open_file_temporary(&app, png);
-  run_for(100);
+  settle();
   Tab *tab = current_tab(&app);
   g_assert_true(tab->kind == TAB_PREVIEW);
   g_assert_true(tab->temporary);
@@ -1134,7 +1134,7 @@ static void test_no_lsp(void)
 
   g_setenv("PATH", "/nonexistent", TRUE);
   open_file(&app, path);
-  run_for(20);
+  settle();
   update_status(&app);
   g_assert_true(gtk_widget_get_visible(app.status.no_lsp));
   g_assert_nonnull(strstr(gtk_widget_get_tooltip_text(app.status.no_lsp), "yaml-language-server"));
@@ -1175,7 +1175,7 @@ static void test_lsp_installed_while_open(void)
   add_cmd(server);
   g_setenv("PATH", "/nonexistent", TRUE);
   open_file(&app, path);
-  run_for(20);
+  settle();
   update_status(&app);
   g_assert_true(gtk_widget_get_visible(app.status.no_lsp));
 
@@ -1308,7 +1308,7 @@ static void test_outline(void)
   GtkNotebook *group = app.editors.active;
   g_assert_true(g_file_set_contents(md, "# Notes\n", -1, NULL));
   open_preview(&app, md);
-  run_for(50);
+  settle();
   g_assert_cmpint(gtk_notebook_get_n_pages(group), ==, 2);
   gtk_notebook_set_current_page(group, 0); /* outline.c */
   g_assert_true(current_tab(&app) == tab);
@@ -1356,7 +1356,7 @@ static void test_project_switch_clears_state(void)
   gtk_text_buffer_set_text(msg_buf, "Draft commit from old project", -1);
 
   open_project(&app, other);
-  run_for(50);
+  settle();
 
   text = outline_text(&app);
   g_assert_cmpstr(text, ==, "(Open a file to see its symbols.)\n");
@@ -1375,7 +1375,7 @@ static void test_project_switch_clears_state(void)
   g_free(text);
 
   open_project(&app, orig);
-  run_for(50);
+  settle();
   close_all_tabs(&app);
   g_rmdir(other);
   g_free(other);
@@ -1426,7 +1426,7 @@ static void test_update_check_now(void)
   run_until(shows, "t-code 99.0 is out");
   g_assert_true(shows("t-code 99.0 is out"));
   gtk_window_destroy(window_saying("t-code 99.0 is out"));
-  run_for(50);
+  settle();
 
   g_setenv("PATH", saved_path, TRUE);
   g_free(latest);

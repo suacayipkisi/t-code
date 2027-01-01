@@ -148,7 +148,7 @@ static void test_comparison_one_tab(void)
   g_assert_cmpint(group_count(&app), ==, 1); /* no second group */
 
   stop_comparing(&app); /* the comparison closes, the file stays */
-  run_for(50);
+  settle();
   assert_tabs("tracked.txt");
   g_assert_true(tab_nth(&app, 0) == work);
 
@@ -156,14 +156,14 @@ static void test_comparison_one_tab(void)
   run_until(compared, path);
   compare_with_head(&app, path); /* again: still one comparison */
   run_until(compare_done, NULL);
-  run_for(50);
+  settle();
   assert_tabs("tracked.txt tracked.txt");
   quit_editor(tab_nth(&app, 1)); /* closes both sides */
-  run_for(50);
+  settle();
   assert_tabs("tracked.txt");
   gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(work->buffer), FALSE);
   quit_editor(work);
-  run_for(50);
+  settle();
   assert_tabs("");
   g_free(path);
 }
@@ -200,7 +200,7 @@ static void test_comparison_excerpts(void)
   tab = comparison_of(path);
   run_until(loaded, tab);
   run_until(loaded, tab->compare.old_side);
-  run_for(100);
+  settle();
   GtkPaned *frame = GTK_PANED(tab->frame);
   Tab *left = tab->compare.folded;
   g_assert_nonnull(left);
@@ -225,7 +225,7 @@ static void test_comparison_excerpts(void)
   g_assert_nonnull(tab->compare.folded);
   findbar_show(tab, FALSE); /* over the side's text */
   g_assert_null(tab->compare.folded);
-  run_for(50);
+  settle();
   g_assert_true(gtk_widget_get_mapped(GTK_WIDGET(tab->source)));
   toggle_unchanged_lines(&app); /* from the find bar's entry: the focus goes to the excerpt too */
   g_assert_nonnull(tab->compare.folded);
@@ -237,7 +237,7 @@ static void test_comparison_excerpts(void)
   g_object_add_weak_pointer(G_OBJECT(sides[0]), &sides[0]);
   g_object_add_weak_pointer(G_OBJECT(sides[1]), &sides[1]);
   quit_editor(tab); /* both sides and the excerpts go */
-  run_for(50);
+  settle();
   assert_tabs("");
   g_assert_null(sides[0]);
   g_assert_null(sides[1]);
@@ -300,7 +300,7 @@ static void comparison_first_tab(int added)
     g_assert_cmpint(visible.y, ==, 0); /* nothing is above, the unchanged lines' row neither */
   }
   quit_editor(tab);
-  run_for(50);
+  settle();
   g_string_free(text, TRUE);
   g_string_free(change, TRUE);
   g_free(path);
@@ -461,7 +461,7 @@ static void test_hg_comparison(void)
   g_assert_cmpuint(strlen(label + strlen("h.txt @ Working ↔ ")), ==, 12);
   quit_editor(comparison_of(path));
   quit_editor(tab_nth(&app, 0));
-  run_for(50);
+  settle();
   assert_tabs("");
   g_free(text);
   g_free(hg);
@@ -525,7 +525,7 @@ static void test_second_window(void)
 
   open_kept("w1.txt");
   open_in_new_window(&app, a); /* already open: its tab moves */
-  run_for(50);
+  settle();
   g_assert_nonnull(app.editors.second);
   g_assert_cmpint(tab_count(&app), ==, 1);
   tab = find_tab(&app, TAB_EDITOR, a);
@@ -548,7 +548,7 @@ static void test_second_window(void)
 
   close_everything();
   session_restore_tabs(&app); /* as saved: both in the second window */
-  run_for(100);
+  settle();
   g_assert_nonnull(app.editors.second);
   g_assert_cmpint(group_window(&app, tab_group(find_tab(&app, TAB_EDITOR, a))), ==, 1);
   g_assert_cmpint(group_window(&app, tab_group(find_tab(&app, TAB_EDITOR, b))), ==, 1);
@@ -595,7 +595,7 @@ static void test_group_focus(void)
   run_command(&app, "Split Editor");
   right = app.editors.active;
   g_assert_true(right != left);
-  run_for(50);
+  settle();
   g_assert_true(in_empty_group(right));
   run_command(&app, "Move Tab to Next Group"); /* it has none: another group's tab stays where it is */
   g_assert_true(tab_group(two) == left);
@@ -632,7 +632,7 @@ static void test_group_focus(void)
   g_assert_cmpint(tab_count(&app), ==, 3);
 
   run_command(&app, "Split Editor");
-  run_for(50);
+  settle();
   g_assert_true(in_empty_group(app.editors.active));
   run_command(&app, "Close Editor Group"); /* an empty one: the keyboard goes back to the tab */
   g_assert_cmpint(group_count(&app), ==, 1);
@@ -655,7 +655,7 @@ static void test_group_tree(void)
   move_tab(named_tab("g3.txt"), third);
   below = split_group(third, SPLIT_DOWN);
   move_tab(named_tab("g4.txt"), below);
-  run_for(50);
+  settle();
   g_assert_cmpint(group_count(&app), ==, 4);
   assert_shape("h(,g,h(,g,v(,g,g)))");
   g_assert_cmpint(group_of("g1.txt"), ==, 0);
@@ -680,7 +680,7 @@ static void test_group_tree(void)
   close_everything();
   g_assert_cmpint(group_count(&app), ==, 1);
   session_restore_tabs(&app);
-  run_for(100);
+  settle();
   g_assert_cmpint(group_count(&app), ==, 3);
   assert_shape("h(,g,v(,g,g))");
   g_assert_cmpint(group_of("g1.txt"), ==, 0);
@@ -780,7 +780,7 @@ static void test_tab_strip(void)
   open_kept("s3.txt");
   assert_strip(0, "s1.txt s2.txt s3.txt!");
   select_tab(tab_nth(&app, 0));
-  run_for(20);
+  settle();
   assert_strip(0, "s1.txt! s2.txt s3.txt");
 
   /* s3 dropped before s1 in the same strip (through the drop markers' view) */
@@ -793,12 +793,12 @@ static void test_tab_strip(void)
                                          &GRAPHENE_POINT_INIT(1, gtk_widget_get_height(first) / 2.0), &at));
   g_assert_cmpint(drop_view_hover(app.editors.view, tab_nth(&app, 2), at.x, at.y), ==, DROP_STRIP);
   g_assert_true(drop_view_drop(app.editors.view, tab_nth(&app, 2), at.x, at.y));
-  run_for(20);
+  settle();
   assert_strip(0, "s3.txt! s1.txt s2.txt");
   assert_tabs("s3.txt s1.txt s2.txt");
 
   move_tab(tab_nth(&app, 1), split_group(window_first_group(&app, 0), SPLIT_RIGHT)); /* s1 to the right */
-  run_for(20);
+  settle();
   assert_strip(0, "s3.txt! s2.txt");
   assert_strip(1, "s1.txt!");
   close_everything();
@@ -861,7 +861,7 @@ static void test_context_menus(void)
   open_kept("m1.txt");
   open_kept("m2.txt");
   open_kept("m3.txt");
-  run_for(20);
+  settle();
   GtkWidget *widget = tab_nth(&app, 0)->item;
 
   menu_freed = 0;
@@ -885,7 +885,7 @@ static void test_context_menus(void)
   gtk_window_set_child(GTK_WINDOW(window), GTK_WIDGET(list));
   gtk_list_box_append(list, gtk_label_new("row"));
   gtk_window_present(GTK_WINDOW(window));
-  run_for(20);
+  settle();
   context_menu(GTK_WIDGET(list), 1, 1, items, G_N_ELEMENTS(items), &ran, count_free);
   context_menu_clear_list(list);
   g_assert_null(gtk_list_box_get_row_at_index(list, 0));
@@ -896,7 +896,7 @@ static void test_context_menus(void)
    * goes as if closed, never shown outside a window */
   GtkWidget *label = g_object_ref(gtk_label_new("gone"));
   gtk_window_set_child(GTK_WINDOW(window), label);
-  run_for(20);
+  settle();
   context_menu(label, 1, 1, items, G_N_ELEMENTS(items), &ran, count_free);
   menu_freed = 0; /* (the list's menu, if still waiting for its idle, went just now) */
   gtk_window_set_child(GTK_WINDOW(window), NULL);
@@ -911,7 +911,7 @@ static void test_context_menus(void)
   assert_tabs("m1.txt");
 
   open_kept("m2.txt");
-  run_for(20);
+  settle();
   widget = tab_nth(&app, 1)->item;
   tab_menu(tab_nth(&app, 1), widget, 1, 1);
   choose_menu_item(widget, "Move to Other Group");
@@ -922,13 +922,13 @@ static void test_context_menus(void)
   /* "Open Preview" on a Markdown file's tab only */
   open_kept("m1.txt");
   open_kept("notes.md");
-  run_for(20);
+  settle();
   widget = tab_nth(&app, 0)->item;
   tab_menu(tab_nth(&app, 0), widget, 1, 1);
   char *none = menu_action(widget, "Open Preview");
   g_assert_null(none);
   gtk_popover_popdown(GTK_POPOVER(shown_menu(widget)));
-  run_for(20);
+  settle();
   widget = tab_nth(&app, 1)->item;
   tab_menu(tab_nth(&app, 1), widget, 1, 1);
   choose_menu_item(widget, "Open Preview");
@@ -941,27 +941,27 @@ static void test_context_menus(void)
   g_assert_true(g_file_set_contents(page, "<p>page</p>\n", -1, NULL));
   open_kept("m1.txt");
   open_kept("page.html");
-  run_for(20);
+  settle();
   widget = tab_nth(&app, 0)->item;
   tab_menu(tab_nth(&app, 0), widget, 1, 1);
   none = menu_action(widget, "Open in Browser");
   g_assert_null(none);
   gtk_popover_popdown(GTK_POPOVER(shown_menu(widget)));
-  run_for(20);
+  settle();
   widget = tab_nth(&app, 1)->item;
   tab_menu(tab_nth(&app, 1), widget, 1, 1);
   char *browser = menu_action(widget, "Open in Browser");
   g_assert_nonnull(browser);
   g_free(browser);
   gtk_popover_popdown(GTK_POPOVER(shown_menu(widget)));
-  run_for(20);
+  settle();
   close_everything();
   g_unlink(page);
   g_free(page);
 
   /* "Copy Relative Path": from the project's folder; the whole path when no project is open */
   open_kept("m1.txt");
-  run_for(20);
+  settle();
   widget = tab_nth(&app, 0)->item;
   tab_menu(tab_nth(&app, 0), widget, 1, 1);
   choose_menu_item(widget, "Copy Relative Path");
@@ -1019,7 +1019,7 @@ static void wait_rows(GtkListBox *list, int n)
 
   while ((list_rows(list) != n || !rows_are_open_tabs(list)) && g_get_monotonic_time() < end)
     g_main_context_iteration(NULL, FALSE);
-  run_for(20);
+  settle();
 }
 
 /* Open Tabs lists every group's tabs (with group headings once two groups have tabs), the current
@@ -1113,7 +1113,7 @@ static void test_comparison_first_change(void)
                                    gtk_text_buffer_get_insert(GTK_TEXT_BUFFER(tab->buffer)));
   g_assert_cmpint(gtk_text_iter_get_line(&cursor), ==, 59);
   quit_editor(tab);
-  run_for(50);
+  settle();
   g_string_free(text, TRUE);
   g_free(path);
 }

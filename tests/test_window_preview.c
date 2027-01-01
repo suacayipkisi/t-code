@@ -184,9 +184,9 @@ static void test_preview_html(void)
   g_assert_cmpfloat(webkit_web_view_get_zoom_level(WEBKIT_WEB_VIEW(shared->preview->webkit)), ==, 1.0);
   select_tab(shared);
   gtk_widget_grab_focus(shared->page);
-  run_for(50);
+  settle();
   g_assert_true(press_shortcut("<Control>w")); /* closes the WebKit view's tab as well */
-  run_for(50);
+  settle();
   g_assert_cmpint(preview_tabs(), ==, 2);
   close_everything();
 
@@ -248,14 +248,14 @@ static void test_preview_one_tab(void)
   g_assert_cmpstr(shared->path, ==, third);
 
   select_tab(shared); /* "Open as Text", from the tab's menu */
-  run_for(20);
+  settle();
   tab_menu(shared, shared->item, 1, 1);
   choose_menu_item(shared->item, "Open as Text");
   g_assert_cmpint(current_tab(&app)->kind, ==, TAB_EDITOR);
   g_assert_cmpstr(current_tab(&app)->path, ==, third);
 
   select_tab(own); /* and from the preview's own right-click menu */
-  run_for(20);
+  settle();
   GMenuModel *extra = gtk_text_view_get_extra_menu(own->preview->view);
   char *action = NULL;
   g_assert_true(extra && g_menu_model_get_n_items(extra) == 1);
@@ -292,10 +292,10 @@ static void test_preview_close_key(void)
                   file_icon("KEYS.md", FALSE, FALSE)->name[palette_light()]);
   GtkWidget *view = gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(preview->page));
   gtk_widget_grab_focus(view);
-  run_for(50);
+  settle();
   g_assert_false(press_shortcut("<Control>f")); /* an editor's key: not here */
   g_assert_true(press_shortcut("<Control>w"));
-  run_for(50);
+  settle();
   g_assert_null(find_tab(&app, TAB_PREVIEW, readme));
   g_assert_nonnull(find_tab(&app, TAB_EDITOR, source));
   close_everything();

@@ -533,6 +533,21 @@ static void assert_marks(Tab *tab, const char *expected)
   g_free(text);
 }
 
+typedef struct MarksWait {
+  Tab *tab;
+  const char *expected;
+} MarksWait;
+
+static gboolean marks_are(gconstpointer data)
+{
+  const MarksWait *wait = data;
+  char *text = testing_marks_text(wait->tab);
+  gboolean same = g_strcmp0(text, wait->expected) == 0;
+
+  g_free(text);
+  return same;
+}
+
 static GtkWidget *test_renderer(Tab *tab)
 {
   GtkWidget *gutter = GTK_WIDGET(gtk_source_view_get_gutter(tab->source, GTK_TEXT_WINDOW_LEFT));
@@ -585,8 +600,9 @@ static void test_marks(void)
 
   gtk_text_buffer_get_start_iter(GTK_TEXT_BUFFER(tab.buffer), &at);
   gtk_text_buffer_insert(GTK_TEXT_BUFFER(tab.buffer), &at, "// tests\n", -1);
-  run_for(500);
-  assert_marks(&tab, "4 not run example.com/m\tTestOk\n6 failed example.com/m\tTestBad");
+  MarksWait moved = { &tab, "4 not run example.com/m\tTestOk\n6 failed example.com/m\tTestBad" };
+  run_until(marks_are, &moved);
+  assert_marks(&tab, moved.expected);
 
   g_set_str(&tab.path, project); /* not a go test file */
   testing_refresh(&app);

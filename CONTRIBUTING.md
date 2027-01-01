@@ -113,7 +113,7 @@ correct a translation and how to add a language: [docs/translating.md](docs/tran
 
 ### UI & Headless Test Considerations
 * Tests run in continuous integration inside headless containers. A test that shows a window starts an `Xvfb` of its own (`tests/display.h`), so nothing appears on your screen; without `Xvfb` it uses GTK's `Broadway` backend, which draws only about one frame a second.
-* Wait for what the test needs with `assert_soon(condition, data)` (`tests/util.h`), not for a fixed time.
+* Wait for what the test needs with `assert_soon(condition, data)` (`tests/util.h`), or in the window tests with `settle()` (`tests/whole_window.h`) for the window to lay out and draw a change, not for a fixed time. `make lint-tests` refuses new fixed waits (`run_for`) without a comment on the line saying why the time itself is meant.
 * When writing or modifying UI tests, do not rely on fixed physical monitor dimensions or unallocated widget geometries. Ensure layout and main loop iterations (`run(...)`) complete before sampling coordinates.
 
 ---

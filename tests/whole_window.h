@@ -84,6 +84,39 @@
 
 G_GNUC_UNUSED static App app;
 
+static inline gboolean count_frame(GtkWidget *widget G_GNUC_UNUSED, GdkFrameClock *clock G_GNUC_UNUSED, gpointer frames)
+{
+  ++*(int *)frames;
+  return G_SOURCE_CONTINUE;
+}
+
+static inline gboolean idle_reached(gpointer reached)
+{
+  *(gboolean *)reached = TRUE;
+  return G_SOURCE_REMOVE;
+}
+
+/* The window has caught up with what was just done to it: what waited for an idle has run, and it was laid out
+ * and drawn. However busy the machine, unlike a fixed time. Not for what another program, a file or a timer
+ * brings: assert_soon(). */
+static inline void settle(void)
+{
+  gint64 end = g_get_monotonic_time() + time_scale() * 15 * G_USEC_PER_SEC;
+  gboolean idle = FALSE;
+  int frames = 0;
+
+  if (!display_draws() || !app.window || !gtk_widget_get_mapped(GTK_WIDGET(app.window))) {
+    run_for(50); /* no frames to count */
+    return;
+  }
+  guint tick = gtk_widget_add_tick_callback(GTK_WIDGET(app.window), count_frame, &frames, NULL);
+  g_idle_add_full(G_PRIORITY_LOW, idle_reached, &idle, NULL);
+  while ((frames < 3 || !idle) && g_get_monotonic_time() < end)
+    loop_turn();
+  gtk_widget_remove_tick_callback(GTK_WIDGET(app.window), tick);
+  g_assert_true(idle);
+}
+
 static inline char *file(const char *name)
 {
   char *path = g_build_filename(app.project.root, name, NULL);
@@ -170,7 +203,7 @@ static inline void close_everything(void)
 {
   close_all_tabs(&app);
   join_groups(&app);
-  run_for(50);
+  settle();
 }
 
 static inline gboolean current_loaded(gconstpointer data G_GNUC_UNUSED)
@@ -185,7 +218,7 @@ static inline void wait_loaded(void)
 {
   run_until(current_loaded, NULL);
   g_assert_true(current_loaded(NULL));
-  run_for(20);
+  settle();
 }
 
 static inline void open_kept(const char *name)
@@ -420,7 +453,7 @@ static inline void choose_menu_item(GtkWidget *widget, const char *label)
   gtk_popover_popdown(GTK_POPOVER(shown_menu(widget)));
   run_until(menu_gone, widget);
   g_assert_true(menu_gone(widget));
-  run_for(20);
+  settle();
 }
 
 static inline GtkWidget *focused_entry(void)
@@ -495,7 +528,7 @@ static inline void open_preview_rendered(const char *path)
   GtkWidget *page = current_tab(&app)->page;
   GtkTextView *view = GTK_TEXT_VIEW(gtk_scrolled_window_get_child(GTK_SCROLLED_WINDOW(page)));
   run_until(preview_rendered, gtk_text_view_get_buffer(view));
-  run_for(100);
+  settle();
 }
 
 /* The window's shortcut whose trigger is trigger ("<Control>w"), run as its key would: whether it was handled. */
@@ -723,7 +756,7 @@ static inline void on_activate(GApplication *gapp, gpointer data G_GNUC_UNUSED)
 
   build_window(&app, GTK_APPLICATION(gapp));
   app.settings.check_updates = FALSE; /* the tests must not ask GitHub for new releases */
-  run_for(100);
+  settle();
 #ifdef G_OS_WIN32
   g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_window_mapped, NULL, NULL);
   g_timeout_add(50, refocus, NULL);

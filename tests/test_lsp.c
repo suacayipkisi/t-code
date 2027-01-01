@@ -1913,6 +1913,11 @@ static void test_lru_pool(void)
     free_tab(tabs[i]);
 }
 
+static gboolean has_crashed(gconstpointer lsp)
+{
+  return ((const Lsp *)lsp)->crashes > 0;
+}
+
 /* A server that crashes starts again, and gets the files again. */
 static void test_crash(void)
 {
@@ -1925,7 +1930,7 @@ static void test_crash(void)
   g_test_expect_message(NULL, G_LOG_LEVEL_WARNING, "*stopped by itself (run 1 of 4)*"); /* in the log */
   start = iter_at(tab, 0, 0);
   gtk_text_buffer_insert(GTK_TEXT_BUFFER(tab->buffer), &start, "CRASH ", -1);
-  run_for(500);
+  assert_soon(has_crashed, app.lsp);
   start = iter_at(tab, 0, 0);
   GtkTextIter end = iter_at(tab, 0, 6);
   gtk_text_buffer_delete(GTK_TEXT_BUFFER(tab->buffer), &start, &end);

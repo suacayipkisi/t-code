@@ -16,6 +16,10 @@ static void start_display(void)
 static void stop_display(void)
 {
 }
+static inline gboolean display_draws(void)
+{
+  return TRUE;
+}
 #else
 #include <errno.h>
 #include <fcntl.h>
@@ -70,7 +74,8 @@ static gboolean start_xvfb(void)
   char *display = g_strdup_printf(":%d", atoi(number));
   g_setenv("DISPLAY", display, TRUE);
   g_setenv("GDK_BACKEND", "x11", TRUE);
-  g_setenv("GSK_RENDERER", "cairo", FALSE); /* GL there is Mesa's software one: slow, and not what is tested */
+  g_setenv("GSK_RENDERER", "cairo", FALSE);   /* GL there is Mesa's software one: slow, and not what is tested */
+  g_setenv("GDK_DEBUG", "no-portals", FALSE); /* on X11 GTK asks for them, and a container has half of one: a warning */
   g_unsetenv("WAYLAND_DISPLAY");
   g_free(display);
   return TRUE;
@@ -191,5 +196,11 @@ static void stop_display(void)
     g_unlink(broadway_socket);
     g_clear_pointer(&broadway_socket, g_free);
   }
+}
+
+/* Whether windows are drawn as on a screen: Broadway waits about a second between two frames. */
+static inline gboolean display_draws(void)
+{
+  return !broadway;
 }
 #endif

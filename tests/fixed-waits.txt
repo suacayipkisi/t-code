@@ -1,0 +1,18 @@
+# Fixed waits without a reason left in each test file (tools/lint-tests.py); only ever fewer.
+22 tests/test_editing.c
+2 tests/test_errtail.c
+4 tests/test_fileops.c
+25 tests/test_gpu.c
+10 tests/test_lsp.c
+16 tests/test_scm.c
+1 tests/test_search_panel.c
+3 tests/test_testing.c
+1 tests/test_welcome.c
+2 tests/test_window_files.c
+2 tests/test_window_layout.c
+5 tests/test_window_plugins.c
+2 tests/test_window_preview.c
+2 tests/test_window_run.c
+3 tests/test_window_settings.c
+3 tests/test_window_socket.c
+1 tests/test_window_tabs.c
