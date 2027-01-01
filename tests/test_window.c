@@ -2872,6 +2872,82 @@ static gboolean groups_are(gconstpointer data)
   return group_count(&app) == GPOINTER_TO_INT(data);
 }
 
+/* Whether the keyboard is in the group's empty page. */
+static gboolean in_empty_group(GtkNotebook *group)
+{
+  GtkWidget *page = find_widget(tab_group_widget(group), G_TYPE_NONE, NULL, "tcode-empty-group");
+
+  return page && gtk_widget_get_visible(page) && gtk_widget_has_focus(page) && app.editors.active == group;
+}
+
+static gboolean one_group(gconstpointer data G_GNUC_UNUSED)
+{
+  return group_count(&app) == 1;
+}
+
+/* The keys between groups: an empty group gets the keyboard itself (it used to go to another group's tab), a
+ * file opens there, tabs move both ways round, and closing a group hands its tabs on. */
+static void test_group_focus(void)
+{
+  GtkNotebook *left, *right;
+  Tab *one, *two;
+
+  close_everything();
+  run_until(one_group, NULL);
+  open_kept("gf1.txt");
+  open_kept("gf2.txt");
+  one = named_tab("gf1.txt");
+  two = named_tab("gf2.txt");
+  left = tab_group(one);
+
+  run_command(&app, "Split Editor");
+  right = app.editors.active;
+  g_assert_true(right != left);
+  run_for(50);
+  g_assert_true(in_empty_group(right));
+  run_command(&app, "Move Tab to Next Group"); /* it has none: another group's tab stays where it is */
+  g_assert_true(tab_group(two) == left);
+
+  run_command(&app, "Focus Next Editor Group"); /* round to the first */
+  g_assert_true(app.editors.active == left);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(two->source)));
+  run_command(&app, "Focus Previous Editor Group"); /* ... and back round to the last */
+  g_assert_true(in_empty_group(right));
+
+  open_kept("gf3.txt");
+  g_assert_true(tab_group(named_tab("gf3.txt")) == right);
+  g_assert_false(in_empty_group(right));
+  select_tab(two);
+  run_command(&app, "Move Tab to Next Group");
+  g_assert_true(tab_group(two) == right);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(two->source)));
+  run_command(&app, "Move Tab to Previous Group");
+  g_assert_true(tab_group(two) == left);
+
+  /* the last tab of a group leaves it: no empty page flashes up before the group goes */
+  select_tab(named_tab("gf3.txt"));
+  run_command(&app, "Move Tab to Next Group");
+  g_assert_false(gtk_widget_get_visible(find_widget(tab_group_widget(right), G_TYPE_NONE, NULL, "tcode-empty-group")));
+  run_until(one_group, NULL);
+  g_assert_cmpint(group_count(&app), ==, 1);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(named_tab("gf3.txt")->source)));
+
+  run_command(&app, "Move Tab to Previous Group"); /* one group: a new one on its left */
+  g_assert_cmpint(group_count(&app), ==, 2);
+  g_assert_true(tab_group(named_tab("gf3.txt")) == group_nth(&app, 0));
+  run_command(&app, "Close Editor Group");
+  g_assert_cmpint(group_count(&app), ==, 1);
+  g_assert_cmpint(tab_count(&app), ==, 3);
+
+  run_command(&app, "Split Editor");
+  run_for(50);
+  g_assert_true(in_empty_group(app.editors.active));
+  run_command(&app, "Close Editor Group"); /* an empty one: the keyboard goes back to the tab */
+  g_assert_cmpint(group_count(&app), ==, 1);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(current_tab(&app)->source)));
+  close_everything();
+}
+
 /* The editor area splits into any number of groups, side by side and one over another; a group goes
  * with its last tab, Ctrl+\ splits and closes an empty group again, and the session keeps the tree. */
 static void test_group_tree(void)
@@ -10700,6 +10776,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/second-window", test_second_window);
   g_test_add_func("/window/tab-strip", test_tab_strip);
   g_test_add_func("/window/group-tree", test_group_tree);
+  g_test_add_func("/window/group-focus", test_group_focus);
   g_test_add_func("/window/drop-markers", test_drop_markers);
   g_test_add_func("/window/drop-split", test_drop_split);
   g_test_add_func("/window/open-tabs", test_open_tabs);

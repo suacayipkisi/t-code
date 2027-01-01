@@ -86,6 +86,10 @@ static void focus_group_6(App *t) { focus_group(t, group_nth(t, 5)); }
 static void focus_group_7(App *t) { focus_group(t, group_nth(t, 6)); }
 static void focus_group_8(App *t) { focus_group(t, group_nth(t, 7)); }
 static void focus_group_9(App *t) { focus_group(t, group_nth(t, 8)); }
+static void next_group(App *t) { step_group(t, 1); }
+static void prev_group(App *t) { step_group(t, -1); }
+static void tab_to_next_group(App *t) { move_tab_to_group(t, 1); }
+static void tab_to_prev_group(App *t) { move_tab_to_group(t, -1); }
 static void split_down(App *t) { split_group(t->editors.active, SPLIT_DOWN); focus_current_tab(t); }
 static void join_all_groups(App *t) { join_groups(t); focus_current_tab(t); }
 static void close_editor_group(App *t) { close_group(t->editors.active); }
@@ -465,8 +469,11 @@ static const Command commands[] = {
   { N_("View: Move Editor into New Window"), NULL, NULL, move_to_new_window, FALSE, TRUE, FALSE },
   { N_("View: Reset Panel Layout"), NULL, NULL, reset_panel_layout, FALSE, FALSE, FALSE },
   { N_("Split Editor Down"), NULL, NULL, split_down, FALSE, FALSE, FALSE },
-  { N_("Close Editor Group"), NULL, NULL, close_editor_group, FALSE, FALSE, FALSE },
+  { N_("Close Editor Group"), "<Control><Shift>backslash|<Control><Shift>bar", "Ctrl+Shift+\\", close_editor_group,
+    FALSE, TRUE, FALSE },
   { N_("Join All Editor Groups"), NULL, NULL, join_all_groups, FALSE, FALSE, FALSE },
+  { N_("Focus Next Editor Group"), "<Control><Alt>Page_Down", "Ctrl+Alt+PageDown", next_group, FALSE, TRUE, FALSE },
+  { N_("Focus Previous Editor Group"), "<Control><Alt>Page_Up", "Ctrl+Alt+PageUp", prev_group, FALSE, TRUE, FALSE },
   { N_("Focus Editor Group 1"), "<Control>1", "Ctrl+1", focus_group_1, FALSE, FALSE, FALSE },
   { N_("Focus Editor Group 2"), "<Control>2", "Ctrl+2", focus_group_2, FALSE, FALSE, FALSE },
   { N_("Focus Editor Group 3"), "<Control>3", "Ctrl+3", focus_group_3, FALSE, FALSE, FALSE },
@@ -481,7 +488,10 @@ static const Command commands[] = {
   { N_("Last Used Tab"), "<Control>Tab", "Ctrl+Tab", last_tab, FALSE, TRUE, FALSE },
   { N_("Move Tab Left"), "<Control><Shift>Page_Up", "Ctrl+Shift+PageUp", tab_left, FALSE, TRUE, FALSE },
   { N_("Move Tab Right"), "<Control><Shift>Page_Down", "Ctrl+Shift+PageDown", tab_right, FALSE, TRUE, FALSE },
-  { N_("Move Tab to Next Group"), NULL, NULL, move_tab_to_next_group, FALSE, TRUE, FALSE },
+  { N_("Move Tab to Next Group"), "<Control><Shift><Alt>Page_Down", "Ctrl+Alt+Shift+PageDown", tab_to_next_group, FALSE,
+    TRUE, FALSE },
+  { N_("Move Tab to Previous Group"), "<Control><Shift><Alt>Page_Up", "Ctrl+Alt+Shift+PageUp", tab_to_prev_group, FALSE,
+    TRUE, FALSE },
   { N_("Focus File Manager"), "<Alt>1", "Alt+1", focus_fm, FALSE, FALSE, FALSE },
   { N_("Focus Editor"), "<Alt>2", "Alt+2", focus_current_tab, FALSE, TRUE, FALSE },
   { N_("Focus Shell"), "<Alt>3", "Alt+3", focus_shell, FALSE, FALSE, FALSE },

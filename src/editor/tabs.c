@@ -19,6 +19,7 @@
 #include "popups/contextmenu.h"
 #include "project/project.h"
 #include "project/session.h"
+#include "window/hints.h"
 #include "window/palette.h"
 #include "window/statusbar.h"
 #include "lsp/problems.h"
@@ -172,11 +173,22 @@ static GtkWidget *focus_widget(Tab *tab)
   return tab->source ? GTK_WIDGET(tab->source) : tab->page;
 }
 
+/* What an empty group shows, or NULL while it is hidden: the group has tabs, or goes in a moment. */
+static GtkWidget *empty_page(GtkNotebook *group)
+{
+  GtkWidget *page = group ? g_object_get_data(G_OBJECT(group), "t-code-empty") : NULL;
+
+  return page && gtk_widget_get_visible(page) ? page : NULL;
+}
+
 void focus_current_tab(App *t)
 {
   Tab *tab = current_tab(t);
+  GtkWidget *empty = group_count(t) > 1 ? empty_page(t->editors.active) : NULL;
 
-  if (tab)
+  if (empty)
+    gtk_widget_grab_focus(empty);
+  else if (tab)
     gtk_widget_grab_focus(focus_widget(tab));
   else
     files_focus(t);
@@ -544,23 +556,33 @@ void shift_tab(App *t, int step)
     set_tab_position(tab, position);
 }
 
-void move_tab_to_next_group(App *t)
+/* The group step places after the active one, going round. */
+static GtkNotebook *group_after(App *t, int step)
 {
-  Tab *tab = current_tab(t);
-
-  if (!tab)
-    return;
-  GtkNotebook *group = tab_group(tab);
   int groups = group_count(t);
-  if (groups == 1 && gtk_notebook_get_n_pages(group) == 1)
+
+  return groups ? group_nth(t, (group_index(t, t->editors.active) + step + groups) % groups) : NULL;
+}
+
+void step_group(App *t, int step)
+{
+  focus_group(t, group_after(t, step));
+}
+
+void move_tab_to_group(App *t, int step)
+{
+  GtkNotebook *group = t->editors.active;
+  Tab *tab = group_current(group); /* not current_tab(): in an empty group that is another one's */
+
+  if (!tab || (group_count(t) == 1 && gtk_notebook_get_n_pages(group) == 1))
     return;
-  move_tab(tab, groups > 1 ? group_nth(t, (group_index(t, group) + 1) % groups) : split_group(group, SPLIT_RIGHT));
+  move_tab(tab, group_count(t) > 1 ? group_after(t, step) : split_group(group, step > 0 ? SPLIT_RIGHT : SPLIT_LEFT));
   select_tab(tab);
 }
 
 void last_tab(App *t)
 {
-  Tab *now = current_tab(t), *last = NULL;
+  Tab *now = group_current(t->editors.active), *last = NULL;
 
   for (int i = 0; i < tab_count(t); i++) {
     Tab *tab = tab_nth(t, i);
@@ -573,10 +595,27 @@ void last_tab(App *t)
 
 /* Groups ------------------------------------------------------------------------------------- */
 
+/* A group's empty page shows while it has no tabs, unless the group goes in a moment (its last tab closed). */
+static void show_empty_page(GtkNotebook *group)
+{
+  GtkWidget *page = g_object_get_data(G_OBJECT(group), "t-code-empty");
+
+  if (page)
+    gtk_widget_set_visible(page,
+                           gtk_notebook_get_n_pages(group) == 0 && !g_object_get_data(G_OBJECT(group), "t-code-going"));
+}
+
+static void forget_empty_page(GtkNotebook *group)
+{
+  g_object_set_data(G_OBJECT(group), "t-code-empty", NULL);
+}
+
 /* A group without tabs goes once the change is over (another tab may come in first). */
 static gboolean close_if_empty(gpointer data)
 {
+  g_object_set_data(G_OBJECT(data), "t-code-going", NULL);
   close_group_if_empty(data);
+  show_empty_page(data); /* its window's only group stays */
   g_object_unref(data);
   return G_SOURCE_REMOVE;
 }
@@ -620,8 +659,11 @@ static void on_tabs_changed(GtkNotebook *group, GtkWidget *child G_GNUC_UNUSED, 
     update_status(t);
     outline_show_tab(t);
   }
-  if (gtk_notebook_get_n_pages(group) == 0)
+  if (gtk_notebook_get_n_pages(group) == 0) {
+    g_object_set_data(G_OBJECT(group), "t-code-going", GINT_TO_POINTER(1));
     g_idle_add(close_if_empty, g_object_ref(group));
+  }
+  show_empty_page(group);
 }
 
 /* A group's notebook goes: it is no longer counted. */
@@ -659,11 +701,11 @@ static void on_tab_switched(GtkNotebook *group, GtkWidget *page, guint index G_G
     tell_current(t);
 }
 
-/* A click into a group makes it the active one (new tabs go there). */
+/* The keyboard went into a group, its tab or its empty page: it is the active one (new tabs go there). */
 static void on_group_focus(GtkEventControllerFocus *focus, App *t)
 {
-  t->editors.active = GTK_NOTEBOOK(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(focus)));
-  mark_used(current_tab(t));
+  t->editors.active = g_object_get_data(G_OBJECT(focus), "t-code-group");
+  mark_used(group_current(t->editors.active));
   if (t->editors.held)
     return;
   update_status(t);
@@ -823,14 +865,67 @@ GtkNotebook *group_of_widget(GtkWidget *widget)
   return g_object_get_data(G_OBJECT(widget), "t-code-notebook");
 }
 
+/* The keys in effect: looked up each time it shows. */
+static void name_empty_keys(GtkLabel *label)
+{
+  char *open = command_key("Go to File…"), *close = command_key("Close Editor Group");
+  GString *text = g_string_new(NULL);
+
+  if (open)
+    g_string_append_printf(text, _("%s opens a file here"), open);
+  if (close) {
+    g_string_append(text, text->len ? "\n" : "");
+    g_string_append_printf(text, _("%s closes this group"), close);
+  }
+  gtk_label_set_text(label, text->len ? text->str : _("Empty editor group"));
+  g_string_free(text, TRUE);
+  g_free(open);
+  g_free(close);
+}
+
+static void on_empty_pressed(GtkGestureClick *click)
+{
+  gtk_widget_grab_focus(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(click)));
+}
+
+static void follow_focus(App *t, GtkWidget *widget, GtkNotebook *group)
+{
+  GtkEventController *focus = gtk_event_controller_focus_new();
+
+  g_object_set_data(G_OBJECT(focus), "t-code-group", group);
+  g_signal_connect(focus, "enter", G_CALLBACK(on_group_focus), t);
+  gtk_widget_add_controller(widget, focus);
+}
+
+/* What a group without tabs shows: it takes the keyboard as a tab would, with a frame around it then
+ * (window/theme.c), and tells how to fill or close the group. */
+static GtkWidget *new_empty_page(App *t, GtkNotebook *group)
+{
+  GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *label = gtk_label_new(NULL);
+  GtkGesture *click = gtk_gesture_click_new();
+
+  gtk_widget_add_css_class(page, "tcode-empty-group");
+  gtk_widget_set_focusable(page, TRUE);
+  gtk_widget_add_css_class(label, "dim-label");
+  gtk_label_set_wrap(GTK_LABEL(label), TRUE);
+  gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER);
+  gtk_widget_set_vexpand(label, TRUE);
+  gtk_box_append(GTK_BOX(page), label);
+  g_signal_connect(label, "map", G_CALLBACK(name_empty_keys), NULL);
+  g_signal_connect(click, "pressed", G_CALLBACK(on_empty_pressed), NULL);
+  gtk_widget_add_controller(page, GTK_EVENT_CONTROLLER(click));
+  follow_focus(t, page, group);
+  return page;
+}
+
 /* A tab group's notebook (its pages), under its own tab strip; tab_group_widget() holds both, shown
  * and hidden with the notebook. Tabs dragged onto a group land through its tree's drop markers
  * (dropzone.c). */
 GtkNotebook *new_tab_group(App *t)
 {
   GtkNotebook *group = GTK_NOTEBOOK(gtk_notebook_new());
-  GtkEventController *focus = gtk_event_controller_focus_new();
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *scrolled = gtk_scrolled_window_new();
+  GtkWidget *pages = gtk_overlay_new(), *empty = new_empty_page(t, group);
   GtkWidget *strip = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   GtkEventController *wheel = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
 
@@ -856,7 +951,11 @@ GtkNotebook *new_tab_group(App *t)
   g_signal_connect(wheel, "scroll", G_CALLBACK(on_strip_wheel), NULL);
   gtk_widget_add_controller(scrolled, wheel);
   gtk_box_append(GTK_BOX(box), scrolled);
-  gtk_box_append(GTK_BOX(box), GTK_WIDGET(group));
+  gtk_overlay_set_child(GTK_OVERLAY(pages), GTK_WIDGET(group));
+  gtk_overlay_add_overlay(GTK_OVERLAY(pages), empty);
+  g_object_set_data(G_OBJECT(group), "t-code-empty", empty);
+  g_signal_connect_object(empty, "destroy", G_CALLBACK(forget_empty_page), group, G_CONNECT_SWAPPED);
+  gtk_box_append(GTK_BOX(box), pages);
   gtk_widget_set_hexpand(box, TRUE);
   gtk_widget_set_vexpand(box, TRUE);
   g_object_bind_property(group, "visible", box, "visible", G_BINDING_SYNC_CREATE);
@@ -868,7 +967,6 @@ GtkNotebook *new_tab_group(App *t)
   g_signal_connect(group, "page-added", G_CALLBACK(on_tabs_changed), t);
   g_signal_connect(group, "page-removed", G_CALLBACK(on_tabs_changed), t);
   g_signal_connect_after(group, "switch-page", G_CALLBACK(on_tab_switched), t);
-  g_signal_connect(focus, "enter", G_CALLBACK(on_group_focus), t);
-  gtk_widget_add_controller(GTK_WIDGET(group), focus);
+  follow_focus(t, GTK_WIDGET(group), group);
   return group;
 }

@@ -76,9 +76,9 @@ void set_tab_position(Tab *tab, int position);
 /* The current tab goes step places along its group (it stops at the ends). */
 void shift_tab(App *t, int step);
 
-/* The current tab goes to the next group (after the last: the first); with one group and more tabs in it,
- * to a new group on the right. */
-void move_tab_to_next_group(App *t);
+/* The active group's tab goes to the next (step 1) or previous (-1) group, going round; with one group and
+ * more tabs in it, to a new group on the right or left. */
+void move_tab_to_group(App *t, int step);
 
 /* Shows the tab used before the current one, in whichever group: again and again, it goes between two. */
 void last_tab(App *t);
@@ -106,11 +106,15 @@ void select_tab(Tab *tab);
 /* The next (step 1) or previous (step -1) tab in the current group, going round. */
 void step_tab(App *t, int step);
 
-/* Gives the keyboard to the current tab, or to the file manager when there is none. */
+/* Gives the keyboard to the active group: its tab, or its empty page beside other groups; to the file manager
+ * when no tab is open. */
 void focus_current_tab(App *t);
 
-/* Makes a group the active one and focuses its tab (NULL: nothing happens). */
+/* Makes a group the active one and focuses its tab, or its empty page (NULL: nothing happens). */
 void focus_group(App *t, GtkNotebook *group);
+
+/* focus_group() for the next (step 1) or previous (-1) group, going round. */
+void step_group(App *t, int step);
 
 /* A group --------------------------------------------------------------------------------------- */
 

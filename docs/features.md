@@ -552,7 +552,10 @@ three stacked on the right, ...).
 
 - `Ctrl+\` puts a new group right of the one you are in; pressed in that new, still empty group, it
   closes it again.
-- "Split Editor Down", "Close Editor Group" and "Join All Editor Groups" are in the command palette,
+- `Ctrl+Alt+PageDown` / `Ctrl+Alt+PageUp` go to the next / previous group, with `Shift` they take the tab
+  along. An empty group takes the keyboard too: a frame shows it, and the next file opens there.
+- `Ctrl+Shift+\` closes the group you are in; its tabs go to the group beside it.
+- "Split Editor Down" and "Join All Editor Groups" are in the command palette,
   "Split Right" / "Split Down" in a tab's menu.
 - Drag a tab and blue markers show where it can go: the middle square of the group under the
   pointer puts it into that group, the four around it give it a new group on that side, and the
@@ -857,9 +860,12 @@ key) and the results drop down from the bar.
 | anywhere    | `Ctrl+Shift+O`                         | open another project folder               |
 | anywhere    | `Ctrl+\`                               | a new editor group on the right / close an empty one |
 | anywhere    | `Ctrl+1` … `Ctrl+9`                    | editor group 1 … 9                        |
+| anywhere    | `Ctrl+Alt+PageDown` / `Ctrl+Alt+PageUp` | next / previous editor group, an empty one too |
+| anywhere    | `Ctrl+Alt+Shift+PageDown` / `Ctrl+Alt+Shift+PageUp` | move the tab to the next / previous group (a new one when there is one group) |
+| anywhere    | `Ctrl+Shift+\`                         | close the editor group; its tabs go to the one beside it |
 | anywhere    | `Ctrl+PageDown` / `Ctrl+PageUp`, `Alt+.` / `Alt+,` | next / previous tab           |
 | anywhere    | `Ctrl+Tab`                             | the tab used before this one (again: back) |
-| anywhere    | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` | move the tab left / right ("Move Tab to Next Group" in the palette: to the next group, or a new one) |
+| anywhere    | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` | move the tab left / right |
 | anywhere    | `Alt+1` / `Alt+2` / `Alt+3`            | Files / editor / shell                    |
 | anywhere    | `Ctrl+B` / `Ctrl+J`                    | hide / show the Files panel / the shell   |
 | anywhere    | `Ctrl+Alt+B`                           | hide / show the right side (Outline, Hierarchy, Testing) |

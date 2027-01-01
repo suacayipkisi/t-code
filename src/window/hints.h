@@ -13,5 +13,8 @@ GtkWidget *hints_label(App *t);
 /* The hints follow the keyboard focus of window. */
 void hints_follow(App *t, GtkWindow *window);
 
+/* The first of a command's keys as shown, the user's own when set (g_free), or NULL. */
+char *command_key(const char *command);
+
 /* What they depend on may have changed: they are worked out again soon, once for a burst of changes. */
 void hints_changed(App *t);

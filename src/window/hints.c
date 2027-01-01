@@ -65,8 +65,7 @@ static const Hint anywhere[] = {
 };
 /* clang-format on */
 
-/* The first of command's keys as shown (g_free), or NULL. */
-static char *key_of(const char *command)
+char *command_key(const char *command)
 {
   for (int i = 0; i < command_count(); i++)
     if (strcmp(command_name(i), command) == 0) {
@@ -80,7 +79,7 @@ static char *key_of(const char *command)
 static void add_hints(GString *markup, const Hint *hints)
 {
   for (; hints->label; hints++) {
-    char *key = hints->key ? g_strdup(hints->key) : key_of(hints->command);
+    char *key = hints->key ? g_strdup(hints->key) : command_key(hints->command);
     if (key) {
       char *one = g_markup_printf_escaped("%s <span alpha=\"60%%\">%s</span>", key, _(hints->label));
       g_string_append_printf(markup, "%s%s", markup->len ? "    " : "", one);

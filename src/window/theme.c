@@ -88,6 +88,10 @@ static const char *const css =
     "notebook, notebook.frame { background: none; border: none; }"
     ".tcode-tabs { background: var(--tc-frame); padding: 4px 4px 0 0; }"
     ".tcode-drop-hint { color: var(--tc-accent); }" /* editor/dropzone.c's markers */
+    /* A group without tabs, framed while the keyboard is in it. */
+    ".tcode-empty-group { background: var(--tc-panel); outline: none; border-radius: 6px; }"
+    ".tcode-empty-group:focus { box-shadow: inset 0 0 0 2px var(--tc-accent); }"
+    ".tcode-empty-group:focus label { color: var(--tc-fg); opacity: 1; }"
     ".tcode-tab { min-height: 30px; padding: 0 4px 0 12px; margin: 0 1px; border-radius: " CARD_RADIUS " " CARD_RADIUS
     " 0 0;"
     "  color: var(--tc-fg-dim); }"
