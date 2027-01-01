@@ -9,13 +9,29 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* One turn of the main loop that sleeps until something happens, at most a few milliseconds: what a test waits
+ * for may be a file or a process, which wakes no loop. Spinning instead kept a core busy, and on a machine with
+ * few of them took the time from the programs the test waited for (the display server, shells, git). */
+static inline gboolean loop_tick(gpointer data G_GNUC_UNUSED)
+{
+  return G_SOURCE_CONTINUE;
+}
+
+static inline void loop_turn(void)
+{
+  guint tick = g_timeout_add_full(G_PRIORITY_LOW + 100, 2, loop_tick, NULL, NULL);
+
+  g_main_context_iteration(NULL, TRUE);
+  g_source_remove(tick);
+}
+
 /* Runs the main loop for ms milliseconds. */
 static inline void run_for(int ms)
 {
   gint64 end = g_get_monotonic_time() + ms * 1000;
 
   while (g_get_monotonic_time() < end)
-    g_main_context_iteration(NULL, FALSE);
+    loop_turn();
 }
 
 /* $TEST_TIME_SCALE (at least 1): how many times slower everything runs under a sanitizer (make
@@ -33,8 +49,15 @@ static inline void run_until(gboolean (*done)(gconstpointer), gconstpointer data
   gint64 end = g_get_monotonic_time() + time_scale() * 5 * G_USEC_PER_SEC;
 
   while (!done(data) && g_get_monotonic_time() < end)
-    g_main_context_iteration(NULL, FALSE);
+    loop_turn();
 }
+
+/* run_until(), and the test fails here when it did not come true: going on without it failed later, somewhere else. */
+#define assert_soon(done, data)                                                                                        \
+  do {                                                                                                                 \
+    run_until(done, data);                                                                                             \
+    g_assert_true((done)(data));                                                                                       \
+  } while (0)
 
 /* Writes text (len bytes; -1: up to its end) to dir/name, making the folders on the way; mode 0
  * keeps the default permissions. Returns the path (free it). */

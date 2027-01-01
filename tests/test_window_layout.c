@@ -1463,6 +1463,11 @@ static gboolean right_side_usual(gconstpointer data G_GNUC_UNUSED)
   return size >= 270 && size <= 320;
 }
 
+static gboolean right_side_wide(gconstpointer data G_GNUC_UNUSED)
+{
+  return gtk_widget_get_width(app.layout.right) >= 290;
+}
+
 static void test_panel_resize(void)
 {
   int w = gtk_widget_get_width(GTK_WIDGET(app.layout.rpaned));
@@ -1543,8 +1548,7 @@ static void test_panel_resize(void)
   end_pane_drag(&app);
   run_for(50);
   g_assert_true(gtk_widget_get_visible(app.layout.right));
-  run_for(1000);
-  g_assert_cmpint(gtk_widget_get_width(app.layout.right), >=, 290);
+  assert_soon(right_side_wide, NULL);
 
   g_object_get(app.layout.vpaned, "max-position", &max, NULL);
   app.layout.pressed = TRUE;

@@ -16,9 +16,11 @@ static void stop_broadway(void)
 {
 }
 #else
+#include <fcntl.h>
 #include <glib/gstdio.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -66,26 +68,66 @@ static gboolean broadway_taken(int n)
   return taken;
 }
 
+/* Waits until the gtk4-broadwayd pid listens on path (at most 10 s: a busy machine starts it late); whether it
+ * does. FALSE at once when it ended: another one had its port. */
+static gboolean broadway_listens(GPid pid, const char *path)
+{
+  struct sockaddr_un address = { .sun_family = AF_UNIX };
+
+  if (strlen(path) >= sizeof address.sun_path)
+    return FALSE;
+  strcpy(address.sun_path, path);
+  for (int i = 0; i < 1000; i++) {
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    gboolean there = fd >= 0 && connect(fd, (struct sockaddr *)&address, sizeof address) == 0;
+    if (fd >= 0)
+      close(fd);
+    if (waitpid(pid, NULL, WNOHANG) != 0)
+      return FALSE;
+    if (there)
+      return TRUE;
+    g_usleep(10 * 1000);
+  }
+  kill(pid, SIGTERM);
+  waitpid(pid, NULL, 0);
+  return FALSE;
+}
+
+/* Keeps display n for this program until it ends: two that start at the same moment both find it free. */
+static gboolean broadway_lock(int n)
+{
+  char *name = g_strdup_printf("t-code-test-broadway%d.lock", n);
+  char *path = g_build_filename(g_get_user_runtime_dir(), name, NULL);
+  int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+  gboolean ours = fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) == 0;
+
+  if (!ours && fd >= 0)
+    close(fd);
+  g_free(path);
+  g_free(name);
+  return ours;
+}
+
 static void start_broadway(void)
 {
   for (int tries = 0; tries < 20 && !broadway; tries++) {
-    int n = 50 + g_random_int_range(0, 50), status;
-    char *display = g_strdup_printf(":%d", n);
+    int n = 50 + g_random_int_range(0, 50);
+    char *display = g_strdup_printf(":%d", n), *path = broadway_socket_path(n);
     char *argv[] = { "gtk4-broadwayd", display, NULL };
     GPid pid;
 
-    if (!broadway_taken(n) && g_spawn_async(NULL, argv, NULL,
-                                            G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD |
-                                                G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
-                                            broadway_child_setup, NULL, &pid, NULL)) {
-      g_usleep(300 * 1000);                      /* until it listens */
-      if (waitpid(pid, &status, WNOHANG) == 0) { /* still running: it got the display */
-        broadway = pid;
-        broadway_socket = broadway_socket_path(n);
-        g_setenv("GDK_BACKEND", "broadway", TRUE);
-        g_setenv("BROADWAY_DISPLAY", display, TRUE);
-      }
+    if (broadway_lock(n) && !broadway_taken(n) &&
+        g_spawn_async(NULL, argv, NULL,
+                      G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
+                          G_SPAWN_STDERR_TO_DEV_NULL,
+                      broadway_child_setup, NULL, &pid, NULL) &&
+        broadway_listens(pid, path)) {
+      broadway = pid;
+      broadway_socket = g_strdup(path);
+      g_setenv("GDK_BACKEND", "broadway", TRUE);
+      g_setenv("BROADWAY_DISPLAY", display, TRUE);
     }
+    g_free(path);
     g_free(display);
   }
 }

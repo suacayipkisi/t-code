@@ -712,6 +712,10 @@ static inline int window_tests(int argc, char **argv, void (*add_tests)(void))
   g_setenv("TCODE_TESTING", "1", TRUE);      /* the registry takes file:// repositories */
   g_setenv("XDG_CACHE_HOME", cache, TRUE);   /* nor the real recovery journals */
   g_free(cache);
+#ifndef G_OS_WIN32
+  g_setenv("SHELL", "/bin/sh", TRUE); /* nor the user's shell: what its start-up files do may take seconds */
+  g_unsetenv("ENV");
+#endif
   start_broadway();
   gtk_test_init(&argc, &argv, NULL);
 #ifdef G_OS_WIN32

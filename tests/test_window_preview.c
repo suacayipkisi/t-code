@@ -5,6 +5,17 @@
  */
 #include "whole_window.h"
 
+#include <time.h>
+
+/* The processor time this thread has used, in microseconds: how much work something was, however busy the machine. */
+static inline gint64 cpu_time(void)
+{
+  struct timespec now;
+
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+  return (gint64)now.tv_sec * G_USEC_PER_SEC + now.tv_nsec / 1000;
+}
+
 static gboolean lines_are(gconstpointer data)
 {
   const char *path = ((const char *const *)data)[0];
@@ -19,14 +30,15 @@ static gboolean lines_are(gconstpointer data)
 }
 
 /* A README with many web images fetches four at a time (the rest wait for one to end), and none with
- * "Web images in previews" off. curl is a script that notes each start and fails after a moment. */
+ * "Web images in previews" off. curl is a script that notes each start and fails when told to. */
 static void test_preview_web_images(void)
 {
   char *bin = g_build_filename(app.project.root, "web-bin", NULL), *log = g_build_filename(bin, "started", NULL);
   char *saved_path = g_strdup(g_getenv("PATH")),
        *path_env = g_strdup_printf("%s" G_SEARCHPATH_SEPARATOR_S "%s", bin, saved_path ? saved_path : "");
-  int tenths = 4 * time_scale(); /* each fetch outlasts starting the four (slower under a sanitizer) */
-  char *script = g_strdup_printf("#!/bin/sh\necho x >> '%s'\nsleep %d.%d\nexit 22\n", log, tenths / 10, tenths % 10);
+  char *go = g_build_filename(bin, "go", NULL); /* no fetch ends before this file is there */
+  char *script =
+      g_strdup_printf("#!/bin/sh\necho x >> '%s'\nuntil [ -e '%s' ]; do sleep 0.05; done\nexit 22\n", log, go);
   GString *readme = g_string_new("# Badges\n\n");
   char *path;
   const void *wait[2] = { log, NULL };
@@ -46,6 +58,7 @@ static void test_preview_web_images(void)
     g_free(script);
     g_free(path_env);
     g_free(saved_path);
+    g_free(go);
     g_free(log);
     g_free(bin);
     return;
@@ -54,11 +67,12 @@ static void test_preview_web_images(void)
 
   open_preview_rendered(path);
   wait[1] = GINT_TO_POINTER(4);
-  run_until(lines_are, wait);
+  assert_soon(lines_are, wait);
   run_for(150); /* still four: the others wait */
   g_assert_true(lines_are(wait));
+  g_assert_true(g_file_set_contents(go, "", 0, NULL));
   wait[1] = GINT_TO_POINTER(10);
-  run_until(lines_are, wait); /* then the rest, as each ends */
+  assert_soon(lines_are, wait); /* then the rest, as each ends */
   close_everything();
 
   g_unlink(log);
@@ -75,6 +89,7 @@ static void test_preview_web_images(void)
   g_free(script);
   g_free(path_env);
   g_free(saved_path);
+  g_free(go);
   g_free(log);
   g_free(bin);
 }
@@ -1037,12 +1052,12 @@ static void test_preview_long_paragraph(void)
   /* The view's own drawing, as a frame would ask for it. */
   g_assert_cmpint(gtk_widget_get_height(GTK_WIDGET(view)), >, 0);
   GtkSnapshot *snapshot = gtk_snapshot_new();
-  gint64 start = g_get_monotonic_time();
+  gint64 start = cpu_time();
   GTK_WIDGET_GET_CLASS(view)->snapshot(GTK_WIDGET(view), snapshot);
-  gint64 took = g_get_monotonic_time() - start;
+  gint64 took = cpu_time() - start;
   GskRenderNode *node = gtk_snapshot_free_to_node(snapshot);
   g_assert_nonnull(node);
-  g_assert_cmpint(took, <, time_scale() * G_USEC_PER_SEC); /* drawing each letter's place took seconds */
+  g_assert_cmpint(took, <, time_scale() * 2 * G_USEC_PER_SEC); /* drawing each letter's place took seconds */
 
   gsk_render_node_unref(node);
   remove_tab(tab);

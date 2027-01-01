@@ -664,27 +664,27 @@ static void test_running_asks(void)
   const char *command = "sleep 300", *name = "sleep";
 #endif
 
-  run_until(shell_ready, NULL);
-  run_until(shell_runs, NULL);
+  assert_soon(shell_ready, NULL);
+  assert_soon(shell_runs, NULL);
   runs = 0;
   before_leaving(&app, "Close?", "Close", went_on, "arg"); /* at the prompt: no question */
   g_assert_cmpint(runs, ==, 1);
 
   run_in_shell(&app, command);
-  run_until(shell_runs, name);
+  assert_soon(shell_runs, name);
   runs = 0;
   before_leaving(&app, "Close?", "Close", went_on, "arg");
-  run_until(asks, NULL);
+  assert_soon(asks, NULL);
   g_signal_emit_by_name(alert(), "response", 0);
   run_for(50);
   g_assert_cmpint(runs, ==, 0);
   g_assert_true(shell_runs(name));
   before_leaving(&app, "Close?", "Close", went_on, "arg");
-  run_until(asks, NULL);
+  assert_soon(asks, NULL);
   g_signal_emit_by_name(alert(), "response", 1);
-  run_until(has_run, NULL);
+  assert_soon(has_run, NULL);
   shell_type(app.shell.term, "\x03", 1);
-  run_until(shell_runs, NULL);
+  assert_soon(shell_runs, NULL);
 }
 
 /* While the bar offers the last session's journal, new edits do not write over it: Restore still
@@ -1165,7 +1165,8 @@ static void test_lsp_installed_while_open(void)
 {
   char *saved_path = g_strdup(g_getenv("PATH")), *path = file("later.yaml");
   char *dir = g_dir_make_tmp("t-code-later-XXXXXX", NULL), *marker = g_build_filename(dir, "started", NULL);
-  char *body = g_strdup_printf("#!/bin/sh\ntouch '%s'\nexec cat >/dev/null\n", marker);
+  /* (no exec: the shell keeps its output open, or t-code takes the server for gone) */
+  char *body = g_strdup_printf("#!/bin/sh\ntouch '%s'\ncat >/dev/null\n", marker);
   char *server = write_at(dir, "yaml-language-server", body, -1, 0755);
 
   add_cmd(server);
