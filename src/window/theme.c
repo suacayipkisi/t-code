@@ -65,7 +65,8 @@ static const char *const css =
     "headerbar menubar { padding: 0; }"
     "headerbar menubar > item { min-height: 22px; padding: 0 8px; margin: 4px 1px; border-radius: 6px; color: var(--tc-fg); }"
     "headerbar menubar > item:hover { background: color-mix(in srgb, var(--tc-fg) 8%, transparent); }"
-    "headerbar menubar > item:selected { background: color-mix(in srgb, var(--tc-fg) 14%, transparent); color: var(--tc-fg-strong); }"
+    "headerbar menubar > item:selected { background: color-mix(in srgb, var(--tc-fg) 14%, transparent); color: var(--tc-fg-strong);"
+    "  box-shadow: none; }" /* GTK's own blue line under it */
     /* Settings, Keybinds, ... (their windows' "tcode-dialog"): an edge that shows on any theme, black on
      * black too, where the theme's dark shadow does not. */
     "window.csd.tcode-dialog { box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc-fg) 24%, var(--tc-panel)),"
