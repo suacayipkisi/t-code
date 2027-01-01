@@ -312,7 +312,8 @@ void win32_console_init(int argc, char **argv);
  * - no D-Bus: GApplication looks for a session bus, which on Windows means starting gdbus.exe to run one
  *   and waiting for it, at every start (more after an install, the new gdbus.exe being looked through
  *   first). t-code uses none (its own socket finds a running t-code): DBUS_SESSION_BUS_ADDRESS=disabled:,
- *   which fails at once, and GApplication goes on without a bus. */
+ *   which fails at once, and GApplication goes on without a bus.
+ * - the language: Windows' display language, unless LANGUAGE, LC_ALL, LC_MESSAGES or LANG names one. */
 void win32_gtk_env_init(void);
 /* Once GTK has read them: the ones win32_gtk_env_init set go, so the programs t-code starts (a GTK
  * program run in the terminal) do not get them. */

@@ -1003,6 +1003,9 @@ static gboolean gpu_drawing;
 
 void win32_gtk_env_init(void)
 {
+  /* GLib takes the language from the thread's locale, which starts as the region's formats: an English Windows
+   * with Turkey's formats came up in Turkish. */
+  SetThreadLocale(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT));
   for (guint i = 0; i < G_N_ELEMENTS(gtk_env); i++)
     if ((gtk_env[i].set = !g_getenv(gtk_env[i].name)))
       g_setenv(gtk_env[i].name, gtk_env[i].value, TRUE);
