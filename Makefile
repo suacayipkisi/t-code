@@ -302,10 +302,22 @@ build/test-files: tests/test_files.c tests/widgets.h tests/util.h $(wildcard src
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_files.c $(FILES_GIO) src/git/vcs.c src/window/palette.c src/project/templates.c src/application/i18n.c build/resources.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
-# A whole window (every module but main.c): how tabs open and close.
-build/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadway.h tests/ed25519_sign.h $(APP_SRC) $(APP_HDR) build/license.h build/resources.c | build
-	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_window.c \
-	  $(filter-out src/main.c,$(APP_SRC)) build/resources.c $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
+# A whole window (every module but main.c), one program per area: tests/test_window_<area>.c on tests/whole_window.h.
+# t-code's sources are compiled once for all of them, without the log domains (build/obj has those).
+WINDOW_TESTS := $(patsubst tests/test_window_%.c,window-%,$(sort $(wildcard tests/test_window_*.c)))
+WINDOW_TEST_HDR := tests/whole_window.h tests/util.h tests/widgets.h tests/broadway.h tests/ed25519_sign.h
+WINDOW_SRC := $(filter-out src/main.c,$(APP_SRC))
+WINDOW_OBJ := $(patsubst src/%.c,build/test-obj/%.o,$(WINDOW_SRC)) build/test-obj/resources.o
+build/test-obj/%.o: src/%.c build/license.h Makefile | build
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -MMD -MP -c -o $@ $<
+build/test-obj/resources.o: build/resources.c | build
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -c -o $@ $<
+-include $(WINDOW_OBJ:.o=.d)
+$(addprefix build/test-,$(WINDOW_TESTS)): build/test-window-%: tests/test_window_%.c $(WINDOW_TEST_HDR) $(APP_HDR) $(WINDOW_OBJ)
+	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ $< $(WINDOW_OBJ) $(shell pkg-config --libs $(PKGS)) \
+	  $(WIN32_TEST_LIBS)
 
 build/test-about: tests/test_about.c tests/widgets.h tests/util.h src/dialogs/about.c src/application/i18n.c $(APP_HDR) build/license.h | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_about.c src/application/i18n.c \
@@ -363,7 +375,7 @@ build/test-recovery: tests/test_recovery.c tests/util.h src/editor/recovery.c sr
 
 # Every test program, in the order they run. All of them run, and the plugins' tests after them, also
 # when one fails: each failure is written to $(FAILED), listed at the end, and fails make test.
-TEST_PROGRAMS := searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers trust lspinstall linediff fileops lsp debug search-panel editing scm gitpatch repos vcs frameworks testing files window about welcome plugins update recovery registry gpu
+TEST_PROGRAMS := searchmatch i18n log cli children shellenv errtail processes templates detect langenv batch helpers trust lspinstall linediff fileops lsp debug search-panel editing scm gitpatch repos vcs frameworks testing files $(WINDOW_TESTS) about welcome plugins update recovery registry gpu
 FAILED := build/test-failed
 # Some of them check the Turkish text: an old .mo would fail them.
 $(addprefix build/test-,$(TEST_PROGRAMS)): | $(MO)
@@ -517,7 +529,7 @@ test-asan: | build
 ASAN_GTK_DIR  := build/asan/gtk
 ASAN_GTK_LIBS  = $(shell pkg-config --libs $(PKGS))
 ASAN_GTK_ENV  := G_DEBUG=gc-friendly ASAN_OPTIONS=detect_leaks=0:abort_on_error=0 TEST_TIME_SCALE=4
-ASAN_GTK_TESTS := editing lsp window scm files search-panel testing
+ASAN_GTK_TESTS := editing lsp $(WINDOW_TESTS) scm files search-panel testing
 # t-code finds styles/, snippets/ and desktop/ in its executable's parent folder (src/window/paths.c).
 $(ASAN_GTK_DIR):
 	mkdir -p $@
@@ -526,10 +538,17 @@ $(ASAN_GTK_DIR)/test-editing: tests/test_editing.c tests/widgets.h tests/util.h 
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_editing.c $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-lsp: tests/test_lsp.c tests/widgets.h tests/fake_server.h tests/util.h $(PAGE_SRC) $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_lsp.c $(ASAN_GTK_LIBS)
-$(ASAN_GTK_DIR)/test-window: tests/test_window.c tests/util.h tests/widgets.h tests/broadway.h tests/ed25519_sign.h $(APP_SRC) $(APP_HDR) \
-                             build/license.h build/resources.c | $(ASAN_GTK_DIR)
-	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_window.c \
-	  $(filter-out src/main.c,$(APP_SRC)) build/resources.c $(ASAN_GTK_LIBS)
+ASAN_WINDOW_OBJ := $(patsubst build/test-obj/%,$(ASAN_GTK_DIR)/obj/%,$(WINDOW_OBJ))
+$(ASAN_GTK_DIR)/obj/%.o: src/%.c build/license.h Makefile | $(ASAN_GTK_DIR)
+	@mkdir -p $(dir $@)
+	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -MMD -MP -c -o $@ $<
+$(ASAN_GTK_DIR)/obj/resources.o: build/resources.c | $(ASAN_GTK_DIR)
+	@mkdir -p $(dir $@)
+	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -c -o $@ $<
+-include $(ASAN_WINDOW_OBJ:.o=.d)
+$(addprefix $(ASAN_GTK_DIR)/test-,$(WINDOW_TESTS)): $(ASAN_GTK_DIR)/test-window-%: tests/test_window_%.c $(WINDOW_TEST_HDR) $(APP_HDR) \
+                                                   $(ASAN_WINDOW_OBJ)
+	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ $< $(ASAN_WINDOW_OBJ) $(ASAN_GTK_LIBS)
 $(ASAN_GTK_DIR)/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/broadway.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c \
                           src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c \
