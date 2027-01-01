@@ -707,13 +707,26 @@ static gboolean on_extend_selection(GtkTextView *view G_GNUC_UNUSED, GtkTextExte
   return GDK_EVENT_STOP;
 }
 
+/* Whether nobody offers anything on clipboard. */
+static gboolean is_empty(GdkClipboard *clipboard)
+{
+  GdkContentFormats *formats = gdk_clipboard_get_formats(clipboard);
+  gsize types = 0, mimes = 0;
+
+  gdk_content_formats_get_gtypes(formats, &types);
+  gdk_content_formats_get_mime_types(formats, &mimes);
+  return types == 0 && mimes == 0;
+}
+
 /* Primary selection (middle-click paste on Linux): GtkTextView binds its buffer as a live
  * selection clipboard, which clears PRIMARY when the selection collapses. Two marks follow the last
  * non-empty selection (moving them costs nothing, unlike copying its text on every step of a drag);
  * when has-selection drops to FALSE and GtkTextBuffer has just cleared the local primary clipboard
  * (not because another widget or app took ownership), the text between them is published, so
  * clicking elsewhere leaves the last selection pasteable here and in other apps. A selection that
- * was deleted or typed over leaves nothing between the marks and publishes nothing. */
+ * was deleted or typed over leaves nothing between the marks and publishes nothing. Not at once: on X11
+ * the server's answers to the clearing come after it, and GDK took them for the loss of what was just
+ * published (the clipboard stayed empty). */
 static void on_primary_mark_set(GtkTextBuffer *buffer, const GtkTextIter *location G_GNUC_UNUSED, GtkTextMark *mark,
                                 gpointer data G_GNUC_UNUSED)
 {
@@ -734,25 +747,42 @@ static void on_primary_mark_set(GtkTextBuffer *buffer, const GtkTextIter *locati
   gtk_text_buffer_move_mark(buffer, to, &end);
 }
 
-static void on_primary_has_selection(GtkTextBuffer *buffer, GParamSpec *pspec G_GNUC_UNUSED, gpointer data)
+#define PRIMARY_DELAY_MS 50
+
+static gboolean publish_primary(gpointer data)
 {
   GtkWidget *source = data;
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(source));
   GtkTextMark *from = g_object_get_data(G_OBJECT(buffer), "t-code-primary-from");
   GtkTextMark *to = g_object_get_data(G_OBJECT(buffer), "t-code-primary-to");
   GtkTextIter start, end;
 
+  g_object_set_data(G_OBJECT(source), "t-code-primary-timer", NULL);
   if (!from || gtk_text_buffer_get_has_selection(buffer))
-    return;
+    return G_SOURCE_REMOVE;
   GdkClipboard *primary = gtk_widget_get_primary_clipboard(source);
-  if (!gdk_clipboard_is_local(primary) || gdk_clipboard_get_content(primary))
-    return;
+  if (!is_empty(primary)) /* something else was selected meanwhile */
+    return G_SOURCE_REMOVE;
   gtk_text_buffer_get_iter_at_mark(buffer, &start, from);
   gtk_text_buffer_get_iter_at_mark(buffer, &end, to);
   if (gtk_text_iter_compare(&start, &end) >= 0)
-    return;
+    return G_SOURCE_REMOVE;
   char *text = gtk_text_buffer_get_text(buffer, &start, &end, FALSE);
   gdk_clipboard_set_text(primary, text);
   g_free(text);
+  return G_SOURCE_REMOVE;
+}
+
+static void on_primary_has_selection(GtkTextBuffer *buffer, GParamSpec *pspec G_GNUC_UNUSED, gpointer data)
+{
+  GtkWidget *source = data;
+  GdkClipboard *primary = gtk_widget_get_primary_clipboard(source);
+
+  if (gtk_text_buffer_get_has_selection(buffer) || !gdk_clipboard_is_local(primary) ||
+      gdk_clipboard_get_content(primary) || g_object_get_data(G_OBJECT(source), "t-code-primary-timer"))
+    return;
+  g_object_set_data(G_OBJECT(source), "t-code-primary-timer", GINT_TO_POINTER(1));
+  g_timeout_add_full(G_PRIORITY_DEFAULT, PRIMARY_DELAY_MS, publish_primary, g_object_ref(source), g_object_unref);
 }
 
 void editing_attach(Tab *tab)

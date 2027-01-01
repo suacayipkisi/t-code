@@ -2220,6 +2220,16 @@ static char *read_primary(GdkClipboard *primary)
   return out;
 }
 
+static gboolean has_content(gconstpointer clipboard)
+{
+  return gdk_clipboard_get_content((GdkClipboard *)clipboard) != NULL;
+}
+
+static gboolean has_pasted(gconstpointer buffer)
+{
+  return gtk_text_buffer_get_char_count((GtkTextBuffer *)buffer) > (int)strlen("alpha beta gamma\n");
+}
+
 /* Primary selection: selecting text publishes a static copy to the primary clipboard, and clicking
  * elsewhere (collapsing the selection) does not clear it so middle-click paste keeps working. */
 static void test_primary_selection(void)
@@ -2250,13 +2260,15 @@ static void test_primary_selection(void)
   gtk_text_buffer_place_cursor(buffer, &a);
   g_assert_false(gtk_text_buffer_get_has_selection(buffer));
 
+  run_until(has_content, primary); /* published a moment later */
+
   /* The primary clipboard still holds "beta" and pasting from it inserts "beta". */
   char *text = read_primary(primary);
   g_assert_cmpstr(text, ==, "beta");
   g_free(text);
 
   gtk_text_buffer_paste_clipboard(buffer, primary, &a, TRUE);
-  run_for(50);
+  run_until(has_pasted, buffer);
   gtk_text_buffer_get_bounds(buffer, &a, &b);
   char *all = gtk_text_buffer_get_text(buffer, &a, &b, FALSE);
   g_assert_cmpstr(all, ==, "alpha beta gammabeta\n");
