@@ -184,6 +184,7 @@ void update_title(App *t)
                            : g_strdup(gtk_label_get_text(tab->label)); /* not saved yet */
 
   gtk_window_set_title(t->window, name);
+  title_bar_show_project(t, name);
   g_free(name);
 }
 

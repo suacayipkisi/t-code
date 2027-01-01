@@ -611,6 +611,7 @@ use.
   Appearance) leaves the code, the tabs, the line numbers, the title bar's sidebar buttons and a short status bar:
   - panels, menu bar, search bar, minimap, breadcrumbs, sticky scroll, guides, inlay hints, line
     blame and code coloring are off; every shortcut works as before;
+  - the project's name is in the middle of the title bar, where the search bar was (the tooltip has its path);
   - anything can be turned on again in the mode (its key, the Panels menu under t-code's icon, or
     Settings). The mode keeps its own values and panel layout (`[insane-minimal]` in settings.ini),
     and leaving it brings the usual ones back;
@@ -681,8 +682,8 @@ same project. Settings → General → Install updates turns the button off (onl
 - **General:** the interface's language (the desktop's by default; a change shows at the next start; [another one can be added](translating.md)), autosave, reopening the last project, checking for updates (the latest release on
   GitHub against this one, asking once when a newer one is out; "Check for Updates Now" from the
   palette asks at any moment), installing updates (below).
-- **Editor:** minimap, sticky scroll, code coloring, indent guides, indent dots (off by default, on in
-  Insane Minimal mode: `•···` before a line's text, the first dot of each indentation level stronger, or
+- **Editor:** minimap, sticky scroll, code coloring, indent guides, indent dots (off by default:
+  `•···` before a line's text, the first dot of each indentation level stronger, or
   with "Stronger dot first" off the last, `···•`; a tab shows as the spaces it takes), word wrap (off by default; with
   it off, long lines run off the screen and scroll sideways with the horizontal scrollbar or Shift +
   wheel), wrap at ruler (off by default; word wrap then breaks lines at the ruler column, and an

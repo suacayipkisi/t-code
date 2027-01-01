@@ -534,8 +534,13 @@ GtkWidget *title_bar(App *t)
   gtk_widget_add_css_class(t->layout.file_title, "title"); /* the theme's window title */
   gtk_label_set_ellipsize(GTK_LABEL(t->layout.file_title), PANGO_ELLIPSIZE_MIDDLE);
   gtk_widget_set_visible(t->layout.file_title, FALSE);
+  t->layout.project_title = gtk_label_new(NULL);
+  gtk_widget_add_css_class(t->layout.project_title, "title");
+  gtk_label_set_ellipsize(GTK_LABEL(t->layout.project_title), PANGO_ELLIPSIZE_MIDDLE);
   gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), t->layout.search_bar);
-  /* the two take turns as the title widget (title_bar_show_file): the one out of it is kept here */
+  /* the three take turns as the title widget (place_middle): the ones out of it are kept here */
+  g_object_set_data_full(G_OBJECT(header), "t-code-project-title", g_object_ref_sink(t->layout.project_title),
+                         g_object_unref);
   g_object_set_data_full(G_OBJECT(header), "t-code-search-bar", g_object_ref(t->layout.search_bar), g_object_unref);
   g_object_set_data_full(G_OBJECT(header), "t-code-file-title", g_object_ref_sink(t->layout.file_title),
                          g_object_unref);
@@ -592,6 +597,19 @@ static void apply_menu_titles(App *t)
   g_string_free(css, TRUE);
 }
 
+/* The title bar's middle: the one file's name (title_bar_show_file), the search bar, or in Insane Minimal mode,
+ * which has none, the project's name. */
+static void place_middle(App *t)
+{
+  GtkHeaderBar *header = GTK_HEADER_BAR(gtk_window_get_titlebar(t->window));
+  GtkWidget *middle = gtk_widget_get_visible(t->layout.file_title)     ? t->layout.file_title
+                      : t->settings.minimal && !t->settings.search_bar ? t->layout.project_title
+                                                                       : t->layout.search_bar;
+
+  if (header && gtk_header_bar_get_title_widget(header) != middle)
+    gtk_header_bar_set_title_widget(header, middle);
+}
+
 void title_bar_apply(App *t)
 {
   /* a single file alone (title_bar_show_file): its menus open from t-code's icon, as with the bar off */
@@ -608,6 +626,7 @@ void title_bar_apply(App *t)
     gtk_widget_set_visible(t->layout.side_buttons[side], t->settings.side_buttons);
   picker_place(t);
   gtk_widget_set_visible(t->layout.search_bar, t->settings.search_bar && !single);
+  place_middle(t);
   for (size_t i = 0; i < G_N_ELEMENTS(parts); i++) {
     GAction *action = g_action_map_lookup_action(G_ACTION_MAP(t->window), parts[i].action);
     if (action)
@@ -631,8 +650,13 @@ void title_bar_show_file(App *t, const char *name)
     gtk_widget_set_visible(t->layout.logo, bar);
     gtk_widget_set_visible(t->layout.logo_menu, !bar);
   }
-  GtkHeaderBar *header = GTK_HEADER_BAR(gtk_window_get_titlebar(t->window));
-  GtkWidget *middle = name ? t->layout.file_title : t->layout.search_bar;
-  if (header && gtk_header_bar_get_title_widget(header) != middle)
-    gtk_header_bar_set_title_widget(header, middle);
+  place_middle(t);
+}
+
+void title_bar_show_project(App *t, const char *name)
+{
+  if (!t->layout.project_title)
+    return;
+  gtk_label_set_text(GTK_LABEL(t->layout.project_title), name);
+  gtk_widget_set_tooltip_text(t->layout.project_title, t->project.root);
 }

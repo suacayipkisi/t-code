@@ -606,11 +606,16 @@ static void test_minimal_mode(void)
   gtk_widget_set_visible(app.layout.bottom, TRUE);
   settings_set_minimal(&app, TRUE);
   g_assert_true(app.settings.minimal && app.settings.plain && app.settings.square);
-  g_assert_true(app.settings.indent_dots);
+  g_assert_false(app.settings.indent_dots);
+  app.settings.indent_dots = TRUE; /* the mode's own value: the usual one stays off */
   g_assert_false(app.settings.minimap || app.settings.menu_bar || app.settings.search_bar);
   g_assert_true(app.settings.status_bar);
   g_assert_true(status_item_off(&app, "branch"));
   g_assert_false(gtk_widget_get_visible(app.layout.menu_bar));
+  GtkHeaderBar *header = GTK_HEADER_BAR(gtk_window_get_titlebar(app.window));
+  g_assert_true(gtk_header_bar_get_title_widget(header) == app.layout.project_title); /* where the search was */
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(app.layout.project_title)), ==, "project");
+  g_assert_cmpstr(gtk_widget_get_tooltip_text(app.layout.project_title), ==, app.project.root);
   for (int side = 0; side < 3; side++) /* the title bar's buttons still show the sides */
     g_assert_true(gtk_widget_get_visible(app.layout.side_buttons[side]));
   g_assert_false(gtk_widget_get_visible(app.layout.left));
@@ -630,6 +635,8 @@ static void test_minimal_mode(void)
   g_assert_false(gtk_widget_get_visible(app.layout.bottom));
 
   settings_set_minimal(&app, FALSE);
+  g_assert_true(gtk_header_bar_get_title_widget(header) == app.layout.search_bar);
+  g_assert_false(app.settings.indent_dots);
   g_assert_cmpint(app.settings.minimap, ==, minimap);
   g_assert_cmpint(app.settings.menu_bar, ==, menu_bar);
   g_assert_cmpint(app.settings.search_bar, ==, search_bar);

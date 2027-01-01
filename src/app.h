@@ -97,6 +97,7 @@ struct App {
     GtkWidget *logo_menu; /* the icon as a button opening the same menus, while the menu bar is off */
     GtkWidget *side_buttons[3]; /* the title bar's buttons showing or hiding the left, bottom and right sides */
     GtkWidget *search_bar;      /* the title bar's search: opens Go to File, '#' for commands */
+    GtkWidget *project_title;   /* in its place in Insane Minimal mode: the project's name */
     GtkWidget *file_title;      /* in its place, the one file's name: files alone, a single tab (groups.c) */
   } layout;
 
