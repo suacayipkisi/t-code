@@ -4,6 +4,7 @@
 #include "platform/win32-snap.h"
 
 #ifdef G_OS_WIN32
+#include "platform/win32-gpu.h"
 #include <gdk/win32/gdkwin32.h>
 #include <windows.h>
 #include <commctrl.h>
@@ -313,6 +314,8 @@ static LRESULT CALLBACK frame_proc(HWND hwnd, UINT message, WPARAM wparam, LPARA
     settle(hwnd, window);
     return 0;
   }
+  if (message == WM_WINDOWPOSCHANGED)
+    win32_gpu_follow_screen(hwnd); /* before GDK draws its new size */
   if (message == WM_WINDOWPOSCHANGED && !restoring && !moving && !settling) {
     gboolean zoomed = IsZoomed(hwnd), was = window && gtk_window_is_maximized(window);
     if (window && was != zoomed && !IsIconic(hwnd) && !gtk_window_is_fullscreen(window)) {
@@ -452,6 +455,15 @@ static LRESULT CALLBACK tooltip_proc(HWND hwnd, UINT message, WPARAM wparam, LPA
   return DefSubclassProc(hwnd, message, wparam, lparam);
 }
 
+/* GTK makes the window it draws in with the first frame, after the last message about the window's place. */
+static void on_drawn(GdkFrameClock *clock G_GNUC_UNUSED, GtkWidget *window)
+{
+  GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+
+  if (surface && GDK_IS_WIN32_SURFACE(surface))
+    win32_gpu_follow_screen(gdk_win32_surface_get_handle(surface));
+}
+
 static void mouse_through(HWND hwnd)
 {
   SetWindowSubclass(hwnd, tooltip_proc, SUBCLASS_ID, 0);
@@ -470,6 +482,7 @@ static gboolean on_realize(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, c
       HWND hwnd = gdk_win32_surface_get_handle(surface);
       SetWindowSubclass(hwnd, frame_proc, SUBCLASS_ID, (DWORD_PTR)widget);
       scale_text((int)GetDpiForWindow(hwnd));
+      g_signal_connect_object(gdk_surface_get_frame_clock(surface), "after-paint", G_CALLBACK(on_drawn), widget, 0);
     }
     return TRUE;
   }

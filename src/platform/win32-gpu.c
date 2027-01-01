@@ -159,4 +159,83 @@ void win32_gpu_set_corner_radius(int px)
   g_list_free(windows);
 }
 
+/* The window GTK draws in -------------------------------------------------------------------- */
+
+/* GTK 4.24 draws with OpenGL in a hidden window, owned by the one on the screen, and Direct Composition shows
+ * its content there. It stays at 0, 0 of the main screen, and what of it is over no screen is not drawn: on a
+ * second screen higher than the main one, a window's bottom was missing. */
+#define DRAWN_IN L"GdkWin32GL"
+
+static gboolean fits(const RECT *screen, int width, int height)
+{
+  return width <= screen->right - screen->left && height <= screen->bottom - screen->top;
+}
+
+POINT win32_gpu_place(const RECT *screens, int n, const RECT *window)
+{
+  int width = window->right - window->left, height = window->bottom - window->top;
+
+  for (int i = 0; i < n; i++)
+    if (fits(&screens[i], width, height))
+      return (POINT){ screens[i].left, screens[i].top };
+  return (POINT){ window->left, window->top };
+}
+
+typedef struct {
+  RECT rects[16];
+  int n;
+} Screens;
+
+static BOOL CALLBACK add_screen(HMONITOR monitor G_GNUC_UNUSED, HDC dc G_GNUC_UNUSED, LPRECT rect, LPARAM data)
+{
+  Screens *screens = (Screens *)data;
+
+  screens->rects[screens->n++] = *rect;
+  return screens->n < (int)G_N_ELEMENTS(screens->rects);
+}
+
+typedef struct {
+  HWND owner, found;
+} Drawn;
+
+static BOOL CALLBACK find_drawn(HWND hwnd, LPARAM data)
+{
+  Drawn *drawn = (Drawn *)data;
+  wchar_t name[32];
+
+  if (GetWindow(hwnd, GW_OWNER) != drawn->owner || !GetClassNameW(hwnd, name, G_N_ELEMENTS(name)) ||
+      wcscmp(name, DRAWN_IN) != 0)
+    return TRUE;
+  drawn->found = hwnd;
+  return FALSE;
+}
+
+HWND win32_gpu_drawn_in(HWND hwnd)
+{
+  Drawn drawn = { .owner = hwnd };
+
+  EnumThreadWindows(GetCurrentThreadId(), find_drawn, (LPARAM)&drawn);
+  return drawn.found;
+}
+
+void win32_gpu_follow_screen(HWND hwnd)
+{
+  MONITORINFO own = { .cbSize = sizeof own };
+  Screens screens = { .n = 1 }; /* the window's own first */
+  RECT rect, now;
+  HWND drawn;
+
+  if (!win32_gpu_drawing() || IsIconic(hwnd) || !(drawn = win32_gpu_drawn_in(hwnd)) || !GetWindowRect(hwnd, &rect) ||
+      !GetWindowRect(drawn, &now) || !GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &own))
+    return;
+  screens.rects[0] = own.rcMonitor;
+  if (!fits(&own.rcMonitor, rect.right - rect.left, rect.bottom - rect.top))
+    EnumDisplayMonitors(NULL, NULL, add_screen, (LPARAM)&screens);
+  POINT place = win32_gpu_place(screens.rects, screens.n, &rect);
+  if (place.x == now.left && place.y == now.top)
+    return;
+  SetWindowPos(drawn, NULL, place.x, place.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+  InvalidateRect(hwnd, NULL, FALSE); /* all of it drawn again, also what was over no screen */
+}
+
 #endif /* G_OS_WIN32 */

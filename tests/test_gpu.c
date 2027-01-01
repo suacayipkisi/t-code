@@ -238,6 +238,48 @@ static void test_text_scale(void)
   g_object_set(settings, "gtk-xft-dpi", before, NULL);
 }
 
+static void assert_point(POINT at, int x, int y)
+{
+  g_assert_cmpint(at.x, ==, x);
+  g_assert_cmpint(at.y, ==, y);
+}
+
+/* The hidden window GTK draws in is on a screen with all of it: the window's own, or else another, or else it
+ * is where the window is. */
+static void test_drawn_on_screen(void)
+{
+  RECT screens[] = { { 1920, 0, 3840, 1200 }, { 0, 0, 1920, 1080 } };
+  RECT high = { 1920, 0, 3840, 1152 }, small = { 100, 100, 900, 700 }, wide = { 50, 60, 3050, 760 };
+
+  assert_point(win32_gpu_place(screens, 2, &high), 1920, 0);
+  assert_point(win32_gpu_place(screens + 1, 1, &small), 0, 0);
+  RECT main_first[] = { screens[1], screens[0] };
+  assert_point(win32_gpu_place(main_first, 2, &high), 1920, 0); /* too high for the one it is on */
+  assert_point(win32_gpu_place(screens, 2, &wide), 50, 60);
+
+  win32_snap_init();
+  GtkWidget *window = gtk_window_new();
+  gtk_window_set_titlebar(GTK_WINDOW(window), gtk_header_bar_new());
+  gtk_window_present(GTK_WINDOW(window));
+  run_for(500);
+  HWND hwnd = gdk_win32_surface_get_handle(gtk_native_get_surface(GTK_NATIVE(window)));
+  HWND drawn = win32_gpu_drawn_in(hwnd);
+  if (drawn) {
+    MONITORINFO screen = { .cbSize = sizeof screen };
+    RECT rect;
+    GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &screen);
+    SetWindowPos(drawn, NULL, -3000, -3000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(hwnd, NULL, screen.rcMonitor.left + 30, screen.rcMonitor.top + 40, 500, 400,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    run_for(200);
+    GetWindowRect(drawn, &rect);
+    assert_point((POINT){ rect.left, rect.top }, screen.rcMonitor.left, screen.rcMonitor.top);
+  } else {
+    g_test_message("no OpenGL here: only the reckoning was tested");
+  }
+  gtk_window_destroy(GTK_WINDOW(window));
+}
+
 static gboolean always_ready(gpointer data G_GNUC_UNUSED)
 {
   return G_SOURCE_CONTINUE;
@@ -343,6 +385,7 @@ int main(int argc, char **argv)
   g_test_add_data_func("/gpu/minimized-maximized", NULL, test_minimized_maximized);
   g_test_add_data_func("/gpu/minimized-maximized-gtk", GINT_TO_POINTER(1), test_minimized_maximized);
   g_test_add_func("/gpu/text-scale", test_text_scale);
+  g_test_add_func("/gpu/drawn-on-screen", test_drawn_on_screen);
   g_test_add_func("/gpu/resize-draws", test_resize_draws);
   g_test_add_func("/gpu/mouse-through", test_mouse_through);
 #endif

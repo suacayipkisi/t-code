@@ -8,6 +8,8 @@
 #include <gtk/gtk.h>
 
 #ifdef G_OS_WIN32
+#include <windows.h>
+
 /* GTK leaves a transparent strip of at least 12 px around a window it decorates itself, for its shadow and
  * to be resized from, whenever the display says it can draw shadows, which on Windows it always says, and
  * no public call says otherwise. This clears that private flag, only once the public getters agree it is
@@ -23,4 +25,15 @@ void win32_gpu_look(GdkDisplay *display);
  * also for the square theme). It has only two sizes: windows are rounded by 8 px from 6 up, by 4 px under
  * it; menus by 4 px. Windows already open change too. */
 void win32_gpu_set_corner_radius(int px);
+
+/* The hidden window GTK draws hwnd's content in goes to the screen hwnd is on, or only the part of it that
+ * would be on the main screen is drawn. After hwnd moved or changed size, and once GTK has made it. */
+void win32_gpu_follow_screen(HWND hwnd);
+
+/* That hidden window; NULL before the first frame, and without OpenGL. */
+HWND win32_gpu_drawn_in(HWND hwnd);
+
+/* Where it goes for a window at that place: the corner of the first of the screens all of it fits on, or, on
+ * none, where the window is. */
+POINT win32_gpu_place(const RECT *screens, int n, const RECT *window);
 #endif
