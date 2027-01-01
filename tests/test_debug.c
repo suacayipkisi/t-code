@@ -514,6 +514,13 @@ static void test_debugpy(void)
   g_free(dir);
 }
 
+/* gcc adds it on Windows, and lldb wants the file's whole name */
+#ifdef G_OS_WIN32
+#define EXE ".exe"
+#else
+#define EXE ""
+#endif
+
 /* The same program under lldb-dap, which has the program started by the client (runInTerminal): a
  * breakpoint, a logpoint, the stack, a variable, its memory. Skipped without lldb-dap. */
 static void test_lldb(void)
@@ -528,7 +535,7 @@ static void test_lldb(void)
     return;
   }
   char *dir = g_dir_make_tmp("t-code-lldb-XXXXXX", NULL);
-  char *source = g_build_filename(dir, "demo.c", NULL), *exe = g_build_filename(dir, "demo", NULL);
+  char *source = g_build_filename(dir, "demo.c", NULL), *exe = g_build_filename(dir, "demo" EXE, NULL);
   int status = 0;
   g_file_set_contents(source, program, -1, NULL);
   const char *cc[] = { "gcc", "-g", "-O0", "-o", exe, source, NULL };
