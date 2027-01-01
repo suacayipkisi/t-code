@@ -1118,6 +1118,32 @@ static void test_comparison_first_change(void)
   g_free(path);
 }
 
+static gboolean split_laid_out(gconstpointer paned)
+{
+  return gtk_widget_get_width(GTK_WIDGET(paned)) > 0 && gtk_paned_get_position(GTK_PANED(paned)) > 0;
+}
+
+/* A new split stays where it is when one side asks for more room (a tab's close button shows under the
+ * pointer): the other side's text jumped to the side and back. */
+static void test_split_stays(void)
+{
+  open_kept("st1.txt");
+  open_kept("st2.txt");
+  GtkNotebook *left = window_first_group(&app, 0);
+  move_tab(named_tab("st2.txt"), split_group(left, SPLIT_RIGHT));
+  GtkPaned *split = split_parent(tab_group_widget(left));
+  assert_soon(split_laid_out, split);
+  int position = gtk_paned_get_position(split), max = 0;
+  g_object_get(split, "max-position", &max, NULL);
+  g_assert_cmpint(ABS(position - max / 2), <=, 1);
+
+  gtk_widget_set_size_request(tab_group_widget(left), position - 20, -1);
+  gtk_test_widget_wait_for_draw(GTK_WIDGET(split));
+  g_assert_cmpint(gtk_paned_get_position(split), ==, position);
+  gtk_widget_set_size_request(tab_group_widget(left), -1, -1);
+  close_everything();
+}
+
 static void add_tests(void)
 {
   g_test_add_func("/window/temporary-tabs", test_temporary);
@@ -1136,6 +1162,7 @@ static void add_tests(void)
   g_test_add_func("/window/group-tree", test_group_tree);
   g_test_add_func("/window/group-focus", test_group_focus);
   g_test_add_func("/window/open-tabs", test_open_tabs);
+  g_test_add_func("/window/split-stays", test_split_stays);
   g_test_add_func("/window/context-menus", test_context_menus);
 }
 

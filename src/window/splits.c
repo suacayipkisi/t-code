@@ -53,8 +53,9 @@ static void on_max_position(GtkPaned *paned, GParamSpec *pspec G_GNUC_UNUSED, gp
   g_signal_handlers_disconnect_by_func(paned, on_max_position, NULL);
 }
 
-/* A split: start over end (vertical) or left of it; share: the start side's part (0: half, GtkPaned's
- * own choice while its position was never set). */
+/* A split: start over end (vertical) or left of it; share: the start side's part (0: half). Always set: a
+ * GtkPaned without a position divides by what its sides ask for, anew at each layout, and a tab's close
+ * button that shows under the pointer moved the whole other side. */
 static GtkPaned *new_split(gboolean vertical, double share)
 {
   GtkPaned *paned = GTK_PANED(gtk_paned_new(vertical ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL));
@@ -62,12 +63,10 @@ static GtkPaned *new_split(gboolean vertical, double share)
   gtk_widget_set_hexpand(GTK_WIDGET(paned), TRUE);
   gtk_widget_set_vexpand(GTK_WIDGET(paned), TRUE);
   g_object_set_data(G_OBJECT(paned), "t-code-split", GINT_TO_POINTER(1));
-  if (share > 0) {
-    double *kept = g_new(double, 1);
-    *kept = share;
-    g_object_set_data_full(G_OBJECT(paned), "t-code-share", kept, g_free);
-    g_signal_connect(paned, "notify::max-position", G_CALLBACK(on_max_position), NULL);
-  }
+  double *kept = g_new(double, 1);
+  *kept = share > 0 ? share : 0.5;
+  g_object_set_data_full(G_OBJECT(paned), "t-code-share", kept, g_free);
+  g_signal_connect(paned, "notify::max-position", G_CALLBACK(on_max_position), NULL);
   return paned;
 }
 
