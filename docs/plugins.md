@@ -452,6 +452,10 @@ and empty text are both unambiguous.
 `pick` and `ask` wait for the user. Until they are answered, t-code reads no further requests from
 that connection, so the answers stay in order.
 
+Requests about the active editor's text (`get-text`, `insert`, `edit`, `save`, …) wait while its file is
+still being read, so `open` followed by `replace-all` is safe. They stay with that file when the user
+switches tabs meanwhile, and answer `error no-editor` when its tab is closed first.
+
 "Done" means t-code took the request. Some requests finish later: `save` writes the file in the
 background, and `open` loads the file in the background. Listen for `did_save` / `did_open` when the
 moment matters.

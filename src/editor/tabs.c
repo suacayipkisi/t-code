@@ -33,6 +33,7 @@
 /* The page went (its tab closed, or t-code quits): frees everything the tab holds. */
 static void tab_free(Tab *tab)
 {
+  socket_editor_closed(tab);
   if (tab->kind == TAB_EDITOR && tab->path && !tab->compare.with && tab->view)
     socket_did_close(tab->app, tab->path);
   if (tab->preview)

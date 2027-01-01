@@ -19,6 +19,7 @@
 #include "application/identity.h"
 #include "debug/debugger.h"
 #include "editor/editor.h"
+#include "editor/editorview.h"
 #include "editor/preview/preview.h"
 #include "editor/tabs.h"
 #include "git/compare.h"
@@ -53,10 +54,13 @@ static const char *owner_of(Client *c)
   return c->owner ? c->owner : "socket";
 }
 
+/* The editor a request that waited for its file is about, while it runs: another tab may be active by then. */
+static Tab *waited_for;
+
 /* The active tab, when it is an editor with its text. */
 static Tab *active_editor(App *t)
 {
-  Tab *tab = current_tab(t);
+  Tab *tab = waited_for ? waited_for : current_tab(t);
 
   return tab && tab->kind == TAB_EDITOR && tab->buffer ? tab : NULL;
 }
@@ -1198,7 +1202,8 @@ static gboolean do_terminal_close(Client *c, const char *arg)
 
 typedef enum {
   NEEDS_NOTHING,
-  NEEDS_EDITOR, /* the active tab is an editor */
+  NEEDS_EDITOR, /* the active tab is an editor, its file loaded */
+  NEEDS_LOADED, /* the same when it is an editor; it need not be one */
   NEEDS_PATH,   /* the argument is an absolute path */
 } Needs;
 
@@ -1218,7 +1223,7 @@ static const Request requests[] = {
   { "subscribe",          NEEDS_NOTHING, 0,               FALSE, do_subscribe },
   { "get-file",           NEEDS_NOTHING, 0,               FALSE, do_get_file },
   { "get-project",        NEEDS_NOTHING, 0,               FALSE, do_get_project },
-  { "get-text",           NEEDS_NOTHING, 0,               FALSE, do_get_text },
+  { "get-text",           NEEDS_LOADED,  0,               FALSE, do_get_text },
   { "get-cursor",         NEEDS_EDITOR,  0,               FALSE, do_get_cursor },
   { "get-selection",      NEEDS_EDITOR,  0,               FALSE, do_get_selection },
   { "set-selection",      NEEDS_EDITOR,  0,               FALSE, do_set_selection },
@@ -1283,6 +1288,62 @@ static gboolean permitted(Client *c, PluginPermissions permission)
   return plugin && (plugin->permissions & permission);
 }
 
+/* Requests about a file that is still being read (opened a moment ago, or changed on disk): the text read
+ * would go into what they put there. Each waits for its file, and its connection's next ones with it. */
+typedef struct {
+  Client *client;
+  const Request *request;
+  char *arg;
+  Tab *tab;
+} Waiting;
+
+static GQueue waiting = G_QUEUE_INIT; /* in the order they came */
+
+static void wait_for_file(Client *c, const Request *request, const char *arg, Tab *tab)
+{
+  Waiting *w = g_new(Waiting, 1);
+
+  *w = (Waiting){ c, request, g_strdup(arg), tab };
+  g_queue_push_tail(&waiting, w);
+}
+
+/* The first request waiting for tab, taken off the queue, or NULL. */
+static Waiting *next_waiting(Tab *tab)
+{
+  for (GList *l = waiting.head; l; l = l->next) {
+    Waiting *w = l->data;
+    if (w->tab == tab) {
+      g_queue_delete_link(&waiting, l);
+      return w;
+    }
+  }
+  return NULL;
+}
+
+void socket_editor_loaded(Tab *tab)
+{
+  for (Waiting *w; !tab->view->loading && (w = next_waiting(tab));) {
+    waited_for = tab;
+    socket_handling = TRUE;
+    w->request->run(w->client, w->arg);
+    socket_handling = FALSE;
+    waited_for = NULL;
+    client_resume(w->client);
+    g_free(w->arg);
+    g_free(w);
+  }
+}
+
+void socket_editor_closed(Tab *tab)
+{
+  for (Waiting *w; (w = next_waiting(tab));) {
+    answer_error(w->client, "no-editor", "its tab was closed before the file was read");
+    client_resume(w->client);
+    g_free(w->arg);
+    g_free(w);
+  }
+}
+
 gboolean handle(Client *c, const char *command, const char *arg)
 {
   for (guint i = 0; i < G_N_ELEMENTS(requests); i++) {
@@ -1298,8 +1359,13 @@ gboolean handle(Client *c, const char *command, const char *arg)
                                       r->permission == PLUGIN_EDIT ? "edit" : "terminal");
       answer_error(c, "not-permitted", message);
       g_free(message);
-    } else
-      return r->run(c, arg);
+    } else {
+      Tab *tab = r->needs == NEEDS_EDITOR || r->needs == NEEDS_LOADED ? active_editor(c->app) : NULL;
+      if (!tab || !tab->view || !tab->view->loading)
+        return r->run(c, arg);
+      wait_for_file(c, r, arg, tab);
+      return FALSE;
+    }
     return TRUE;
   }
   char *message = g_strdup_printf("never heard of %s", command);

@@ -688,6 +688,7 @@ static void on_loaded(GObject *source, GAsyncResult *result, gpointer data)
       socket_did_open(tab->app, tab->path);
     g_free(text);
     recovery_check_and_prompt(tab);
+    socket_editor_loaded(tab);
   }
   g_clear_error(&error);
   g_object_unref(job->cancel);

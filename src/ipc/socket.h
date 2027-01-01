@@ -18,6 +18,9 @@ void start_socket(App *t);
 /* env with what a program t-code starts needs to reach the socket: $TCODE_SOCKET, on Windows
  * $TCODE_TCP and $TCODE_TCP_KEY too. Takes env, returns it (g_environ_setenv). */
 char **socket_environ(App *t, char **env);
+/* The editor's file is read, or its tab goes: the requests that waited for its text run, or are refused. */
+void socket_editor_loaded(Tab *tab);
+void socket_editor_closed(Tab *tab);
 /* Events for "subscribe" clients (one JSON line each; nothing is done when nobody listens): a file
  * loaded, saved, its tab closed ... */
 void socket_did_open(App *t, const char *path);

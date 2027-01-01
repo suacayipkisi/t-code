@@ -1508,17 +1508,18 @@ static gboolean build_label_is(gconstpointer text)
   return strcmp(gtk_label_get_text(app.status.build), text) == 0;
 }
 
-static char *current_text(void)
+/* An editor's whole text (free it). */
+static char *text_of(Tab *tab)
 {
   GtkTextIter start, end;
 
-  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(current_tab(&app)->buffer), &start, &end);
-  return gtk_text_buffer_get_text(GTK_TEXT_BUFFER(current_tab(&app)->buffer), &start, &end, TRUE);
+  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(tab->buffer), &start, &end);
+  return gtk_text_buffer_get_text(GTK_TEXT_BUFFER(tab->buffer), &start, &end, FALSE);
 }
 
 static gboolean current_text_is(gconstpointer want)
 {
-  char *text = current_text();
+  char *text = text_of(current_tab(&app));
   gboolean is = strcmp(text, want) == 0;
 
   g_free(text);
@@ -1527,7 +1528,7 @@ static gboolean current_text_is(gconstpointer want)
 
 static gboolean current_text_has(gconstpointer part)
 {
-  char *text = current_text();
+  char *text = text_of(current_tab(&app));
   gboolean has = strstr(text, part) != NULL;
 
   g_free(text);
@@ -1849,6 +1850,24 @@ static void tapi_expect(TapiConn *c, const char *request, const char *expected)
   g_free(answer);
 }
 
+/* A request alone, and the next answer line alone: for one that is answered later. */
+static void tapi_write(TapiConn *c, const char *request)
+{
+  char *line = g_strconcat(request, "\n", NULL);
+
+  g_assert_true(g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(c->conn)), line, strlen(line), NULL,
+                                          NULL, NULL));
+  g_free(line);
+}
+
+static void tapi_answer(TapiConn *c, const char *expected)
+{
+  char *answer = read_socket_line(c->input);
+
+  g_assert_cmpstr(answer, ==, expected);
+  g_free(answer);
+}
+
 /* The text after a "ok" line: up to the NUL. */
 static char *tapi_text(TapiConn *c)
 {
@@ -2038,6 +2057,77 @@ static void test_socket_tapi_editing(void)
   tapi_close(&c);
   close_everything();
   g_free(path);
+}
+
+/* Requests about a file still being read wait for it: its text used to go into what they had put there. They
+ * stay with that file when another tab is shown meanwhile, and are refused when its tab goes. */
+static void test_socket_tapi_loading(void)
+{
+  char *big = file("tapi-big.txt"), *path = file("tapi-slow.txt"), *other = file("tapi-other.txt");
+  char *filler = g_strnfill(4 * 1000 * 1000, 'x'), *request, *text;
+  TapiConn c, second;
+  Tab *tab;
+
+  for (int i = 99; i < 4 * 1000 * 1000; i += 100)
+    filler[i] = '\n';
+  g_assert_true(g_file_set_contents(big, filler, -1, NULL));
+  g_assert_true(g_file_set_contents(path, "slow\n", -1, NULL));
+  g_assert_true(g_file_set_contents(other, "other\n", -1, NULL));
+  close_everything();
+  c = tapi_connect("hello tapi_1");
+  second = tapi_connect("hello tapi_1");
+
+  request = g_strdup_printf("open %s", big);
+  tapi_expect(&c, request, "ok");
+  g_free(request);
+  tapi_expect(&c, "replace-all new", "ok");
+  tapi_expect(&c, "get-text", "ok");
+  text = tapi_text(&c);
+  g_assert_cmpstr(text, ==, "new");
+  g_free(text);
+  tab = find_tab(&app, TAB_EDITOR, big);
+  g_assert_false(tab->view->loading);
+  g_assert_true(gtk_text_buffer_get_modified(GTK_TEXT_BUFFER(tab->buffer)));
+  gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(tab->buffer), FALSE);
+
+  open_kept("tapi-other.txt");
+  open_kept("tapi-slow.txt");
+  tab = find_tab(&app, TAB_EDITOR, path);
+  tab->view->loading = TRUE; /* as if it were still being read */
+  tapi_write(&c, "replace-all changed");
+  for (int i = 0; i < 5; i++) /* the other connection is served meanwhile; c's request is in by then */
+    tapi_expect(&second, "say hi", "ok");
+  select_tab(find_tab(&app, TAB_EDITOR, other));
+  tab->view->loading = FALSE;
+  socket_editor_loaded(tab);
+  tapi_answer(&c, "ok");
+  text = text_of(tab);
+  g_assert_cmpstr(text, ==, "changed");
+  g_free(text);
+  text = text_of(find_tab(&app, TAB_EDITOR, other));
+  g_assert_cmpstr(text, ==, "other\n");
+  g_free(text);
+  gtk_text_buffer_set_modified(GTK_TEXT_BUFFER(tab->buffer), FALSE);
+
+  select_tab(tab);
+  tab->view->loading = TRUE;
+  tapi_write(&c, "insert late");
+  for (int i = 0; i < 5; i++)
+    tapi_expect(&second, "say hi", "ok");
+  remove_tab(tab);
+  tapi_answer(&c, "error no-editor its tab was closed before the file was read");
+  tapi_expect(&c, "say still here", "ok"); /* its next requests are read */
+
+  tapi_close(&c);
+  tapi_close(&second);
+  close_everything();
+  g_unlink(big);
+  g_unlink(path);
+  g_unlink(other);
+  g_free(big);
+  g_free(path);
+  g_free(other);
+  g_free(filler);
 }
 
 static GtkWidget *focused_entry(void);
@@ -10243,15 +10333,6 @@ static void test_debugging_conditions(void)
   g_free(gcc);
 }
 
-/* An editor's whole text (free it). */
-static char *text_of(Tab *tab)
-{
-  GtkTextIter start, end;
-
-  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(tab->buffer), &start, &end);
-  return gtk_text_buffer_get_text(GTK_TEXT_BUFFER(tab->buffer), &start, &end, FALSE);
-}
-
 static gboolean disassembly_ready(gconstpointer data G_GNUC_UNUSED)
 {
   Tab *tab = app.debug.disassembly ? find_tab(&app, TAB_EDITOR, app.debug.disassembly) : NULL;
@@ -10461,6 +10542,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-tapi", test_socket_tapi);
   g_test_add_func("/window/frames", test_frames);
   g_test_add_func("/window/socket-tapi-editing", test_socket_tapi_editing);
+  g_test_add_func("/window/socket-tapi-loading", test_socket_tapi_loading);
   g_test_add_func("/window/socket-tapi-pick", test_socket_tapi_pick);
   g_test_add_func("/window/socket-tapi-diagnostics", test_socket_tapi_diagnostics);
   g_test_add_func("/window/socket-tapi-terminals", test_socket_tapi_terminals);
