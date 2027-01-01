@@ -9228,6 +9228,7 @@ static void test_user_shortcuts(void)
 
   g_assert_cmpstr(command_shortcut(block), ==, "Alt+C");
   g_assert_false(command_shortcut_changed(block));
+  g_assert_cmpstr(command_shortcut(command_named("Show Hover")), ==, "Alt+K");
   g_assert_cmpint(command_set_shortcut(&app, line, GDK_KEY_C, GDK_ALT_MASK), ==, block);
   g_assert_cmpstr(command_shortcut(line), ==, "Alt+C");
   g_assert_null(command_shortcut(block));

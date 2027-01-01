@@ -416,7 +416,7 @@ static const Command commands[] = {
   { N_("Format Document"), "<Shift><Alt>f|<Alt>f", "Shift+Alt+F", format, TRUE, FALSE, FALSE },
   { N_("Trigger Suggest"), "<Control>space", "Ctrl+Space", suggest, TRUE, FALSE, FALSE },
   { N_("Trigger Parameter Hints"), "<Control><Shift>space", "Ctrl+Shift+Space", parameter_hints, TRUE, FALSE, FALSE },
-  { N_("Show Hover"), NULL, NULL, show_hover, TRUE, FALSE, FALSE },
+  { N_("Show Hover"), "<Alt>k", "Alt+K", show_hover, TRUE, FALSE, FALSE },
   { N_("Build"), "<Control><Shift>b", "Ctrl+Shift+B", build, FALSE, FALSE, FALSE },
   { N_("Test"), NULL, NULL, test_project, FALSE, FALSE, FALSE },
   { N_("Test: Run All Tests"), NULL, NULL, run_all_tests, FALSE, FALSE, FALSE },

@@ -616,8 +616,7 @@ use.
     and leaving it brings the usual ones back;
   - typing opens no completion list: `Ctrl+Space` does, at the editor's bottom right (top right
     while the cursor is down there). Parameter hints and hovers show there too;
-    "Show Hover" in the command palette shows the hover for the cursor, without the mouse (in every
-    mode; give it a key in Keyboard Shortcuts);
+    `Alt+K` (Show Hover) shows the hover for the cursor, without the mouse (in every mode);
   - the status bar lists the keys most useful right now: for the code, a selection, a problem, the
     completion list, Files, a terminal, a search, a program being debugged. They follow your own
     shortcuts; right-click the bar to hide them ("Key Hints").
@@ -903,6 +902,7 @@ key) and the results drop down from the bar.
 | editor      | `F12`, `Ctrl+Click` / `Alt+←`          | go to definition / back                   |
 | editor      | `Ctrl+Click` on a web link             | open it in the default browser            |
 | editor      | `Shift+F12` / `F2`                     | find all references / rename symbol       |
+| editor      | `Alt+K`                                | show the hover for the cursor: type, documentation, problems |
 | editor      | `Shift+Alt+H`                          | call hierarchy (the Hierarchy panel)      |
 | editor      | hold `Ctrl+Alt`                        | inlay hints the other way while held      |
 | editor      | `Shift+Alt+F`                          | format the file with clangd               |
