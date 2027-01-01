@@ -141,7 +141,7 @@ static LRESULT CALLBACK splash_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
       else
         InvalidateRect(hwnd, NULL, FALSE);
       return 0;
-    case WM_MOUSEACTIVATE: return MA_NOACTIVATE; /* the window t-code shows takes the focus, not this */
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE; /* a click on it changes nothing */
     case WM_CLOSE: DestroyWindow(hwnd); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     default: return DefWindowProcW(hwnd, message, wparam, lparam);
@@ -186,6 +186,9 @@ static DWORD WINAPI splash_thread(LPVOID data G_GNUC_UNUSED)
   ReleaseDC(win.hwnd, dc);
 
   ShowWindow(win.hwnd, SW_SHOWNOACTIVATE);
+  /* In front while t-code may still go there (what started it is): Windows lets only the program in front
+   * bring up a window, and t-code's comes seconds later. Another window picked meanwhile stays in front. */
+  SetForegroundWindow(win.hwnd);
   UpdateWindow(win.hwnd);
   SetEvent(win.ready);
   SetTimer(win.hwnd, TICK, 15, NULL);

@@ -98,7 +98,9 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\t-code"; ValueTy
 Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\t-code\command"; ValueType: string; ValueData: """{app}\bin\t-code.exe"" ""%V"""; Tasks: foldermenu
 
 [Run]
-Filename: "{app}\bin\t-code.exe"; Description: "{cm:LaunchProgram,T-Code}"; Flags: nowait postinstall skipifsilent
+; waituntilidle: until its start-up screen is there. Setup, the window in front, closes only then: closed
+; sooner, Windows put Explorer in front and t-code behind it
+Filename: "{app}\bin\t-code.exe"; Description: "{cm:LaunchProgram,T-Code}"; Flags: waituntilidle postinstall skipifsilent
 ; t-code's own update (src/update/update.c) runs this silently once t-code closed: it starts again
 Filename: "{app}\bin\t-code.exe"; Flags: nowait postinstall skipifnotsilent runasoriginaluser; Check: RestartAsked
 Filename: "{app}\README.txt"; Description: "{cm:ViewReadme}"; Flags: postinstall shellexec skipifsilent unchecked
@@ -211,8 +213,13 @@ begin
   if FindFirst(Folder + '\' + Pattern, Found) then
     try
       repeat
-        if (Found.Name <> '.') and (Found.Name <> '..') then
-          DelTree(Folder + '\' + Found.Name, True, True, True);
+        if (Found.Name <> '.') and (Found.Name <> '..') then begin
+          { DelTree takes a folder only: for a file it did nothing }
+          if (Found.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+            DelTree(Folder + '\' + Found.Name, True, True, True)
+          else
+            DeleteFile(Folder + '\' + Found.Name);
+        end;
       until not FindNext(Found);
     finally
       FindClose(Found);
