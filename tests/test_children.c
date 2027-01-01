@@ -7,6 +7,7 @@
 #include "application/children.h"
 #include "util.h"
 
+#include <glib/gstdio.h>
 #include <signal.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -87,12 +88,11 @@ static void test_children_none(void)
   children_free(NULL);
 }
 
-/* A ping that never runs (suspended), as a child of parent (NULL: this program). */
-static HANDLE sleeper(HANDLE parent)
+/* A program that never runs (suspended), as a child of parent (NULL: this program). */
+static HANDLE sleeper_of(wchar_t *line, HANDLE parent)
 {
   STARTUPINFOEXW si = { .StartupInfo.cb = sizeof si };
   PROCESS_INFORMATION pi;
-  wchar_t line[] = L"ping -n 300 127.0.0.1";
   SIZE_T size = 0;
 
   InitializeProcThreadAttributeList(NULL, 1, 0, &size);
@@ -110,11 +110,111 @@ static HANDLE sleeper(HANDLE parent)
   return pi.hProcess;
 }
 
+static HANDLE sleeper(HANDLE parent)
+{
+  wchar_t line[] = L"ping -n 300 127.0.0.1";
+
+  return sleeper_of(line, parent);
+}
+
 static void end_sleeper(HANDLE process)
 {
   TerminateProcess(process, 1);
   WaitForSingleObject(process, 10000);
   CloseHandle(process);
+}
+
+/* A copy of ping named root/sub/bash.exe, started suspended. */
+static HANDLE bash_sleeper(const char *root, const char *sub, HANDLE parent)
+{
+  char *dir = g_build_filename(root, sub, NULL), *exe = g_build_filename(dir, "bash.exe", NULL);
+  char *ping = g_build_filename(g_getenv("SYSTEMROOT"), "System32", "PING.EXE", NULL), *bytes;
+  char *line = g_strdup_printf("\"%s\"", exe);
+  gsize length;
+
+  g_mkdir_with_parents(dir, 0755);
+  if (!g_file_test(exe, G_FILE_TEST_EXISTS)) {
+    g_assert_true(g_file_get_contents(ping, &bytes, &length, NULL));
+    g_assert_true(g_file_set_contents(exe, bytes, (gssize)length, NULL));
+    g_free(bytes);
+  }
+  wchar_t *wide = g_utf8_to_utf16(line, -1, NULL, NULL, NULL);
+  HANDLE process = sleeper_of(wide, parent);
+  g_free(wide);
+  g_free(line);
+  g_free(ping);
+  g_free(exe);
+  g_free(dir);
+  return process;
+}
+
+/* Git for Windows' bin/bash.exe starts usr/bin/bash.exe: that one is the shell, no program run in it. A bash
+ * typed into a shell is a program. */
+static void test_shell_behind(void)
+{
+  char *root = g_dir_make_tmp("t-code-shell-XXXXXX", NULL);
+  HANDLE starter = bash_sleeper(root, "bin", NULL);
+  int pid = (int)GetProcessId(starter);
+
+  g_assert_cmpint(win32_shell_behind(pid), ==, pid); /* it has started nothing yet */
+  HANDLE shell = bash_sleeper(root, "usr/bin", starter);
+  int real = (int)GetProcessId(shell);
+  g_assert_cmpint(win32_shell_behind(pid), ==, real);
+  g_assert_cmpint(win32_first_child(real), ==, 0);
+  HANDLE typed = bash_sleeper(root, "usr/bin", shell);
+  g_assert_cmpint(win32_shell_behind(real), ==, real);
+  g_assert_cmpint(win32_first_child(win32_shell_behind(pid)), ==, (int)GetProcessId(typed));
+
+  end_sleeper(typed);
+  end_sleeper(shell);
+  end_sleeper(starter);
+  const char *left[] = { "bin/bash.exe", "bin", "usr/bin/bash.exe", "usr/bin", "usr", "" };
+  for (gsize i = 0; i < G_N_ELEMENTS(left); i++) {
+    char *path = g_build_filename(root, left[i], NULL);
+    g_assert_cmpint(g_remove(path), ==, 0);
+    g_free(path);
+  }
+  g_free(root);
+}
+
+/* What bash started shows as the program it runs: a program of MSYS2's own, which is no child of it, and one of
+ * Windows, which a copy of bash waits for. */
+static void test_shell_program(gconstpointer data)
+{
+  const char *const *bashes =
+      (const char *[]){ "C:/msys64/usr/bin/bash.exe", "C:/Program Files/Git/bin/bash.exe", NULL };
+  const char *const *command = data; /* what it runs, and its name */
+  int tried = 0;
+
+  for (; *bashes; bashes++) {
+    if (!g_file_test(*bashes, G_FILE_TEST_EXISTS))
+      continue;
+    char *text = g_strdup_printf("\"%s\" --noprofile --norc -c \"%s; true\"", *bashes, command[0]);
+    wchar_t *wide = g_utf8_to_utf16(text, -1, NULL, NULL, NULL);
+    STARTUPINFOW si = { .cb = sizeof si };
+    PROCESS_INFORMATION pi;
+    Win32Proc found = { 0 };
+    int program = 0;
+    g_assert_true(CreateProcessW(NULL, wide, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi));
+    for (int i = 0; i < 400 && g_strcmp0(found.name, command[1]) != 0; i++) {
+      g_usleep(50000);
+      g_clear_pointer(&found.name, g_free);
+      program = win32_shell_program((int)pi.dwProcessId);
+      if (program && !win32_proc_read(program, &found))
+        found.name = NULL;
+    }
+    g_assert_cmpstr(found.name, ==, command[1]);
+    g_free(found.name);
+    kill(program, SIGTERM);
+    g_assert_cmpint(WaitForSingleObject(pi.hProcess, 10000), ==, WAIT_OBJECT_0);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    g_free(wide);
+    g_free(text);
+    tried++;
+  }
+  if (!tried)
+    g_test_skip("no MSYS2 or Git bash here");
 }
 
 static DWORD WINAPI no_work(void *data G_GNUC_UNUSED)
@@ -305,6 +405,11 @@ int main(int argc, char **argv)
   g_test_add_func("/children/none", test_children_none);
 #ifdef G_OS_WIN32
   g_test_add_func("/children/reused-pid", test_children_reused_pid);
+  g_test_add_func("/children/shell-behind", test_shell_behind);
+  static const char *const own[] = { "/usr/bin/sleep 300", "sleep" };
+  static const char *const windows[] = { "ping -n 300 127.0.0.1", "PING" };
+  g_test_add_data_func("/children/shell-program", own, test_shell_program);
+  g_test_add_data_func("/children/shell-program-windows", windows, test_shell_program);
 #endif
   return g_test_run();
 }

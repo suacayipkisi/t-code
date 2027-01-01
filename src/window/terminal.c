@@ -592,7 +592,7 @@ static int shell_foreground(VteTerminal *term)
 #ifdef G_OS_WIN32
   /* no process groups: the program the shell started, if one runs */
   Shell *shell = shell_of(term);
-  int group = shell && shell->pid > 0 ? win32_first_child(shell->pid) : 0;
+  int group = shell && shell->pid > 0 ? win32_first_child(win32_shell_behind(shell->pid)) : 0;
 #else
   VtePty *pty = vte_terminal_get_pty(term);
   int group = pty ? tcgetpgrp(vte_pty_get_fd(pty)) : -1;
@@ -639,7 +639,11 @@ static void type_in_shell(VteTerminal *term, const char *command)
 static char *running_in(VteTerminal *term)
 {
   Shell *shell = shell_of(term);
+#ifdef G_OS_WIN32
+  int group = shell && shell->pid > 0 && !shell->program ? win32_shell_program(shell->pid) : 0;
+#else
   int group = shell && shell->pid > 0 && !shell->program ? shell_foreground(term) : 0;
+#endif
 
   return group && group != shell->pid && procs_older_than(group, BRIEF_SECONDS) ? program_name(group) : NULL;
 }

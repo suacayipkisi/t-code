@@ -201,6 +201,12 @@ char *win32_proc_exe(int pid);
 
 /* A process pid started that still runs (not its console host), 0 when there is none. */
 int win32_first_child(int pid);
+/* The shell behind pid: Git for Windows' bin/bash.exe only starts usr/bin/bash.exe and waits for it. pid itself
+ * for any other program. */
+int win32_shell_behind(int pid);
+/* The program running in the shell pid (or behind it), 0 at its prompt: also one an MSYS2 or Git shell started,
+ * which is no child of it (its parent was a copy of the shell that is gone), one in the background included. */
+int win32_shell_program(int pid);
 
 /* pid may be an int or a GPid holding a process id */
 #define kill(pid, sig) win32_kill((intptr_t)(pid), (sig))

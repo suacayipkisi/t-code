@@ -388,6 +388,80 @@ int win32_first_child(int pid)
   return found;
 }
 
+int win32_shell_behind(int pid)
+{
+  char *exe = win32_proc_exe(pid), *bin = exe ? strrchr(exe, '/') : NULL;
+  int child = bin && bin - exe >= 4 && g_ascii_strncasecmp(bin - 4, "/bin", 4) == 0 ? win32_first_child(pid) : 0;
+  char *behind = child ? win32_proc_exe(child) : NULL;
+  char *real = behind ? g_strdup_printf("%.*s/usr/bin%s", (int)(bin - 4 - exe), exe, bin) : NULL;
+  gboolean starter = real && g_ascii_strcasecmp(real, behind) == 0;
+
+  g_free(real);
+  g_free(behind);
+  g_free(exe);
+  return starter ? child : pid;
+}
+
+/* The console host of the process (NtQueryInformationProcess, ProcessConsoleHostProcess), 0 without one. */
+static ULONG_PTR console_host(int pid)
+{
+  typedef LONG(WINAPI * Query)(HANDLE, int, void *, ULONG, ULONG *);
+  static Query query;
+  HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+  ULONG_PTR host = 0;
+
+  if (!query) {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    query = ntdll ? (Query)(void *)GetProcAddress(ntdll, "NtQueryInformationProcess") : NULL;
+  }
+  if (h && (!query || query(h, 49, &host, sizeof host, NULL) < 0))
+    host = 0;
+  if (h)
+    CloseHandle(h);
+  return host & ~(ULONG_PTR)3; /* the low bits are flags */
+}
+
+/* A process in the shell's console besides it and pid. Not ssh-agent or gpg-agent: they stay when it closes. */
+static int in_console_of(int shell, int pid)
+{
+  GHashTable *table = snapshot(FALSE);
+  ULONG_PTR host = table ? console_host(shell) : 0;
+  GHashTableIter iter;
+  gpointer key, value;
+
+  if (!host)
+    return 0;
+  g_hash_table_iter_init(&iter, table);
+  while (g_hash_table_iter_next(&iter, &key, &value)) {
+    int other = GPOINTER_TO_INT(key);
+    Entry *e = value;
+    if (other > 4 && other != shell && other != pid && other != (int)GetCurrentProcessId() && e->name &&
+        g_ascii_strcasecmp(e->name, "conhost") != 0 && !g_str_has_suffix(e->name, "-agent") &&
+        console_host(other) == host)
+      return other;
+  }
+  return 0;
+}
+
+int win32_shell_program(int pid)
+{
+  int shell = win32_shell_behind(pid), child = win32_first_child(shell);
+  char *exe = win32_proc_exe(shell), *child_exe = child ? win32_proc_exe(child) : NULL;
+
+  if (!child && exe) {
+    char *dir = g_path_get_dirname(exe);
+    if (g_str_has_suffix(dir, "/usr/bin"))
+      child = in_console_of(shell, pid);
+    g_free(dir);
+  } else if (g_strcmp0(exe, child_exe) == 0) { /* the copy of the shell that waits for a Windows program */
+    int program = win32_first_child(child);
+    child = program ? program : child;
+  }
+  g_free(child_exe);
+  g_free(exe);
+  return child;
+}
+
 void win32_kill_children(int pid)
 {
   if (pid > 0)
