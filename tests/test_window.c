@@ -186,13 +186,28 @@ static void close_everything(void)
   run_for(50);
 }
 
+static gboolean current_loaded(gconstpointer data G_GNUC_UNUSED)
+{
+  Tab *tab = current_tab(&app);
+
+  return !tab || tab->kind != TAB_EDITOR || !tab->view || !tab->view->loading;
+}
+
+/* The file just opened is read: under load it comes late, over the text and the cursor a test has set. */
+static void wait_loaded(void)
+{
+  run_until(current_loaded, NULL);
+  g_assert_true(current_loaded(NULL));
+  run_for(20);
+}
+
 static void open_temporary(const char *name)
 {
   char *path = file(name);
 
   open_file_temporary(&app, path);
   g_free(path);
-  run_for(20);
+  wait_loaded();
 }
 
 static void open_kept(const char *name)
@@ -201,7 +216,7 @@ static void open_kept(const char *name)
 
   open_file(&app, path);
   g_free(path);
-  run_for(20);
+  wait_loaded();
 }
 
 static gboolean loaded(gconstpointer tab)
@@ -1487,6 +1502,43 @@ static void test_socket_while_closing(void)
   g_free(path);
 }
 
+/* What a request without an answer changes, for run_until(). */
+static gboolean build_label_is(gconstpointer text)
+{
+  return strcmp(gtk_label_get_text(app.status.build), text) == 0;
+}
+
+static char *current_text(void)
+{
+  GtkTextIter start, end;
+
+  gtk_text_buffer_get_bounds(GTK_TEXT_BUFFER(current_tab(&app)->buffer), &start, &end);
+  return gtk_text_buffer_get_text(GTK_TEXT_BUFFER(current_tab(&app)->buffer), &start, &end, TRUE);
+}
+
+static gboolean current_text_is(gconstpointer want)
+{
+  char *text = current_text();
+  gboolean is = strcmp(text, want) == 0;
+
+  g_free(text);
+  return is;
+}
+
+static gboolean current_text_has(gconstpointer part)
+{
+  char *text = current_text();
+  gboolean has = strstr(text, part) != NULL;
+
+  g_free(text);
+  return has;
+}
+
+static gboolean current_saved(gconstpointer data G_GNUC_UNUSED)
+{
+  return !current_tab(&app)->modified && !current_tab(&app)->view->saving;
+}
+
 /* Requests on the control socket may end with NUL bytes instead of line breaks: a path may hold a
  * line break. */
 static void test_socket_requests(void)
@@ -1520,6 +1572,7 @@ static void test_socket_requests(void)
                                           NULL, NULL));
   run_until(has_tab, lined);
   g_assert_true(has_tab(lined));
+  wait_loaded(); /* the requests below are about its text */
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
   g_free(line);
@@ -1531,7 +1584,7 @@ static void test_socket_requests(void)
                                           NULL, NULL, NULL));
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(build_label_is, "Testing status notification");
   g_assert_cmpstr(gtk_label_get_text(app.status.build), ==, "Testing status notification");
 
   /* Test get-file */
@@ -1563,7 +1616,7 @@ static void test_socket_requests(void)
   g_free(replace);
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(current_text_is, expected_text);
 
   /* Test get-text returns the entire buffer followed by a NUL terminator. */
   conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
@@ -1585,7 +1638,7 @@ static void test_socket_requests(void)
   g_free(replace);
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(current_text_is, long_text);
   conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
   g_assert_true(
       g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(conn)), "get-text\n", 9, NULL, NULL, NULL));
@@ -1602,7 +1655,7 @@ static void test_socket_requests(void)
                                           NULL, NULL));
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(current_text_is, "");
 
   conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
   g_assert_true(
@@ -1619,7 +1672,8 @@ static void test_socket_requests(void)
                                           NULL, NULL));
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(current_text_has, "Extra");
+  g_assert_true(current_text_has("Extra"));
 
   /* Test insert */
   conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
@@ -1627,7 +1681,8 @@ static void test_socket_requests(void)
       g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(conn)), "insert !\n", 9, NULL, NULL, NULL));
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(current_text_has, "!");
+  g_assert_true(current_text_has("!"));
 
   /* Test save */
   conn = g_socket_client_connect(client, G_SOCKET_CONNECTABLE(address), NULL, NULL);
@@ -1635,7 +1690,8 @@ static void test_socket_requests(void)
       g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(conn)), "save\n", 5, NULL, NULL, NULL));
   g_io_stream_close(G_IO_STREAM(conn), NULL, NULL);
   g_object_unref(conn);
-  run_for(50);
+  run_until(current_saved, NULL);
+  g_assert_true(current_saved(NULL));
 
   g_free(lined);
   g_object_unref(address);

@@ -257,7 +257,7 @@ build/test-debug: tests/test_debug.c tests/util.h $(DAP_SRC) src/debug/dap.h src
 	  $(WIN32_TEST) $(if $(WIN32),src/platform/win32-socket.c) $(shell pkg-config --libs $(CLI_PKGS)) $(WIN32_TEST_LIBS)
 
 SCM_SRC := $(wildcard src/git/scm/*.c)
-build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | build
+build/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/broadway.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | build
 	$(CC) $(CFLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c \
 	  $(WIN32_TEST) $(shell pkg-config --libs $(PKGS)) $(WIN32_TEST_LIBS)
 
@@ -526,7 +526,7 @@ $(ASAN_GTK_DIR)/test-window: tests/test_window.c tests/util.h tests/widgets.h te
                              build/license.h build/resources.c | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -DTCODE_VERSION='"$(VERSION)"' -o $@ tests/test_window.c \
 	  $(filter-out src/main.c,$(APP_SRC)) build/resources.c $(ASAN_GTK_LIBS)
-$(ASAN_GTK_DIR)/test-scm: tests/test_scm.c tests/widgets.h tests/util.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c \
+$(ASAN_GTK_DIR)/test-scm: tests/test_scm.c tests/widgets.h tests/util.h tests/broadway.h $(SCM_SRC) src/git/gitstatus.c src/git/repos.c src/git/vcs.c \
                           src/git/patch.c src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(APP_HDR) | $(ASAN_GTK_DIR)
 	$(CC) $(ASAN_FLAGS) $(APP_CFLAGS) -o $@ tests/test_scm.c $(SCM_SRC) src/git/repos.c src/git/vcs.c src/git/patch.c \
 	  src/popups/contextmenu.c src/window/palette.c src/application/i18n.c $(ASAN_GTK_LIBS)

@@ -11,6 +11,7 @@
 #include "git/compare.h"
 #include "git/scm/state.h"
 #include "popups/picker.h"
+#include "broadway.h"
 #include "util.h"
 #include "widgets.h"
 
@@ -1642,7 +1643,9 @@ int main(int argc, char **argv)
   /* Local Subversion repositories go there, not in the user's data folder (set before GTK reads it). */
   data_home = g_dir_make_tmp("t-code-scm-data-XXXXXX", NULL);
   g_setenv("XDG_DATA_HOME", data_home, TRUE);
+  start_broadway(); /* on the desktop, its window manager may give a test's window another size */
   if (!gtk_init_check()) {
+    stop_broadway();
     g_test_skip("no display");
     return g_test_run();
   }
@@ -1704,6 +1707,7 @@ int main(int argc, char **argv)
   g_test_add_func("/scm/commits-height", test_commits_height);
   g_test_add_func("/scm/turkish", test_turkish);
   status = g_test_run();
+  stop_broadway();
 
   app.closing = TRUE;
   char *rm[] = { "rm", "-rf", tmp, data_home, NULL };
