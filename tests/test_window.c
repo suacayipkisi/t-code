@@ -2064,11 +2064,13 @@ static void test_socket_tapi_editing(void)
 static void test_socket_tapi_loading(void)
 {
   char *big = file("tapi-big.txt"), *path = file("tapi-slow.txt"), *other = file("tapi-other.txt");
-  char *filler = g_strnfill(4 * 1000 * 1000, 'x'), *request, *text;
+  /* read in many pieces, but not for long: GTK 4.25's Broadway draws a frame between them, slow on a busy machine */
+  const int size = 200 * 1000;
+  char *filler = g_strnfill(size, 'x'), *request, *text;
   TapiConn c, second;
   Tab *tab;
 
-  for (int i = 99; i < 4 * 1000 * 1000; i += 100)
+  for (int i = 99; i < size; i += 100)
     filler[i] = '\n';
   g_assert_true(g_file_set_contents(big, filler, -1, NULL));
   g_assert_true(g_file_set_contents(path, "slow\n", -1, NULL));
