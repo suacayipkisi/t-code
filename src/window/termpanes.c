@@ -122,11 +122,29 @@ void panes_focus_later(App *t)
 
 /* Panes --------------------------------------------------------------------------------------- */
 
-/* Another terminal came up in a pane: in the active one it takes the keys. */
+/* Whether the keyboard is in the terminals, or nowhere. */
+static gboolean keys_in_terminals(App *t)
+{
+  GtkRoot *window = gtk_widget_get_root(t->shell.panel);
+  GtkWidget *focus = window ? gtk_root_get_focus(window) : NULL;
+
+  return !focus || gtk_widget_is_ancestor(focus, t->shell.panel);
+}
+
+/* The keyboard may have gone elsewhere since the page changed (a busy main loop): it stays there. */
+static gboolean focus_shown(gpointer data)
+{
+  App *t = data;
+
+  return !t->closing && t->shell.root && keys_in_terminals(t) ? focus_current(t) : G_SOURCE_REMOVE;
+}
+
+/* Another terminal came up in a pane: in the active one it takes the keys, when they were in the terminals:
+ * one that closes by itself leaves them in the editor. */
 static void on_switch_page(GtkNotebook *pane, GtkWidget *page G_GNUC_UNUSED, guint n G_GNUC_UNUSED, App *t)
 {
-  if (pane == t->shell.active)
-    panes_focus_later(t);
+  if (pane == t->shell.active && gtk_widget_get_mapped(t->shell.panel) && keys_in_terminals(t))
+    g_idle_add(focus_shown, t);
 }
 
 /* After the page changed: the strip shows which one. */

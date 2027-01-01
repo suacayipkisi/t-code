@@ -2248,6 +2248,44 @@ static gboolean terminal_shows(gconstpointer data)
   return found;
 }
 
+/* A terminal that closes by itself leaves the keyboard in the editor; when it had the keyboard, the terminal
+ * that comes up gets it. */
+static void test_terminal_keeps_focus(void)
+{
+  TapiConn c = tapi_connect("hello tapi_1");
+  int before = shell_count(&app);
+
+  open_kept("focus.txt");
+  for (int in_editor = 1; in_editor >= 0; in_editor--) {
+    char *answer = tapi(&c, "terminal-open Echo -- cat"), *request;
+    GtkWidget *text = GTK_WIDGET(current_tab(&app)->source);
+
+    g_assert_true(g_str_has_prefix(answer, "ok "));
+    run_for(100);
+    gtk_widget_grab_focus(in_editor ? text : GTK_WIDGET(shell_at(&app, before)));
+    request = g_strdup_printf("terminal-close %s", answer + 3);
+    tapi_expect(&c, request, "ok");
+    run_for(100);
+    g_assert_cmpint(shell_count(&app), ==, before);
+    g_assert_true(gtk_widget_has_focus(in_editor ? text : GTK_WIDGET(current_shell(&app))));
+    g_free(request);
+    g_free(answer);
+  }
+
+  /* it had the keyboard, and the user went to the editor right after it closed */
+  VteTerminal *term = open_shell(&app, NULL);
+  GtkWidget *text = GTK_WIDGET(current_tab(&app)->source);
+  run_for(100);
+  g_assert_true(gtk_widget_has_focus(GTK_WIDGET(term)));
+  close_shell_tab(&app, term);
+  gtk_widget_grab_focus(text);
+  run_for(100);
+  g_assert_true(gtk_widget_has_focus(text));
+
+  tapi_close(&c);
+  close_everything();
+}
+
 static gboolean shells_are(gconstpointer count);
 
 /* A plugin's terminal tab runs its program; it types into it, interrupts it and closes it, and only
@@ -10548,6 +10586,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/socket-tapi-pick", test_socket_tapi_pick);
   g_test_add_func("/window/socket-tapi-diagnostics", test_socket_tapi_diagnostics);
   g_test_add_func("/window/socket-tapi-terminals", test_socket_tapi_terminals);
+  g_test_add_func("/window/terminal-keeps-focus", test_terminal_keeps_focus);
   g_test_add_func("/window/socket-tapi-views", test_socket_tapi_views);
   g_test_add_func("/window/socket-tapi-view-chat", test_socket_tapi_view_chat);
   g_test_add_func("/window/socket-tapi-view-chat-scroll", test_socket_tapi_view_chat_scroll);

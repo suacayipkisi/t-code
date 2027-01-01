@@ -783,6 +783,19 @@ static void test_core_dumps_async(void)
   g_free(dir);
 }
 
+/* Whether a process (a pid) is among those to attach to. One just started may not be yet: its command line is
+ * empty until the kernel has set it up. */
+static gboolean is_attachable(gconstpointer data)
+{
+  GPtrArray *all = adapter_attachable(0);
+  gboolean found = FALSE;
+
+  for (guint i = 0; i < all->len; i++)
+    found |= ((Attachable *)g_ptr_array_index(all, i))->pid == *(const int *)data;
+  g_ptr_array_unref(all);
+  return found;
+}
+
 /* The processes to attach to: the user's, without t-code's own (here: the test and its children). */
 static void test_attachable(void)
 {
@@ -792,6 +805,8 @@ static void test_attachable(void)
 
   g_assert_true(g_spawn_async(NULL, (char **)sleeper, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
                               &pid, NULL));
+  int number = pid_of(pid);
+  run_until(is_attachable, &number);
   GPtrArray *all = adapter_attachable(0), *others = adapter_attachable(getpid());
   for (guint i = 0; i < all->len; i++)
     if (((Attachable *)g_ptr_array_index(all, i))->pid == pid_of(pid)) {
