@@ -238,6 +238,15 @@ static void test_text_scale(void)
   g_object_set(settings, "gtk-xft-dpi", before, NULL);
 }
 
+/* GTK does without the swap hint on NVIDIA's driver only, and finds everything else. */
+static void test_swap_hint(void)
+{
+  g_assert_true(win32_gpu_hides("glAddSwapHintRectWIN", "NVIDIA Corporation"));
+  g_assert_false(win32_gpu_hides("glAddSwapHintRectWIN", "ATI Technologies Inc."));
+  g_assert_false(win32_gpu_hides("glAddSwapHintRectWIN", NULL)); /* no context is current */
+  g_assert_false(win32_gpu_hides("wglCreateContextAttribsARB", "NVIDIA Corporation"));
+}
+
 static void assert_point(POINT at, int x, int y)
 {
   g_assert_cmpint(at.x, ==, x);
@@ -385,6 +394,7 @@ int main(int argc, char **argv)
   g_test_add_data_func("/gpu/minimized-maximized", NULL, test_minimized_maximized);
   g_test_add_data_func("/gpu/minimized-maximized-gtk", GINT_TO_POINTER(1), test_minimized_maximized);
   g_test_add_func("/gpu/text-scale", test_text_scale);
+  g_test_add_func("/gpu/swap-hint", test_swap_hint);
   g_test_add_func("/gpu/drawn-on-screen", test_drawn_on_screen);
   g_test_add_func("/gpu/resize-draws", test_resize_draws);
   g_test_add_func("/gpu/mouse-through", test_mouse_through);

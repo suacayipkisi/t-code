@@ -30,6 +30,9 @@ void win32_gpu_set_corner_radius(int px);
  * would be on the main screen is drawn. After hwnd moved or changed size, and once GTK has made it. */
 void win32_gpu_follow_screen(HWND hwnd);
 
+/* Whether GTK is not to find an OpenGL function with that vendor's driver. */
+gboolean win32_gpu_hides(const char *function, const char *vendor);
+
 /* That hidden window; NULL before the first frame, and without OpenGL. */
 HWND win32_gpu_drawn_in(HWND hwnd);
 

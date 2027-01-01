@@ -128,6 +128,43 @@ static gboolean no_arrow(GSignalInvocationHint *hint G_GNUC_UNUSED, guint n, con
   return TRUE; /* stay */
 }
 
+/* GTK tells OpenGL which rectangles of a frame changed (GL_WIN_swap_hint). NVIDIA's driver shows them one after
+ * the other: for a frame the top of a window was new and its bottom still the old one. */
+#define SWAP_HINT "glAddSwapHintRectWIN"
+
+typedef PROC(WINAPI *GetAddress)(LPCSTR name);
+static GetAddress gl_address;
+static const char *(WINAPI *gl_string)(unsigned int name);
+
+gboolean win32_gpu_hides(const char *function, const char *vendor)
+{
+  return strcmp(function, SWAP_HINT) == 0 && vendor && g_str_has_prefix(vendor, "NVIDIA");
+}
+
+static PROC WINAPI address_for_gtk(LPCSTR name)
+{
+  return win32_gpu_hides(name, gl_string(0x1F00)) ? NULL : gl_address(name); /* GL_VENDOR */
+}
+
+/* GTK looks that function up through libepoxy's public pointer to wglGetProcAddress, and does without it when
+ * there is none: a frame is then shown whole. What changed is still all that is drawn. libepoxy writes its
+ * pointers anew when the current context changes for the first time: that is made to happen before. */
+static void show_frames_whole(GdkDisplay *display)
+{
+  HMODULE gl = GetModuleHandleW(L"opengl32.dll"), epoxy = GetModuleHandleW(L"libepoxy-0.dll");
+  GetAddress *looked_up = epoxy ? (GetAddress *)(void *)GetProcAddress(epoxy, "epoxy_wglGetProcAddress") : NULL;
+  void (*changed)(void) =
+      epoxy ? (void (*)(void))(void *)GetProcAddress(epoxy, "epoxy_handle_external_wglMakeCurrent") : NULL;
+
+  gl_address = gl ? (GetAddress)(void *)GetProcAddress(gl, "wglGetProcAddress") : NULL;
+  gl_string = gl ? (const char *(WINAPI *)(unsigned int))(void *)GetProcAddress(gl, "glGetString") : NULL;
+  if (!looked_up || !changed || !gl_address || !gl_string || !gdk_display_prepare_gl(display, NULL))
+    return;
+  gdk_gl_context_clear_current();
+  changed();
+  *looked_up = address_for_gtk;
+}
+
 void win32_gpu_look(GdkDisplay *display)
 {
   static gboolean done;
@@ -135,6 +172,7 @@ void win32_gpu_look(GdkDisplay *display)
   if (done || !win32_gpu_drawing())
     return;
   done = TRUE;
+  show_frames_whole(display);
   if (!win32_gpu_no_client_shadow(display))
     g_warning("GTK's shadow flag was not where it was looked for: windows may show a black edge (GTK %u.%u.%u)",
               gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version());
