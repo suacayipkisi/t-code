@@ -36,6 +36,21 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.5.7" date="2027-01-01">
+      <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7</url>
+      <description>
+        <p>Insane Minimal mode, terminals side by side and a smoother Windows preview:</p>
+        <ul>
+          <li>Insane Minimal mode: only the tabs, the code and a short status bar with the keys useful right now</li>
+          <li>Terminals side by side, and a question before a running program is closed</li>
+          <li>An open file that is renamed or moved keeps its tab with its unsaved text, and closing saves what was typed last</li>
+          <li>Wrapping at the ruler column, indent dots and more keys for tabs, the hover and the right side</li>
+          <li>The whole interface in Turkish, English by default</li>
+          <li>Windows: programs start without holding the window up, Win+arrow snaps, and the text follows the screen's scale</li>
+          <li>Fixes: Tab after Escape no longer inserts the completion, menus have room for their icons, and a comparison shows its first change</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.6" date="2026-12-22">
       <url>https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6</url>
       <description>

@@ -11,28 +11,30 @@ curl -fsSL https://suacayipkisi.github.io/t-code/install.sh | sh
 ```
 
 On Windows 10 and 11, download and run
-[t-code-0.5.6-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.6/t-code-0.5.6-windows-x86_64-setup.exe)
+[t-code-0.5.7-windows-x86_64-setup.exe](https://github.com/suacayipkisi/t-code/releases/download/v0.5.7/t-code-0.5.7-windows-x86_64-setup.exe)
 ([what it needs and what is missing](#windows-preview)).
 
-### Jump => [Latest Release v0.5.6](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
+### Jump => [Latest Release v0.5.7](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7) | [Install](#install) | [Usage](#usage) | [Performance](#performance) | [All features](docs/features.md) | [Theming](docs/theming.md)
 
 ![t-code 0.5.2 in the Ayu Dark color theme with the squared look](docs/dark_classic-squared.png)
 
 <sub>t-code 0.5.2: Ayu Dark, squared.</sub>
 
-**New in 0.5.6:** a first preview for Windows, a built-in interface font, and faster big files,
-comparisons and previews.
+**New in 0.5.7:** Insane Minimal mode, terminals side by side, and a smoother Windows preview.
 
-- **Windows 10 and 11 (preview):** an installer and a zip, with language servers, git, search, build and run,
-  a terminal, debugging and the built-in plugins; [what it needs and what is missing](#windows-preview)
-- Inter, built in, is the interface font, and a start-up screen shows until the window has drawn itself
-- Help > Having a Problem? opens a new GitHub issue and has presets for clangd's memory and speed
-- The T-Code menu is part of File, the status bar's errors and warnings open the Problems panel, and each
-  project remembers its expanded folders
-- Faster: files over 50 000 lines or 2 MB, folded comparisons, inlay hints, the Outline, long Markdown paragraphs
-- Plugins from the registry can come ready built, and an archive is checked before it is unpacked
-- Fixes: a file keeps its line ends (mixed ones too), the last selection stays in the primary clipboard, and
-  sticky scroll shows a whole multi-line header
+- **Insane Minimal mode:** only the tabs, the code and a short status bar that lists the keys useful right now
+- Terminals side by side: drag a terminal's tab, or "Terminal: Split Terminal"; closing asks while a program runs in one
+- An open file that is renamed or moved keeps its tab with its unsaved text, closing saves what was typed last, and
+  a crash's leftovers are offered at the next start
+- Wrapping at the ruler column, indent dots, and keys for the last used tab, moving tabs, the hover and the right side
+- The whole interface in Turkish: Settings > General > Language (English stays the default)
+- **Windows (preview):** git and language servers start without holding the window up, comparisons open in less than
+  half the time, Win+arrow snaps the window, and the text follows a screen scale of 125 to 175 %
+- Fixes: Tab after Escape no longer inserts the completion, and a plugin's edit right after `open` no longer mixes
+  with the file's text
+
+**0.5.6** added a first preview for Windows, Inter as the built-in interface font, a start-up screen, Help > Having a
+Problem?, and made big files, comparisons and previews faster.
 
 **0.5.5** added translations (Turkish first), an Interface font setting, Close Project and a new block
 comment key, with fixes to updates and menus.
@@ -170,17 +172,17 @@ sudo snap alias t-code-ide t-code    # optional: run it as t-code
 The Snap is strictly confined: it bundles its own compiler, clangd, gdb, CMake and Python, and sees
 the projects in your home folder.
 
-### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6), x86_64)
+### Packages ([latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7), x86_64)
 
 ```sh
-sudo dnf install ./t-code-ide-0.5.6-1.fc44.x86_64.rpm        # Fedora 44
-sudo dnf install ./t-code-ide-0.5.6-1.fc45.x86_64.rpm        # Fedora 45
-sudo pacman -U t-code-ide-0.5.6-1-x86_64.pkg.tar.zst         # Arch Linux
-sudo apt install ./t-code-ide_0.5.6-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
-xbps-rindex -a t-code-ide-0.5.6_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
-flatpak install --user ./t-code-0.5.6-x86_64.flatpak         # Flatpak
-sudo snap install --dangerous ./t-code-ide_0.5.6_amd64.snap  # Snap (strict confinement)
-install -Dm755 t-code-0.5.6-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
+sudo dnf install ./t-code-ide-0.5.7-1.fc44.x86_64.rpm        # Fedora 44
+sudo dnf install ./t-code-ide-0.5.7-1.fc45.x86_64.rpm        # Fedora 45
+sudo pacman -U t-code-ide-0.5.7-1-x86_64.pkg.tar.zst         # Arch Linux
+sudo apt install ./t-code-ide_0.5.7-1_amd64.deb              # Debian 13 (apt, not dpkg -i: it pulls in clangd and the font)
+xbps-rindex -a t-code-ide-0.5.7_1.x86_64.xbps && sudo xbps-install --repository="$PWD" t-code-ide   # Void (or x86_64-musl)
+flatpak install --user ./t-code-0.5.7-x86_64.flatpak         # Flatpak
+sudo snap install --dangerous ./t-code-ide_0.5.7_amd64.snap  # Snap (strict confinement)
+install -Dm755 t-code-0.5.7-x86_64.AppImage ~/.local/bin/t-code  # AppImage (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer)
 ```
 
 The package manager pulls in clangd, git and the Cascadia Code font (Void has no Cascadia Code:
@@ -200,9 +202,9 @@ Building the packages yourself: [docs/packaging.md](docs/packaging.md).
 
 ### Windows (preview)
 
-For Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.6):
-`t-code-0.5.6-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
-`t-code-0.5.6-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
+For Windows 10 and 11 (x86_64), from the [latest release](https://github.com/suacayipkisi/t-code/releases/tag/v0.5.7):
+`t-code-0.5.7-windows-x86_64-setup.exe` installs it (for you alone, without an administrator, or for everyone);
+`t-code-0.5.7-windows-x86_64.zip` holds a folder that runs where it is put. `packaging\windows\build.cmd`, run
 from PowerShell or cmd, builds both ([docs/packaging.md](docs/packaging.md#windows)). Install `git` (Git for Windows), and `clangd` and
 `gdb` for C and C++ (MSYS2's `mingw-w64-ucrt-x86_64-gcc`, `-clang-tools-extra` and `-gdb`, and `make`); Python plugins
 need Python. The terminal runs `cmd` (`%COMSPEC%`), or the shell in `SHELL` when t-code is started from Git Bash
@@ -220,7 +222,6 @@ The programs in every release are compiled from the source in this repository, a
 added that is not in it. The packages that bring their own libraries and tools (AppImage, Flatpak, Snap, Windows) take
 them from Debian, GNOME's Flatpak SDK, Ubuntu and MSYS2, or build them from their projects' own releases. GitHub Actions builds and tests the packages in the open:
 [the workflow](.github/workflows/packages.yml) and [its runs, with their logs](https://github.com/suacayipkisi/t-code/actions/workflows/packages.yml).
-(The Fedora 44 `.rpm` is built from the same source outside it.)
 
 You can build the same packages yourself from the tag, with the same scripts: `packaging/build.sh` on Linux,
 `packaging\windows\build.cmd` on Windows ([docs/packaging.md](docs/packaging.md)). They will work the same, but the files are not

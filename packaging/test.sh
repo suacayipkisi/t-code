@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs native packages in fresh distro containers and smoke-tests sandboxed formats through
 # their format-specific launchers.
-# Usage: packaging/test.sh [fedora|arch|aur|debian|void|void-musl|appimage|flatpak|snap|all]...
+# Usage: packaging/test.sh [fedora|fedora44|arch|aur|debian|void|void-musl|appimage|flatpak|snap|all]...
 # (default: all)
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -28,6 +28,7 @@ declare -A INSTALL=(
           xbps-install -y --repository=/tmp/repo t-code-ide t-code-matlab t-code-octave xorg-server-xvfb dbus python3 procps-ng
           desktop-file-utils fontconfig util-linux dejavu-fonts-ttf'
 )
+INSTALL["fedora44"]="${INSTALL[fedora]}"
 # Void has no package for the Cascadia Code font: t-code falls back to the default monospace one
 # (a bare container has no font at all, hence DejaVu above; a desktop has its own).
 declare -A NO_FONT=(["void"]=1 ["void-musl"]=1)
@@ -88,11 +89,11 @@ targets=("$@")
 failed=()
 for distro in "${targets[@]}"; do
   case "$distro" in
-    fedora | arch | aur | debian | void | void-musl) test_distro "$distro" || failed+=("$distro") ;;
+    fedora | fedora44 | arch | aur | debian | void | void-musl) test_distro "$distro" || failed+=("$distro") ;;
     appimage) test_appimage || failed+=("appimage") ;;
     flatpak) test_flatpak || failed+=("flatpak") ;;
     snap) test_snap || failed+=("snap") ;;
-    *) die "Unknown target '$distro' (fedora, arch, aur, debian, void, void-musl, appimage, flatpak, snap or all)" ;;
+    *) die "Unknown target '$distro' (fedora, fedora44, arch, aur, debian, void, void-musl, appimage, flatpak, snap or all)" ;;
   esac
 done
 ((${#failed[@]} == 0)) || die "Failed: ${failed[*]}"

@@ -11,6 +11,7 @@ builds require Linux even when native distribution packages can use containers.
 ```sh
 packaging/build.sh                 # all formats; requires the tools above
 packaging/build.sh aur             # AUR source package
+packaging/build.sh fedora44        # the .rpm for Fedora 44 ("fedora" is for 45)
 packaging/build.sh appimage        # AppImage (built on Debian 13, tested on Ubuntu 24.04)
 packaging/build.sh flatpak         # Flatpak bundle and repository
 packaging/build.sh snap            # strict Snap package (Linux amd64 + LXD)

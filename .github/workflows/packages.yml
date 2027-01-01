@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [fedora, arch, aur, debian, void, void-musl, appimage, flatpak, snap]
+        package: [fedora, fedora44, arch, aur, debian, void, void-musl, appimage, flatpak, snap]
     permissions:
       contents: read
     steps:

@@ -1,4 +1,4 @@
-# Runs inside the Fedora container (packaging/build.sh fedora on a machine without rpmbuild):
+# Runs inside the Fedora container (packaging/build.sh fedora44, and fedora on a machine without rpmbuild):
 # builds the RPM from /out/t-code-$VERSION.tar.gz into /out.
 set -euo pipefail
 

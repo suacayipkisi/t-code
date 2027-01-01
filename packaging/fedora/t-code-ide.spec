@@ -1,5 +1,5 @@
 Name:           t-code-ide
-Version:        0.5.6
+Version:        0.5.7
 Release:        1%{?dist}
 Summary:        Lightweight C/C++ IDE: file tree, editor tabs with clangd and a shell
 License:        MIT
@@ -109,6 +109,15 @@ build/test-linediff
 %{_datadir}/t-code/plugins/octave/
 
 %changelog
+* Fri Jan 01 2027 suacayipkisi <konuki8523@gmail.com> - 0.5.7-1
+- Insane Minimal mode: only the tabs, the code and a short status bar with the keys useful right now
+- Terminals side by side; closing asks while a program runs in a terminal
+- An open file renamed or moved keeps its tab with its unsaved text, closing saves what was typed last, and a crash's leftovers are offered
+- Wrapping at the ruler column, indent dots, and keys for the last used tab, moving tabs, the hover and the right side
+- The whole interface in Turkish (Settings > General > Language; English by default)
+- Plugins: requests about a file still being read wait for it, so its text is not mixed with theirs
+- Fixes: Tab after Escape no longer inserts the completion, menus have room for their icons, a comparison shows its first change
+
 * Tue Dec 22 2026 suacayipkisi <konuki8523@gmail.com> - 0.5.6-1
 - Inter, built in, is the interface font; the branch, alert and task box icons are drawn, not taken from a font
 - A start-up screen until the first window has drawn itself, and Help > Having a Problem? with clangd's presets and a new GitHub issue

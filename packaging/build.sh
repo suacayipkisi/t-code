@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds packages under packaging/packages/<distro>/ and collects release artifacts.
-# Usage: packaging/build.sh [fedora|arch|aur|debian|void|void-musl|appimage|flatpak|snap|all]...
+# Usage: packaging/build.sh [fedora|fedora44|arch|aur|debian|void|void-musl|appimage|flatpak|snap|all]...
 # (default: all). packaging/test.sh installs native packages in fresh containers and smoke-tests
 # sandboxed formats through their format-specific launchers.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -23,6 +23,15 @@ build_fedora() {
     run_in_container fedora "$out" bash /src/packaging/fedora/build-in-container.sh
     rm -f "$out/t-code-$VERSION.tar.gz"
   fi
+}
+
+# The older Fedora still supported: its .rpm is always built in its container.
+build_fedora44() {
+  local out="$OUT/fedora44"
+  rm -rf "$out" && make_tarball "$out"
+  info "Building the RPM in ${IMAGE[fedora44]}"
+  run_in_container fedora44 "$out" bash /src/packaging/fedora/build-in-container.sh
+  rm -f "$out/t-code-$VERSION.tar.gz"
 }
 
 build_arch() {
@@ -76,6 +85,7 @@ collect_release() {
   local release="$OUT/release" files=()
   rm -rf "$release" && mkdir -p "$release"
   for f in "$OUT/fedora/t-code-ide-$VERSION-"[0-9]*.x86_64.rpm \
+           "$OUT/fedora44/t-code-ide-$VERSION-"[0-9]*.fc44.x86_64.rpm \
            "$OUT/arch/t-code-ide-$VERSION-"[0-9]*-x86_64.pkg.tar.zst \
            "$OUT/debian/t-code-ide_$VERSION-"[0-9]*_amd64.deb \
            "$OUT/void/t-code-ide-${VERSION}_"[0-9]*.x86_64.xbps \
@@ -110,12 +120,12 @@ targets=("$@")
 check_versions
 for distro in "${targets[@]}"; do
   case "$distro" in
-    fedora | arch | aur | debian) "build_$distro" ;;
+    fedora | fedora44 | arch | aur | debian) "build_$distro" ;;
     void | void-musl) build_void "$distro" ;;
     appimage) build_appimage ;;
     flatpak) build_flatpak ;;
     snap) build_snap ;;
-    *) die "Unknown target '$distro' (fedora, arch, aur, debian, void, void-musl, appimage, flatpak, snap or all)" ;;
+    *) die "Unknown target '$distro' (fedora, fedora44, arch, aur, debian, void, void-musl, appimage, flatpak, snap or all)" ;;
   esac
 done
 collect_release

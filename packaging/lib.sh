@@ -5,11 +5,12 @@ PACKAGING="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$PACKAGING")"
 OUT="$PACKAGING/packages"
 VERSION="$(sed -n 's/^VERSION *:= *//p' "$ROOT/Makefile")"
-DISTROS=(fedora arch aur debian void void-musl appimage flatpak snap)
+DISTROS=(fedora fedora44 arch aur debian void void-musl appimage flatpak snap)
 
 # The images the packages are built and tested in.
 declare -A IMAGE=(
   ["fedora"]=registry.fedoraproject.org/fedora:45
+  ["fedora44"]=registry.fedoraproject.org/fedora:44
   ["arch"]=docker.io/library/archlinux:latest
   ["debian"]=docker.io/library/debian:trixie
   ["void"]=ghcr.io/void-linux/void-glibc-full:latest
