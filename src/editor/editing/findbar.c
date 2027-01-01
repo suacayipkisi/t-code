@@ -225,6 +225,98 @@ static void set_entry_width(GtkEntry *entry)
   gtk_editable_set_max_width_chars(GTK_EDITABLE(entry), 26);
 }
 
+/* The first row: the expand button, the entry, the tools (options, count, arrows) and the close button side by
+ * side; in an editor too narrow for that the tools go on a line of their own under the entry. */
+#define ROW_GAP 2
+
+typedef struct {
+  GtkWidget *expand, *entry, *tools, *close;
+} RowParts;
+
+static RowParts row_parts(GtkWidget *row)
+{
+  RowParts p;
+
+  p.expand = gtk_widget_get_first_child(row);
+  p.entry = gtk_widget_get_next_sibling(p.expand);
+  p.tools = gtk_widget_get_next_sibling(p.entry);
+  p.close = gtk_widget_get_next_sibling(p.tools);
+  return p;
+}
+
+static int min_size(GtkWidget *widget, GtkOrientation orientation, int *natural)
+{
+  int min = 0;
+
+  gtk_widget_measure(widget, orientation, -1, &min, natural, NULL, NULL);
+  return min;
+}
+
+/* The smallest width of the first line: with the tools on it, or without them. */
+static int first_line_width(const RowParts *p, gboolean tools, int *natural)
+{
+  int expand = min_size(p->expand, GTK_ORIENTATION_HORIZONTAL, NULL), entry_natural = 0;
+  int around = expand + min_size(p->close, GTK_ORIENTATION_HORIZONTAL, NULL) + 2 * ROW_GAP;
+  int entry = min_size(p->entry, GTK_ORIENTATION_HORIZONTAL, &entry_natural);
+
+  if (tools)
+    around += min_size(p->tools, GTK_ORIENTATION_HORIZONTAL, NULL) + ROW_GAP;
+  if (natural)
+    *natural = around + entry_natural;
+  return around + entry;
+}
+
+static int first_line_height(const RowParts *p)
+{
+  return MAX(
+      MAX(min_size(p->expand, GTK_ORIENTATION_VERTICAL, NULL), min_size(p->entry, GTK_ORIENTATION_VERTICAL, NULL)),
+      min_size(p->close, GTK_ORIENTATION_VERTICAL, NULL));
+}
+
+static GtkSizeRequestMode row_mode(GtkWidget *row G_GNUC_UNUSED)
+{
+  return GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH;
+}
+
+static void row_measure(GtkWidget *row, GtkOrientation orientation, int for_size, int *minimum, int *natural,
+                        int *minimum_baseline G_GNUC_UNUSED, int *natural_baseline G_GNUC_UNUSED)
+{
+  RowParts p = row_parts(row);
+
+  if (orientation == GTK_ORIENTATION_HORIZONTAL) {
+    *minimum = MAX(first_line_width(&p, FALSE, NULL), min_size(p.tools, GTK_ORIENTATION_HORIZONTAL, NULL));
+    first_line_width(&p, TRUE, natural);
+    return;
+  }
+  int tools = min_size(p.tools, GTK_ORIENTATION_VERTICAL, NULL), line = first_line_height(&p);
+  gboolean two = for_size >= 0 && for_size < first_line_width(&p, TRUE, NULL);
+  *minimum = *natural = two ? line + ROW_GAP + tools : MAX(line, tools);
+}
+
+static void row_place(GtkWidget *widget, int x, int y, int width, int height)
+{
+  gtk_widget_size_allocate(widget, &(GtkAllocation){ x, y, width, height }, -1);
+}
+
+static void row_allocate(GtkWidget *row, int width, int height, int baseline G_GNUC_UNUSED)
+{
+  RowParts p = row_parts(row);
+  gboolean two = width < first_line_width(&p, TRUE, NULL);
+  int line = two ? first_line_height(&p) : height;
+  int expand = min_size(p.expand, GTK_ORIENTATION_HORIZONTAL, NULL);
+  int close = min_size(p.close, GTK_ORIENTATION_HORIZONTAL, NULL);
+  int tools = min_size(p.tools, GTK_ORIENTATION_HORIZONTAL, NULL);
+  int entry = width - expand - close - 2 * ROW_GAP - (two ? 0 : tools + ROW_GAP);
+
+  row_place(p.expand, 0, 0, expand, line);
+  row_place(p.entry, expand + ROW_GAP, 0, entry, line);
+  row_place(p.close, width - close, 0, close, line);
+  if (two) /* under the entry when there is room for it */
+    row_place(p.tools, MIN(expand + ROW_GAP, width - tools), line + ROW_GAP, tools, height - line - ROW_GAP);
+  else
+    row_place(p.tools, expand + entry + 2 * ROW_GAP, 0, tools, line);
+}
+
 /* A small flat button: an icon, or a label (Aa, ab, .*). */
 static GtkWidget *bar_button(GtkWidget *box, gboolean toggle, const char *icon, const char *label, const char *tip)
 {
@@ -261,7 +353,7 @@ static void option(FindBar *f, GtkWidget *box, const char *label, const char *ti
 static FindBar *findbar_new(Tab *tab)
 {
   FindBar *f = g_new0(FindBar, 1);
-  GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2), *spacer, *button;
+  GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2), *tools, *spacer, *button;
   GtkEventController *keys;
 
   palette_add_css(find_css);
@@ -287,18 +379,21 @@ static FindBar *findbar_new(Tab *tab)
   g_signal_connect(f->find, "changed", G_CALLBACK(on_find_changed), f);
   g_signal_connect_swapped(f->find, "activate", G_CALLBACK(on_next), f);
   gtk_box_append(GTK_BOX(row), GTK_WIDGET(f->find));
-  option(f, row, "Aa", _("Match Case"), "case-sensitive");
-  option(f, row, "ab", _("Match Whole Word"), "at-word-boundaries");
-  option(f, row, ".*", _("Use Regular Expression"), "regex-enabled");
+  tools = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, ROW_GAP);
+  gtk_box_append(GTK_BOX(row), tools);
+  option(f, tools, "Aa", _("Match Case"), "case-sensitive");
+  option(f, tools, "ab", _("Match Whole Word"), "at-word-boundaries");
+  option(f, tools, ".*", _("Use Regular Expression"), "regex-enabled");
   f->count = GTK_LABEL(gtk_label_new(NULL));
   gtk_widget_add_css_class(GTK_WIDGET(f->count), "count");
-  gtk_box_append(GTK_BOX(row), GTK_WIDGET(f->count));
-  button = bar_button(row, FALSE, "tcode-arrow-up-symbolic", NULL, _("Previous Match (Shift+Enter, Shift+F3)"));
+  gtk_box_append(GTK_BOX(tools), GTK_WIDGET(f->count));
+  button = bar_button(tools, FALSE, "tcode-arrow-up-symbolic", NULL, _("Previous Match (Shift+Enter, Shift+F3)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_previous), f);
-  button = bar_button(row, FALSE, "tcode-arrow-down-symbolic", NULL, _("Next Match (Enter, F3)"));
+  button = bar_button(tools, FALSE, "tcode-arrow-down-symbolic", NULL, _("Next Match (Enter, F3)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_next), f);
   button = bar_button(row, FALSE, "tcode-close-symbolic", NULL, _("Close (Escape)"));
   g_signal_connect_swapped(button, "clicked", G_CALLBACK(hide), f);
+  gtk_widget_set_layout_manager(row, gtk_custom_layout_new(row_mode, row_measure, row_allocate));
   gtk_box_append(GTK_BOX(f->bar), row);
 
   f->replace_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);

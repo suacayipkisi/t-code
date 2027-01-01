@@ -815,17 +815,47 @@ static void test_find(void)
   free_tab(tab);
 }
 
-/* The bar fits an editor 420 px wide, and its entry has its full width where there is room. */
+/* Whether every part of the find bar's first row lies inside the bar, width px wide; below: whether the tools
+ * (options, count, arrows) are under the entry. */
+static gboolean find_bar_fits(FindBar *f, int width, gboolean *below)
+{
+  GtkWidget *row = gtk_widget_get_first_child(f->bar);
+  graphene_rect_t entry, part;
+  gboolean fits = TRUE;
+  int height;
+
+  gtk_widget_measure(f->bar, GTK_ORIENTATION_VERTICAL, width, &height, NULL, NULL, NULL);
+  gtk_widget_size_allocate(f->bar, &(GtkAllocation){ 0, 0, width, height }, -1);
+  g_assert_true(gtk_widget_compute_bounds(GTK_WIDGET(f->find), row, &entry));
+  for (GtkWidget *child = gtk_widget_get_first_child(row); child; child = gtk_widget_get_next_sibling(child)) {
+    g_assert_true(gtk_widget_compute_bounds(child, row, &part));
+    fits = fits && part.origin.x >= 0 && part.origin.x + part.size.width <= gtk_widget_get_width(row) &&
+           part.origin.y + part.size.height <= gtk_widget_get_height(row);
+  }
+  g_assert_true(gtk_widget_compute_bounds(gtk_widget_get_parent(GTK_WIDGET(f->count)), row, &part));
+  *below = part.origin.y >= entry.origin.y + entry.size.height;
+  return fits;
+}
+
+/* The find bar fits in a narrow editor: its entries shrink first, then the options, the count and the arrows go
+ * under the entry. Given the room, all are on one line. */
 static void test_find_narrow(void)
 {
   Tab *tab = new_tab("foo\n");
   int min, natural;
+  gboolean below;
 
   findbar_show(tab, TRUE);
   gtk_widget_measure(tab->view->find->bar, GTK_ORIENTATION_HORIZONTAL, -1, &min, &natural, NULL, NULL);
   g_test_message("find bar: %d to %d px", min, natural);
-  g_assert_cmpint(min, <=, 420);
-  g_assert_cmpint(natural, >=, min + 100);
+  g_assert_cmpint(min, <=, 300);
+  g_assert_cmpint(natural, >=, 500);
+  g_assert_true(find_bar_fits(tab->view->find, natural, &below));
+  g_assert_false(below);
+  g_assert_true(find_bar_fits(tab->view->find, 430, &below)); /* a shorter entry */
+  g_assert_false(below);
+  g_assert_true(find_bar_fits(tab->view->find, min, &below));
+  g_assert_true(below);
   free_tab(tab);
 }
 
