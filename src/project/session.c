@@ -514,7 +514,7 @@ void session_load_settings(App *t)
   t->settings.files_font = g_key_file_get_string(kf, "settings", "file-manager-font", NULL);
   g_free(t->settings.language);
   t->settings.language = g_key_file_get_string(kf, "settings", "language", NULL);
-  if (t->settings.language && !*g_strstrip(t->settings.language))
+  if (t->settings.language && (!*g_strstrip(t->settings.language) || strcmp(t->settings.language, "system") == 0))
     g_clear_pointer(&t->settings.language, g_free);
   if (!t->settings.font || !*t->settings.font)
     g_set_str(&t->settings.font, DEFAULT_FONT);
@@ -639,7 +639,7 @@ void session_save_settings(App *t)
           " empty: t-code's own (Inter 10.5); system: the desktop's interface font");
   g_key_file_set_string(kf, "settings", "language", t->settings.language ? t->settings.language : "");
   explain(kf, "language",
-          " The interface's language: tr, ...; system: the desktop's; empty: English (takes effect at the next start)");
+          " The interface's language: en, tr, ...; empty: the desktop's (takes effect at the next start)");
   g_key_file_set_string(kf, "settings", "clangd-extra-flags", t->settings.clangd.extra ? t->settings.clangd.extra : "");
   explain(kf, "clangd-extra-flags",
           " More clangd flags, as in a shell (--header-insertion=never --log=verbose ...), after t-code's: they"

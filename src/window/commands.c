@@ -520,6 +520,7 @@ static const Command commands[] = {
   { N_("Change to Insane Minimal Mode"), NULL, NULL, toggle_minimal, FALSE, FALSE, FALSE },
   { N_("Preferences: Color Theme…"), NULL, NULL, color_theme_pick, FALSE, FALSE, FALSE },
   { N_("Preferences: Open Settings File"), NULL, NULL, open_settings_file, FALSE, FALSE, FALSE },
+  { N_("Preferences: Open Keybindings File"), NULL, NULL, open_keybindings_file, FALSE, FALSE, FALSE },
   { N_("Preferences: Open Theme CSS"), NULL, NULL, open_user_theme, FALSE, FALSE, FALSE },
   { N_("Preferences: Open Editor Colors"), NULL, NULL, open_editor_colors, FALSE, FALSE, FALSE },
   { N_("Preferences: Open User Snippets"), NULL, NULL, open_user_snippets, FALSE, FALSE, FALSE },
@@ -544,7 +545,14 @@ static const Command commands[] = {
 static GHashTable *own_keys;                     /* command name -> trigger ("" : none) */
 static char *own_labels[G_N_ELEMENTS(commands)]; /* the user's keys of command i as shown */
 
-static char *keybindings_path(void)
+static const char *const keys_comment =
+    " Your keyboard shortcuts, also changed in Settings > Keyboard Shortcuts: a command's name in English (as the\n"
+    " command palette lists it) = its keys, GTK accelerators like <Control><Shift>k, with | between several;\n"
+    " empty: no shortcut. When another command has the same keys, give that one others or none.\n"
+    " Saving this file applies it at once. For example:\n"
+    " Show Hover=<Alt>k|<Control>F1";
+
+char *keybindings_file(void)
 {
   return g_build_filename(g_get_user_config_dir(), TCODE_NAME, "keybindings.ini", NULL);
 }
@@ -602,40 +610,100 @@ static void set_own(size_t i, const char *trigger)
   own_labels[i] = trigger_label(trigger);
 }
 
-/* Reads keybindings.ini once; unknown commands and keys GTK does not understand go to the log. */
+/* The user's keys become file's. Unknown commands and keys GTK does not understand are left out; returns the
+ * first of them in words (free it), in English for the log, or NULL. */
+static char *take_own_keys(GKeyFile *file, gboolean for_log)
+{
+  char **names = g_key_file_get_keys(file, KEYS_GROUP, NULL, NULL), *problem = NULL;
+
+  for (size_t i = 0; i < G_N_ELEMENTS(commands); i++)
+    set_own(i, NULL);
+  for (int i = 0; names && names[i]; i++) {
+    char *trigger = g_key_file_get_string(file, KEYS_GROUP, names[i], NULL), *wrong = NULL;
+    int index = command_index(names[i]);
+    if (index < 0)
+      wrong = g_strdup_printf(for_log ? "no command named \"%s\"" : _("no command named \"%s\""), names[i]);
+    else if (!trigger || !valid_trigger(trigger))
+      wrong = g_strdup_printf(for_log ? "\"%s\" for \"%s\" is not a key" : _("\"%s\" for \"%s\" is not a key"),
+                              trigger ? trigger : "", names[i]);
+    else
+      set_own(index, trigger);
+    if (!problem)
+      problem = g_steal_pointer(&wrong);
+    g_free(wrong);
+    g_free(trigger);
+  }
+  g_strfreev(names);
+  return problem;
+}
+
+/* Reads keybindings.ini the first time the keys are asked for; what is wrong in it goes to the log. */
 static void load_own_keys(void)
 {
   GKeyFile *file;
-  char *path, **names;
+  GError *error = NULL;
+  char *path, *problem = NULL;
 
   if (own_keys)
     return;
   own_keys = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
   file = g_key_file_new();
-  path = keybindings_path();
-  if (g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL)) {
-    names = g_key_file_get_keys(file, KEYS_GROUP, NULL, NULL);
-    for (int i = 0; names && names[i]; i++) {
-      char *trigger = g_key_file_get_string(file, KEYS_GROUP, names[i], NULL);
-      int index = command_index(names[i]);
-      if (index < 0)
-        g_warning("keybindings.ini: no command named \"%s\"", names[i]);
-      else if (!trigger || !valid_trigger(trigger))
-        g_warning("keybindings.ini: \"%s\" for \"%s\" is not a key", trigger ? trigger : "", names[i]);
-      else
-        set_own(index, trigger);
-      g_free(trigger);
-    }
-    g_strfreev(names);
-  }
+  path = keybindings_file();
+  if (g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, &error))
+    problem = take_own_keys(file, TRUE);
+  else if (!g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+    problem = g_strdup(error->message);
+  if (problem)
+    g_warning("keybindings.ini: %s", problem);
+  g_clear_error(&error);
+  g_free(problem);
   g_free(path);
   g_key_file_free(file);
 }
 
-/* Writes the user's keys to keybindings.ini (the file goes when there are none). */
+char *commands_reload_keys(App *t)
+{
+  GKeyFile *file = g_key_file_new();
+  GError *error = NULL;
+  char *path = keybindings_file(), *problem = NULL;
+
+  load_own_keys();
+  if (g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, &error) ||
+      g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT)) { /* no file: the table's keys */
+    problem = take_own_keys(file, FALSE);
+    refresh_shortcuts(t);
+  } else {
+    problem = g_strdup(error->message);
+  }
+  g_clear_error(&error);
+  g_free(path);
+  g_key_file_free(file);
+  return problem;
+}
+
+gboolean keybindings_file_create(GError **error)
+{
+  char *path = keybindings_file(), *dir = g_path_get_dirname(path);
+  gboolean there = g_file_test(path, G_FILE_TEST_EXISTS);
+
+  if (!there) {
+    char **lines = g_strsplit(keys_comment, "\n", -1);
+    char *body = g_strjoinv("\n#", lines), *text = g_strdup_printf("#%s\n[" KEYS_GROUP "]\n", body);
+    g_mkdir_with_parents(dir, 0700);
+    there = g_file_set_contents(path, text, -1, error);
+    g_free(text);
+    g_free(body);
+    g_strfreev(lines);
+  }
+  g_free(dir);
+  g_free(path);
+  return there;
+}
+
+/* Writes the user's keys to keybindings.ini, its comments kept (the file goes when there are no keys). */
 static void save_own_keys(void)
 {
-  char *path = keybindings_path();
+  char *path = keybindings_file();
   GKeyFile *file;
   GError *error = NULL;
 
@@ -645,16 +713,23 @@ static void save_own_keys(void)
     return;
   }
   file = g_key_file_new();
+  if (!g_key_file_load_from_file(file, path, G_KEY_FILE_KEEP_COMMENTS, NULL)) { /* none yet, or it does not parse */
+    char *bad = g_strconcat(path, ".bad", NULL);
+    g_rename(path, bad); /* a typo made by hand: what it holds goes aside, not away */
+    g_free(bad);
+    g_key_file_free(file);
+    file = g_key_file_new();
+  }
+  gboolean made = !g_key_file_has_group(file, KEYS_GROUP);
   for (size_t i = 0; i < G_N_ELEMENTS(commands); i++) {
     const char *trigger = g_hash_table_lookup(own_keys, commands[i].name);
     if (trigger)
       g_key_file_set_string(file, KEYS_GROUP, commands[i].name, trigger);
+    else
+      g_key_file_remove_key(file, KEYS_GROUP, commands[i].name, NULL);
   }
-  g_key_file_set_comment(file, KEYS_GROUP, NULL,
-                         " The keyboard shortcuts changed in Settings > Keyboard Shortcuts: a command's name\n"
-                         " (as the command palette lists it) = its keys, GTK accelerators like <Control><Shift>k,\n"
-                         " with | between several; empty: no shortcut. Read at start-up.",
-                         NULL);
+  if (made)
+    g_key_file_set_comment(file, KEYS_GROUP, NULL, keys_comment, NULL);
   char *dir = g_path_get_dirname(path);
   g_mkdir_with_parents(dir, 0700);
   if (!g_key_file_save_to_file(file, path, &error)) {

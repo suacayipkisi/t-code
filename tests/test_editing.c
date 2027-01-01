@@ -815,6 +815,20 @@ static void test_find(void)
   free_tab(tab);
 }
 
+/* The bar fits an editor 420 px wide, and its entry has its full width where there is room. */
+static void test_find_narrow(void)
+{
+  Tab *tab = new_tab("foo\n");
+  int min, natural;
+
+  findbar_show(tab, TRUE);
+  gtk_widget_measure(tab->view->find->bar, GTK_ORIENTATION_HORIZONTAL, -1, &min, &natural, NULL, NULL);
+  g_test_message("find bar: %d to %d px", min, natural);
+  g_assert_cmpint(min, <=, 420);
+  g_assert_cmpint(natural, >=, min + 100);
+  free_tab(tab);
+}
+
 static void test_replace(void)
 {
   Tab *tab = new_tab("foo bar foo baz foo\n");
@@ -2268,6 +2282,7 @@ int main(int argc, char **argv)
   g_test_add_func("/editing/snippet-tab", test_snippet_tab);
   g_test_add_func("/find/next-previous", test_find);
   g_test_add_func("/find/replace", test_replace);
+  g_test_add_func("/find/narrow", test_find_narrow);
   g_test_add_func("/find/selection", test_find_selection);
   g_test_add_func("/find/again", test_find_again);
   g_test_add_func("/find/option", test_find_option);

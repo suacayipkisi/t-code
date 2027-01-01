@@ -35,7 +35,7 @@ typedef struct {
 } KeyHelp;
 
 /* The table's commands by index, for Settings > Keyboard Shortcuts. Keys are the user's when they set
- * them (keybindings.ini in the config folder, read once), the table's otherwise. */
+ * them (keybindings.ini in the config folder), the table's otherwise. */
 int command_count(void);
 const char *command_name(int i);
 const char *command_shortcut(int i); /* as shown; NULL when there is none */
@@ -47,6 +47,15 @@ int command_set_shortcut(App *t, int i, guint key, GdkModifierType mods);
 
 /* Command i gets the table's shortcut back. */
 void command_reset_shortcut(App *t, int i);
+
+/* ~/.config/t-code/keybindings.ini (free it), and making it with a comment that explains it when it is not there
+ * (TRUE when it is there now). */
+char *keybindings_file(void);
+gboolean keybindings_file_create(GError **error);
+
+/* keybindings.ini changed: its keys are in effect from now on. Returns what is wrong in it (free it) or NULL; a file
+ * that does not parse changes nothing. */
+char *commands_reload_keys(App *t);
 
 /* The window's commands (with the keys in effect); *n is set to how many. */
 const KeyHelp *window_keys(int *n);

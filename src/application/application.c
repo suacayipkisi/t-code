@@ -439,8 +439,7 @@ int application_run(int argc, char **argv)
   g_signal_connect(app, "handle-local-options", G_CALLBACK(show_splash), &t);
   g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions), NULL);
   session_load_settings(&t);
-  /* before any text is shown; English unless a language (or the system's) was picked */
-  i18n_init(!t.settings.language ? "en" : strcmp(t.settings.language, "system") == 0 ? NULL : t.settings.language);
+  i18n_init(t.settings.language); /* before any text is shown */
   g_signal_connect(app, "startup", G_CALLBACK(on_startup), &t);
   g_signal_connect(app, "activate", G_CALLBACK(on_activate), &t);
   g_signal_connect(app, "open", G_CALLBACK(on_open), &t);

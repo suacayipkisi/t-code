@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2027-01-01 17:49+0300\n"
+"POT-Creation-Date: 2027-01-01 18:46+0300\n"
 "PO-Revision-Date: 2026-12-12 00:00+0300\n"
 "Last-Translator: t-code\n"
 "Language-Team: Turkish\n"
@@ -849,7 +849,7 @@ msgid "Brackets and quotes close by themselves"
 msgstr "Parantezler ve tırnaklar kendiliğinden kapanır"
 
 #: src/dialogs/keybinds.c:92 src/dialogs/settings.c:949
-#: src/window/commands.c:526 src/window/titlebar.c:253
+#: src/window/commands.c:527 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr "Klavye Kısayolları"
 
@@ -2351,52 +2351,52 @@ msgstr "%d / %d"
 msgid "? of %d"
 msgstr "? / %d"
 
-#: src/editor/editing/findbar.c:275
+#: src/editor/editing/findbar.c:282
 msgid "Toggle Replace (Ctrl+H)"
 msgstr "Değiştirmeyi Aç/Kapat (Ctrl+H)"
 
-#: src/editor/editing/findbar.c:278 src/window/commands.c:384
+#: src/editor/editing/findbar.c:285 src/window/commands.c:384
 msgid "Find"
 msgstr "Bul"
 
-#: src/editor/editing/findbar.c:283 src/search/search.c:1071
+#: src/editor/editing/findbar.c:290 src/search/search.c:1071
 msgid "Match Case"
 msgstr "Büyük/Küçük Harf Eşleştir"
 
-#: src/editor/editing/findbar.c:284 src/search/search.c:1072
+#: src/editor/editing/findbar.c:291 src/search/search.c:1072
 msgid "Match Whole Word"
 msgstr "Tam Sözcük Eşleştir"
 
-#: src/editor/editing/findbar.c:285 src/search/search.c:1073
+#: src/editor/editing/findbar.c:292 src/search/search.c:1073
 msgid "Use Regular Expression"
 msgstr "Düzenli İfade Kullan"
 
-#: src/editor/editing/findbar.c:289
+#: src/editor/editing/findbar.c:296
 msgid "Previous Match (Shift+Enter, Shift+F3)"
 msgstr "Önceki Eşleşme (Shift+Enter, Shift+F3)"
 
-#: src/editor/editing/findbar.c:291
+#: src/editor/editing/findbar.c:298
 msgid "Next Match (Enter, F3)"
 msgstr "Sonraki Eşleşme (Enter, F3)"
 
-#: src/editor/editing/findbar.c:293
+#: src/editor/editing/findbar.c:300
 msgid "Close (Escape)"
 msgstr "Kapat (Escape)"
 
-#: src/editor/editing/findbar.c:302 src/editor/editing/findbar.c:306
+#: src/editor/editing/findbar.c:309 src/editor/editing/findbar.c:313
 #: src/search/search.c:698 src/search/search.c:1078 src/window/commands.c:385
 msgid "Replace"
 msgstr "Değiştir"
 
-#: src/editor/editing/findbar.c:306
+#: src/editor/editing/findbar.c:313
 msgid "Replace (Enter)"
 msgstr "Değiştir (Enter)"
 
-#: src/editor/editing/findbar.c:308
+#: src/editor/editing/findbar.c:315
 msgid "All"
 msgstr "Tümü"
 
-#: src/editor/editing/findbar.c:308 src/search/search.c:1085
+#: src/editor/editing/findbar.c:315 src/search/search.c:1085
 msgid "Replace All"
 msgstr "Tümünü Değiştir"
 
@@ -5003,7 +5003,7 @@ msgstr "Klasör güvenilenlere eklenemedi: %s"
 msgid "Trust Folder"
 msgstr "Klasöre Güven"
 
-#: src/project/userfiles.c:71
+#: src/project/userfiles.c:73
 #, c-format
 msgid "settings.ini not applied: %s"
 msgstr "settings.ini uygulanmadı: %s"
@@ -6059,58 +6059,72 @@ msgid "Preferences: Open Settings File"
 msgstr "Tercihler: Ayar Dosyasını Aç"
 
 #: src/window/commands.c:523
+msgid "Preferences: Open Keybindings File"
+msgstr "Tercihler: Klavye Kısayolları Dosyasını Aç"
+
+#: src/window/commands.c:524
 msgid "Preferences: Open Theme CSS"
 msgstr "Tercihler: Tema CSS'ini Aç"
 
-#: src/window/commands.c:524
+#: src/window/commands.c:525
 msgid "Preferences: Open Editor Colors"
 msgstr "Tercihler: Düzenleyici Renklerini Aç"
 
-#: src/window/commands.c:525
+#: src/window/commands.c:526
 msgid "Preferences: Open User Snippets"
 msgstr "Tercihler: Kullanıcı Snippet'lerini Aç"
 
-#: src/window/commands.c:527
+#: src/window/commands.c:528
 msgid "Help: Open Log File"
 msgstr "Yardım: Günlük Dosyasını Aç"
 
-#: src/window/commands.c:528
+#: src/window/commands.c:529
 msgid "Help: Process Monitor"
 msgstr "Yardım: Süreç İzleyici"
 
-#: src/window/commands.c:529
+#: src/window/commands.c:530
 msgid "Help: Having a Problem?"
 msgstr "Yardım: Bir Sorun mu Var?"
 
-#: src/window/commands.c:530 src/window/titlebar.c:248
+#: src/window/commands.c:531 src/window/titlebar.c:248
 msgid "About t-code"
 msgstr "t-code Hakkında"
 
-#: src/window/commands.c:531 src/window/titlebar.c:212
+#: src/window/commands.c:532 src/window/titlebar.c:212
 msgid "Check for Updates Now"
 msgstr "Güncellemeleri Şimdi Denetle"
 
-#: src/window/commands.c:532
+#: src/window/commands.c:533
 msgid "Plugins: Manage Plugins"
 msgstr "Eklentiler: Eklentileri Yönet"
 
-#: src/window/commands.c:533
+#: src/window/commands.c:534
 msgid "Plugins: Browse the Registry"
 msgstr "Eklentiler: Kayıt Defterine Göz At"
 
-#: src/window/commands.c:534
+#: src/window/commands.c:535
 msgid "Plugins: Reload Installed Plugins"
 msgstr "Eklentiler: Kurulu Eklentileri Yeniden Yükle"
 
-#: src/window/commands.c:535
+#: src/window/commands.c:536
 msgid "Plugins: Open Plugins Folder"
 msgstr "Eklentiler: Eklentiler Klasörünü Aç"
 
-#: src/window/commands.c:889
+#: src/window/commands.c:625
+#, c-format
+msgid "no command named \"%s\""
+msgstr "\"%s\" adında bir komut yok"
+
+#: src/window/commands.c:627
+#, c-format
+msgid "\"%s\" for \"%s\" is not a key"
+msgstr "\"%s\" (\"%s\" için) bir tuş değil"
+
+#: src/window/commands.c:964
 msgid "Leave Insane Minimal Mode"
 msgstr "Insane Minimal Modundan Çık"
 
-#: src/window/commands.c:916
+#: src/window/commands.c:991
 msgid "No matching commands"
 msgstr "Eşleşen komut yok"
 

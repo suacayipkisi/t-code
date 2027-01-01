@@ -678,7 +678,7 @@ same project. Settings → General → Install updates turns the button off (onl
 
 **Settings** (`Ctrl+,` or Settings in the menu bar, its pages listed on the left):
 
-- **General:** the interface's language (at the next start; [another one can be added](translating.md)), autosave, reopening the last project, checking for updates (the latest release on
+- **General:** the interface's language (the desktop's by default; a change shows at the next start; [another one can be added](translating.md)), autosave, reopening the last project, checking for updates (the latest release on
   GitHub against this one, asking once when a newer one is out; "Check for Updates Now" from the
   palette asks at any moment), installing updates (below).
 - **Editor:** minimap, sticky scroll, code coloring, indent guides, indent dots (off by default, on in
@@ -700,7 +700,8 @@ same project. Settings → General → Install updates turns the button off (onl
 - **Keyboard Shortcuts:** every command with its keys, and a filter. Click a command's keys and
   press new ones (`Escape` keeps the old ones, `Backspace` removes them); a command that had the
   same keys loses them, and the arrow beside gives the default back. They are kept in
-  `~/.config/t-code/keybindings.ini`.
+  `~/.config/t-code/keybindings.ini` ("Preferences: Open Keybindings File" in the palette; a hand edit applies
+  at once).
 
 Changes apply at once, to the open editors too, and are kept in `~/.config/t-code/settings.ini` (a
 comment over each key; a hand edit applies at once).

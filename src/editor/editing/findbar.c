@@ -218,6 +218,13 @@ static gboolean on_view_key(GtkEventControllerKey *keys G_GNUC_UNUSED, guint key
   return TRUE;
 }
 
+/* How wide an entry is: 26 characters, fewer in a narrow editor (the bar would be cut off at its left end). */
+static void set_entry_width(GtkEntry *entry)
+{
+  gtk_editable_set_width_chars(GTK_EDITABLE(entry), 6);
+  gtk_editable_set_max_width_chars(GTK_EDITABLE(entry), 26);
+}
+
 /* A small flat button: an icon, or a label (Aa, ab, .*). */
 static GtkWidget *bar_button(GtkWidget *box, gboolean toggle, const char *icon, const char *label, const char *tip)
 {
@@ -276,7 +283,7 @@ static FindBar *findbar_new(Tab *tab)
   g_signal_connect_swapped(f->expand, "clicked", G_CALLBACK(on_expand), f);
   f->find = GTK_ENTRY(gtk_entry_new());
   gtk_entry_set_placeholder_text(f->find, _("Find"));
-  gtk_editable_set_width_chars(GTK_EDITABLE(f->find), 26);
+  set_entry_width(f->find);
   g_signal_connect(f->find, "changed", G_CALLBACK(on_find_changed), f);
   g_signal_connect_swapped(f->find, "activate", G_CALLBACK(on_next), f);
   gtk_box_append(GTK_BOX(row), GTK_WIDGET(f->find));
@@ -300,7 +307,7 @@ static FindBar *findbar_new(Tab *tab)
   gtk_box_append(GTK_BOX(f->replace_row), spacer);
   f->replace = GTK_ENTRY(gtk_entry_new());
   gtk_entry_set_placeholder_text(f->replace, _("Replace"));
-  gtk_editable_set_width_chars(GTK_EDITABLE(f->replace), 26);
+  set_entry_width(f->replace);
   g_signal_connect_swapped(f->replace, "activate", G_CALLBACK(on_replace), f);
   gtk_box_append(GTK_BOX(f->replace_row), GTK_WIDGET(f->replace));
   button = bar_button(f->replace_row, FALSE, NULL, _("Replace"), _("Replace (Enter)"));

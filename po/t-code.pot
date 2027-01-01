@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: t-code 0.5.7\n"
 "Report-Msgid-Bugs-To: https://github.com/suacayipkisi/t-code/issues\n"
-"POT-Creation-Date: 2027-01-01 17:49+0300\n"
+"POT-Creation-Date: 2027-01-01 18:46+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -789,7 +789,7 @@ msgid "Brackets and quotes close by themselves"
 msgstr ""
 
 #: src/dialogs/keybinds.c:92 src/dialogs/settings.c:949
-#: src/window/commands.c:526 src/window/titlebar.c:253
+#: src/window/commands.c:527 src/window/titlebar.c:253
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -2141,52 +2141,52 @@ msgstr ""
 msgid "? of %d"
 msgstr ""
 
-#: src/editor/editing/findbar.c:275
+#: src/editor/editing/findbar.c:282
 msgid "Toggle Replace (Ctrl+H)"
 msgstr ""
 
-#: src/editor/editing/findbar.c:278 src/window/commands.c:384
+#: src/editor/editing/findbar.c:285 src/window/commands.c:384
 msgid "Find"
 msgstr ""
 
-#: src/editor/editing/findbar.c:283 src/search/search.c:1071
+#: src/editor/editing/findbar.c:290 src/search/search.c:1071
 msgid "Match Case"
 msgstr ""
 
-#: src/editor/editing/findbar.c:284 src/search/search.c:1072
+#: src/editor/editing/findbar.c:291 src/search/search.c:1072
 msgid "Match Whole Word"
 msgstr ""
 
-#: src/editor/editing/findbar.c:285 src/search/search.c:1073
+#: src/editor/editing/findbar.c:292 src/search/search.c:1073
 msgid "Use Regular Expression"
 msgstr ""
 
-#: src/editor/editing/findbar.c:289
+#: src/editor/editing/findbar.c:296
 msgid "Previous Match (Shift+Enter, Shift+F3)"
 msgstr ""
 
-#: src/editor/editing/findbar.c:291
+#: src/editor/editing/findbar.c:298
 msgid "Next Match (Enter, F3)"
 msgstr ""
 
-#: src/editor/editing/findbar.c:293
+#: src/editor/editing/findbar.c:300
 msgid "Close (Escape)"
 msgstr ""
 
-#: src/editor/editing/findbar.c:302 src/editor/editing/findbar.c:306
+#: src/editor/editing/findbar.c:309 src/editor/editing/findbar.c:313
 #: src/search/search.c:698 src/search/search.c:1078 src/window/commands.c:385
 msgid "Replace"
 msgstr ""
 
-#: src/editor/editing/findbar.c:306
+#: src/editor/editing/findbar.c:313
 msgid "Replace (Enter)"
 msgstr ""
 
-#: src/editor/editing/findbar.c:308
+#: src/editor/editing/findbar.c:315
 msgid "All"
 msgstr ""
 
-#: src/editor/editing/findbar.c:308 src/search/search.c:1085
+#: src/editor/editing/findbar.c:315 src/search/search.c:1085
 msgid "Replace All"
 msgstr ""
 
@@ -4694,7 +4694,7 @@ msgstr ""
 msgid "Trust Folder"
 msgstr ""
 
-#: src/project/userfiles.c:71
+#: src/project/userfiles.c:73
 #, c-format
 msgid "settings.ini not applied: %s"
 msgstr ""
@@ -5713,58 +5713,72 @@ msgid "Preferences: Open Settings File"
 msgstr ""
 
 #: src/window/commands.c:523
-msgid "Preferences: Open Theme CSS"
+msgid "Preferences: Open Keybindings File"
 msgstr ""
 
 #: src/window/commands.c:524
-msgid "Preferences: Open Editor Colors"
+msgid "Preferences: Open Theme CSS"
 msgstr ""
 
 #: src/window/commands.c:525
+msgid "Preferences: Open Editor Colors"
+msgstr ""
+
+#: src/window/commands.c:526
 msgid "Preferences: Open User Snippets"
 msgstr ""
 
-#: src/window/commands.c:527
+#: src/window/commands.c:528
 msgid "Help: Open Log File"
 msgstr ""
 
-#: src/window/commands.c:528
+#: src/window/commands.c:529
 msgid "Help: Process Monitor"
 msgstr ""
 
-#: src/window/commands.c:529
+#: src/window/commands.c:530
 msgid "Help: Having a Problem?"
 msgstr ""
 
-#: src/window/commands.c:530 src/window/titlebar.c:248
+#: src/window/commands.c:531 src/window/titlebar.c:248
 msgid "About t-code"
 msgstr ""
 
-#: src/window/commands.c:531 src/window/titlebar.c:212
+#: src/window/commands.c:532 src/window/titlebar.c:212
 msgid "Check for Updates Now"
 msgstr ""
 
-#: src/window/commands.c:532
+#: src/window/commands.c:533
 msgid "Plugins: Manage Plugins"
 msgstr ""
 
-#: src/window/commands.c:533
+#: src/window/commands.c:534
 msgid "Plugins: Browse the Registry"
 msgstr ""
 
-#: src/window/commands.c:534
+#: src/window/commands.c:535
 msgid "Plugins: Reload Installed Plugins"
 msgstr ""
 
-#: src/window/commands.c:535
+#: src/window/commands.c:536
 msgid "Plugins: Open Plugins Folder"
 msgstr ""
 
-#: src/window/commands.c:889
+#: src/window/commands.c:625
+#, c-format
+msgid "no command named \"%s\""
+msgstr ""
+
+#: src/window/commands.c:627
+#, c-format
+msgid "\"%s\" for \"%s\" is not a key"
+msgstr ""
+
+#: src/window/commands.c:964
 msgid "Leave Insane Minimal Mode"
 msgstr ""
 
-#: src/window/commands.c:916
+#: src/window/commands.c:991
 msgid "No matching commands"
 msgstr ""
 

@@ -315,7 +315,7 @@ static GtkWidget *interface_font_row(App *t)
   return box;
 }
 
-/* The language: System, English (the default), then each translation next to t-code (by its own name). The
+/* The language: System (the default), English, then each translation next to t-code (by its own name). The
  * codes are on the drop-down as "t-code-codes", in the same order. */
 static void on_language(GtkDropDown *choice, GParamSpec *spec G_GNUC_UNUSED, gpointer data)
 {
@@ -323,7 +323,7 @@ static void on_language(GtkDropDown *choice, GParamSpec *spec G_GNUC_UNUSED, gpo
   const char *const *codes = g_object_get_data(G_OBJECT(choice), "t-code-codes");
   guint i = gtk_drop_down_get_selected(choice);
 
-  g_set_str(&t->settings.language, i == 1 ? NULL : codes[i]); /* English is the default: no value */
+  g_set_str(&t->settings.language, i == 0 ? NULL : codes[i]); /* System is the default: no value */
   gtk_widget_set_visible(GTK_WIDGET(data), TRUE);             /* "takes effect at the next start" */
   session_save_settings(t);
 }
@@ -338,7 +338,7 @@ static GtkWidget *language_row(App *t, GtkWidget *note)
   g_strv_builder_add(codes, "system");
   g_strv_builder_add(names, "English");
   g_strv_builder_add(codes, "en");
-  if (!t->settings.language || strcmp(t->settings.language, "en") == 0)
+  if (g_strcmp0(t->settings.language, "en") == 0)
     selected = 1;
   for (int i = 0; found[i]; i++, n++) {
     g_strv_builder_add(names, i18n_language_name(found[i]));

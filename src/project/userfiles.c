@@ -11,6 +11,7 @@
 #include "editor/editing/snippets.h"
 #include "editor/tabs.h"
 #include "project/session.h"
+#include "window/commands.h"
 #include "window/statusbar.h"
 #include "window/theme.h"
 
@@ -20,7 +21,7 @@
 
 #define RELOAD_MS 200
 
-typedef enum { USER_SETTINGS, USER_THEME, USER_COLORS, USER_FILES } UserFile;
+typedef enum { USER_SETTINGS, USER_THEME, USER_COLORS, USER_KEYS, USER_FILES } UserFile;
 
 static GFileMonitor *monitors[USER_FILES];
 static guint reload_ids[USER_FILES];
@@ -55,6 +56,7 @@ static char *path_of(UserFile which)
   switch (which) {
     case USER_SETTINGS: return settings_file();
     case USER_THEME: return user_theme_file();
+    case USER_KEYS: return keybindings_file();
     default: return user_colors_file();
   }
 }
@@ -137,6 +139,19 @@ static void reload_colors(App *t)
       editor_view_apply_settings(tab_nth(t, i));
 }
 
+/* keybindings.ini changed: its shortcuts are in effect at once. */
+static void reload_keys(App *t)
+{
+  char *problem = commands_reload_keys(t);
+
+  if (problem) {
+    char *message = g_strdup_printf("keybindings.ini: %s", problem);
+    status_say(t, message);
+    g_free(message);
+  }
+  g_free(problem);
+}
+
 static gboolean reload(gpointer data)
 {
   UserFile which = GPOINTER_TO_INT(data);
@@ -148,6 +163,8 @@ static gboolean reload(gpointer data)
     reload_settings(app);
   else if (which == USER_THEME)
     load_user_theme();
+  else if (which == USER_KEYS)
+    reload_keys(app);
   else
     reload_colors(app);
   return G_SOURCE_REMOVE;
@@ -193,6 +210,20 @@ void open_settings_file(App *t)
   if (!find_tab(t, TAB_EDITOR, path)) /* every setting there, with its comment (keeps the rest) */
     session_save_settings(t);
   watch(USER_SETTINGS);
+  open_file(t, path);
+  g_free(path);
+}
+
+void open_keybindings_file(App *t)
+{
+  char *path = keybindings_file();
+  GError *error = NULL;
+
+  if (!keybindings_file_create(&error)) {
+    g_warning("cannot create %s: %s", path, error->message);
+    g_clear_error(&error);
+  }
+  watch(USER_KEYS);
   open_file(t, path);
   g_free(path);
 }

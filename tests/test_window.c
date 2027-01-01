@@ -9124,7 +9124,7 @@ static GtkDropDown *language_choice(GtkWidget *root)
   return NULL;
 }
 
-/* English by default (no value), System saved as "system", English again saved as no value. */
+/* The desktop's by default (no value; "system", which 0.5.7 wrote, is the same), English saved as "en". */
 static void test_language_setting(void)
 {
   GtkWindow *window;
@@ -9137,15 +9137,20 @@ static void test_language_setting(void)
   g_assert_nonnull(window);
   choice = language_choice(GTK_WIDGET(window));
   g_assert_nonnull(choice);
-  g_assert_cmpuint(gtk_drop_down_get_selected(choice), ==, 1);
-  gtk_drop_down_set_selected(choice, 0);
-  g_assert_cmpstr(app.settings.language, ==, "system");
-  session_load_settings(&app);
-  g_assert_cmpstr(app.settings.language, ==, "system");
+  g_assert_cmpuint(gtk_drop_down_get_selected(choice), ==, 0);
   gtk_drop_down_set_selected(choice, 1);
+  g_assert_cmpstr(app.settings.language, ==, "en");
+  session_load_settings(&app);
+  g_assert_cmpstr(app.settings.language, ==, "en");
+  gtk_drop_down_set_selected(choice, 0);
   g_assert_null(app.settings.language);
   session_load_settings(&app);
   g_assert_null(app.settings.language);
+  g_set_str(&app.settings.language, "system");
+  session_save_settings(&app);
+  session_load_settings(&app);
+  g_assert_null(app.settings.language);
+  session_save_settings(&app);
   gtk_window_destroy(window);
   run_for(50);
 }
@@ -9259,6 +9264,58 @@ static void test_user_shortcuts(void)
   g_assert_cmpstr(command_shortcut(block), ==, "Alt+C");
   g_assert_cmpstr(command_shortcut(line), ==, "Ctrl+/");
   g_assert_false(g_file_test(path, G_FILE_TEST_EXISTS));
+  g_free(path);
+}
+
+static gboolean keys_are(gconstpointer keys)
+{
+  return g_strcmp0(command_shortcut(command_named("Show Hover")), keys) == 0;
+}
+
+/* keybindings.ini edited by hand: its keys apply when it is saved, a file with a typo changes nothing, a change
+ * in Settings keeps the user's comments, and without the file the defaults are back. */
+static void test_keybindings_file(void)
+{
+  char *path = keybindings_file(), *text = NULL;
+  int hover = command_named("Show Hover"), line = command_named("Toggle Line Comment");
+
+  open_keybindings_file(&app);
+  run_for(50);
+  assert_tabs("keybindings.ini");
+  g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+  g_assert_true(g_str_has_prefix(text, "# Your keyboard shortcuts"));
+  g_assert_true(g_str_has_suffix(text, "\n[keybindings]\n"));
+  g_free(text);
+  close_everything();
+
+  g_assert_true(g_file_set_contents(path, "[keybindings]\n# mine\nShow Hover=<Control>F1\n", -1, NULL));
+  run_until(keys_are, "Ctrl+F1");
+  g_assert_cmpstr(command_shortcut(hover), ==, "Ctrl+F1");
+  press_shortcut("<Control>F1"); /* asserts that the window has it */
+
+  g_assert_true(g_file_set_contents(path, "[keybindings\nShow Hover=F8\n", -1, NULL));
+  char *problem = commands_reload_keys(&app);
+  g_assert_nonnull(problem);
+  g_free(problem);
+  g_assert_cmpstr(command_shortcut(hover), ==, "Ctrl+F1");
+  g_assert_true(g_file_set_contents(path, "[keybindings]\nShow Hover=nokey\nNo Such=F8\n", -1, NULL));
+  problem = commands_reload_keys(&app);
+  g_assert_cmpstr(problem, ==, "\"nokey\" for \"Show Hover\" is not a key");
+  g_free(problem);
+  g_assert_cmpstr(command_shortcut(hover), ==, "Alt+K");
+
+  g_assert_true(g_file_set_contents(path, "[keybindings]\n# mine\nShow Hover=<Control>F1\n", -1, NULL));
+  g_assert_null(commands_reload_keys(&app));
+  command_set_shortcut(&app, line, GDK_KEY_F8, 0);
+  g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+  g_assert_nonnull(strstr(text, "# mine\nShow Hover=<Control>F1"));
+  g_assert_nonnull(strstr(text, "Toggle Line Comment=F8"));
+  g_free(text);
+
+  g_assert_cmpint(g_remove(path), ==, 0);
+  run_until(keys_are, "Alt+K");
+  g_assert_cmpstr(command_shortcut(hover), ==, "Alt+K");
+  g_assert_cmpstr(command_shortcut(line), ==, "Ctrl+/");
   g_free(path);
 }
 
@@ -10696,6 +10753,7 @@ int main(int argc, char **argv)
   g_test_add_func("/window/interface-font", test_interface_font);
   g_test_add_func("/window/language-setting", test_language_setting);
   g_test_add_func("/window/user-shortcuts", test_user_shortcuts);
+  g_test_add_func("/window/keybindings-file", test_keybindings_file);
   g_test_add_func("/window/plugins-window", test_plugins_window);
   g_test_add_func("/window/turkish-windows", test_turkish_windows);
   g_test_add_func("/window/plugins-panel", test_plugins_panel);

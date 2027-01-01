@@ -19,7 +19,8 @@ make
 TCODE_DEV=1 build/t-code
 ```
 
-Pick the language in Settings (`Ctrl+,`); it takes effect at the next start. `make` checks the file too: it
+t-code starts in the desktop's language when it has a translation; Settings (`Ctrl+,`) picks another one, from the
+next start on. `make` checks the file too: it
 stops at a `%s` that is missing or a quote that is not closed.
 
 ## Adding a language

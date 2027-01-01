@@ -14,6 +14,7 @@ done
 [[ -x "$root/build/t-code" ]] || make -C "$root" >/dev/null
 
 work=$(mktemp -d)
+export LANGUAGE=en # t-code follows the desktop's language
 export HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" XDG_STATE_HOME="$work/home/.local/state"
 export XDG_CACHE_HOME="$work/home/.cache" XDG_DATA_HOME="$work/home/.local/share" XDG_RUNTIME_DIR="$work/run"
 mkdir -p "$XDG_CONFIG_HOME/t-code" "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"

@@ -24,6 +24,7 @@ limit=${BIG_LIMIT_MS:-1000}
 files=${BIG_FILES:-20000}
 
 work=$(mktemp -d)
+export LANGUAGE=en # t-code follows the desktop's language
 export HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" XDG_STATE_HOME="$work/home/.local/state"
 export XDG_CACHE_HOME="$work/home/.cache" XDG_DATA_HOME="$work/home/.local/share"
 # A short folder for the socket: a Unix socket's path has at most 107 bytes.
