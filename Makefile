@@ -24,7 +24,8 @@ APP_HDR := $(wildcard src/*.h src/*/*.h src/*/*/*.h)
 TEST_SRC := $(wildcard tests/*.c)
 TOOL_SRC := $(wildcard tools/*.c)
 CFLAGS  ?= -O2 -g
-CFLAGS  += -Wall -Wextra -std=c23
+# format-security: an error in the distributions' package builds, so here too
+CFLAGS  += -Wall -Wextra -Werror=format-security -std=c23
 # Where 'make install' puts things. t-code finds its data next to itself, so DATADIR must be
 # $(PREFIX)/share.
 PREFIX     ?= /usr/local

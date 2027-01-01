@@ -149,11 +149,9 @@ void status_show_font_scale(App *t)
     gtk_widget_set_visible(GTK_WIDGET(t->status.font_scale), FALSE);
   } else {
     char *text = g_strdup_printf(_("Text Scale: %d%%"), fs);
-    char *tip = g_strdup_printf(_("CTRL + OR CTRL -"));
     gtk_button_set_label(GTK_BUTTON(t->status.font_scale), text);
-    gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.font_scale), tip);
+    gtk_widget_set_tooltip_text(GTK_WIDGET(t->status.font_scale), _("CTRL + OR CTRL -"));
     g_free(text);
-    g_free(tip);
     gtk_widget_set_visible(GTK_WIDGET(t->status.font_scale), TRUE);
   }
 }
@@ -372,8 +370,9 @@ static void on_flags(App *t)
 
   if (!hint)
     return;
-  dialog = gtk_alert_dialog_new(strcmp(problem, "No C headers") == 0 ? _("The C library's headers are not installed")
-                                                                     : _("clangd has no compile flags"));
+  dialog =
+      gtk_alert_dialog_new("%s", strcmp(problem, "No C headers") == 0 ? _("The C library's headers are not installed")
+                                                                      : _("clangd has no compile flags"));
   gtk_alert_dialog_set_detail(dialog, hint);
   gtk_alert_dialog_set_buttons(dialog, buttons);
   gtk_alert_dialog_set_cancel_button(dialog, 0);
