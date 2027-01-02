@@ -1,7 +1,8 @@
 # Performance
 
 How t-code stays light, and how to measure it. The [README](../README.md#performance) has the
-latest numbers, [Memory by version](#memory-by-version) the earlier ones; [memory.md](memory.md) is the plan
+latest numbers, [Memory by version](#memory-by-version) the earlier ones and [those on Windows](#on-windows);
+[memory.md](memory.md) is the plan
 for a report of high memory use.
 
 clangd's share moves a lot between runs (its background index, what it has freed back); the rest
@@ -69,3 +70,31 @@ numbers in a row add up). Fedora 44; 0.5.0, 0.5.2 and 0.5.3 on Fedora 45 with cl
 | 0.5.0 | in the window | 70–76 MB | none | 372–416 MB | **445–495 MB** |
 | 0.5.2 | in the window | 73–74 MB | none | 293–294 MB | 366–368 MB |
 | **0.5.3** | in the window | **82–83 MB** | the terminal's bash, 19 MB | **285–286 MB** | **385–388 MB** |
+
+### On Windows
+
+The same 25 files, one after another in the same way, on Windows 11 with clangd 23.1.7 and GTK 4.24.2, three runs
+of each version. 0.5.6 is the first version for Windows. 0.5.6 and 0.5.7 were built from their tags with the
+compiler and libraries of the 0.5.8 build, so only t-code differs. The numbers are private working sets (the
+memory in RAM that no other program shares), so a row adds up; they are not PSS and do not compare with the
+table above.
+
+| version (all 25 tabs shown) | t-code window | the terminal's shell | clangd | **memory in all** |
+|---|---:|---:|---:|---:|
+| 0.5.6 | 270–277 MB | 5 MB | 286–387 MB | **561–663 MB** |
+| 0.5.7 | 249–258 MB | 5 MB | 303–378 MB | **557–636 MB** |
+| **0.5.8** | **254–263 MB** | 5 MB | **296–386 MB** | **557–644 MB** |
+
+The working set, which counts shared libraries in full, for 0.5.8: window 337–349 MB, clangd 338–428 MB.
+
+- **The window is bigger than on Linux** partly because it draws with OpenGL, and the graphics driver keeps
+  its memory in the program (here AMD's, on a Radeon 780M). Drawn with the processor instead
+  (`GSK_RENDERER=cairo`, one run each) the window takes 153 MB in 0.5.6, 180 MB in 0.5.7 and 178 MB in 0.5.8:
+  about 80 MB of 0.5.8's window comes with OpenGL. Another graphics card's driver gives other numbers.
+- **clangd moves by about 100 MB between runs** of the same version, so the totals show no difference between
+  the three.
+- **glibc's settings do not apply**: clangd's tuned allocator, its `--malloc-trim` and t-code's own
+  `malloc_trim(0)` (above) are for Linux.
+
+`tools/measure.sh` runs on Linux only. Here each version ran on a desktop of its own that is not shown, with
+empty settings, and was measured 25 seconds after the last tab was shown.
