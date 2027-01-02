@@ -192,6 +192,21 @@ void editor_view_reveal_cursor(Tab *tab)
     gtk_adjustment_set_value(horizontal, sideways);
 }
 
+/* Insane Minimal mode without code coloring: comments are gray, to stand apart from the code. GtkSourceView
+ * marks them with this tag (its "comment" context class) with its coloring off too. */
+static void gray_comments(Tab *tab)
+{
+  static const char name[] = "gtksourceview:context-classes:comment";
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GtkTextTag *tag = gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer), name);
+  gboolean gray = tab->app->settings.minimal && tab->app->settings.plain;
+
+  if (!tag && gray)
+    tag = gtk_text_buffer_create_tag(buffer, name, NULL); /* GtkSourceView uses the one there is */
+  if (tag)
+    g_object_set(tag, "foreground-rgba", gray ? palette_rgba(PAL_FG_FAINT) : NULL, NULL);
+}
+
 void editor_view_apply_settings(Tab *tab)
 {
   App *t = tab->app;
@@ -229,6 +244,7 @@ void editor_view_apply_settings(Tab *tab)
   guides_apply_settings(tab);
   gtk_source_buffer_set_highlight_syntax(tab->buffer, !t->settings.plain);
   gtk_source_buffer_set_style_scheme(tab->buffer, editor_style_scheme(t)); /* a new one after a rescan */
+  gray_comments(tab);
   occurrences_recolor(tab);
   inlay_apply_setting(tab);
   completion_apply_setting(tab);

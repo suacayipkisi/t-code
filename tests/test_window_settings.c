@@ -1178,6 +1178,92 @@ static void test_dialog_edge(void)
   }
 }
 
+/* Whether the text at the offset shows in the color, or (NULL) in no color of its own. */
+static gboolean shows_in(Tab *tab, int offset, const GdkRGBA *color)
+{
+  GtkTextIter at;
+  GdkRGBA *shown = NULL;
+
+  gtk_text_buffer_get_iter_at_offset(GTK_TEXT_BUFFER(tab->buffer), &at, offset);
+  GSList *tags = gtk_text_iter_get_tags(&at); /* the last one wins */
+  for (GSList *each = tags; each; each = each->next) {
+    gboolean set = FALSE;
+    g_object_get(each->data, "foreground-set", &set, NULL);
+    if (set) {
+      g_clear_pointer(&shown, gdk_rgba_free);
+      g_object_get(each->data, "foreground-rgba", &shown, NULL);
+    }
+  }
+  gboolean same = color ? shown && gdk_rgba_equal(shown, color) : !shown;
+  g_slist_free(tags);
+  g_clear_pointer(&shown, gdk_rgba_free);
+  return same;
+}
+
+/* Insane Minimal mode without code coloring: comments are gray, the code is not; typed ones and another color
+ * theme's too. With coloring, or out of the mode, nothing is. */
+static void test_minimal_comments(void)
+{
+  char *path = put(app.project.root, "gray.c", "int a; // one\n/* two\n   three */\nint b;\n", 0644);
+  gboolean plain = app.settings.plain;
+  char *theme = g_strdup(palette_id());
+
+  settings_set_minimal(&app, TRUE);
+  gboolean mode_plain = app.settings.plain;
+  if (!mode_plain)
+    toggle_syntax(&app); /* F7 */
+  open_file(&app, path);
+  wait_loaded();
+  Tab *tab = find_tab(&app, TAB_EDITOR, path);
+  g_assert_nonnull(tab);
+  GtkTextBuffer *buffer = GTK_TEXT_BUFFER(tab->buffer);
+  GtkTextIter start, end;
+  gtk_text_buffer_get_bounds(buffer, &start, &end);
+  gtk_source_buffer_ensure_highlight(tab->buffer, &start, &end);
+  g_assert_true(shows_in(tab, 0, NULL));
+  g_assert_true(shows_in(tab, 10, palette_rgba(PAL_FG_FAINT)));
+  g_assert_true(shows_in(tab, 24, palette_rgba(PAL_FG_FAINT))); /* the second line of a block */
+  g_assert_true(shows_in(tab, 34, NULL));
+
+  gtk_text_buffer_get_end_iter(buffer, &end);
+  gtk_text_buffer_insert(buffer, &end, "// new\n", -1);
+  gint64 typed = g_get_monotonic_time();
+  int at = gtk_text_buffer_get_char_count(buffer) - 3;
+  while (!shows_in(tab, at, palette_rgba(PAL_FG_FAINT)) && g_get_monotonic_time() - typed < 5 * G_USEC_PER_SEC)
+    g_main_context_iteration(NULL, FALSE); /* GtkSourceView reads it when idle */
+  g_test_message("typed comment gray after %.1f ms", (g_get_monotonic_time() - typed) / 1000.0);
+  g_assert_true(shows_in(tab, at, palette_rgba(PAL_FG_FAINT)));
+
+  color_theme_apply(&app, "light-classic");
+  g_assert_cmpstr(palette_id(), ==, "light-classic");
+  g_assert_true(shows_in(tab, 10, palette_rgba(PAL_FG_FAINT)));
+  color_theme_apply(&app, theme);
+
+  toggle_syntax(&app);
+  gtk_text_buffer_get_bounds(buffer, &start, &end);
+  gtk_source_buffer_ensure_highlight(tab->buffer, &start, &end);
+  g_assert_true(shows_in(tab, 10, palette_rgba(PAL_COMMENT)));
+  toggle_syntax(&app);
+  g_assert_true(shows_in(tab, 10, palette_rgba(PAL_FG_FAINT)));
+
+  settings_set_minimal(&app, FALSE);
+  if (!app.settings.plain)
+    toggle_syntax(&app);
+  g_assert_true(shows_in(tab, 10, NULL)); /* the usual mode stays as it was */
+  if (app.settings.plain != plain)
+    toggle_syntax(&app);
+
+  settings_set_minimal(&app, TRUE);
+  if (app.settings.plain != mode_plain)
+    toggle_syntax(&app);
+  settings_set_minimal(&app, FALSE);
+  gtk_text_buffer_set_modified(buffer, FALSE);
+  remove_tab(tab);
+  g_unlink(path);
+  g_free(theme);
+  g_free(path);
+}
+
 static void add_tests(void)
 {
   g_test_add_func("/window/first-run-layout", test_first_run_layout);
@@ -1187,6 +1273,7 @@ static void add_tests(void)
   g_test_add_func("/window/settings-edited", test_settings_edited);
   g_test_add_func("/window/settings-typo", test_settings_typo);
   g_test_add_func("/window/minimal-mode", test_minimal_mode);
+  g_test_add_func("/window/minimal-comments", test_minimal_comments);
   g_test_add_func("/window/tab-keys", test_tab_keys);
   g_test_add_func("/window/key-hints", test_key_hints);
   g_test_add_func("/window/completion-closed", test_completion_closed);

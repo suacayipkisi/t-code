@@ -613,7 +613,8 @@ use.
     blame are off; every shortcut works as before;
   - the project's name is in the middle of the title bar, where the search bar was (the tooltip has its path);
   - anything can be turned on again in the mode (its key, the Panels menu under t-code's icon, or
-    Settings). The mode keeps its own values and panel layout (`[insane-minimal]` in settings.ini),
+    Settings). With code coloring off (`F7`) comments are gray, so they still stand apart from the code.
+    The mode keeps its own values and panel layout (`[insane-minimal]` in settings.ini),
     and leaving it brings the usual ones back;
   - typing opens no completion list: `Ctrl+Space` does, at the editor's bottom right (top right
     while the cursor is down there). Parameter hints and hovers show there too;
