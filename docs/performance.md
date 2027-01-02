@@ -59,7 +59,8 @@ the arena limit.
 ## Memory by version
 
 The same 25 C files of this repository open, each tab shown in turn (`tools/measure.sh`; PSS, so the
-numbers in a row add up). Fedora 44; 0.5.0, 0.5.2 and 0.5.3 on Fedora 45 with clangd 23:
+numbers in a row add up). Fedora 44; 0.5.0 and 0.5.2 on Fedora 45 with clangd 23; 0.5.3 to 0.5.8 measured
+again together on Fedora 45 with clangd 23.1.8, three runs of each with clangd's index already built:
 
 | version (all 25 tabs shown) | editors | t-code window | helpers | clangd | **memory in all** |
 |---|---|---:|---|---:|---:|
@@ -69,7 +70,15 @@ numbers in a row add up). Fedora 44; 0.5.0, 0.5.2 and 0.5.3 on Fedora 45 with cl
 | 0.4.1 | in the window | 70–72 MB | none | 372–392 MB | **445–467 MB** |
 | 0.5.0 | in the window | 70–76 MB | none | 372–416 MB | **445–495 MB** |
 | 0.5.2 | in the window | 73–74 MB | none | 293–294 MB | 366–368 MB |
-| **0.5.3** | in the window | **82–83 MB** | the terminal's bash, 19 MB | **285–286 MB** | **385–388 MB** |
+| 0.5.3 | in the window | 80–86 MB | the terminal's bash, 19 MB | 304–306 MB | 403–410 MB |
+| 0.5.4 | in the window | 79–85 MB | the terminal's bash, 19 MB | 305–306 MB | 404–409 MB |
+| 0.5.5 | in the window | 83–86 MB | the terminal's bash, 19 MB | 306–307 MB | 409–412 MB |
+| 0.5.6 | in the window | 95–99 MB | the terminal's bash, 19 MB | 305–308 MB | 419–425 MB |
+| 0.5.7 | in the window | 96–100 MB | the terminal's bash, 19 MB | 309–311 MB | 424–428 MB |
+| **0.5.8** | in the window | **95–99 MB** | the terminal's bash, 19 MB | **307–311 MB** | **421–428 MB** |
+
+The window grew by about 12 MB in 0.5.6 and has stayed there. clangd shows no difference between these
+versions; measured earlier, 0.5.3's clangd took 285–286 MB.
 
 ### On Windows
 

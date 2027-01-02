@@ -355,17 +355,17 @@ to adding new features in their IDE is takes more time than making it myself usi
 
 ## Performance
 
-Measured on Fedora 45 (clangd 23) with the same 25 C files of this repository open, each tab shown
+Measured on Fedora 45 (clangd 23.1.8) with the same 25 C files of this repository open, each tab shown
 in turn (`tools/measure.sh`; PSS, so the numbers in a row add up). Earlier versions:
 [docs/performance.md](docs/performance.md#memory-by-version).
 
 | version (all 25 tabs shown) | editors | t-code window | helpers | clangd | **memory in all** |
 |---|---|---:|---|---:|---:|
-| 0.5.0 | in the window | 70–76 MB | none | 372–416 MB | **445–495 MB** |
-| 0.5.2 | in the window | 73–74 MB | none | 293–294 MB | 366–368 MB |
-| **0.5.3** | in the window | **82–83 MB** | the terminal's bash, 19 MB | **285–286 MB** | **385–388 MB** |
+| 0.5.6 | in the window | 95–99 MB | the terminal's bash, 19 MB | 305–308 MB | 419–425 MB |
+| 0.5.7 | in the window | 96–100 MB | the terminal's bash, 19 MB | 309–311 MB | 424–428 MB |
+| **0.5.8** | in the window | **95–99 MB** | the terminal's bash, 19 MB | **307–311 MB** | **421–428 MB** |
 
-RSS, which counts shared libraries in full, for 0.5.3: window 126–127 MB, clangd 332–333 MB.
+RSS, which counts shared libraries in full, for 0.5.8: window 138–142 MB, clangd 334–338 MB.
 
 C++ costs clangd more: on a CMake project of 139 C++ translation units, with 25 of its files opened one
 by one and at most five open as in t-code (`tools/clangd-mem.py --project <dir> --open 5`, clangd 23,
